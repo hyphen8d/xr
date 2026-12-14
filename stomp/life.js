@@ -3,7 +3,7 @@
 // Things react to the monster: lights get knocked over and flicker, birds flee, the train derails,
 // boats flip, the blimp gets bopped and hydrants burst. Everything is instanced to stay cheap on Quest.
 import * as THREE from 'three';
-import { nightUniform } from './env.js?v=4';
+import { nightUniform } from './env.js?v=5';
 import { createSites } from './sites.js?v=1';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -159,7 +159,7 @@ export function createLife(api) {
     blimp.add(body, gond);
   }
   root.add(blimp);
-  const bl = { a: 0, r: 5, y: 1.65, bop: 0, vel: new THREE.Vector3(), spin: 0, home: new THREE.Vector3(), hp: 3, cd: 0, down: 0, respawn: 0, squash: 1 };
+  const bl = { a: 0, r: 5, y: 1.25, bop: 0, vel: new THREE.Vector3(), spin: 0, home: new THREE.Vector3(), hp: 3, cd: 0, down: 0, respawn: 0, squash: 1 };
 
   // ---- birds
   const BIRDS = 27;
@@ -235,7 +235,8 @@ export function createLife(api) {
   function resetBoat(b, i) {
     if (!harbor) return;
     const lanes = 3, lane = i % lanes;
-    b.z = harbor.z0 + 0.8 + lane * (harbor.z1 - harbor.z0 - 1.1) / (lanes - 1);
+    // lanes sit 0.35 to 1.55 m off the shore so every breath (and lava lob) can reach every boat at play scale
+    b.z = harbor.z0 + 0.35 + lane * (harbor.z1 - harbor.z0 - 1.15) / (lanes - 1);
     b.dir = lane % 2 ? 1 : -1; b.x = rnd(harbor.x0, harbor.x1); b.speed = rnd(0.12, 0.22);
     b.flip = 0; b.sink = 0; b.respawn = 0;
   }
@@ -292,7 +293,7 @@ export function createLife(api) {
     sites.breathAt(p, r);
     if (blimp.position.distanceTo(p) < r + 0.4) hitBlimp(blimp.position.x - p.x, blimp.position.z - p.z, 'breath');
     if (train.wreck <= 0) for (const c of train.cars) if (c.p.distanceTo(p) < r + 0.12) { derail(c.p.x - p.x, 0.8, c.p.z - p.z, c.p); break; }
-    if (harbor) for (const b of boats) if (!b.flip && b.p.distanceTo(p) < r + 0.15) flipBoat(b, b.x - p.x);
+    if (harbor) for (const b of boats) if (!b.flip && b.p.distanceTo(p) < r + 0.2) flipBoat(b, b.x - p.x);
   }
   const _seg = new THREE.Vector3();
   function distToRay(pt, o, d, len) { const t = Math.max(0, Math.min(len, _seg.copy(pt).sub(o).dot(d))); return _seg.copy(o).addScaledVector(d, t).distanceTo(pt); }
@@ -301,7 +302,7 @@ export function createLife(api) {
     sites.breathRay(o, d, len);
     if (distToRay(blimp.position, o, d, len) < 0.42) hitBlimp(d.x, d.z, 'breath');
     if (train.wreck <= 0) for (const c of train.cars) if (distToRay(_a.copy(c.p).setY(c.p.y + 0.045), o, d, len) < 0.12) { derail(d.x * 1.5, 1.0, d.z * 1.5, c.p); break; }
-    if (harbor) for (const b of boats) if (!b.flip && !b.respawn && distToRay(b.p, o, d, len) < 0.14) flipBoat(b, d.x);
+    if (harbor) for (const b of boats) if (!b.flip && !b.respawn && distToRay(b.p, o, d, len) < 0.2) flipBoat(b, d.x);
   }
   function flipBoat(b, vx) {
     if (b.flip > 0 || b.respawn > 0) return;
@@ -411,7 +412,7 @@ export function createLife(api) {
     if (harbor) {
       boats.forEach((b, i) => {
         if (b.respawn > 0) { b.respawn -= dt; if (b.respawn <= 0) resetBoat(b, i); hullMesh.setMatrixAt(i, ZERO); cabMesh.setMatrixAt(i, ZERO); return; }
-        let roll = Math.sin(t * 1.7 + b.bob) * 0.06, y = 0.006 + Math.sin(t * 2.1 + b.bob) * 0.004;
+        let roll = Math.sin(t * 1.7 + b.bob) * 0.06, y = 0.014 + Math.sin(t * 2.1 + b.bob) * 0.004;
         if (b.flip > 0) {
           b.flip = Math.min(1, b.flip + dt * 1.6); roll = b.flipDir * Math.PI * b.flip;
           if (b.flip >= 1) { b.sink += dt; y -= b.sink * 0.04; if (b.sink > 2.5) { b.respawn = 5; } }
@@ -425,6 +426,8 @@ export function createLife(api) {
         hullMesh.setMatrixAt(i, _m); cabMesh.setMatrixAt(i, _m);
       });
       hullMesh.instanceMatrix.needsUpdate = true; cabMesh.instanceMatrix.needsUpdate = true;
+      // foam rings in the water shader follow the boats and fade as a boat sinks
+      api.world.setBoatFoam?.(boats.map(b => ({ x: b.x, z: b.z, on: b.respawn > 0 ? 0 : Math.max(0, 1 - b.sink * 0.4) })));
     }
 
     // blimp: a slow lazy circle; bops knock it around, the last hit deflates it and it spirals down
