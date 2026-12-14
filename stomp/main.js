@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Music } from './music.js?v=3';
 import { Touch } from './touch.js?v=1';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=3';
-import { createLife } from './life.js?v=1';
+import { createLife } from './life.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -296,7 +296,7 @@ const scenery = world.group;
 const life = createLife({
   scene, world,
   score: (pos, pts, word) => addScore(pts, pos, word),
-  sound: (name) => { if (name === 'clang') { tone('square', 900, 500, 0.08, 0.05); tone('triangle', 1400, 900, 0.15, 0.04); } else if (name === 'tweet') { tone('sine', 2600, 3400, 0.07, 0.04); tone('sine', 2900, 3800, 0.07, 0.04, 0.1); } },
+  sound: (name) => { if (name === 'crash') { sfx.crash(1.6); sfx.rumble(); } else if (name === 'pop') { sfx.pop(); tone('sawtooth', 500, 120, 0.4, 0.08); } else if (name === 'clang') { tone('square', 900, 500, 0.08, 0.05); tone('triangle', 1400, 900, 0.15, 0.04); } else if (name === 'tweet') { tone('sine', 2600, 3400, 0.07, 0.04); tone('sine', 2900, 3800, 0.07, 0.04, 0.1); } },
 });
 
 // ---------------------------------------------------------------- city: buildings made of blocks
@@ -1734,7 +1734,7 @@ function firstHit(origin, dir, len, step, cands) {
   }
   return null;
 }
-function breathHelis(p, r, vel) { for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(p) < r) knockHeli(hl, vel); }
+function breathHelis(p, r, vel) { life.breathAt(p, r, vel); for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(p) < r) knockHeli(hl, vel); }
 function updateBreath(dt, holding) {
   const s = scale(), sup = active.super > 0;
   if (overheat > 0) { // used up: wait the full cooldown while the meter refills
@@ -1762,6 +1762,7 @@ function updateBreath(dt, holding) {
   const big = sup ? 1.7 : 1;
   breathTick -= dt;
   const kind = monster.breath;
+  if (kind !== 'lava') life.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind);
   // perpendicular axes around the breath direction, for spreading sparks around it
   _p1.crossVectors(fwd, UPV); if (_p1.lengthSq() < 1e-4) _p1.set(1, 0, 0); _p1.normalize(); _p2.crossVectors(_p1, fwd);
   const flick = 0.85 + Math.random() * 0.3;
@@ -2105,7 +2106,7 @@ function loop() {
   updateMusic(dt);
 
   world.update(dt, camera.getWorldPosition(_v));
-  life.update(dt, t, { hands, body: camera.getWorldPosition(lifeBody), play: state === 'play', scale: scale() });
+  life.update(dt, t, { hands, body: camera.getWorldPosition(lifeBody), play: state === 'play', scale: scale(), blobs: lavaBlobs });
 
   if (state === 'menu' && !xr) {
     menuT += dt * 0.12;
