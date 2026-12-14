@@ -59,6 +59,8 @@
   .home { position: absolute; top: 14px; left: 14px; z-index: 2; font-family: "Lilita One", system-ui, sans-serif; font-size: 18px; letter-spacing: 1px; color: #222; text-decoration: none;
     background: #fff8e8; border: 5px solid #222; border-radius: 999px; padding: 6px 16px; box-shadow: 0 4px 0 #222; }
   .home:hover { background: #ffd23f; }
+  .ver { position: absolute; right: 14px; bottom: 4px; z-index: 2; font-family: "Lilita One", system-ui, sans-serif; font-size: 14px; letter-spacing: 1px;
+    color: rgba(255,255,255,.8); text-shadow: 0 2px 0 rgba(0,0,0,.45); pointer-events: none; }
   .home:active { transform: translateY(4px); box-shadow: 0 1px 0 #222; }
   #pause button.big { grid-column: 1 / -1; }
   /* stage: the picked 3D monster stands here, beside the panel (wide screens only) */
@@ -112,6 +114,7 @@
 </head>
 <body>
 <div id="menu" class="overlay">
+  <div class="ver" data-version></div>
   <div id="stage" aria-hidden="true"><div class="tag"><div id="stageName"></div><div id="stageBreath"></div></div></div>
   <div class="panel">
     <a class="home" href="../">◀ All Games</a>
@@ -197,6 +200,7 @@
   fit();
 })();
 </script>
+<script src="../version.js"></script>
 <script type="module" src="./main.js?v=16"></script>
 </body>
 </html>

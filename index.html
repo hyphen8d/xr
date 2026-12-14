@@ -78,6 +78,8 @@
   .city { position: fixed; left: 0; right: 0; bottom: 0; height: 150px; z-index: 0; pointer-events: none; }
   .city svg { width: 100%; height: 100%; display: block; }
 
+  .ver { position: fixed; right: 14px; bottom: 8px; z-index: 1; font-size: 15px; letter-spacing: 1px; color: rgba(255,255,255,.7); pointer-events: none; }
+
   @media (max-width: 520px) { .name { font-size: 38px; } main { padding-bottom: 160px; } .city { height: 100px; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
 </style>
@@ -194,5 +196,7 @@
     </g>
   </svg>
 </div>
+<div class="ver" data-version></div>
+<script src="version.js"></script>
 </body>
 </html>
