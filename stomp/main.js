@@ -1959,7 +1959,8 @@ function updateBreath(dt, holding) {
   beam.visible = false; muzzle.visible = false;
   if (!can) { breathOnT = 0; if (overheat <= 0) energy = Math.min(1, energy + dt * 0.14); return; }
   breathOnT += dt;
-  if (!sup) {
+  if (SANDBOX) energy = 1; // sandbox: endless breath, no drain or cooldown
+  else if (!sup) {
     energy = Math.max(0, energy - dt * 0.2);
     if (energy <= 0) {
       overheat = COOLDOWN; breathSoundOn(false);
