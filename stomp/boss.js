@@ -2,15 +2,16 @@
 //  - The mech is the same MonsterRig body as the monsters (monster.js), built in steel with
 //    robot parts bolted on: armour plates, rivets, a glowing visor, antenna, knee lights,
 //    a jetpack and a chest hatch with a glowing core inside.
-//  - It throws slow, glowing, telegraphed attacks: a rocket fist (punch it back or lean out of
-//    the way), a head-high energy ring (duck under it) and goo globs (swat them).
+//  - It's the same size as you. Its attacks are slow and telegraphed: big wind-up punches
+//    (block them with a punch of your own, or step out of reach), a rainbow breath beam that
+//    every mech shares (step aside) and goo globs (swat them).
 //  - Now and then the chest hatch opens: punch or breathe into the core. A few good hits and
 //    it falls apart into a pile of gears.
-//  - There is no losing: getting hit just goos you up and slows you down for a bit.
+//  - Hits hurt the player through main.js's health (api.hurt).
 // main.js owns the level flow and talks to this through createBoss(scene, api) and the
 // returned object (start, update, breathRay, hitSphere, clear, active, threat).
 import * as THREE from 'three';
-import { MonsterRig, makeClaw } from './monster.js?v=1';
+import { MonsterRig } from './monster.js?v=1';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -24,7 +25,8 @@ const mixHex = (a, b, t) => _c.setHex(a).lerp(new THREE.Color(b), t).getHex();
 export const BOSS_HP = 100;
 const HATCH_TIME = 6.5;      // seconds the chest stays open
 const HATCH_DMG = 36;        // the hatch slams shut after this much damage in one opening
-const ATTACKS = ['punch', 'goo', 'ring', 'punch', 'ring', 'goo'];
+const ATTACKS = ['punch', 'breath', 'goo', 'punch', 'breath'];
+const PUNCH_DMG = 8, BEAM_DPS = 12;
 
 // The robot version of a monster: steel body, the monster's own colour on the spikes and plates.
 export function mechOf(M) {
@@ -196,21 +198,26 @@ export function createBoss(scene, api) {
   const bar = makeBar(); fx.add(bar.sp);
   const charge = glowSprite(0xffffff, 0.3); charge.visible = false; fx.add(charge);
 
-  // rocket fists (the claw flies off the arm)
-  const fists = [0, 1].map(() => {
-    const g = new THREE.Group(); g.visible = false; fx.add(g);
-    const halo = glowSprite(0xffffff, 0.5); g.add(halo);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.28, 8).translate(0, -0.14, 0).rotateX(-Math.PI / 2), flameMat());
-    flame.position.z = 0.32; g.add(flame);
-    return { g, halo, flame, claw: null, vel: v3(), live: false, back: false, t: 0, near: 1e9 };
+  // the rainbow breath beam, the same for every mech
+  const beamMat = new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uA: { value: 1 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 vUv; uniform float uT; uniform float uA;
+      vec3 hue(float h) { return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
+      void main() {
+        vec3 c = hue(fract(vUv.y * 5.0 + uT * 1.8 + vUv.x * 0.5));
+        float tip = smoothstep(1.0, 0.93, vUv.y);
+        gl_FragColor = vec4(mix(c, vec3(1.0), 0.12), uA * 0.85 * tip);
+      }`,
   });
-  // energy rings: a glowing head-high band that spreads out from the mech
-  const rings = [0, 1].map(() => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 72, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const edge = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 4, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    m.add(edge); m.visible = false; fx.add(m);
-    return { m, edge, r: 0, live: false, y: 0, h: 0.1, cx: 0, cz: 0, passed: false };
-  });
+  const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5); // along -z from 0 to -1
+  const beam = new THREE.Group(); beam.visible = false; fx.add(beam);
+  beam.add(new THREE.Mesh(beamGeo, beamMat));
+  const beamCore = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  beamCore.scale.set(0.35, 0.35, 1); beam.add(beamCore);
+  const RAINBOW = [0xff1744, 0xff9100, 0xffea00, 0x00e676, 0x2979ff, 0xd500f9].map((h) => new THREE.Color(h));
+
   // the gear pile
   const GEARS = 44, PLATES = 18;
   const gears = new THREE.InstancedMesh(gearGeo(), lam(0xffffff), GEARS);
@@ -223,7 +230,8 @@ export function createBoss(scene, api) {
   const B = {
     active: false, state: 'off', M: null, hp: BOSS_HP, k: 1, s: 1, g: 0,
     pos: v3(), dir: v3(0, 0, -1), yaw: 0, lift: 0, t: 0, stT: 0, atk: 0, attacksSinceHatch: 0,
-    open: 0, hatchDmg: 0, stunT: 0, crouch: 0, look: 0, flinch: 0, shake: 0, armGone: 0, cOff: 0.2,
+    open: 0, hatchDmg: 0, stunT: 0, crouch: 0, look: 0, flinch: 0, shake: 0, cOff: 0.2, standD: 1.5,
+    swing: { n: -1 }, swings: 2, beamDir: v3(), mouthW: v3(), beamWordT: 0, said: {},
     handCD: [0, 0], breathWordT: 0, tinkT: 0, barShown: -1, carveT: 0, beepT: 0, coreW: v3(), chestW: v3(), headW: v3(),
     bits: null, mech: null, heap: v3(),
   };
@@ -234,7 +242,10 @@ export function createBoss(scene, api) {
     api.carve(_v.set(p.x, B.g + 0.05 * B.k, p.z), 0.12 * B.k, _v2.copy(B.dir).negate(), 0.8);
   };
 
-  function setState(s) { B.state = s; B.stT = 0; }
+  function setState(s) {
+    B.state = s; B.stT = 0;
+    if (s === 'punch') { B.swing.n = -1; B.swing.phase = null; B.swings = B.hp < 50 ? 3 : 2; }
+  }
   function local(x, y, z, out) { return out.set(x, y, z).multiplyScalar(B.k).applyAxisAngle(UP, B.yaw).add(B.pos).setY(B.g + B.lift + y * B.k); }
 
   function start(M, ctx) {
@@ -242,18 +253,12 @@ export function createBoss(scene, api) {
     const mech = B.mech = mechOf(M); B.M = M;
     rig.build(mech); rig.snapFeet(); rig.lastRoot = null;
     B.bits = outfit(rig, mech);
-    for (const f of fists) {
-      if (f.claw) f.g.remove(f.claw);
-      f.claw = makeClaw(mech, false, 0); f.claw.userData.glow.removeFromParent();
-      f.g.add(f.claw); f.halo.material.color.setHex(mech.eye);
-    }
-    for (const r of rings) { r.m.material.color.setHex(mech.eye); }
-    charge.material.color.setHex(mech.eye);
-    B.s = ctx.s; B.k = 0.85 * (ctx.stand / ctx.s); B.g = ctx.ground;
+    // exactly your size: the same rig scale as your own monster's body
+    B.s = ctx.s; B.standD = ctx.stand / ctx.s; B.k = ctx.stand / 1.6; B.g = ctx.ground; B.said = {};
     B.dir.copy(ctx.fwd).setY(0).normalize();
     B.pos.copy(ctx.eye).addScaledVector(B.dir, 1.7 * ctx.s).setY(B.g);
     B.yaw = Math.atan2(B.dir.x, B.dir.z); // facing the player (back along dir)
-    B.hp = BOSS_HP; B.open = 0; B.hatchDmg = 0; B.atk = 0; B.attacksSinceHatch = 0; B.armGone = 0; B.lift = 7 * ctx.s;
+    B.hp = BOSS_HP; B.open = 0; B.hatchDmg = 0; B.atk = 0; B.attacksSinceHatch = 0; B.lift = 7 * ctx.s;
     B.active = true; B.barShown = -1; B.t = 0;
     rig.root.visible = true; bar.sp.visible = true;
     setState('enter');
@@ -264,8 +269,7 @@ export function createBoss(scene, api) {
   function clear() {
     B.active = false; B.state = 'off';
     rig.root.visible = false; bar.sp.visible = false; charge.visible = false;
-    for (const f of fists) { f.live = false; f.g.visible = false; }
-    for (const r of rings) { r.live = false; r.m.visible = false; }
+    beam.visible = false;
     gears.visible = false; plates.visible = false;
   }
 
@@ -297,27 +301,6 @@ export function createBoss(scene, api) {
   }
 
   // ---- attacks
-  function launchFist(ctx) {
-    const f = fists.find((x) => !x.live); if (!f) return;
-    const claw = rig.arms[1].claw;
-    claw.getWorldPosition(f.g.position);
-    const target = _v.copy(ctx.eye); target.y -= 0.04 * ctx.s;
-    f.vel.subVectors(target, f.g.position).normalize().multiplyScalar(1.35 * ctx.s);
-    f.g.quaternion.setFromUnitVectors(FWD, _v2.copy(f.vel).normalize());
-    f.g.scale.setScalar(B.k * 1.4); f.g.visible = true; f.live = true; f.back = false; f.t = 0; f.near = 1e9;
-    B.armGone = 2.2;
-    api.flash(f.g.position, B.mech.eye, 0.5 * B.s, 0.25);
-    api.noise(0.5, 'bandpass', 600, 2400, 0.3, 2); api.tone('sawtooth', 200, 600, 0.4, 0.08);
-    api.say('PUNCH IT BACK!', '#ffea00', 1.3);
-  }
-  function fireRing(ctx) {
-    const r = rings.find((x) => !x.live); if (!r) return;
-    r.live = true; r.passed = false; r.r = 0.25 * B.k; r.cx = B.pos.x; r.cz = B.pos.z;
-    r.y = B.g + ctx.stand * 0.93; r.h = 0.12 * ctx.s;
-    r.m.visible = true;
-    api.tone('sine', 300, 1200, 0.5, 0.15); api.noise(0.6, 'bandpass', 3000, 800, 0.2, 4);
-    api.say('DUCK!', '#40c4ff', 1.3);
-  }
   function fireGoo(ctx, i) {
     const pod = B.bits.pods[i % 2];
     const from = pod.localToWorld(_v.set(0, 0.14, 0)).clone();
@@ -333,7 +316,7 @@ export function createBoss(scene, api) {
   // ---- player hits
   function handHits(ctx) {
     const open = B.open > 0.55;
-    const coreR = (ctx.xr ? 0.2 : 0.3) * ctx.s;
+    const coreR = (ctx.xr ? 0.22 : 0.4) * ctx.s;
     ctx.hands.forEach((h, i) => {
       B.handCD[i] -= ctx.dt;
       if (!h.active || h.speed < 0.6 || B.handCD[i] > 0) return;
@@ -357,7 +340,6 @@ export function createBoss(scene, api) {
   function breathRay(origin, dir, len, kind, dt, power = 1) {
     if (!B.active || B.state === 'enter' || B.state === 'done') return;
     const near = (c) => { const tt = clamp(_v.subVectors(c, origin).dot(dir), 0, len); return _v2.copy(origin).addScaledVector(dir, tt).distanceTo(c); };
-    for (const f of fists) if (f.live && !f.back && near(f.g.position) < 0.2 * B.s) breakFist(f, 'BLASTED!');
     if (B.state === 'dying') return;
     B.breathWordT -= dt;
     if (B.open > 0.55 && near(B.coreW) < 0.22 * B.s) {
@@ -372,83 +354,72 @@ export function createBoss(scene, api) {
   // lava blobs and other flying things: true if it hit the mech
   function hitSphere(p, r, power = 1) {
     if (!B.active || B.state === 'enter' || B.state === 'done' || B.state === 'off') return false;
-    for (const f of fists) if (f.live && !f.back && p.distanceTo(f.g.position) < r + 0.15 * B.s) { breakFist(f, 'SPLAT!'); return true; }
     if (B.state === 'dying') return false;
     if (B.open > 0.55 && p.distanceTo(B.coreW) < r + 0.2 * B.s) { hurtBoss(15 * power, B.coreW.clone(), 'SPLOOSH!', '#ff6d00'); return true; }
     if (p.distanceTo(B.chestW) < r + 0.32 * B.k) { sparks(p, 8); clang(0.6); return true; }
     return false;
   }
 
-  function breakFist(f, word) {
-    f.live = false; f.g.visible = false;
-    api.flash(f.g.position, B.mech.eye, 0.6 * B.s, 0.3); sparks(f.g.position, 16, 1.2);
-    api.sfx.crash(1); api.score(150, f.g.position.clone(), null);
-    api.popup(word, f.g.position.clone(), 0.42 * B.s, '#ffea00', 1);
-  }
-
-  function updateFists(ctx) {
-    for (const f of fists) {
-      if (!f.live) continue;
-      f.t += ctx.dt;
-      const p = f.g.position;
-      if (f.back) { // flies back at the mech's own chest
-        f.vel.lerp(_v.subVectors(B.coreW, p).normalize().multiplyScalar(2.4 * ctx.s), Math.min(1, ctx.dt * 6));
-        if (p.distanceTo(B.coreW) < 0.3 * B.k || f.t > 3) {
-          f.live = false; f.g.visible = false;
-          hurtBoss(10, B.coreW.clone(), 'RIGHT BACK AT YA!', '#ff4081');
-          api.sfx.boom(); if (B.state !== 'dying') { openHatch(); B.stunT = 1.3; } // knocked silly: the hatch pops open
-        }
-      } else {
-        // punched back?
-        const reach = (ctx.xr ? 0.17 : 0.28) * ctx.s;
-        for (const h of ctx.hands) {
-          if (!h.active || h.speed < 0.6 || h.world.distanceTo(p) > reach + 0.06 * B.k) continue;
-          f.back = true; f.t = 0;
-          api.popup(pick(['BLOCKED!', 'DENIED!', 'SMACKED!']), p.clone(), 0.5 * ctx.s, '#00e676', 1.1);
-          api.flash(p, 0xffffff, 0.5 * ctx.s, 0.2); sparks(p, 12); clang(1.2);
-          api.buzz(1, 150); api.score(200, p.clone(), null);
-          break;
-        }
-        if (!f.back) {
-          const d = p.distanceTo(ctx.eye);
-          if (d < 0.15 * ctx.s) {
-            f.live = false; f.g.visible = false;
-            api.hurt('punch', p.clone()); sparks(p, 10);
-            continue;
-          }
-          if (d > f.near && f.near < 0.6 * ctx.s && f.t > 0.3) { // went past: dodged it
-            api.popup('DODGED!', _v.copy(ctx.eye).addScaledVector(ctx.fwd, 0.8 * ctx.s), 0.45 * ctx.s, '#00e5ff', 1);
-            api.score(150, p.clone(), null); f.near = -1;
-          }
-          if (f.near >= 0) f.near = Math.min(f.near, d);
-          if (f.t > 4) { f.live = false; f.g.visible = false; continue; }
-        }
+  // ---- punches: wind up (the fist glows), swing at your head, pull back
+  function hint(key, text, color = '#ffea00') { if (B.said[key]) return; B.said[key] = 1; api.say(text, color, 1.4); }
+  function punchCheck(ctx) {
+    const sw = B.swing;
+    if (sw.phase !== 'wind' && sw.phase !== 'strike') return;
+    const fist = rig.arms[sw.side].claw.getWorldPosition(_v3);
+    // block it with a punch of your own: the mech is knocked silly and the hatch pops open
+    if (sw.phase === 'strike' || sw.u > 0.55) {
+      const reach = (ctx.xr ? 0.2 : 0.32) * ctx.s;
+      for (const h of ctx.hands) {
+        if (!h.active || h.speed < 0.6 || h.world.distanceTo(fist) > reach) continue;
+        sw.phase = 'blocked';
+        api.popup(pick(['BLOCKED!', 'DENIED!', 'SMACKED!']), fist.clone(), 0.5 * ctx.s, '#00e676', 1.1);
+        api.flash(fist, 0xffffff, 0.5 * ctx.s, 0.2); sparks(fist, 14); clang(1.2); api.sfx.boom();
+        api.buzz(1, 150); api.score(300, fist.clone(), null);
+        hurtBoss(6, B.coreW.clone(), null);
+        if (B.state !== 'dying') { openHatch(); B.stunT = 1.3; }
+        return;
       }
-      p.addScaledVector(f.vel, ctx.dt);
-      f.g.quaternion.slerp(_q.setFromUnitVectors(FWD, _v.copy(f.vel).normalize()), Math.min(1, ctx.dt * 10));
-      const fl = 0.85 + Math.random() * 0.3;
-      f.flame.scale.set(fl, fl, fl * 1.3); f.halo.scale.setScalar((0.42 + Math.sin(f.t * 30) * 0.05) * B.k);
-      if (Math.random() < 0.8) api.streak(p.x, p.y, p.z, -f.vel.x * 0.3, -f.vel.y * 0.3, -f.vel.z * 0.3, 0.012 * B.s, 0.05, 0.35, _c.setHex(B.mech.eye).clone(), 0, 0.5);
+    }
+    // it connects when the swing lands, if your head is still where it aimed
+    if (sw.phase === 'strike' && !sw.hit && (sw.landed || fist.distanceTo(ctx.eye) < 0.16 * ctx.s)) {
+      if (sw.aim.distanceTo(ctx.eye) < 0.24 * ctx.s || fist.distanceTo(ctx.eye) < 0.16 * ctx.s) {
+        sw.hit = true;
+        api.hurt('punch', fist.clone(), PUNCH_DMG); sparks(fist, 10); api.sfx.crash(1.2);
+      }
     }
   }
 
-  function updateRings(ctx) {
-    for (const r of rings) {
-      if (!r.live) continue;
-      const prev = r.r;
-      r.r += 1.0 * ctx.s * ctx.dt;
-      r.m.position.set(r.cx, r.y, r.cz);
-      r.m.scale.set(r.r, r.h, r.r);
-      r.edge.scale.set(1, 1 / r.h * 0.6, 1);
-      r.m.material.opacity = 0.55 + Math.sin(B.t * 25) * 0.2;
-      const d = Math.hypot(ctx.eye.x - r.cx, ctx.eye.z - r.cz);
-      if (!r.passed && prev < d && r.r >= d) {
-        r.passed = true;
-        const top = ctx.eye.y + 0.08 * ctx.s, bottom = ctx.eye.y - 0.25 * ctx.s;
-        if (top > r.y - r.h / 2 && bottom < r.y + r.h / 2) api.hurt('ring', ctx.eye.clone().addScaledVector(ctx.fwd, 0.5 * ctx.s));
-        else { api.popup('DUCKED IT!', _v.copy(ctx.eye).addScaledVector(ctx.fwd, 0.8 * ctx.s), 0.5 * ctx.s, '#00e5ff', 1.1); api.score(250, ctx.eye.clone(), null); api.sfx.pop(); }
-      }
-      if (r.r > 5 * ctx.s) { r.live = false; r.m.visible = false; }
+  // ---- rainbow breath: a beam from the mouth that slowly turns to follow you. Step aside!
+  function updateBeam(ctx, on, t) {
+    beam.visible = on;
+    if (!on) return;
+    const mouth = B.mouthW;
+    const want = _v.subVectors(ctx.eye, mouth); want.y -= 0.05 * ctx.s; want.normalize();
+    // turn toward you, but slowly, so moving out of the way works
+    const ang = B.beamDir.angleTo(want), maxTurn = 0.4 * ctx.dt;
+    if (ang > 1e-4) B.beamDir.lerp(want, Math.min(1, maxTurn / ang)).normalize();
+    const L = 3.2 * ctx.s, r = 0.05 * ctx.s * (1 + Math.sin(B.t * 30) * 0.1) * Math.min(1, t * 5);
+    beam.position.copy(mouth);
+    beam.quaternion.setFromUnitVectors(FWD, B.beamDir);
+    beam.scale.set(r, r, L);
+    beamMat.uniforms.uT.value = B.t;
+    for (let i = 0; i < 2; i++) {
+      const d = rnd(0.1, 1) * L, c = RAINBOW[(Math.random() * 6) | 0];
+      api.streak(mouth.x + B.beamDir.x * d, mouth.y + B.beamDir.y * d, mouth.z + B.beamDir.z * d, rnd(-0.6, 0.6) * ctx.s, rnd(-0.3, 0.8) * ctx.s, rnd(-0.6, 0.6) * ctx.s, 0.008 * ctx.s, 0.03, rnd(0.3, 0.5), c, -2 * ctx.s, 0.5);
+    }
+    // does it hit you?
+    const tt = clamp(_v2.subVectors(ctx.eye, mouth).dot(B.beamDir), 0, L);
+    const hitP = _v3.copy(mouth).addScaledVector(B.beamDir, tt);
+    if (hitP.distanceTo(ctx.eye) < r + 0.12 * ctx.s) {
+      api.hurt('beam', hitP.clone(), BEAM_DPS * ctx.dt); // many small ticks
+      B.beamWordT -= ctx.dt;
+      if (B.beamWordT <= 0) { B.beamWordT = 1; api.popup('ZAPPED!', _v.copy(ctx.eye).addScaledVector(ctx.fwd, 0.6 * ctx.s).add(_v2.set(0, -0.15 * ctx.s, 0)), 0.45 * ctx.s, '#ff4081', 0.9); }
+    }
+    // it scorches through the city behind you
+    B.carveT2 = (B.carveT2 || 0) - ctx.dt;
+    if (B.carveT2 <= 0) {
+      B.carveT2 = 0.15;
+      for (const f of [0.55, 0.8, 1]) { const p = _v2.copy(mouth).addScaledVector(B.beamDir, L * f); if (p.y < 1.2 * ctx.s) api.carve(p.clone(), 0.07 * ctx.s, B.beamDir, 1.0); }
     }
   }
 
@@ -521,8 +492,8 @@ export function createBoss(scene, api) {
     const toMech = _v.subVectors(B.pos, ctx.eye).setY(0);
     if (toMech.lengthSq() > 1e-6) B.dir.lerp(toMech.normalize(), Math.min(1, dt * 2)).normalize();
     if (st === 'idle') B.dir.applyAxisAngle(UP, Math.sin(B.t * 0.7) * 0.35 * dt); // circle around a bit
-    const near = st === 'hatch';
-    const D = near ? (ctx.xr ? 0.55 : 0.95) * ctx.s : 1.55 * ctx.s;
+    const near = st === 'hatch', melee = st === 'punch';
+    const D = near ? (ctx.xr ? 0.55 : 0.9) * ctx.s : melee ? (ctx.xr ? 0.62 : 0.8) * ctx.s : 1.45 * ctx.s;
     const target = _v2.copy(ctx.eye).addScaledVector(B.dir, D - B.cOff).setY(B.g);
     if (st !== 'enter' && st !== 'dying') {
       const step = _v3.subVectors(target, B.pos), dist = step.length(), maxV = (near ? 1.4 : 0.8) * ctx.s * dt;
@@ -531,10 +502,11 @@ export function createBoss(scene, api) {
     B.yaw = Math.atan2(B.dir.x, B.dir.z);
 
     // ---- state machine
-    let L = [-0.24, 1.08, -0.26], R = [0.24, 1.08, -0.26];
+    let L = [-0.24, 1.08, -0.26], R = [0.24, 1.08, -0.26], LW = null, RW = null;
     const bob = Math.sin(B.t * 3) * 0.02; L[1] += bob; R[1] -= bob;
     let crouch = 0, lookUp = 0, eyeGlow = 0.6, jets = 0.15, hatchTarget = 0;
     charge.visible = false;
+    if (st !== 'breath') beam.visible = false;
     if (st === 'enter') {
       const p = Math.min(1, B.stT / 2.2);
       B.lift = 7 * ctx.s * (1 - ease(p)) ** 1.6;
@@ -557,24 +529,64 @@ export function createBoss(scene, api) {
         else { setState(ATTACKS[B.atk % ATTACKS.length]); B.atk++; B.attacksSinceHatch++; }
       }
     } else if (st === 'punch') {
-      const w = 1.4; // wind-up: the fist glows and charges
-      if (B.stT < w) {
-        const p = ease(B.stT / w);
-        R = [0.24 + p * 0.12, 1.08 + p * 0.22, -0.26 + p * 0.42];
-        rig.arms[1].claw.getWorldPosition(charge.position);
-        charge.visible = true; charge.scale.setScalar((0.15 + p * 0.35 + Math.sin(B.t * 40) * 0.04) * B.k);
-        B.beepT -= dt; if (B.beepT <= 0) { B.beepT = 0.25 - p * 0.15; api.tone('square', 500 + p * 700, 500 + p * 700, 0.05, 0.05); }
-      } else {
-        if (B.armGone <= 0) launchFist(ctx);
-        R = [0.18, 1.2, -0.55];
-        if (B.stT > w + 1.0) setState('idle');
+      // a few big swings, right then left
+      const W = 0.9, S = 0.22, H = 0.18, R2 = 0.45, T = W + S + H + R2;
+      const n = Math.floor(B.stT / T), u = B.stT - n * T, sw = B.swing;
+      if (n >= B.swings) { setState('idle'); sw.phase = null; }
+      else {
+        if (sw.n !== n) { sw.n = n; sw.side = n % 2 ? 0 : 1; sw.phase = 'wind'; sw.hit = false; sw.aim = null; }
+        const sx = sw.side ? 1 : -1, guard = sw.side ? R : L;
+        const back = [sx * 0.36, 1.32, 0.14];
+        const shoulder = local(sx * 0.25, 1.3, 0.3, v3());
+        let arm = guard;
+        if (sw.phase === 'blocked') { arm = [sx * 0.5, 1.35, 0.2]; lookUp = 0.3; } // knocked back
+        else if (u < W) {
+          sw.phase = 'wind'; sw.u = u / W;
+          const p = ease(u / W); arm = guard.map((g, k) => g + (back[k] - g) * p);
+          rig.arms[sw.side].claw.getWorldPosition(charge.position);
+          charge.material.color.setHex(B.mech.eye);
+          charge.visible = true; charge.scale.setScalar((0.1 + p * 0.25 + Math.sin(B.t * 40) * 0.03) * B.k);
+          B.beepT -= dt; if (B.beepT <= 0) { B.beepT = 0.25 - p * 0.15; api.tone('square', 400 + p * 600, 400 + p * 600, 0.05, 0.05); }
+          if (n === 0) hint('punch', ctx.xr ? 'BLOCK IT WITH A PUNCH!' : 'PUNCH TO BLOCK!');
+        } else if (u < W + S + H) {
+          if (!sw.aim) { // lock on where your head is now, but it can only reach so far
+            sw.aim = ctx.eye.clone(); sw.aim.y -= 0.03 * ctx.s;
+            const d = sw.aim.distanceTo(shoulder), reach = 1.25 * B.k;
+            if (d > reach) sw.aim.sub(shoulder).multiplyScalar(reach / d).add(shoulder);
+            sw.from = local(back[0], back[1], back[2], v3());
+            api.noise(0.25, 'bandpass', 500, 2000, 0.3, 2); api.tone('sawtooth', 300, 120, 0.2, 0.06);
+          }
+          if (sw.phase === 'wind') { sw.phase = 'strike'; sw.landed = false; }
+          const p = Math.min(1, (u - W) / S);
+          if (p >= 1) sw.landed = true;
+          sw.world = sw.from.clone().lerp(sw.aim, ease(p));
+          if (u > W + S + 0.05 && sw.phase === 'strike') {
+            sw.phase = 'hold';
+            if (!sw.hit) { api.popup('DODGED!', _v.copy(ctx.eye).addScaledVector(ctx.fwd, 0.7 * ctx.s).add(_v2.set(0, -0.2 * ctx.s, 0)), 0.42 * ctx.s, '#00e5ff', 0.9); api.score(150, ctx.eye.clone(), null); }
+          }
+        } else { sw.phase = 'back'; const p = ease((u - W - S - H) / R2); arm = [0, 1, 2].map((k) => [sx * 0.2, 1.2, -0.5][k] + (guard[k] - [sx * 0.2, 1.2, -0.5][k]) * p); }
+        if (sw.side) R = arm; else L = arm;
+        if ((sw.phase === 'strike' || sw.phase === 'hold') && sw.world) { if (sw.side) RW = sw.world; else LW = sw.world; }
       }
-    } else if (st === 'ring') {
-      const w = 1.5; // eyes glow brighter and brighter, then the ring blasts out
-      L = [-0.42, 1.5, -0.12]; R = [0.42, 1.5, -0.12];
-      if (B.stT < w) { eyeGlow = 0.6 + (B.stT / w) * 2; B.beepT -= dt; if (B.beepT <= 0) { B.beepT = 0.18; api.tone('sine', 900 + B.stT * 400, 900 + B.stT * 400, 0.06, 0.05); } }
-      else if (B.stT - dt < w) fireRing(ctx);
-      if (B.stT > w + 0.9) setState('idle');
+    } else if (st === 'breath') {
+      const W = 1.3, F = 2.2;
+      B.mouthW.copy(B.headW).addScaledVector(B.dir, -0.25 * B.k); B.mouthW.y -= 0.06 * B.k;
+      if (B.stT < dt * 1.5) { rig.roar(); hint('breath', 'RAINBOW BEAM! STEP ASIDE!', '#ff4081'); }
+      if (B.stT < W) { // the mouth glows through every colour
+        const p = B.stT / W;
+        charge.position.copy(B.mouthW); charge.visible = true;
+        charge.material.color.copy(RAINBOW[Math.floor(B.t * 12) % 6]);
+        charge.scale.setScalar((0.08 + p * 0.25) * B.k);
+        B.beepT -= dt; if (B.beepT <= 0) { B.beepT = 0.12; api.tone('sine', 500 + p * 900, 500 + p * 900, 0.08, 0.05); }
+        lookUp = -0.05;
+        // start aimed a little to one side, so the beam sweeps in and you can see it coming
+        B.beamDir.subVectors(ctx.eye, B.mouthW).normalize().applyAxisAngle(UP, (B.atk % 2 ? 1 : -1) * 0.45);
+      } else if (B.stT < W + F) {
+        if (B.stT - dt < W) { api.noise(F, 'bandpass', 1500, 2500, 0.25, 3); api.tone('sawtooth', 220, 330, F, 0.06); api.tone('square', 440, 660, F, 0.03); }
+        if (Math.floor(B.stT / 1.2) !== Math.floor((B.stT - dt) / 1.2)) rig.roar(); // keep the jaw open
+        updateBeam(ctx, true, B.stT - W);
+        lookUp = Math.asin(clamp(B.beamDir.y, -1, 1)) + 0.05;
+      } else { updateBeam(ctx, false); setState('idle'); }
     } else if (st === 'goo') {
       L = [-0.32, 0.95, -0.1]; R = [0.32, 0.95, -0.1];
       for (let i = 0; i < 3; i++) { const at = 0.7 + i * 0.45; if (B.stT >= at && B.stT - dt < at) fireGoo(ctx, i); }
@@ -609,21 +621,19 @@ export function createBoss(scene, api) {
     for (const f of B.bits.flames) { const fl = jets * (0.8 + Math.random() * 0.4); f.scale.set(0.6 + jets * 0.6, Math.max(0.01, fl * 1.6), 0.6 + jets * 0.6); f.visible = jets > 0.05; }
     for (const f of B.bits.footFlames) { f.visible = st === 'enter'; f.scale.set(1, 0.7 + Math.random() * 0.6, 1); }
     for (const pd of B.bits.pods) pd.position.y += (0.7 - pd.position.y) * Math.min(1, dt * 6);
-    if (B.armGone > 0 && (B.armGone -= dt) <= 0) { rig.arms[1].claw.getWorldPosition(_v3); api.flash(_v3, B.mech.eye, 0.3 * ctx.s, 0.2); clang(0.6); } // a new fist pops out
-    rig.arms[1].claw.visible = B.armGone <= 0;
 
     // ---- drive the body
     const k = B.k, qYaw = _q2.setFromAxisAngle(UP, B.yaw);
     const fl = B.flinch;
     const hands = [L, R].map((a, i) => {
-      const pos = local(a[0], a[1], a[2], v3());
+      const pos = (i ? RW : LW)?.clone() || local(a[0], a[1], a[2], v3());
       if (fl > 0) pos.addScaledVector(B.dir, fl * 0.08 * k);
       return { pos, quat: qYaw.clone().multiply(_q.setFromEuler(_e.set(-0.15, i ? -0.15 : 0.15, 0))) };
     });
     const head = _v.copy(B.pos);
     if (B.shake) head.add(_v3.set(rnd(-1, 1), 0, rnd(-1, 1)).multiplyScalar(B.shake * k));
     rig.update(dt, {
-      head, yaw: B.yaw, ground: B.g + B.lift, unit: k * 1.4, stand: 1.6 / 1.4, eye: (1.6 / 1.4) * (1 - crouch / 1.6), beat: -1,
+      head, yaw: B.yaw, ground: B.g + B.lift, unit: ctx.s, stand: B.standD, eye: B.standD * (1 - crouch / 1.6), beat: -1,
       headQuat: qYaw.clone().multiply(_q.setFromEuler(_e.set(lookUp + fl * 0.3, Math.sin(B.t * 0.9) * 0.15, fl * 0.2 * Math.sin(B.t * 30)))), hands,
     });
     // remember where its chest, core and head are this frame
@@ -645,18 +655,18 @@ export function createBoss(scene, api) {
     bar.sp.scale.set(0.85 * k, 0.85 * k * 160 / 768, 1);
 
     if (st !== 'dying' && st !== 'enter') handHits(ctx);
-    updateFists(ctx);
-    updateRings(ctx);
+    if (st === 'punch') punchCheck(ctx);
   }
 
   return {
     start, update, clear, breathRay, hitSphere,
     get active() { return B.active; },
     get beaten() { return B.state === 'done'; },
+    get M() { return B.M; },
     get hp() { return B.hp; },
     get state() { return B.state; },
     // 0..1: how much danger is flying around (for the music)
-    get threat() { return B.active && B.state !== 'done' ? clamp(fists.filter((f) => f.live).length * 0.4 + rings.filter((r) => r.live).length * 0.5 + (B.state === 'hatch' ? 0.3 : 0.15), 0, 1) : 0; },
+    get threat() { return B.active && B.state !== 'done' ? ({ punch: 0.6, breath: 0.8, goo: 0.5, hatch: 0.3 }[B.state] || 0.15) : 0; },
     _B: B, rig,
   };
 }
