@@ -12,6 +12,7 @@ import { Showcase } from './showcase.js?v=2';
 import { createBoss, mechOf } from './boss.js?v=4';
 import { createFx } from './fx.js?v=3';
 import { planCity, createCityPlan } from './cityplan.js?v=1';
+import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -1214,7 +1215,9 @@ function lambert(color, emissive) { const m = new THREE.MeshLambertMaterial({ co
 // your monster's body (belly, legs, feet, tail) lives in monster.js; it walks with planted feet
 const rig = new MonsterRig(scene), body = rig.root;
 const showcase = new Showcase();         // your monster on a pedestal next to the menu
-showcase.build(monster);
+// the menu monster wears your Trophy Room colours and hat
+function showcaseBuild(m, pop) { if (pop) showcase.pick(Trophies.dress(m)); else showcase.build(Trophies.dress(m)); wearHat(showcase.rig.head); }
+showcaseBuild(monster);
 const armSwing = new ArmSwing();         // VR: pump your arms to walk
 rig.onStep = (p, i, strength) => {
   if (state === 'menu') return;
@@ -1237,15 +1240,16 @@ function rebuildMonster() {
     if (h.xrClaw) h.grip.remove(h.xrClaw);
     if (h.deskClaw) deskRig.remove(h.deskClaw);
     const left = h.side === 'left';
-    h.xrClaw = makeClaw(monster, left); h.grip.add(h.xrClaw);
-    h.deskClaw = makeClaw(monster, left); deskRig.add(h.deskClaw);
+    h.xrClaw = makeClaw(Trophies.dress(monster), left); h.grip.add(h.xrClaw);
+    h.deskClaw = makeClaw(Trophies.dress(monster), left); deskRig.add(h.deskClaw);
     h.deskClaw.position.set(left ? -0.2 : 0.2, -0.2, -0.38);
     h.deskClaw.rotation.set(0.15, left ? -0.25 : 0.25, 0);
   }
-  rig.build(monster);
+  rig.build(Trophies.dress(monster));
   breathSoundOn(false);
 }
 rebuildMonster();
+const trails = [new ClawTrail(scene), new ClawTrail(scene)]; // Trophy Room claw trails, one per hand
 
 // goo overlay (camera-locked): sticky green goo dripping around the edges of your view, centre stays clear
 const splatTex = canvasTex(512, 512, (g) => {
@@ -1574,6 +1578,15 @@ function updateTowerStar(dt, t) {
   towerStar.scale.setScalar(0.22 * s * (1 + Math.sin(t * 6) * 0.08));
   towerStar.material.rotation = Math.sin(t * 2) * 0.25;
 }
+// new Trophy Room unlocks are put on right away, after the star panel has had its moment
+function announceUnlocks(got) {
+  if (!got.length) return;
+  setTimeout(() => {
+    rebuildMonster(); showcaseBuild(monster);
+    for (const u of got) showBanner('🏆 NEW TROPHY! 🏆', '#ffd600', `${u.icon} ${u.name}! You're wearing it now!`, '#ffffff', 3.2);
+    sfx.fanfare();
+  }, 4200);
+}
 // end-of-level star panel: stars pop in one by one
 const starCanvas = document.createElement('canvas'); starCanvas.width = 1024; starCanvas.height = 620;
 const starTex = new THREE.CanvasTexture(starCanvas); starTex.colorSpace = THREE.SRGBColorSpace;
@@ -1610,7 +1623,9 @@ function drawStarPanel() {
 }
 function showStars() {
   levelStars = goals.filter(g => g.done).length; starReveal = 0; starClock = 0.9;
+  const before = totalStars;
   totalStars += levelStars; try { localStorage.setItem('kaiju:stars', totalStars); } catch (e) {}
+  announceUnlocks(Trophies.gained(before));
   towerStar.visible = false;
   drawStarPanel();
   const s = scale();
@@ -2473,6 +2488,8 @@ const boss = createBoss(scene, {
     bossDoneLevel = level; state = 'celebrate'; celebrateT = 7;
     Music.stinger('win'); sfx.fanfare(); sfx.roar();
     showBanner(`${mechOf(M).name} DEFEATED!`, '#ff9100', 'BIGGEST MONSTER IN TOWN!', '#ffffff', 6.5);
+    if (!SANDBOX && Trophies.beatMech(M.id)) showBanner('🏆 NEW TROPHY! 🏆', '#ffd600', `⚙️ ${mechOf(M).name} GEAR for your Trophy Room!`, '#ffffff', 3.4);
+    saveProgress(level + 1);
     for (const k of POWER_KEYS) active[k] = 0;
   },
 });
@@ -2534,7 +2551,13 @@ function startLevel(lv) {
   rig.snapFeet();
   orbTimer = 4; energy = 1;
   if (lv > 1) Music.stinger('level');
+  saveProgress(lv);
   updateHud();
+}
+// saved progress: the city you are on, so next time you continue from there (only once a real game is going)
+function saveProgress(lv) {
+  if (!gameStarted || SANDBOX) return;
+  Trophies.remember({ level: lv, score, bossCount });
 }
 
 // ---------------------------------------------------------------- input: desktop
@@ -2595,7 +2618,7 @@ for (const m of MONSTERS) {
   const hex = '#' + new THREE.Color(m.skin).getHexString(), spk = '#' + new THREE.Color(m.glow || m.spike).getHexString();
   d.innerHTML = `<div class="face" style="background:${hex}"><b style="left:10px;border-bottom-color:${spk}"></b><b style="left:25px;border-bottom-color:${spk}"></b><b style="right:10px;border-bottom-color:${spk}"></b><i></i></div>${m.name}<small>${m.emoji} ${m.breathName}</small>`;
   d.style.background = new THREE.Color(m.belly).getStyle();
-  d.onclick = () => { setMonster(m); showcase.pick(m); initAudio(); sfx.roar(); }; // pops in with a roar and a breath demo
+  d.onclick = () => { setMonster(m); showcaseBuild(m, true); initAudio(); sfx.roar(); }; // pops in with a roar and a breath demo
   monBox.appendChild(d);
 }
 function setMonster(m) {
@@ -2603,7 +2626,7 @@ function setMonster(m) {
   monster = m; try { localStorage.setItem('kaiju:monster', m.id); } catch (e) {}
   [...monBox.children].forEach((c, i) => c.classList.toggle('sel', MONSTERS[i] === m));
   rebuildMonster();
-  showcase.build(m);
+  showcaseBuild(m);
 }
 // Change monster in the middle of a game (B/Y in VR, Q or 1-3 on a computer).
 let switchCD = 0;
@@ -2635,13 +2658,33 @@ async function checkXR() {
 }
 checkXR();
 
-let gameStarted = false;
+let gameStarted = false, startFresh = false;
+// Continue / Start Fresh choice on the menu (only shown once there is a city past the first to go back to)
+const resumeRow = document.createElement('div'); resumeRow.className = 'resume'; resumeRow.id = 'resume';
+document.querySelector('#menu .btns').before(resumeRow);
+function drawResume() {
+  const lv = gameStarted ? level : Trophies.save?.level || 1;
+  resumeRow.style.display = lv > 1 && !SANDBOX ? '' : 'none';
+  resumeRow.innerHTML = `<button type="button" data-r="go" class="${startFresh ? '' : 'on'}">▶ Continue City ${lv}</button><button type="button" data-r="new" class="${startFresh ? 'on' : ''}">🔄 Start Fresh</button>`;
+}
+resumeRow.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; startFresh = b.dataset.r === 'new'; drawResume(); });
+drawResume();
+const trophyRoom = createTrophyRoom({
+  monsters: MONSTERS, mechOf,
+  onChange() { rebuildMonster(); showcaseBuild(monster, true); initAudio(); sfx.roar(); },
+});
 function beginPlay(m) {
   mode = m;
   initAudio();
   if (active.grow <= 0) targetScale = BASE_SCALE;
   dolly.scale.setScalar(targetScale); dolly.updateMatrixWorld(true);
-  if (!gameStarted) { gameStarted = true; score = 0; startLevel(1); }
+  if (!gameStarted || startFresh) {
+    const sv = startFresh || SANDBOX ? null : Trophies.save;
+    gameStarted = true; startFresh = false;
+    score = sv ? sv.score || 0 : 0; bossCount = sv ? sv.bossCount || 0 : 0; bossDoneLevel = 0;
+    knockedOut.clear(); for (const k of POWER_KEYS) active[k] = 0;
+    startLevel(sv ? Math.max(1, sv.level | 0) : 1);
+  }
   if (new URLSearchParams(location.search).has('boss') && !boss.active) setTimeout(startBoss, 1500); // ?boss=1 jumps straight to a boss battle
   state = 'play';
   $('menu').style.display = 'none';
@@ -2660,6 +2703,8 @@ function beginPlay(m) {
 }
 function backToMenu() {
   state = 'menu';
+  for (const tr of trails) tr.hide();
+  drawResume(); trophyRoom.refresh();
   $('menu').style.display = 'flex'; $('pause').style.display = 'none';
   $('hud').style.display = 'none'; $('cross').style.display = 'none'; $('keys').style.display = 'none';
   if (SANDBOX) $('sbPanel').style.display = 'none';
@@ -2866,6 +2911,8 @@ function loop() {
   }
 
   updateBody(rdt, xr);
+  camera.getWorldPosition(camW);
+  for (const h of hands) trails[h.i].update(rdt, t, h.active ? Trophies.equip.trail : null, h.world, h.speed, scale(), camW);
   updateCommon(dt, t);
   if (xr) { wristT -= dt; if (wristT <= 0) { wristT = 0.25; drawWrist(); } }
   else { hudT -= dt; if (hudT <= 0) { hudT = 0.12; updateHud(); } }
@@ -3088,7 +3135,7 @@ window.__kaiju = {
   addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   fx, boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
-  extras, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
+  extras, Trophies, trophyRoom, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
   blastAt, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });

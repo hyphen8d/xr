@@ -113,6 +113,53 @@
   #hudBreathName { font-size: 15px; margin-top: 6px; }
   #cross { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 3px solid rgba(255,255,255,.8); border-radius: 50%; pointer-events: none; display: none; }
   #keys { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); color: #fff; font-weight: 800; text-shadow: 0 2px 0 #000; font-size: 15px; pointer-events: none; display: none; white-space: nowrap; }
+  /* Continue / Start Fresh (saved progress) */
+  .resume { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 14px; }
+  .resume button { font-family: "Lilita One", system-ui, sans-serif; font-size: 20px; letter-spacing: 1px; padding: 8px 10px; color: #222; background: #fff; border: 5px solid #222; border-radius: 999px; cursor: pointer; box-shadow: 0 5px 0 #222; opacity: .6; }
+  .resume button.on { background: #ffd23f; opacity: 1; box-shadow: 0 5px 0 #222, 0 0 0 4px #fff; }
+  .resume button:active { transform: translateY(4px); box-shadow: 0 1px 0 #222; }
+  /* Trophy Room */
+  .trophy-pill { position: absolute; top: 14px; right: 14px; z-index: 2; font-family: "Lilita One", system-ui, sans-serif; font-size: 18px; letter-spacing: 1px; color: #222; cursor: pointer;
+    background: #ffd23f; border: 5px solid #222; border-radius: 999px; padding: 6px 16px; box-shadow: 0 4px 0 #222; }
+  .trophy-pill span { background: #fff8e8; border: 3px solid #222; border-radius: 999px; padding: 0 8px; margin-left: 4px; }
+  .trophy-pill:hover { filter: brightness(1.08); }
+  .trophy-pill:active { transform: translateY(4px); box-shadow: 0 1px 0 #222; }
+  .trophy-room { text-align: center; }
+  .trophy-room .back { position: absolute; top: 14px; left: 14px; font-family: "Lilita One", system-ui, sans-serif; font-size: 18px; letter-spacing: 1px; color: #222; cursor: pointer;
+    background: #fff8e8; border: 5px solid #222; border-radius: 999px; padding: 6px 16px; box-shadow: 0 4px 0 #222; }
+  .trophy-room .back:hover { background: #ffd23f; }
+  .tr-title { font-family: "Lilita One", system-ui, sans-serif; font-size: 44px; letter-spacing: 2px; color: #ffd23f; -webkit-text-stroke: 8px #222; paint-order: stroke fill; text-shadow: 0 5px 0 #222; margin: 2px 0 10px; }
+  .tr-stars { display: flex; align-items: center; gap: 16px; background: #2a2350; border: 5px solid #222; border-radius: 22px; padding: 10px 18px; color: #fff; font-weight: 800; font-size: 16px; text-align: left; }
+  .tr-big { font-family: "Lilita One", system-ui, sans-serif; font-size: 44px; letter-spacing: 1px; color: #ffd23f; -webkit-text-stroke: 6px #222; paint-order: stroke fill; white-space: nowrap; }
+  .tr-next { flex: 1; } .tr-next b { color: #ffd23f; }
+  .tr-bar { height: 18px; border: 4px solid #222; border-radius: 12px; background: #fff; overflow: hidden; margin-bottom: 6px; }
+  .tr-bar div { height: 100%; background: linear-gradient(90deg, #ffd23f, #ff9100); }
+  .tr-hint { font-size: 15px; font-weight: 800; color: #555; margin: 8px 0 2px; }
+  .tr-sec { font-family: "Lilita One", system-ui, sans-serif; font-size: 24px; letter-spacing: 1px; color: #222; margin: 12px 0 6px; text-align: left; }
+  .tr-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tr-grid.gears { grid-template-columns: repeat(3, 1fr); }
+  .tr-card { position: relative; border: 5px solid #222; border-radius: 20px; background: #fff; box-shadow: 0 5px 0 #222; padding: 8px 4px 8px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+    font-family: "Lilita One", system-ui, sans-serif; font-size: 17px; letter-spacing: .5px; color: #222; transition: transform .1s; }
+  .tr-card:hover { transform: translateY(-3px); }
+  .tr-card small { display: block; font-family: system-ui, sans-serif; font-size: 12px; font-weight: 900; letter-spacing: 0; opacity: .75; margin-top: 2px; }
+  .tr-card.on { background: #fff3b0; box-shadow: 0 5px 0 #222, 0 0 0 5px #ffd23f; }
+  .tr-card.on::after { content: "✓"; position: absolute; top: -12px; right: -10px; width: 30px; height: 30px; line-height: 22px; border-radius: 50%; background: #ffd23f; border: 4px solid #222; font-family: system-ui, sans-serif; font-weight: 900; font-size: 16px; }
+  .tr-card.locked { background: #ddd; color: #777; cursor: default; }
+  .tr-card.locked .tr-icon, .tr-card.locked .face { filter: grayscale(1) brightness(.6); opacity: .55; }
+  .tr-card.gear.locked svg { opacity: .5; }
+  .tr-card.nope { animation: nope .35s; }
+  @keyframes nope { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .tr-icon { font-size: 40px; line-height: 1; height: 50px; display: flex; align-items: center; justify-content: center; }
+  .tr-card .face { width: 54px; height: 44px; margin: 2px auto 4px; border-radius: 26px 26px 16px 16px; border-width: 4px; }
+  .tr-card .face::before, .tr-card .face::after { top: 9px; width: 11px; height: 13px; border-width: 3px; background-image: radial-gradient(circle at 55% 60%, #222 0 2px, transparent 3px); }
+  .tr-card .face::before { left: 8px; } .tr-card .face::after { right: 8px; }
+  .tr-card .face i { left: 13px; right: 13px; bottom: 5px; height: 8px; border-bottom-width: 4px; }
+  .tr-card svg { width: 56px; height: 56px; display: block; margin: 0 auto 2px; }
+  @media (min-width: 1000px) and (min-aspect-ratio: 5/4) {
+    #menu .trophy-room { flex: 0 1 auto; width: min(620px, 54vw); }
+    #menu .trophy-pill { position: fixed; top: 16px; right: 18px; font-size: 22px; padding: 8px 20px; box-shadow: 0 5px 0 #222; }
+  }
+  @media (max-width: 700px) { .trophy-pill { position: static; display: inline-block; margin: 0 0 8px 6px; } .tr-grid { grid-template-columns: repeat(2, 1fr); } .tr-stars { flex-direction: column; text-align: center; } .trophy-room .back { position: static; display: inline-block; } .resume button { font-size: 16px; } }
   #pause { display: none; background: rgba(0,0,0,.45); }
   #pause .panel { max-width: 420px; }
 </style>
@@ -209,6 +256,6 @@
 })();
 </script>
 <script src="../version.js"></script>
-<script type="module" src="./main.js?v=37"></script>
+<script type="module" src="./main.js?v=38"></script>
 </body>
 </html>
