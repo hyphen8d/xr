@@ -306,6 +306,7 @@ const life = createLife({
   scene, world,
   score: (pos, pts, word) => addScore(pts, pos, word),
   breathWord: () => breathWord(),
+  event: (name, obj) => lifeEvent(name, obj), // boat sunk, blimp down, train derailed -> goals
   sound: (name) => { if (name === 'whistle') { tone('sine', 900, 2400, 0.7, 0.04); } else if (name === 'bang') { noiseHit(0.5, 'lowpass', 1800, 200, 0.35); tone('sine', 90, 40, 0.3, 0.3); } else if (name === 'splash') { noiseHit(0.9, 'bandpass', 2500, 600, 0.35); } else if (name === 'creak') { tone('sawtooth', 140, 70, 1.0, 0.08); } else if (name === 'crash') { sfx.crash(1.6); sfx.rumble(); } else if (name === 'pop') { sfx.pop(); tone('sawtooth', 500, 120, 0.4, 0.08); } else if (name === 'clang') { tone('square', 900, 500, 0.08, 0.05); tone('triangle', 1400, 900, 0.15, 0.04); } else if (name === 'tweet') { tone('sine', 2600, 3400, 0.07, 0.04); tone('sine', 2900, 3800, 0.07, 0.04, 0.1); } },
 });
 
@@ -1316,8 +1317,25 @@ const GOAL_POOL = {
   helis: { need: (lv) => Math.min(1 + lv, 5), text: (n) => `Swat ${n} helicopter${n > 1 ? 's' : ''}`, icon: '🚁' },
   combo: { need: (lv) => Math.min(2 + lv, 6), text: (n) => `Hit a COMBO x${n}`, icon: '💥' },
   orbs: { need: (lv) => 1 + lv, text: (n) => `Grab ${n} power-ups`, icon: '✨' },
+  boats: { need: () => life.boats.length, text: () => 'Sink all the boats in the harbor', icon: '⛵' },
+  blimp: { need: () => 1, text: () => 'Smash down the blimp', icon: '🎈' },
+  train: { need: () => 1, text: () => 'Derail the train', icon: '🚆' },
+  ice: { need: (lv) => 20 + lv * 10, text: (n) => `Shatter ${n} frozen blocks`, icon: '🧊' },
 };
-const GOAL_ROTATION = ['cars', 'down', 'helis', 'combo', 'orbs'];
+// Two goals per city (plus the tower), drawn fresh each level and never the same pair twice in a row.
+let lastGoals = [];
+function pickGoals(lv) {
+  let ids = Object.keys(GOAL_POOL).filter(id => !lastGoals.includes(id));
+  if (lv <= 1) ids = ids.filter(id => id !== 'ice' && id !== 'combo'); // keep city 1 simple
+  if (SANDBOX) ids = ids.filter(id => id !== 'helis');
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  return (lastGoals = ids.slice(0, 2));
+}
+const sunkBoats = new Set(); let iceShattered = 0;
+function lifeEvent(name, obj) {
+  if (name === 'boat') { sunkBoats.add(obj); goalEvent('boats', sunkBoats.size); }
+  else goalEvent(name);
+}
 let goals = [], tallest = null, totalStars = 0;
 try { totalStars = +localStorage.getItem('kaiju:stars') || 0; } catch (e) {}
 const towerStar = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(128, 128, (g) => {
@@ -1330,7 +1348,7 @@ function topLayer(b) { for (let i = b.n - 1; i >= 0; i--) if (b.alive[i]) return
 function setupGoals(lv) {
   tallest = null;
   for (const b of buildings) if (b.type !== 'house' && (!tallest || b.ny > tallest.ny || (b.ny === tallest.ny && b.n0 > tallest.n0))) tallest = b;
-  const a = GOAL_ROTATION[(lv * 2 - 2) % 5], c = GOAL_ROTATION[(lv * 2 - 1) % 5];
+  const [a, c] = pickGoals(lv); sunkBoats.clear(); iceShattered = 0;
   goals = [{ id: 'tower', need: 1, have: 0, done: false, text: 'Topple the tallest tower', icon: '⭐' }];
   for (const id of [a, c]) { const G = GOAL_POOL[id], n = G.need(lv); goals.push({ id, need: n, have: 0, done: false, text: G.text(n), icon: G.icon }); }
   towerStar.visible = !!tallest; starT = 0;
@@ -1447,6 +1465,33 @@ function killCell(b, i, dir, power, chunky = true) {
     CS * rnd(0.55, 0.85), rnd(2.2, 3.4), col, style);
   if (Math.random() < 0.45) emit(debris, tmpC.x, tmpC.y, tmpC.z, rnd(-0.8, 0.8) + dir.x * power, rnd(0.3, 1.4), rnd(-0.8, 0.8) + dir.z * power, CS * rnd(0.2, 0.35), rnd(1.6, 2.6), frozen ? ICE : 0x9e9e9e);
 }
+// Ice chain: hitting a frozen block shatters every frozen block connected to it, all at once.
+const iceSeeds = [];
+function shatterIce(b, dir, power) {
+  const { nx, nz, ny, alive, flags } = b, layer = nx * nz;
+  const stack = iceSeeds.splice(0), out = [];
+  const tryN = (j) => { if (alive[j] === 1 && (flags[j] & 1)) { alive[j] = 2; stack.push(j); } }; // 2 = queued
+  while (stack.length) {
+    const i = stack.pop();
+    if (alive[i] === 2) out.push(i);
+    const x = i % nx, z = Math.floor(i / nx) % nz, y = Math.floor(i / layer);
+    if (x > 0) tryN(i - 1); if (x < nx - 1) tryN(i + 1);
+    if (z > 0) tryN(i - nx); if (z < nz - 1) tryN(i + nx);
+    if (y > 0) tryN(i - layer); if (y < ny - 1) tryN(i + layer);
+  }
+  if (!out.length) return 0;
+  const every = Math.max(1, Math.ceil(out.length / 90)); // keep the debris burst affordable on Quest
+  out.forEach((i, k) => {
+    killCell(b, i, v3(dir.x + rnd(-0.6, 0.6), 0, dir.z + rnd(-0.6, 0.6)), power * rnd(0.6, 1.2), k % every === 0);
+    if (k % (every * 3) === 0) { cellCenter(b, i, tmpC); streak(tmpC.x, tmpC.y, tmpC.z, rnd(-1.5, 1.5), rnd(0, 1.6), rnd(-1.5, 1.5), 0.004 * scale(), 0.03, rnd(0.3, 0.6), WHITE, -2, 1); }
+  });
+  if (out.length > 6) {
+    cellCenter(b, out[0], tmpC);
+    popup('SHATTER!', tmpC.clone(), 0.32 * scale(), '#b3f5ff', 1.2);
+    addScore(3 * out.length, tmpC.clone(), null);
+  }
+  return out.length;
+}
 // Remove every block of building b touched by the sphere. Frozen blocks shatter from further away.
 function carveBuilding(b, cx, cy, cz, r, dir, power, frozenBonus = 0.08) {
   const R = r + frozenBonus;
@@ -1461,10 +1506,12 @@ function carveBuilding(b, cx, cy, cz, r, dir, power, frozenBonus = 0.08) {
     const dx = Math.max(bx - cx, 0, cx - (bx + CS)), dy = Math.max(by - cy, 0, cy - (by + CS)), dz = Math.max(bz - cz, 0, cz - (bz + CS));
     const rr = (b.flags[i] & 1) ? R : r;
     if (dx * dx + dy * dy + dz * dz > rr * rr) continue;
-    if (b.flags[i] & 1) ice++;
+    if (b.flags[i] & 1) { ice++; iceSeeds.push(i); }
     killCell(b, i, dir, power);
     n++;
   }
+  if (iceSeeds.length) { const k = shatterIce(b, dir, power); n += k; ice += k; }
+  if (ice) goalEvent('ice', iceShattered += ice);
   if (n) afterDamage(b, n, v3(cx, cy, cz), power, ice);
   return n;
 }
