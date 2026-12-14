@@ -8,7 +8,7 @@ import { Touch } from './touch.js?v=1';
 import { makeClaw, MonsterRig, MagicMirror, ArmSwing } from './monster.js?v=1';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=3';
 import { createLife } from './life.js?v=2';
-import { Showcase } from './showcase.js?v=1';
+import { Showcase } from './showcase.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
