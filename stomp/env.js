@@ -212,12 +212,6 @@ export function createEnvironment(scene, { sun, hemi }) {
 // ---------------------------------------------------------------- building decorations
 // Extra "cap" kinds. Each sits on supporting blocks and falls (via main.js dropCap) when they break.
 const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-const signGeo = (() => {
-  const panel = new THREE.BoxGeometry(1, 0.62, 0.12).translate(0, 0.69, 0);
-  const legs = [new THREE.BoxGeometry(0.06, 0.4, 0.06).translate(-0.33, 0.2, 0), new THREE.BoxGeometry(0.06, 0.4, 0.06).translate(0.33, 0.2, 0)];
-  for (const l of legs) { const uv = l.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.03, 0.5); }
-  return mergeGeos([panel, ...legs]);
-})();
 const awningGeo = (() => { // a sloped canopy sticking out along +z from the wall
   const g = new THREE.BufferGeometry();
   const A = [-0.5, 1, 0], B = [0.5, 1, 0], C = [-0.5, 0.55, 1], D = [0.5, 0.55, 1], E = [-0.5, 0.4, 1], F = [0.5, 0.4, 1];
@@ -236,52 +230,24 @@ const dishGeo = (() => {
   return mergeGeos([new THREE.CylinderGeometry(0.06, 0.1, 0.55, 6).translate(0, 0.27, 0), dish]);
 })();
 
-const SIGN_WORDS = [
-  ['PIZZA', '#e53935'], ['BURGER', '#fb8c00'], ['TOYS', '#8e24aa'], ['HOTEL', '#1e88e5'],
-  ['DONUTS', '#ec407a'], ['TACOS', '#43a047'], ['SUSHI', '#00897b'], ['ARCADE', '#3949ab'],
-  ['COMICS', '#fdd835'], ['ICE CREAM', '#f06292'], ['ROBOTS', '#546e7a'], ['CANDY', '#ab47bc'],
-  ['MOVIES', '#c62828'], ['BANK', '#2e7d32'], ['ZOO', '#ef6c00'], ['ROAR!', '#d81b60'],
-];
-const signTex = canvasTex(512, 256, (g) => {
-  SIGN_WORDS.forEach(([word, bg], i) => {
-    const x = (i % 4) * 128, y = Math.floor(i / 4) * 64;
-    g.fillStyle = '#ffffff'; g.fillRect(x, y, 128, 64);
-    g.fillStyle = bg; g.fillRect(x + 4, y + 4, 120, 56);
-    g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2; g.strokeRect(x + 8, y + 8, 112, 48);
-    g.font = `900 ${word.length > 6 ? 20 : 28}px "Arial Black", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.45)'; g.strokeText(word, x + 64, y + 34);
-    g.fillStyle = bg === '#fdd835' ? '#3e2723' : '#ffffff'; g.fillText(word, x + 64, y + 34);
-  });
-});
-function signMaterial() {
-  const m = new THREE.MeshBasicMaterial({ map: signTex });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'attribute float aSign;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
-#ifdef USE_MAP
-  vMapUv = (vec2(mod(aSign, 4.0), 3.0 - floor(aSign / 4.0 + 0.01)) + 0.02 + uv * 0.96) / 4.0;
-#endif`);
-  };
-  m.customProgramCacheKey = () => 'kaiju-sign';
-  return m;
-}
-
-export const DECO_GEO = { box, sign: signGeo, awning: awningGeo, balcony: balconyGeo, dish: dishGeo };
+export const DECO_GEO = { box, awning: awningGeo, balcony: balconyGeo, dish: dishGeo };
 export function decoMaterial(kind) {
-  if (kind === 'sign') return signMaterial();
   return new THREE.MeshLambertMaterial({ flatShading: true });
 }
-// called by main.js after it fills an InstancedMesh for a deco kind
-export function finishDecoMesh(kind, mesh, list) {
-  if (kind !== 'sign') return;
-  const arr = new Float32Array(mesh.count);
-  list.forEach((c, i) => { arr[i] = c.sign || 0; });
-  mesh.geometry = mesh.geometry.clone();
-  mesh.geometry.setAttribute('aSign', new THREE.InstancedBufferAttribute(arr, 1));
-}
+// hook main.js calls after filling a deco InstancedMesh (nothing needed now that signs are gone)
+export function finishDecoMesh() {}
 
 // Facade style variants (atlas ids 8+, drawn in main.js) per building type
 const STYLE_VARIANTS = { apt: [0, 0, 8, 12], office: [1, 9, 13], brick: [2, 2, 10], house: [3, 11], factory: [6] };
-const TRIMS = [0xffffff, 0xfff3e0, 0xffffff, 0x37474f, 0xb0bec5, 0x8d6e63, 0xffe082, 0xf8bbd0, 0xb2dfdb];
+// Curated wall + trim pairs per building type, so colours always go together.
+// Trim is either a soft white or a deeper shade of the wall's own hue.
+const SCHEMES = {
+  apt: [[0xf4c27a, 0xfff6e5], [0xf7d9a8, 0xc98b4a], [0xf6b8c8, 0xfff0f4], [0xcdb4db, 0xf5eefa], [0xa8dadc, 0x3d7f86], [0xe9c46a, 0xfff7dd],
+    [0xffd6a5, 0xd98a4a], [0xc9e4b4, 0xf3faee], [0xfff1b8, 0xc9a24a], [0xf2a38f, 0xfff1ea], [0xb9d8f0, 0x40709a]],
+  brick: [[0xc0583c, 0xf3e6d8], [0xb5523b, 0xeadbc8], [0xa0522d, 0xf5e9da], [0xcd7f5a, 0x7a3e26], [0x9c4a3a, 0xe8d8c4]],
+  office: [[0x9ecbff, 0xeef5ff], [0xa7e3e0, 0xf0fbfa], [0xc3c8ff, 0xf2f3ff], [0xb8f2e6, 0x4a8f82], [0xd0e1f9, 0x5a7aa6]],
+  factory: [[0xb0bec5, 0x607d8b], [0xcfd8dc, 0x78909c], [0xbcaaa4, 0x6d5a52], [0xd7ccc8, 0x8d7b72]],
+};
 const AWNINGS = [0xe53935, 0x43a047, 0x1e88e5, 0xfdd835, 0x8e24aa, 0xff7043, 0x00acc1];
 
 // Give every building its own look: facade variant, trim colours and props.
@@ -295,7 +261,9 @@ export function decorateCity(buildings, level, api) {
     const ok = (x, y, z) => x >= 0 && z >= 0 && y >= 0 && x < nx && z < nz && y < ny && b.alive[idx(x, y, z)];
     const vars = STYLE_VARIANTS[b.type]; if (vars) b.style = vars[(R() * vars.length) | 0];
     if (b.type !== 'house') {
-      b.trim = new THREE.Color(TRIMS[(R() * TRIMS.length) | 0]);
+      const sc = SCHEMES[b.type] || SCHEMES.apt, [wall, trim] = sc[(R() * sc.length) | 0];
+      b.color.set(wall);
+      b.trim = new THREE.Color(trim);
       b.trimTop = R() < 0.8; b.pilaster = b.type !== 'office' && R() < 0.45;
       b.band = b.type === 'apt' && R() < 0.5 ? 3 + ((R() * 2) | 0) : 0;
       b.baseTrim = !b.shop && R() < 0.6;
@@ -311,20 +279,6 @@ export function decorateCity(buildings, level, api) {
       continue;
     }
 
-    // rooftop billboard on low/mid buildings
-    if (ny <= 11 && nx >= 3 && R() < 0.4) {
-      const alongX = R() < 0.5, edge = R() < 0.5 ? 0 : (alongX ? nz : nx) - 1;
-      const m = Math.floor((alongX ? nx : nz) / 2);
-      const c0 = alongX ? [m - 1, edge] : [edge, m - 1], c1 = alongX ? [m, edge] : [edge, m];
-      const t0 = topCell(b, ...c0), t1 = topCell(b, ...c1);
-      if (t0 >= 0 && t1 >= 0 && Math.floor(t0 / layer) === Math.floor(t1 / layer) && free(...c0) && free(...c1)) {
-        const w = Math.min((alongX ? nx : nz) * CS * 0.85, 0.42);
-        const px = alongX ? b.x0 + m * CS : cx(edge), pz = alongX ? cz(edge) : b.z0 + m * CS;
-        const cap = addCap('sign', b, px, roofY(t0), pz, w, w * 0.55, w, 0xffffff, [t0, t1]);
-        cap.rot = alongX ? 0 : Math.PI / 2; cap.sign = (R() * SIGN_WORDS.length) | 0;
-        used.push(c0, c1);
-      }
-    }
     // satellite dish on offices
     if (b.type === 'office' && R() < 0.5) {
       const x = 1 + ((R() * (nx - 2)) | 0), z = R() < 0.5 ? 0 : nz - 1, ti = topCell(b, x, z);
