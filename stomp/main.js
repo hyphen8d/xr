@@ -30,9 +30,6 @@ const MONSTERS = [
   { id: 'blizzorak', name: 'BLIZZORAK', skin: 0x4fc3f7, belly: 0xe1f5fe, claw: 0xffffff, spike: 0xe0f7fa, glow: 0x80deea,
     claws: 4, clawLen: 0.065, deco: 'icicles', breath: 'ice', breathName: 'ICE BREATH', emoji: '❄️', roar: 'howl',
     breathHint: 'Freeze it, then SHATTER it!' },
-  { id: 'lavazor', name: 'LAVAZOR', skin: 0x8a3324, belly: 0xffcc80, claw: 0x212121, spike: 0x4e342e, glow: 0xff6d00,
-    claws: 3, clawLen: 0.06, deco: 'rocks', breath: 'lava', breathName: 'LAVA SPIT', emoji: '🌋', roar: 'bellow',
-    breathHint: 'Lob exploding lava blobs!' },
 ];
 let monster = MONSTERS[0];
 try { const saved = localStorage.getItem('kaiju:monster'); const m = MONSTERS.find(x => x.id === saved); if (m) monster = m; } catch (e) {}
@@ -945,20 +942,6 @@ const ROARS = {
     noiseHit(2.0, 'highpass', 900, 4000, 0.25, 0.7);
     [2093, 2637, 3136, 2349].forEach((f, i) => tone('sine', f, f, 0.5, 0.05, 0.4 + i * 0.18));
   },
-  bellow() { // LAVAZOR: volcanic rumbling bellow with crackles
-    const t = actx.currentTime;
-    const g = actx.createGain(); const end = env(g, t, 0.2, 1.0, 0.9, 0.6);
-    const ws = actx.createWaveShaper(); ws.curve = distCurve;
-    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(220, t); lp.frequency.linearRampToValueAtTime(700, t + 0.4); lp.frequency.linearRampToValueAtTime(200, end);
-    for (const [type, f, det] of [['sawtooth', 58, 0], ['sawtooth', 60, 3], ['square', 29, 0]]) {
-      const o = actx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f + det, t); o.frequency.linearRampToValueAtTime(f * 1.25, t + 0.35); o.frequency.exponentialRampToValueAtTime(f * 0.7, end);
-      o.connect(ws); o.start(t); o.stop(end);
-    }
-    ws.connect(lp); lp.connect(g); g.connect(master);
-    const sub = actx.createOscillator(); sub.frequency.setValueAtTime(45, t); sub.frequency.exponentialRampToValueAtTime(30, end);
-    const sg = actx.createGain(); env(sg, t, 0.2, 1.0, 0.9, 0.5); sub.connect(sg); sg.connect(master); sub.start(t); sub.stop(end);
-    for (let i = 0; i < 14; i++) noiseHit(0.05, 'highpass', 2500, 1500, rnd(0.05, 0.15), 1, rnd(0.1, 1.9));
-  },
 };
 const sfx = {
   crash(power = 1) {
@@ -991,8 +974,8 @@ function breathSoundOn(on) {
     const nodes = [];
     const add = (n) => { nodes.push(n); n.start(); return n; };
     const kind = monster.breath;
-    if (kind === 'fire' || kind === 'lava') {
-      const s = add(noiseSrc(true)); const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = kind === 'fire' ? 700 : 260; f.Q.value = 0.7; s.connect(f); f.connect(g);
+    if (kind === 'fire') {
+      const s = add(noiseSrc(true)); const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.7; s.connect(f); f.connect(g);
     } else if (kind === 'ice') {
       const s = add(noiseSrc(true)); const f = actx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2500; s.connect(f); f.connect(g);
       const o = add(actx.createOscillator()); o.frequency.value = 1760; const og = actx.createGain(); og.gain.value = 0.12; o.connect(og); og.connect(g);
@@ -1101,7 +1084,7 @@ function addGoo(amt) {
 // ---------------------------------------------------------------- health
 // Each monster has its own health (0..100). Cannon shots and boss hits hurt. At 0 that monster is
 // KNOCKED OUT for the rest of this city and you switch to one of the others. Beat the city and
-// everyone comes back. If all four get knocked out, the city starts over with everyone healed.
+// everyone comes back. If all three get knocked out, the city starts over with everyone healed.
 const MAX_HP = 100;
 const hp = {};
 const knockedOut = new Set();
@@ -1161,10 +1144,10 @@ function updateHealth(dt, t) {
       dizzy.visible = false;
       const next = MONSTERS.map((m, i) => MONSTERS[(MONSTERS.indexOf(monster) + 1 + i) % MONSTERS.length]).find(m => !knockedOut.has(m.id));
       if (next) { switchCD = 0; switchMonster(0, next); invuln = 2; }
-      else if (boss.active && !boss.beaten) { // all four knocked out in a boss fight: the same mech comes back for a rematch
+      else if (boss.active && !boss.beaten) { // all three knocked out in a boss fight: the same mech comes back for a rematch
         resetHealth(); startBoss(boss.M);
         showBanner('TRY AGAIN!', '#ffd600', 'Everyone is rested and ready!', '#ffffff', 3);
-      } else { // all four knocked out: try this city again, everyone healed
+      } else { // all three knocked out: try this city again, everyone healed
         startLevel(level); state = 'play';
         showBanner('TRY AGAIN!', '#ffd600', 'Everyone is rested and ready!', '#ffffff', 3);
       }
@@ -1535,7 +1518,7 @@ function later(t, fn) { timers.push({ t, fn }); }
 function updateTimers(dt) { for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
 function buzzAll(intensity, ms) { for (const h of hands) buzz(h, intensity, ms); }
 // BOOM: knock out a ball of blocks that fly outward from the centre, with a flash, a boom, a big word and a buzz.
-// Used by the fire build-up fireball and lava blob craters. No camera shake (VR comfort).
+// Used by the fire build-up fireball. No camera shake (VR comfort).
 const _bd = v3(); let quietHit = false;
 function blastAt(p, r, power, o = {}) {
   let n = 0;
@@ -1962,14 +1945,6 @@ function meteorImpact(p) {
   puff(p.x, 0.1, p.z, 0.25, 6, 0x8d8d8d);
   shockwave(p.x, p.z, 0.9, 0xff9100);
 }
-// lava blobs (Lavazor)
-const lavaBlobs = [];
-const lavaMat = lambert(0xff6d00, 0xff3d00);
-for (let i = 0; i < 10; i++) {
-  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.04, 1), lavaMat); m.visible = false; scene.add(m);
-  const halo = new THREE.Sprite(glowMat(0xff6d00, 0.85)); halo.scale.setScalar(0.22); m.add(halo); // glowing heat haze around each blob
-  lavaBlobs.push({ m, halo, vel: v3(), life: 0, big: 1 });
-}
 
 // shockwave rings (ground pound, meteors, roar)
 const rings = [];
@@ -2050,7 +2025,7 @@ function firstHit(origin, dir, len, step, cands) {
   return null;
 }
 // Breath hits on flying things get a word that matches the breath; SWAT! stays for claw hits.
-const BREATH_WORDS = { fire: ['TOASTED!', 'SIZZLE!', 'FLAMBÉ!'], laser: ['ZAPPED!', 'PEW PEW!', 'ZZZAP!'], ice: ['FROZEN!', 'BRRR!', 'ICED!'], lava: ['SPLOOSH!', 'SCORCHED!', 'BLORP!'] };
+const BREATH_WORDS = { fire: ['TOASTED!', 'SIZZLE!', 'FLAMBÉ!'], laser: ['ZAPPED!', 'PEW PEW!', 'ZZZAP!'], ice: ['FROZEN!', 'BRRR!', 'ICED!'] };
 const breathWord = () => pick(BREATH_WORDS[monster.breath] || ['BLASTED!']);
 function breathHelis(p, r, vel) {
   life.breathAt(p, r, vel);
@@ -2088,13 +2063,13 @@ function updateBreath(dt, holding) {
   const big = sup ? 1.7 : 1;
   breathTick -= dt;
   const kind = monster.breath;
-  if (kind !== 'lava') life.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind);
-  if (kind !== 'lava') boss.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind, dt, sup ? 1.6 : 1);
+  life.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind);
+  boss.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind, dt, sup ? 1.6 : 1);
   // perpendicular axes around the breath direction, for spreading sparks around it
   _p1.crossVectors(fwd, UPV); if (_p1.lengthSq() < 1e-4) _p1.set(1, 0, 0); _p1.normalize(); _p2.crossVectors(_p1, fwd);
   const flick = 0.85 + Math.random() * 0.3;
   muzzle.visible = true; muzzle.position.copy(origin).addScaledVector(fwd, 0.06 * s);
-  muzzle.material.color.set({ fire: 0xff9100, laser: 0xe040fb, ice: 0x80deea, lava: 0xff5722 }[kind]);
+  muzzle.material.color.set({ fire: 0xff9100, laser: 0xe040fb, ice: 0x80deea }[kind]);
   muzzle.scale.setScalar((kind === 'laser' ? 0.16 : 0.13) * s * big * flick * Math.min(1, 0.4 + breathOnT * 4));
   if (kind === 'fire') {
     for (let i = 0; i < 6; i++) emit(fire, origin.x, origin.y, origin.z, fwd.x * 3.5 * s + rnd(-0.4, 0.4) * s * big, fwd.y * 3.5 * s + rnd(-0.3, 0.4) * s, fwd.z * 3.5 * s + rnd(-0.4, 0.4) * s * big, rnd(0.03, 0.05) * s * big, rnd(0.45, 0.7), 0xffffff);
@@ -2208,51 +2183,8 @@ function updateBreath(dt, holding) {
       if (hit) freezeCars(hit.p, 0.15 * big);
       if (hit && hit.p.y < 0.15) fx.iceAt(hit.p, big); // slippery ice on the street
     }
-  } else if (kind === 'lava') {
-    if (breathTick <= 0) {
-      breathTick = sup ? 0.12 : 0.25;
-      const blob = lavaBlobs.find(x => x.life <= 0);
-      if (blob) {
-        blob.m.position.copy(origin); blob.vel.copy(fwd).multiplyScalar(3.0 * s); blob.vel.y += 0.7 * s;
-        blob.life = 3; blob.m.visible = true; blob.big = big; blob.m.scale.setScalar(s * big);
-        sfx.blorp();
-      }
-    }
-    for (let i = 0; i < 2; i++) emit(fire, origin.x, origin.y, origin.z, fwd.x * 0.8 + rnd(-0.2, 0.2), rnd(0, 0.3), fwd.z * 0.8 + rnd(-0.2, 0.2), 0.02 * s, 0.3, 0xffffff);
-    if (Math.random() < 0.5) streak(origin.x, origin.y, origin.z, fwd.x * 1.2 * s + rnd(-0.4, 0.4), rnd(0.2, 0.8), fwd.z * 1.2 * s + rnd(-0.4, 0.4), 0.006 * s, 0.03, rnd(0.4, 0.7), EMBER, -3, 0.3);
   }
 }
-function updateLava(dt) {
-  for (const L of lavaBlobs) {
-    if (L.life <= 0) continue;
-    L.life -= dt;
-    L.vel.y += GRAV * dt;
-    L.m.position.addScaledVector(L.vel, dt);
-    const p = L.m.position;
-    if (Math.random() < 0.7) emit(fire, p.x, p.y, p.z, rnd(-0.1, 0.1), rnd(0, 0.2), rnd(-0.1, 0.1), 0.03 * scale(), 0.4, 0xffffff);
-    L.halo.scale.setScalar(0.2 + Math.random() * 0.06);
-    for (let i = 0; i < 2; i++) streak(p.x, p.y, p.z, L.vel.x * 0.2 + rnd(-0.3, 0.3), L.vel.y * 0.2 + rnd(-0.1, 0.4), L.vel.z * 0.2 + rnd(-0.3, 0.3), 0.007 * scale() * L.big, 0.05, rnd(0.3, 0.55), Math.random() < 0.5 ? EMBER : FIRE_B, -2.5, 0.8);
-    if (Math.random() < 0.25) emit(dust, p.x, p.y, p.z, 0, rnd(0.1, 0.25), 0, rnd(0.025, 0.04) * scale() * L.big, rnd(0.8, 1.2), 0x3e2723);
-    const hb = hitAt(p) || boss.hitSphere(p, 0.04 * L.big * scale(), L.big);
-    if (hb || p.y <= 0.01 || L.life <= 0) {
-      L.life = 0; L.m.visible = false;
-      const r = 0.1 * L.big * scale();
-      fx.lavaSplash(p, L.big * scale(), hb && hb.nx ? hb : null); // bubbling puddle, sets buildings alight
-      blastAt(p, 0.15 * L.big, 1.7, { char: true, flame: true, color: 0xff3d00, ring: 0xff8a50, spark: FIRE_B, word: ['KA-BLOOEY!', 'MAGMA BOOM!', 'BLAMMO!', 'KER-SPLOOSH!'] });
-      scorchAt(p, 0.15 * L.big * 1.6);
-      for (let i = 0; i < 12; i++) emit(fire, p.x, Math.max(p.y, 0.03), p.z, rnd(-1, 1), rnd(0.3, 1.5), rnd(-1, 1), rnd(0.03, 0.06), rnd(0.3, 0.6), 0xffffff);
-      // splash of glowing molten droplets, a hot flash and a smoke plume
-      const ps = scale() * L.big;
-      for (let i = 0; i < 22; i++) streak(p.x, Math.max(p.y, 0.03), p.z, rnd(-1.6, 1.6) * ps, rnd(0.8, 2.6) * ps, rnd(-1.6, 1.6) * ps, 0.009 * ps, 0.03, rnd(0.6, 1.1), Math.random() < 0.5 ? EMBER : FIRE_B, -6 * scale(), 0.2);
-      flash(p, 0xff3d00, 0.7 * ps, 0.35); flash(p, 0xffe082, 0.3 * ps, 0.2);
-      for (let i = 0; i < 4; i++) emit(dust, p.x + rnd(-0.05, 0.05), Math.max(p.y, 0.03), p.z + rnd(-0.05, 0.05), rnd(-0.08, 0.08), rnd(0.25, 0.5), rnd(-0.08, 0.08), rnd(0.05, 0.09) * ps, rnd(1.4, 2.2), 0x3e2723);
-      if (p.y < 0.05) shockwave(p.x, p.z, 0.45 * ps, 0xff8a50);
-      breathHelis(p, 0.25 * scale(), v3(0, 1, 0));
-      sfx.crash(1.2); tone('sine', 120, 40, 0.3, 0.4);
-    }
-  }
-}
-
 // ---------------------------------------------------------------- mech boss (every third city, see boss.js)
 let bossCount = 0, bossDoneLevel = 0;
 const standEye = () => (renderer.xr.isPresenting ? standH : DESK_EYE) * scale(); // standing eye height above the ground
@@ -2328,7 +2260,6 @@ function startLevel(lv) {
   for (const o of orbs) scene.remove(o); orbs.length = 0;
   for (const m of meteors) scene.remove(m.g); meteors.length = 0;
   for (const b of balls) { b.life = 0; b.m.visible = false; }
-  for (const L of lavaBlobs) { L.life = 0; L.m.visible = false; }
   dolly.position.set(0, 0, 0); dolly.updateMatrixWorld(true);
   buildCars(Math.min(18 + level * 6, 44));
   setupGoals(level);
@@ -2355,7 +2286,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyN') sandboxCity(level % 6 + 1);
     if (e.code === 'KeyB') sandboxCity(level);
   }
-  const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+  const digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
   if (digit >= 0) switchMonster(0, MONSTERS[digit]);
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -2556,7 +2487,7 @@ function loop() {
 
   world.update(dt, camera.getWorldPosition(_v));
   fx.update(dt, t, rdt);
-  life.update(dt, t, { hands, body: camera.getWorldPosition(lifeBody), play: state === 'play', scale: scale(), blobs: lavaBlobs });
+  life.update(dt, t, { hands, body: camera.getWorldPosition(lifeBody), play: state === 'play', scale: scale() });
 
   if (state === 'menu' && !xr) {
     menuT += dt * 0.12;
@@ -2731,7 +2662,7 @@ function playUpdate(dt, t, xr) {
 
   // ---- signature breath
   updateBreath(dt, koT <= 0 && hands.some(h => h.trigger));
-  updateLava(dt); updateTimers(dt);
+  updateTimers(dt);
   updateCars(dt);
 
   // ---- meteors

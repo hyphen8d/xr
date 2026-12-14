@@ -235,7 +235,7 @@ export function createLife(api) {
   function resetBoat(b, i) {
     if (!harbor) return;
     const lanes = 3, lane = i % lanes;
-    // lanes sit 0.35 to 1.55 m off the shore so every breath (and lava lob) can reach every boat at play scale
+    // lanes sit 0.35 to 1.55 m off the shore so every breath can reach every boat at play scale
     b.z = harbor.z0 + 0.35 + lane * (harbor.z1 - harbor.z0 - 1.15) / (lanes - 1);
     b.dir = lane % 2 ? 1 : -1; b.x = rnd(harbor.x0, harbor.x1); b.speed = rnd(0.12, 0.22);
     b.flip = 0; b.sink = 0; b.respawn = 0;

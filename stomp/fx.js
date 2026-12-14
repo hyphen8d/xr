@@ -2,7 +2,7 @@
 //  - Gronk's fire keeps buildings burning, and the flames slowly creep to the building next door.
 //  - Blizzorak's ice leaves slippery patches on the street (cars skid and spin out) and frost spikes on frozen walls.
 //  - Zazzra's laser leaves glowing purple scorch lines that fade.
-//  - Lavazor's blobs leave bubbling lava puddles that melt cars driving through.
+//  - Lava puddles (from the retired Lavazor; nothing calls lavaSplash now).
 //  - Big collapses roll dust clouds down the streets and leave rubble piles behind.
 //  - Smashing a power plant blacks out that part of the city, with sparking wires.
 //  - Toppling the tallest tower: a big impact with a brief slow-motion of the WORLD (never the camera in VR).
