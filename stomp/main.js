@@ -3,7 +3,7 @@
 // Buildings are made of breakable blocks: they crumble where you hit them, and
 // anything left hanging with nothing holding it up comes crashing down.
 import * as THREE from 'three';
-import { Music } from './music.js';
+import { Music } from './music.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
