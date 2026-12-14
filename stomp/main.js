@@ -1738,7 +1738,7 @@ Touch.init({
   state: () => ({ energy, overheat, cooldown: COOLDOWN, superOn: active.super > 0, emoji: monster.emoji, color: '#' + new THREE.Color(monster.glow || monster.skin).getHexString() }),
   onActivate() { touchLabels(); if (state !== 'menu' && mode === 'desk') { Touch.show(true); $('keys').style.display = 'none'; } },
 });
-function touchLabels() { if (Touch.active) $('btnDesk').textContent = '👆 Play with touch'; }
+function touchLabels() { if (Touch.active) $('btnDesk').textContent = '👆 Play with Touch'; }
 touchLabels();
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
