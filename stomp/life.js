@@ -1,0 +1,440 @@
+// Kaiju Stomp "living city": an elevated train loop, boats in the harbor, a blimp, streetlights,
+// traffic signals, fire hydrants, birds, and smoke / sparks / water spray from the damage.
+// Things react to the monster: lights get knocked over and flicker, birds flee, the train derails,
+// boats flip, the blimp gets bopped and hydrants burst. Everything is instanced to stay cheap on Quest.
+import * as THREE from 'three';
+import { nightUniform } from './env.js?v=3';
+
+const UP = new THREE.Vector3(0, 1, 0);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _e = new THREE.Euler(), _a = new THREE.Vector3();
+const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function merge(list) {
+  const parts = list.map(g => g.index ? g.toNonIndexed() : g);
+  const out = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal']) {
+    const arr = new Float32Array(parts.reduce((a, g) => a + g.attributes[name].array.length, 0));
+    let o = 0; for (const g of parts) { arr.set(g.attributes[name].array, o); o += g.attributes[name].array.length; }
+    out.setAttribute(name, new THREE.BufferAttribute(arr, 3));
+  }
+  return out;
+}
+function inst(geo, mat, n, parent) {
+  const m = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false;
+  for (let i = 0; i < m.count; i++) m.setMatrixAt(i, ZERO);
+  parent.add(m);
+  return m;
+}
+const lambert = (color, flat = true) => new THREE.MeshLambertMaterial({ color, flatShading: flat });
+
+// ---------------------------------------------------------------- particle pools (sparks, smoke, water)
+function makePool(parent, n, geo, mat) {
+  const mesh = inst(geo, mat, n, parent);
+  mesh.setColorAt(0, _c.set(0xffffff));
+  return { mesh, n, next: 0, p: new Float32Array(n * 3), v: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), s0: new Float32Array(n), s1: new Float32Array(n), g: new Float32Array(n), live: 0 };
+}
+function emit(P, x, y, z, vx, vy, vz, life, s0, s1, g, color) {
+  const i = P.next; P.next = (P.next + 1) % P.n; const k = i * 3;
+  P.p[k] = x; P.p[k + 1] = y; P.p[k + 2] = z; P.v[k] = vx; P.v[k + 1] = vy; P.v[k + 2] = vz;
+  P.life[i] = life; P.max[i] = life; P.s0[i] = s0; P.s1[i] = s1; P.g[i] = g;
+  P.mesh.setColorAt(i, _c.set(color)); P.mesh.instanceColor.needsUpdate = true;
+  P.live = Math.max(P.live, 1);
+}
+function stepPool(P, dt) {
+  if (!P.live) return;
+  let any = 0;
+  for (let i = 0; i < P.n; i++) {
+    if (P.life[i] <= 0) continue;
+    const k = i * 3;
+    P.life[i] -= dt;
+    if (P.life[i] <= 0) { P.mesh.setMatrixAt(i, ZERO); continue; }
+    any++;
+    P.v[k + 1] += P.g[i] * dt;
+    P.p[k] += P.v[k] * dt; P.p[k + 1] += P.v[k + 1] * dt; P.p[k + 2] += P.v[k + 2] * dt;
+    if (P.p[k + 1] < 0.005 && P.g[i] < 0) { P.life[i] = Math.min(P.life[i], 0.08); P.p[k + 1] = 0.005; }
+    const u = 1 - P.life[i] / P.max[i];
+    const sc = P.s0[i] + (P.s1[i] - P.s0[i]) * u;
+    _m.makeScale(sc, sc, sc).setPosition(P.p[k], P.p[k + 1], P.p[k + 2]);
+    P.mesh.setMatrixAt(i, _m);
+  }
+  P.mesh.instanceMatrix.needsUpdate = true;
+  if (!any) P.live = 0;
+}
+
+// ---------------------------------------------------------------- geometry
+const poleGeo = merge([
+  new THREE.CylinderGeometry(0.0045, 0.006, 0.17, 5).translate(0, 0.085, 0),
+  new THREE.BoxGeometry(0.004, 0.004, 0.045).translate(0, 0.168, 0.02),
+]);
+const bulbGeo = new THREE.BoxGeometry(0.014, 0.007, 0.018).translate(0, 0.163, 0.04);
+const signalGeo = merge([
+  new THREE.CylinderGeometry(0.004, 0.005, 0.15, 5).translate(0, 0.075, 0),
+  new THREE.BoxGeometry(0.003, 0.003, 0.06).translate(0, 0.145, 0.03),
+  new THREE.BoxGeometry(0.016, 0.04, 0.012).translate(0, 0.125, 0.058),
+]);
+const signalLampGeo = new THREE.SphereGeometry(0.005, 6, 4);
+const hydrantGeo = merge([
+  new THREE.CylinderGeometry(0.008, 0.009, 0.022, 6).translate(0, 0.011, 0),
+  new THREE.SphereGeometry(0.008, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.022, 0),
+  new THREE.BoxGeometry(0.024, 0.005, 0.005).translate(0, 0.014, 0),
+]);
+const birdGeo = (() => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.012, -0.03, 0.006, -0.004, 0, 0, -0.012, 0, 0, 0.012, 0, 0, -0.012, 0.03, 0.006, -0.004], 3));
+  g.computeVertexNormals();
+  return g;
+})();
+const trainCarGeo = new THREE.BoxGeometry(0.3, 0.085, 0.1).translate(0, 0.0425, 0);
+const trainWinGeo = merge([new THREE.BoxGeometry(0.26, 0.026, 0.104).translate(0, 0.058, 0), new THREE.BoxGeometry(0.31, 0.012, 0.106).translate(0, 0.012, 0)]);
+const hullGeo = (() => { // a little boat hull, pointy at +x
+  const s = new THREE.Shape(); s.moveTo(-0.13, -0.045); s.lineTo(0.08, -0.045); s.lineTo(0.15, 0); s.lineTo(0.08, 0.045); s.lineTo(-0.13, 0.045); s.lineTo(-0.13, -0.045);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false });
+  g.rotateX(-Math.PI / 2); g.translate(0, -0.012, 0);
+  return g;
+})();
+const cabinGeo = merge([new THREE.BoxGeometry(0.09, 0.04, 0.07).translate(-0.04, 0.048, 0), new THREE.CylinderGeometry(0.008, 0.008, 0.05, 6).translate(-0.06, 0.09, 0)]);
+
+// ---------------------------------------------------------------- the living city
+// api: { scene, world, score(pos, pts, word), sound(name, arg) }
+export function createLife(api) {
+  const root = new THREE.Group(); api.scene.add(root);
+  const city = new THREE.Group(); root.add(city);
+
+  const sparks = makePool(root, 160, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const smoke = makePool(root, 220, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }));
+  const water = makePool(root, 420, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, emissive: 0x2a6fa8, emissiveIntensity: 0.4 }));
+
+  // ---- street furniture
+  const poleMesh = inst(poleGeo, lambert(0x455a64), 320, city);
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const bulbMesh = inst(bulbGeo, bulbMat, 320, city);
+  const sigMesh = inst(signalGeo, lambert(0x37474f), 80, city);
+  const lampMesh = inst(signalLampGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), 80, city);
+  const hydMesh = inst(hydrantGeo, lambert(0xe53935), 80, city);
+  let lights = [], signals = [], hydrants = [];
+
+  // ---- elevated train
+  const trackMesh = inst(new THREE.BoxGeometry(1, 1, 1), lambert(0xa1a9b0), 200, city);
+  const carMesh = inst(trainCarGeo, lambert(0xffffff), 4, root);
+  const winMesh = inst(trainWinGeo, lambert(0x263b55), 4, root);
+  const TRAIN_COLORS = [0xe53935, 0xfdd835, 0xfdd835, 0xfdd835];
+  const train = { s: 0, speed: 0.55, wreck: 0, cars: [], H: 6, rc: 0.45, y: 0.42 };
+  for (let i = 0; i < 4; i++) { train.cars.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), rot: new THREE.Euler(), spin: new THREE.Vector3(), yaw: 0 }); carMesh.setColorAt(i, _c.set(TRAIN_COLORS[i])); }
+  const CAR_GAP = 0.34;
+  function pathLen() { const L = 2 * train.H - 2 * train.rc; return 4 * L + 2 * Math.PI * train.rc; }
+  function pathAt(s, out) { // rounded square, counter-clockwise; returns heading in out.w-like via return
+    const { H, rc } = train, L = 2 * H - 2 * rc, arc = Math.PI * rc / 2, side = L + arc;
+    s = ((s % (4 * side)) + 4 * side) % (4 * side);
+    const k = Math.floor(s / side), u = s - k * side;
+    let x, z, yaw;
+    if (u < L) { x = -H + rc + u; z = H; yaw = 0; }
+    else { const a = (u - L) / rc; x = H - rc + Math.sin(a) * rc; z = H - rc + Math.cos(a) * rc; yaw = a; }
+    // rotate the first side's frame by k quarter turns
+    const ang = k * Math.PI / 2, c = Math.cos(ang), sn = Math.sin(ang);
+    out.set(x * c + z * sn, train.y, -x * sn + z * c);
+    return yaw + ang;
+  }
+
+  // ---- harbor boats
+  const hullMesh = inst(hullGeo.clone().scale(1.8, 1.8, 1.8), lambert(0xffffff), 6, root);
+  const cabMesh = inst(cabinGeo.clone().scale(1.8, 1.8, 1.8), lambert(0xffffff), 6, root);
+  const BOAT_COLORS = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0xff7043, 0x8e24aa];
+  const boats = [];
+  for (let i = 0; i < 6; i++) { boats.push({ x: 0, z: 0, dir: 1, speed: 0, bob: rnd(0, 6), flip: 0, sink: 0, respawn: 0, p: new THREE.Vector3() }); hullMesh.setColorAt(i, _c.set(BOAT_COLORS[i])); cabMesh.setColorAt(i, _c.set(0xffffff)); }
+
+  // ---- blimp
+  const blimp = new THREE.Group();
+  {
+    const stripe = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
+      g.fillStyle = '#f5f5f5'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#e53935'; g.fillRect(0, 20, 128, 10); g.fillStyle = '#fdd835'; g.fillRect(0, 34, 128, 8);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    const bodyGeo = new THREE.SphereGeometry(0.5, 20, 12); bodyGeo.rotateZ(Math.PI / 2); bodyGeo.scale(1, 0.36, 0.36);
+    const body = new THREE.Mesh(bodyGeo, new THREE.MeshLambertMaterial({ map: stripe }));
+    const fin = lambert(0xe53935);
+    for (const [ry, rx] of [[0, 0], [0, Math.PI / 2]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.015), fin); f.position.x = -0.43; f.rotation.set(rx, ry, 0); blimp.add(f); }
+    const gond = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.06), lambert(0x455a64)); gond.position.y = -0.19;
+    blimp.add(body, gond);
+  }
+  root.add(blimp);
+  const bl = { a: 0, r: 5, y: 2.9, bop: 0, vel: new THREE.Vector3(), spin: 0, home: new THREE.Vector3() };
+
+  // ---- birds
+  const BIRDS = 27;
+  const birdMesh = inst(birdGeo, new THREE.MeshLambertMaterial({ color: 0x37474f, side: THREE.DoubleSide, flatShading: true }), BIRDS, root);
+  const flocks = [];
+  for (let f = 0; f < 3; f++) {
+    const fl = { a: rnd(0, 6), r: rnd(1.5, 4), y: rnd(1.6, 2.4), spd: rnd(0.12, 0.2) * (f % 2 ? 1 : -1), flee: 0, c: new THREE.Vector3(), off: new THREE.Vector3(), birds: [] };
+    for (let i = 0; i < 9; i++) fl.birds.push({ o: new THREE.Vector3(rnd(-0.3, 0.3), rnd(-0.1, 0.1), rnd(-0.3, 0.3)), ph: rnd(0, 6), sp: new THREE.Vector3(rnd(-1, 1), rnd(0.4, 1), rnd(-1, 1)).normalize() });
+    flocks.push(fl);
+  }
+
+  // ---- smoke columns from damaged spots
+  const smokers = [];
+
+  let cityHalf = 6, harbor = null;
+  function setLevel(level, opts) {
+    cityHalf = opts.cityHalf; harbor = api.world.harbor;
+    const { CELL } = opts, N = Math.round(cityHalf * 2 / CELL);
+    const R = mulberry32(level * 3571 + 9);
+    lights = []; signals = []; hydrants = [];
+    const off = 0.082; // corner of the sidewalk
+    for (let gx = 1; gx < N; gx++) for (let gz = 1; gz < N; gz++) {
+      const x = -cityHalf + gx * CELL, z = -cityHalf + gz * CELL;
+      const sx = R() < 0.5 ? -1 : 1, sz = R() < 0.5 ? -1 : 1;
+      const central = Math.hypot(x, z) < cityHalf * 0.75;
+      if (central && R() < 0.35 && signals.length < 80) signals.push({ x: x + sx * off, z: z + sz * off, yaw: Math.atan2(-sx, -sz), ph: (gx + gz) % 2 ? 0 : 3, state: 0, fall: 0, ax: 0, az: 0, i: signals.length });
+      if (lights.length < 320) lights.push({ x: x - sx * off, z: z - sz * off, yaw: Math.atan2(sx, sz), state: 0, fall: 0, ax: 0, az: 0, flick: 0, i: lights.length });
+      if (R() < 0.18 && hydrants.length < 80) hydrants.push({ x: x + sx * off, z: z - sz * off, state: 0, spray: 0, i: hydrants.length });
+    }
+    for (const L of lights) placeUpright(poleMesh, L, 1, bulbMesh);
+    for (let i = lights.length; i < 320; i++) { poleMesh.setMatrixAt(i, ZERO); bulbMesh.setMatrixAt(i, ZERO); }
+    for (const S of signals) placeUpright(sigMesh, S, 1);
+    for (let i = signals.length; i < 80; i++) { sigMesh.setMatrixAt(i, ZERO); lampMesh.setMatrixAt(i, ZERO); }
+    for (const Hd of hydrants) { _m.makeTranslation(Hd.x, 0, Hd.z); hydMesh.setMatrixAt(Hd.i, _m); }
+    for (let i = hydrants.length; i < 80; i++) hydMesh.setMatrixAt(i, ZERO);
+    for (const m of [poleMesh, bulbMesh, sigMesh, lampMesh, hydMesh]) m.instanceMatrix.needsUpdate = true;
+    const night = nightUniform.value;
+    bulbMat.color.setRGB(1, 0.93, 0.7).lerp(_c.set(0xb0bec5), 1 - night);
+
+    // elevated track just outside the city edge
+    train.H = cityHalf + 0.32; train.wreck = 0; train.s = 0;
+    let ti = 0;
+    const total = pathLen(), nP = Math.floor(total / 0.55);
+    for (let k = 0; k < nP && ti < 190; k++) { pathAt(k / nP * total, _p); _m.compose(_p.set(_p.x, train.y / 2 - 0.012, _p.z), _q.identity(), _s.set(0.035, train.y - 0.024, 0.035)); trackMesh.setMatrixAt(ti++, _m); }
+    const L = 2 * train.H;
+    for (let k = 0; k < 4; k++) { // the four straight beams (corners are hidden by the pillars well enough)
+      const ang = k * Math.PI / 2;
+      _p.set(Math.sin(ang) * train.H, train.y - 0.012, Math.cos(ang) * train.H);
+      _m.compose(_p, _q.setFromAxisAngle(UP, ang), _s.set(L - 0.5, 0.024, 0.12)); trackMesh.setMatrixAt(ti++, _m);
+    }
+    for (let k = 0; k < 4; k++) { // corner pads
+      const ang = k * Math.PI / 2 + Math.PI / 4, rr = (train.H - train.rc) * Math.SQRT2 + train.rc * 0.6;
+      _m.compose(_p.set(Math.sin(ang) * rr, train.y - 0.012, Math.cos(ang) * rr), _q.setFromAxisAngle(UP, ang), _s.set(0.6, 0.024, 0.6)); trackMesh.setMatrixAt(ti++, _m);
+    }
+    for (; ti < 200; ti++) trackMesh.setMatrixAt(ti, ZERO);
+    trackMesh.instanceMatrix.needsUpdate = true;
+
+    // boats
+    boats.forEach((b, i) => resetBoat(b, i));
+    bl.r = cityHalf * 0.85; bl.bop = 0; blimp.rotation.set(0, 0, 0);
+    smokers.length = 0;
+    for (const fl of flocks) { fl.flee = 0; fl.r = rnd(1.5, cityHalf * 0.7); }
+  }
+  function resetBoat(b, i) {
+    if (!harbor) return;
+    const lanes = 3, lane = i % lanes;
+    b.z = harbor.z0 + 0.8 + lane * (harbor.z1 - harbor.z0 - 1.1) / (lanes - 1);
+    b.dir = lane % 2 ? 1 : -1; b.x = rnd(harbor.x0, harbor.x1); b.speed = rnd(0.12, 0.22);
+    b.flip = 0; b.sink = 0; b.respawn = 0;
+  }
+  function placeUpright(mesh, o, alive, bulb) {
+    if (o.state === 2 && o.fall >= 1) { // lying on the ground
+      _q.setFromAxisAngle(UP, o.yaw); _q2.setFromAxisAngle(_a.set(o.ax, 0, o.az), Math.PI / 2 * 0.97); _q.premultiply(_q2);
+    } else if (o.state === 2) { _q.setFromAxisAngle(UP, o.yaw); _q2.setFromAxisAngle(_a.set(o.ax, 0, o.az), Math.PI / 2 * o.fall * o.fall); _q.premultiply(_q2); }
+    else _q.setFromAxisAngle(UP, o.yaw);
+    _m.compose(_p.set(o.x, 0, o.z), _q, _s.set(1, 1, 1));
+    mesh.setMatrixAt(o.i, _m);
+    if (bulb) bulb.setMatrixAt(o.i, (o.state === 2 || (o.flick > 0 && Math.random() < 0.5)) ? ZERO : _m);
+  }
+  function knock(o, dx, dz) { // tip over away from the push
+    if (o.state === 2) return false;
+    const len = Math.hypot(dx, dz) || 1;
+    o.state = 2; o.fall = 0; o.ax = dz / len; o.az = -dx / len;
+    return true;
+  }
+
+  // ---- reactions
+  function burst(x, y, z, n = 6) {
+    for (let i = 0; i < n; i++) emit(sparks, x, y, z, rnd(-1, 1), rnd(0.3, 1.6), rnd(-1, 1), rnd(0.25, 0.5), 0.012, 0.002, -4, Math.random() < 0.5 ? 0xffe082 : 0xffab40);
+  }
+  function splash(x, z, n = 18) {
+    for (let i = 0; i < n; i++) emit(water, x + rnd(-0.05, 0.05), 0.01, z + rnd(-0.05, 0.05), rnd(-0.5, 0.5), rnd(0.8, 1.6), rnd(-0.5, 0.5), rnd(0.5, 0.9), 0.02, 0.008, -4, 0xbfe7ff);
+  }
+  function scareBirds(p, r) { for (const fl of flocks) if (fl.flee <= 0 && fl.c.distanceTo(p) < r) { fl.flee = 5; api.sound?.('tweet'); } }
+  function derail(vx, vy, vz, at) {
+    if (train.wreck > 0) return;
+    train.wreck = 7;
+    train.cars.forEach((c, i) => { c.v.set(vx * (1 - i * 0.15) + rnd(-0.3, 0.3), Math.max(vy, 0.6) + rnd(0, 0.6), vz * (1 - i * 0.15) + rnd(-0.3, 0.3)); c.spin.set(rnd(-6, 6), rnd(-4, 4), rnd(-6, 6)); });
+    burst(at.x, at.y, at.z, 12);
+    api.score(at.clone(), 250, 'CHOO CHOO CRASH!');
+  }
+  function bopBlimp(vx, vz) {
+    if (bl.bop > 0) return;
+    bl.bop = 6; bl.vel.set(vx * 0.4, 0.5, vz * 0.4); bl.spin = rnd(-3, 3);
+    burst(blimp.position.x, blimp.position.y, blimp.position.z, 10);
+    api.score(blimp.position.clone(), 150, 'BOP!');
+  }
+  function flipBoat(b, vx) {
+    if (b.flip > 0 || b.respawn > 0) return;
+    b.flip = 0.001; b.flipDir = vx >= 0 ? 1 : -1;
+    splash(b.x, b.z, 24);
+    api.score(b.p.clone().setY(0.2), 120, 'SPLASH!');
+  }
+  function breakHydrant(Hd) {
+    if (Hd.state) return;
+    Hd.state = 1; Hd.spray = 6;
+    hydMesh.setMatrixAt(Hd.i, ZERO); hydMesh.instanceMatrix.needsUpdate = true;
+    api.score(new THREE.Vector3(Hd.x, 0.15, Hd.z), 40, 'SPLOOSH!');
+  }
+
+  // Called from main.js afterDamage: anything that broke nearby reacts.
+  function onDamage(pos, n, b) {
+    burst(pos.x, pos.y, pos.z, Math.min(8, 2 + n));
+    scareBirds(pos, 2.2);
+    for (const L of lights) { const d = Math.hypot(L.x - pos.x, L.z - pos.z); if (d < 1.4) L.flick = Math.max(L.flick, 1.2 - d * 0.5); if (d < 0.14 && pos.y < 0.25) knock(L, L.x - pos.x, L.z - pos.z); }
+    for (const S of signals) if (Math.hypot(S.x - pos.x, S.z - pos.z) < 0.14 && pos.y < 0.25) knock(S, S.x - pos.x, S.z - pos.z);
+    for (const Hd of hydrants) if (Math.hypot(Hd.x - pos.x, Hd.z - pos.z) < 0.16 && pos.y < 0.2) breakHydrant(Hd);
+    if (train.wreck <= 0) for (const c of train.cars) if (c.p.distanceTo(pos) < 0.22) { derail(c.p.x - pos.x, 0.8, c.p.z - pos.z, c.p); break; }
+    if (b && b.aliveCount < b.n0 * 0.92) {
+      let near = smokers.find(s => Math.hypot(s.x - pos.x, s.z - pos.z) < 0.35);
+      if (!near) { if (smokers.length >= 10) smokers.shift(); near = { x: pos.x, y: pos.y, z: pos.z, t: 0, life: 0 }; smokers.push(near); }
+      near.life = 14; near.y = Math.max(near.y, pos.y);
+    }
+  }
+
+  // ---- per frame
+  let sigT = 0;
+  function update(dt, t, ctx) {
+    const night = nightUniform.value;
+    const s = ctx.scale;
+    // hands and the monster's body
+    const hits = [];
+    if (ctx.play) {
+      for (const h of ctx.hands) if (h.active) hits.push({ p: h.world, v: h.vel, fast: h.speed > 0.8, r: 0.07 * s });
+      hits.push({ p: ctx.body, v: ctx.bodyVel || _a.set(0, 0, 0), fast: true, r: 0.16 * s, body: true });
+    }
+    let furnDirty = false;
+    for (const H of hits) {
+      if (!H.fast) continue;
+      const low = H.body || H.p.y < 0.3 * s;
+      if (low) {
+        for (const L of lights) if (L.state !== 2 && Math.abs(L.x - H.p.x) < H.r + 0.02 && Math.abs(L.z - H.p.z) < H.r + 0.02 && Math.hypot(L.x - H.p.x, L.z - H.p.z) < H.r + 0.02) { knock(L, H.v.x || L.x - H.p.x, H.v.z || L.z - H.p.z); burst(L.x, 0.15, L.z, 4); api.sound?.('clang'); if (!H.body) api.score(new THREE.Vector3(L.x, 0.2, L.z), 15, 'CLANG!'); }
+        for (const S of signals) if (S.state !== 2 && Math.hypot(S.x - H.p.x, S.z - H.p.z) < H.r + 0.02) { knock(S, H.v.x || S.x - H.p.x, H.v.z || S.z - H.p.z); burst(S.x, 0.13, S.z, 4); api.sound?.('clang'); }
+        for (const Hd of hydrants) if (!Hd.state && Math.hypot(Hd.x - H.p.x, Hd.z - H.p.z) < H.r + 0.02) breakHydrant(Hd);
+        if (harbor) for (const b of boats) if (!b.flip && Math.hypot(b.x - H.p.x, b.z - H.p.z) < H.r + 0.2) flipBoat(b, H.v.x);
+      }
+      if (train.wreck <= 0) for (const c of train.cars) if (Math.hypot(c.p.x - H.p.x, c.p.z - H.p.z) < H.r + 0.1 && (H.body ? true : Math.abs(c.p.y + 0.04 - H.p.y) < H.r + 0.08)) { derail(H.v.x, H.v.y + 0.5, H.v.z, c.p); break; }
+      if (!H.body && bl.bop <= 0 && blimp.position.distanceTo(H.p) < 0.42 + H.r) bopBlimp(H.v.x, H.v.z);
+      if (!H.body) for (const fl of flocks) if (fl.flee <= 0 && fl.c.distanceTo(H.p) < 0.6) { fl.flee = 5; api.sound?.('tweet'); }
+    }
+    if (ctx.play) scareBirds(ctx.body.clone().setY(ctx.body.y), 0.9 * s);
+
+    // street furniture animation
+    for (const L of lights) {
+      let ch = false;
+      if (L.state === 2 && L.fall < 1) { L.fall = Math.min(1, L.fall + dt * 2.5); ch = true; }
+      if (L.flick > 0) { L.flick -= dt; ch = true; }
+      if (ch) { placeUpright(poleMesh, L, 1, bulbMesh); furnDirty = true; }
+    }
+    for (const S of signals) if (S.state === 2 && S.fall < 1) { S.fall = Math.min(1, S.fall + dt * 2.5); placeUpright(sigMesh, S, 1); furnDirty = true; }
+    if (furnDirty) { poleMesh.instanceMatrix.needsUpdate = true; bulbMesh.instanceMatrix.needsUpdate = true; sigMesh.instanceMatrix.needsUpdate = true; }
+    bulbMat.color.setRGB(1, 0.93, 0.7).lerp(_c.set(0xb0bec5), 1 - night);
+    // traffic signal lamps: green 3 s, yellow 1 s, red 4 s
+    sigT += dt;
+    for (const S of signals) {
+      if (S.state === 2) { lampMesh.setMatrixAt(S.i, ZERO); continue; }
+      const c = (sigT + S.ph) % 8, slot = c < 3 ? 2 : c < 4 ? 1 : 0;
+      lampMesh.setColorAt(S.i, _c.set(slot === 2 ? 0x00e676 : slot === 1 ? 0xffd600 : 0xff1744));
+      _p.set(0.0, 0.138 - slot * 0.013, 0.0665).applyAxisAngle(UP, S.yaw);
+      _m.makeTranslation(S.x + _p.x, _p.y, S.z + _p.z); lampMesh.setMatrixAt(S.i, _m);
+    }
+    lampMesh.instanceMatrix.needsUpdate = true; if (lampMesh.instanceColor) lampMesh.instanceColor.needsUpdate = true;
+    // hydrant fountains
+    for (const Hd of hydrants) if (Hd.spray > 0) {
+      Hd.spray -= dt;
+      for (let k = 0; k < 3; k++) emit(water, Hd.x, 0.02, Hd.z, rnd(-0.12, 0.12), rnd(1.0, 1.35), rnd(-0.12, 0.12), rnd(0.5, 0.7), 0.012, 0.007, -4, 0xd6f1ff);
+    }
+
+    // train
+    const total = pathLen();
+    if (train.wreck > 0) {
+      train.wreck -= dt;
+      for (const c of train.cars) {
+        c.v.y -= 4 * dt; c.p.addScaledVector(c.v, dt);
+        if (c.p.y < 0) { c.p.y = 0; c.v.y *= -0.3; c.v.x *= 0.6; c.v.z *= 0.6; c.spin.multiplyScalar(0.6); }
+        c.rot.x += c.spin.x * dt; c.rot.y += c.spin.y * dt; c.rot.z += c.spin.z * dt;
+      }
+      if (train.wreck <= 0) { train.s = Math.random() * total; for (const c of train.cars) c.rot.set(0, 0, 0); }
+    } else {
+      train.s += train.speed * dt;
+      train.cars.forEach((c, i) => { c.yaw = pathAt(train.s - i * CAR_GAP, c.p); c.rot.set(0, c.yaw, 0); });
+    }
+    train.cars.forEach((c, i) => {
+      const fade = train.wreck > 0 && train.wreck < 0.6 ? train.wreck / 0.6 : 1;
+      _m.compose(c.p, _q.setFromEuler(c.rot), _s.setScalar(fade));
+      carMesh.setMatrixAt(i, _m); winMesh.setMatrixAt(i, _m);
+    });
+    carMesh.instanceMatrix.needsUpdate = true; winMesh.instanceMatrix.needsUpdate = true;
+
+    // boats
+    if (harbor) {
+      boats.forEach((b, i) => {
+        if (b.respawn > 0) { b.respawn -= dt; if (b.respawn <= 0) resetBoat(b, i); hullMesh.setMatrixAt(i, ZERO); cabMesh.setMatrixAt(i, ZERO); return; }
+        let roll = Math.sin(t * 1.7 + b.bob) * 0.06, y = 0.006 + Math.sin(t * 2.1 + b.bob) * 0.004;
+        if (b.flip > 0) {
+          b.flip = Math.min(1, b.flip + dt * 1.6); roll = b.flipDir * Math.PI * b.flip;
+          if (b.flip >= 1) { b.sink += dt; y -= b.sink * 0.04; if (b.sink > 2.5) { b.respawn = 5; } }
+        } else {
+          b.x += b.dir * b.speed * dt;
+          if (b.x > harbor.x1 - 0.2) b.dir = -1; if (b.x < harbor.x0 + 0.2) b.dir = 1;
+        }
+        b.p.set(b.x, y, b.z);
+        _q.setFromEuler(_e.set(roll, b.dir > 0 ? 0 : Math.PI, 0, 'YXZ'));
+        _m.compose(b.p, _q, _s.set(1, 1, 1));
+        hullMesh.setMatrixAt(i, _m); cabMesh.setMatrixAt(i, _m);
+      });
+      hullMesh.instanceMatrix.needsUpdate = true; cabMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // blimp: a slow lazy circle; when bopped it spins off upward and floats back later
+    if (bl.bop > 0) {
+      bl.bop -= dt;
+      blimp.position.addScaledVector(bl.vel, dt); bl.vel.multiplyScalar(1 - dt * 0.3);
+      blimp.rotation.y += bl.spin * dt; blimp.rotation.z = Math.sin(t * 6) * 0.25 * Math.min(1, bl.bop);
+      if (bl.bop <= 0) blimp.rotation.z = 0;
+    } else {
+      bl.a += dt * 0.03;
+      bl.home.set(Math.cos(bl.a) * bl.r, bl.y + Math.sin(t * 0.4) * 0.08, Math.sin(bl.a) * bl.r);
+      blimp.position.lerp(bl.home, Math.min(1, dt * 0.6));
+      const want = -bl.a - Math.PI / 2;
+      let d = want - blimp.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+      blimp.rotation.y += d * Math.min(1, dt * 1.5);
+    }
+
+    // birds
+    let bi = 0;
+    for (const fl of flocks) {
+      fl.a += fl.spd * dt * (fl.flee > 0 ? 2.5 : 1);
+      if (fl.flee > 0) { fl.flee -= dt; fl.off.y = Math.min(fl.off.y + dt * 0.8, 2.5); } else fl.off.y = Math.max(fl.off.y - dt * 0.3, 0);
+      fl.c.set(Math.cos(fl.a) * fl.r, fl.y + fl.off.y, Math.sin(fl.a) * fl.r);
+      const spread = 1 + Math.min(fl.flee, 2) * 1.5;
+      for (const b of fl.birds) {
+        const flap = Math.sin(t * (fl.flee > 0 ? 28 : 14) + b.ph);
+        _p.copy(b.o).multiplyScalar(spread).add(fl.c);
+        if (fl.flee > 0) _p.addScaledVector(b.sp, (5 - fl.flee) * 0.25);
+        _q.setFromEuler(_e.set(0, -fl.a + (fl.spd > 0 ? Math.PI : 0), 0));
+        _m.compose(_p, _q, _s.set(1.4, 1 + flap * 1.6, 1.4));
+        birdMesh.setMatrixAt(bi++, _m);
+      }
+    }
+    birdMesh.instanceMatrix.needsUpdate = true;
+
+    // smoke columns
+    for (let i = smokers.length - 1; i >= 0; i--) {
+      const sm = smokers[i]; sm.life -= dt; sm.t -= dt;
+      if (sm.life <= 0) { smokers.splice(i, 1); continue; }
+      if (sm.t <= 0) {
+        sm.t = 0.16;
+        const g = 0.35 + Math.random() * 0.25;
+        emit(smoke, sm.x + rnd(-0.04, 0.04), sm.y + 0.03, sm.z + rnd(-0.04, 0.04), rnd(-0.03, 0.03) + 0.03, rnd(0.12, 0.2), rnd(-0.03, 0.03), rnd(3.0, 4.0), 0.04, 0.2, 0.01, _c.setRGB(g, g, g * 1.04).getHex());
+      }
+    }
+    stepPool(sparks, dt); stepPool(smoke, dt); stepPool(water, dt);
+  }
+  function setAR(on) { root.visible = true; city.visible = true; trackMesh.visible = !on; hullMesh.visible = cabMesh.visible = !on; }
+  const api2 = { group: root, setLevel, onDamage, update, setAR, train, boats, flocks, smokers, blimp, get lights() { return lights; }, get hydrants() { return hydrants; } };
+  window.__life = api2; // for tests
+  return api2;
+}

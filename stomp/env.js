@@ -4,16 +4,18 @@
 import * as THREE from 'three';
 
 const UP = new THREE.Vector3(0, 1, 0);
+// 0 in daytime, 1 at twilight: drives lit windows (main.js atlas shader) and streetlights (life.js)
+export const nightUniform = { value: 0 };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _c2 = new THREE.Color();
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 // ---------------------------------------------------------------- time of day, one per level (cycles)
 const THEMES = [
-  { name: 'morning', top: 0x3f9cff, horizon: 0xc7ecff, ground: 0x7cc46a, sun: 0xfff4e0, sunI: 1.7, sunDir: [0.45, 0.75, 0.35], hemiSky: 0xffffff, hemiGround: 0x7a8f5a, hemiI: 1.8, cloud: 0xffffff, haze: 0xbfe3f5, glow: 0xfff3c4, stars: 0 },
-  { name: 'noon', top: 0x2a7fea, horizon: 0xa9dcff, ground: 0x78c25e, sun: 0xffffff, sunI: 1.9, sunDir: [-0.3, 0.9, 0.25], hemiSky: 0xffffff, hemiGround: 0x7a8f5a, hemiI: 1.8, cloud: 0xffffff, haze: 0xb4dcf2, glow: 0xffffff, stars: 0 },
-  { name: 'golden', top: 0x5486d8, horizon: 0xffdca6, ground: 0x8cbf5a, sun: 0xffd08a, sunI: 1.9, sunDir: [-0.6, 0.38, -0.55], hemiSky: 0xffe9c4, hemiGround: 0x7a7a4a, hemiI: 1.7, cloud: 0xfff0d8, haze: 0xf3d9b0, glow: 0xffc46b, stars: 0 },
-  { name: 'sunset', top: 0x3a4a9e, horizon: 0xff9d6e, ground: 0x7aa85a, sun: 0xffa060, sunI: 1.8, sunDir: [0.75, 0.16, -0.5], hemiSky: 0xffc0a8, hemiGround: 0x6a5a6a, hemiI: 1.8, cloud: 0xffb8a0, haze: 0xe8a088, glow: 0xff7a3d, stars: 0.25 },
-  { name: 'twilight', top: 0x1a2260, horizon: 0xb76a9e, ground: 0x5c8a60, sun: 0xd8b0ff, sunI: 1.3, sunDir: [-0.4, 0.5, 0.6], hemiSky: 0xc8b8ff, hemiGround: 0x4a4a6a, hemiI: 2.2, cloud: 0xd8b0e0, haze: 0x9a6a9e, glow: 0xff8ad8, stars: 1 },
+  { name: 'morning', night: 0, top: 0x3f9cff, horizon: 0xc7ecff, ground: 0x7cc46a, sun: 0xfff4e0, sunI: 1.7, sunDir: [0.45, 0.75, 0.35], hemiSky: 0xffffff, hemiGround: 0x7a8f5a, hemiI: 1.8, cloud: 0xffffff, haze: 0xbfe3f5, glow: 0xfff3c4, stars: 0 },
+  { name: 'noon', night: 0, top: 0x2a7fea, horizon: 0xa9dcff, ground: 0x78c25e, sun: 0xffffff, sunI: 1.9, sunDir: [-0.3, 0.9, 0.25], hemiSky: 0xffffff, hemiGround: 0x7a8f5a, hemiI: 1.8, cloud: 0xffffff, haze: 0xb4dcf2, glow: 0xffffff, stars: 0 },
+  { name: 'golden', night: 0.15, top: 0x5486d8, horizon: 0xffdca6, ground: 0x8cbf5a, sun: 0xffd08a, sunI: 1.9, sunDir: [-0.6, 0.38, -0.55], hemiSky: 0xffe9c4, hemiGround: 0x7a7a4a, hemiI: 1.7, cloud: 0xfff0d8, haze: 0xf3d9b0, glow: 0xffc46b, stars: 0 },
+  { name: 'sunset', night: 0.6, top: 0x3a4a9e, horizon: 0xff9d6e, ground: 0x7aa85a, sun: 0xffa060, sunI: 1.8, sunDir: [0.75, 0.16, -0.5], hemiSky: 0xffc0a8, hemiGround: 0x6a5a6a, hemiI: 1.8, cloud: 0xffb8a0, haze: 0xe8a088, glow: 0xff7a3d, stars: 0.25 },
+  { name: 'twilight', night: 1, top: 0x1a2260, horizon: 0xb76a9e, ground: 0x5c8a60, sun: 0xd8b0ff, sunI: 1.3, sunDir: [-0.4, 0.5, 0.6], hemiSky: 0xc8b8ff, hemiGround: 0x4a4a6a, hemiI: 2.2, cloud: 0xd8b0e0, haze: 0x9a6a9e, glow: 0xff8ad8, stars: 1 },
 ];
 
 // ---------------------------------------------------------------- helpers
@@ -154,11 +156,40 @@ export function createEnvironment(scene, { sun, hemi }) {
     const r0 = cityHalf * Math.SQRT2 + 1.2, r1 = 30;
     treeSpots.forEach(([a, u, s, tint], i) => {
       const r = r0 + Math.pow(u, 0.8) * (r1 - r0);
-      _m.compose(_p.set(Math.cos(a) * r, 0, Math.sin(a) * r), _q.setFromAxisAngle(UP, a * 7), _s.setScalar(s));
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const wet = x > harbor.x0 - 0.6 && x < harbor.x1 + 0.6 && z > harbor.z0 - 0.6 && z < harbor.z1 + 0.6;
+      _m.compose(_p.set(x, 0, z), _q.setFromAxisAngle(UP, a * 7), _s.setScalar(wet ? 0 : s));
       forest.setMatrixAt(i, _m);
       forest.setColorAt(i, _c.setHSL(0.27 + tint * 0.1, 0.35, 0.75 + tint * 0.25));
     });
     forest.instanceMatrix.needsUpdate = true; forest.instanceColor.needsUpdate = true;
+  }
+
+  // harbor: a bay of water just past the south edge of the city (boats live in life.js)
+  const harbor = { x0: -5, x1: 5, z0: 6, z1: 10 };
+  const rippleTex = canvasTex(128, 128, (g, w) => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, w);
+    g.strokeStyle = 'rgba(120,170,220,0.55)'; g.lineWidth = 3;
+    for (let i = 0; i < 9; i++) { const x = (i * 37) % w, y = (i * 53) % w; g.beginPath(); g.arc(x, y, 10, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+  });
+  rippleTex.wrapS = rippleTex.wrapT = THREE.RepeatWrapping;
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0x3e9ad8, map: rippleTex }));
+  water.rotation.x = -Math.PI / 2;
+  const shore = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xe8d6a0 }));
+  const piers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x9c6b43, flatShading: true }), 4);
+  group.add(shore, water, piers);
+  function placeHarbor(cityHalf) {
+    const hw = Math.min(cityHalf - 0.4, 6);
+    Object.assign(harbor, { x0: -hw, x1: hw, z0: cityHalf + 0.95, z1: cityHalf + 5.2 });
+    const w = harbor.x1 - harbor.x0, d = harbor.z1 - harbor.z0;
+    water.scale.set(w, d, 1); water.position.set(0, 0.004, (harbor.z0 + harbor.z1) / 2);
+    rippleTex.repeat.set(w / 1.2, d / 1.2);
+    shore.scale.set(w + 0.5, 0.01, d + 0.5); shore.position.set(0, -0.004, water.position.z);
+    for (let i = 0; i < 4; i++) {
+      _m.compose(_p.set(harbor.x0 + (i + 0.5) * w / 4, 0.012, harbor.z0 + 0.35), _q.identity(), _s.set(0.12, 0.018, 0.7));
+      piers.setMatrixAt(i, _m);
+    }
+    piers.instanceMatrix.needsUpdate = true;
   }
 
   // clouds: one instanced mesh of puffs, slowly turning as a whole
@@ -192,6 +223,8 @@ export function createEnvironment(scene, { sun, hemi }) {
     cloudMat.color.set(theme.cloud); cloudMat.emissive.set(theme.cloud);
     fog.color.set(theme.haze);
     tintRidge(ridges[0], _c2.set(theme.haze)); tintRidge(ridges[1], _c2.set(theme.haze)); tintRidge(ridges[2], _c2.set(theme.haze));
+    nightUniform.value = theme.night;
+    placeHarbor(cityHalf);
     placeForest(cityHalf);
     setAR(ar);
   }
@@ -203,10 +236,11 @@ export function createEnvironment(scene, { sun, hemi }) {
   }
   function update(dt, camWorld) {
     clouds.rotation.y += dt * 0.006;
+    rippleTex.offset.x += dt * 0.03; rippleTex.offset.y += dt * 0.012;
     if (camWorld) sky.position.copy(camWorld);
   }
   setLevel(1);
-  return { group, setLevel, setAR, update, get theme() { return theme.name; } };
+  return { group, harbor, setLevel, setAR, update, get theme() { return theme.name; } };
 }
 
 // ---------------------------------------------------------------- building decorations
