@@ -10,6 +10,7 @@ import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh
 import { createLife } from './life.js?v=3';
 import { Showcase } from './showcase.js?v=2';
 import { createBoss, mechOf } from './boss.js?v=3';
+import { createFx } from './fx.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -190,7 +191,7 @@ function atlasMaterial() {
     sh.vertexShader = 'attribute float aStyle;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
 #ifdef USE_MAP
   {
-    float st = aStyle;
+    float st = mod(aStyle, 16.0);
     if (abs(normal.y) > 0.5 && (st < 6.5 || st > 7.5)) st = 5.0;
     vec2 tile = vec2(mod(st, 4.0), floor(st / 4.0 + 0.01));
     vMapUv = (tile + 0.04 + uv * 0.92) / vec2(4.0, 4.0);
@@ -199,7 +200,7 @@ function atlasMaterial() {
 #ifdef USE_INSTANCING
   { // about half the windows light up at dusk (a stable pick per block)
     float hsh = fract(sin(float(gl_InstanceID) * 12.9898) * 43758.5453);
-    vLit = (abs(normal.y) < 0.5 && hsh < 0.5) ? 0.6 + hsh : 0.0;
+    vLit = (abs(normal.y) < 0.5 && hsh < 0.5 && aStyle < 15.5) ? 0.6 + hsh : 0.0;
   }
 #endif`);
     sh.vertexShader = 'varying float vLit;\n' + sh.vertexShader;
@@ -373,7 +374,7 @@ function addCap(kind, b, px, py, pz, sx, sy, sz, color, support) {
 }
 
 function buildCity(level) {
-  clearCity();
+  clearCity(); fx.reset();
   const R = mulberry32(level * 9973 + 17);
   const N = Math.min(11 + level * 2, 17);
   citySize = N * CELL; cityHalf = citySize / 2;
@@ -515,6 +516,7 @@ function cellColor(b, i) {
   if (!trimColor(b, i % b.nx, y, Math.floor(i / b.nx) % b.nz, _c)) _c.copy(b.color);
   if (y % 2) _c.offsetHSL(0, 0, -0.02);
   if (f & 2) _c.multiplyScalar(0.3);
+  if (b.dark) _c.multiplyScalar(0.55);
   return _c;
 }
 // Only blocks with an open side are drawn; hidden inner blocks are collapsed to nothing.
@@ -576,6 +578,54 @@ function hitAt(p) { // building with a block at point p
   }
   return null;
 }
+
+// ---------------------------------------------------------------- lasting damage & atmosphere (fx.js)
+// burning buildings that spread, ice patches, laser scorch lines, lava puddles, dust + rubble, blackouts, slow-mo topple
+const fxEye = v3();
+const fx = createFx({
+  scene, CS, life,
+  buildings: () => buildings, cars: () => cars,
+  eye: () => camera.getWorldPosition(fxEye), now: () => performance.now() / 1000,
+  cellCenter,
+  cellColor: (b, i, out) => out.copy(cellColor(b, i)),
+  setCellColor(b, i, col) { blockMesh.setColorAt(b.base + i, col); dirtyC.add(b); },
+  restoreCell(b, i) { blockMesh.setColorAt(b.base + i, cellColor(b, i)); dirtyC.add(b); },
+  scorchCell(b, i) { if (b.flags[i] & 1) return; b.flags[i] |= 2; blockMesh.setColorAt(b.base + i, cellColor(b, i)); dirtyC.add(b); },
+  burnCell(b, i) { // the fire eats a block
+    if (!b.alive[i]) return;
+    killCell(b, i, _v2.set(rnd(-1, 1), 0.4, rnd(-1, 1)), 0.4);
+    dirtyM.add(b); score += 5; checkSupport(b);
+  },
+  setDark(b, on) { // power's out: darker walls, no lit windows
+    b.dark = on;
+    const st = blockMesh.geometry.attributes.aStyle;
+    for (let i = 0; i < b.n; i++) { st.array[b.base + i] = (st.array[b.base + i] % 16) + (on ? 16 : 0); if (b.alive[i]) blockMesh.setColorAt(b.base + i, cellColor(b, i)); }
+    st.needsUpdate = true; dirtyC.add(b);
+  },
+  tintCar(c, col) { carMeshes[0].setColorAt(c.i, col); carMeshes[0].instanceColor.needsUpdate = true; },
+  meltCar(c) {
+    c.alive = false; c.stuck = false; c.respawn = rnd(5, 9);
+    for (let i = 0; i < 6; i++) streak(c.p.x, 0.03, c.p.z, rnd(-0.8, 0.8), rnd(0.5, 1.4), rnd(-0.8, 0.8), 0.006, 0.03, rnd(0.4, 0.7), 0xff6d00, -4, 0.3);
+    sfx.blorp(); addScore(60, c.p.clone().setY(0.15), pick(['MELTED!', 'GLOOP!', 'SIZZLE!'])); goalEvent('cars');
+  },
+  kickDebris(x, z, r) { // a big impact makes the rubble on the ground hop (world-space shake, the camera stays still)
+    const P = debris;
+    for (let i = 0; i < P.n; i++) {
+      if (P.life[i] <= 0) continue;
+      const k = i * 3, d = Math.hypot(P.p[k] - x, P.p[k + 2] - z);
+      if (d > r || P.p[k + 1] > P.s[i]) continue;
+      P.v[k + 1] = rnd(0.6, 1.3) * (1 - d / r) + 0.2; P.v[k] += rnd(-0.2, 0.2); P.v[k + 2] += rnd(-0.2, 0.2); P.bounced[i] = 1;
+      P.life[i] = Math.max(P.life[i], 1.2);
+    }
+  },
+  score: (pts, pos, word) => addScore(pts, pos.clone(), word),
+  popup: (text, pos, color, size = 0.4) => popup(text, pos.clone(), size * scale(), color, 1.2),
+  banner: (text) => popup(text, camera.getWorldPosition(v3()).addScaledVector(camDir(), 1.1 * scale()), 0.7 * scale(), '#ff9100', 1.8),
+  streak: (...a) => streak(...a), flash: (p, color, size, life) => flash(p.clone ? p.clone() : p, color, size * scale(), life),
+  shockwave: (...a) => shockwave(...a),
+  noise: (...a) => { if (actx) noiseHit(...a); }, tone: (...a) => { if (actx) tone(...a); }, get sfx() { return sfx; },
+  buzz: (i, ms) => { for (const h of hands) buzz(h, i, ms); },
+});
 
 // ---------------------------------------------------------------- particles
 function makePool(n, geo, mat, styled = false) {
@@ -1462,17 +1512,20 @@ function checkSupport(b) {
       sfx.rumble();
       addScore(4 * fell, v3(b.x, 0.4, b.z), null);
       puff(b.x, 0.05, b.z, Math.max(b.nx, b.nz) * CS * 0.5, 6);
+      fx.collapse(b, fell);
     }
   }
   for (const cap of b.caps) if (cap.alive && cap.support.some(i => !alive[i])) dropCap(cap);
   plantCheck(b);
   if (b === tallest && !goalDone('tower') && (b.aliveCount <= b.n0 * 0.45 || topLayer(b) < b.ny * 0.5)) {
     goalEvent('tower'); popup('TOWER TOPPLED!', v3(b.x, 0.6 * scale(), b.z), 0.6 * scale(), '#ffea00', 1.6);
+    fx.bigMoment(b);
   }
   if (!b.down && b.aliveCount <= b.n0 * 0.12) {
     b.down = true; goalEvent('down');
     addScore(100, v3(b.x, 0.3, b.z), null);
     popup('BUILDING DOWN!', v3(b.x, 0.45 * scale(), b.z), 0.5 * scale(), '#69f0ae', 1.3);
+    fx.collapse(b, b.aliveCount + 20, true);
     for (let i = 0; i < b.n; i++) if (alive[i]) killCell(b, i, v3(rnd(-1, 1), 0, rnd(-1, 1)), 0.6);
     for (const cap of b.caps) if (cap.alive) dropCap(cap);
     dirtyM.add(b);
@@ -1487,6 +1540,7 @@ function plantCheck(b) {
   flash(v3(b.x + LOT * 0.1, 0.3, b.z), 0x40c4ff, 0.9 * scale(), 0.4);
   for (let i = 0; i < 16; i++) streak(b.x, 0.25, b.z, rnd(-1.5, 1.5), rnd(0.5, 2.2), rnd(-1.5, 1.5), 0.008, 0.04, rnd(0.4, 0.8), 0x80d8ff, -3, 0.4);
   sfx.zap(); spawnHealthOrb(v3(b.x + LOT * 0.1, 0, b.z));
+  fx.blackout(b);
 }
 function hitPlant(p, r) {
   for (const c of caps) {
@@ -1632,7 +1686,7 @@ function placeCar(c) {
   c.line = -cityHalf + Math.floor(Math.random() * (N + 1)) * CELL;
   c.pos = rnd(-cityHalf, cityHalf);
   c.speed = rnd(0.22, 0.4) * (c.bus ? 0.75 : 1);
-  c.alive = true; c.flying = false; c.frozen = false; c.bounces = 0;
+  c.alive = true; c.flying = false; c.frozen = false; c.bounces = 0; c.stuck = false; c.skidT = -1; c.skidYaw = 0; c.skidCD = 0;
   c.color.set(c.bus ? 0xffc107 : pick(CAR_COLORS));
   carMeshes[0].setColorAt(c.i, c.color); carMeshes[0].instanceColor.needsUpdate = true;
 }
@@ -1662,7 +1716,7 @@ function carDriveUpdate(c, dt) {
 }
 function writeCar(c) {
   if (!c.alive) { for (const m of carMeshes) m.setMatrixAt(c.i, ZERO); return; }
-  if (c.flying) _q.setFromEuler(c.rot); else _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, c.yaw);
+  if (c.flying) _q.setFromEuler(c.rot); else _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, c.yaw + (c.skidYaw || 0));
   _m.compose(c.p, _q, _v2.set(c.bus ? 1.15 : 1, c.bus ? 1.3 : 1, c.bus ? 1.9 : 1));
   for (const m of carMeshes) m.setMatrixAt(c.i, _m);
 }
@@ -1680,7 +1734,7 @@ function updateCars(dt) {
           c.alive = false; c.respawn = rnd(5, 9); sfx.pop();
         } else { c.vel.y *= -0.4; c.vel.x *= 0.6; c.vel.z *= 0.6; sfx.crash(0.5); }
       }
-    } else if (!c.frozen) carDriveUpdate(c, dt);
+    } else if (!c.frozen && !c.stuck) carDriveUpdate(c, dt);
     writeCar(c);
   }
   for (const m of carMeshes) m.instanceMatrix.needsUpdate = true;
@@ -1929,7 +1983,7 @@ function updateBreath(dt, holding) {
       breathHelis(origin.clone().addScaledVector(fwd, hit ? hit.d * 0.5 : 1), 0.4 * s, fwd.clone().multiplyScalar(1.5));
       if (hit) hitCars(hit.p, 0.08 * big, fwd);
       breathPlant(origin, fwd, hit ? hit.d : len, 0.06 * big);
-      if (hit && hit.b) { scorchAt(hit.p, 0.16 * big); carveBuilding(hit.b, hit.p.x, hit.p.y, hit.p.z, 0.05 * big, fwd, 0.8); }
+      if (hit && hit.b) { scorchAt(hit.p, 0.16 * big); fx.ignite(hit.b, hit.p); carveBuilding(hit.b, hit.p.x, hit.p.y, hit.p.z, 0.05 * big, fwd, 0.8); }
       else if (hit) puff(hit.p.x, 0.02, hit.p.z, 0.05, 1, 0x555555);
     }
   } else if (kind === 'laser') {
@@ -1952,14 +2006,14 @@ function updateBreath(dt, holding) {
     }
     if (breathTick <= 0) {
       breathTick = 0.05;
-      const p = v3(); let firstD = -1;
+      const p = v3(); let firstD = -1, firstB = null;
       breathPlant(origin, fwd, end, 0.04 * big);
       for (let d = 0.1; d < end; d += 0.035) {
         p.copy(origin).addScaledVector(fwd, d);
         for (const b of cands) {
           if (p.x < b.x0 - 0.05 || p.z < b.z0 - 0.05 || p.x > b.x0 + b.nx * CS + 0.05 || p.z > b.z0 + b.nz * CS + 0.05 || p.y > bHeight(b) + 0.05) continue;
           const n = carveBuilding(b, p.x, p.y, p.z, 0.035 * big, fwd, 0.5, 0.03);
-          if (n) { if (firstD < 0) firstD = d; for (let k = 0; k < 2; k++) emit(fire, p.x, p.y, p.z, rnd(-0.8, 0.8), rnd(0, 1), rnd(-0.8, 0.8), 0.012, 0.35, Math.random() < 0.5 ? PURPLE : WHITE, 0, 1); }
+          if (n) { if (firstD < 0) { firstD = d; firstB = b; } for (let k = 0; k < 2; k++) emit(fire, p.x, p.y, p.z, rnd(-0.8, 0.8), rnd(0, 1), rnd(-0.8, 0.8), 0.012, 0.35, Math.random() < 0.5 ? PURPLE : WHITE, 0, 1); }
         }
         if (p.y < 0.08) hitCars(p, 0.03 * big, fwd);
         if (firstD >= 0 && d - firstD > 1.0 * s) break; // cuts about a meter deep
@@ -1969,6 +2023,7 @@ function updateBreath(dt, holding) {
       // burning impact point where the beam first bites
       const hp = firstD >= 0 ? v3().copy(origin).addScaledVector(fwd, firstD) : end < len ? v3().copy(origin).addScaledVector(fwd, end) : null;
       if (hp) {
+        fx.laserMark(hp, firstB, firstD < 0); // glowing purple scorch line
         flash(hp, 0xe040fb, rnd(0.3, 0.42) * s * big, 0.1);
         flash(hp, 0xffffff, rnd(0.1, 0.16) * s * big, 0.08);
         for (let i = 0; i < 6; i++) streak(hp.x, hp.y, hp.z, -fwd.x * rnd(0.5, 1.5) + rnd(-1.4, 1.4), rnd(0.3, 2.0), -fwd.z * rnd(0.5, 1.5) + rnd(-1.4, 1.4), 0.005 * s, 0.035, rnd(0.3, 0.6), Math.random() < 0.5 ? WHITE : LAV, -4, 0.3);
@@ -1991,8 +2046,9 @@ function updateBreath(dt, holding) {
       }
       breathHelis(origin.clone().addScaledVector(fwd, hit ? hit.d * 0.5 : 1), 0.4 * s, v3(0, -0.5, 0));
       breathPlant(origin, fwd, hit ? hit.d : len, 0.06 * big);
-      if (hit && hit.b) freezeAt(hit.p, 0.15 * big);
+      if (hit && hit.b) { freezeAt(hit.p, 0.15 * big); fx.frostAt(hit.p, big, hit.b); fx.extinguish(hit.p, 0.2); }
       if (hit) freezeCars(hit.p, 0.15 * big);
+      if (hit && hit.p.y < 0.15) fx.iceAt(hit.p, big); // slippery ice on the street
     }
   } else if (kind === 'lava') {
     if (breathTick <= 0) {
@@ -2023,6 +2079,7 @@ function updateLava(dt) {
     if (hb || p.y <= 0.01 || L.life <= 0) {
       L.life = 0; L.m.visible = false;
       const r = 0.1 * L.big * scale();
+      fx.lavaSplash(p, L.big * scale(), hb && hb.nx ? hb : null); // bubbling puddle, sets buildings alight
       carveWorld(p, r, L.vel.clone().normalize(), 1.4);
       scorchAt(p, r * 1.8);
       for (let i = 0; i < 12; i++) emit(fire, p.x, Math.max(p.y, 0.03), p.z, rnd(-1, 1), rnd(0.3, 1.5), rnd(-1, 1), rnd(0.03, 0.06), rnd(0.3, 0.6), 0xffffff);
@@ -2305,12 +2362,14 @@ function updateMusic(dt) {
 const lifeBody = v3();
 function loop() {
   clock.update();
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const rdt = Math.min(clock.getDelta(), 0.05);
+  const dt = rdt * fx.timeScale; // the world slows down for a big topple; your head and claws never do
   const t = clock.getElapsed();
   const xr = renderer.xr.isPresenting;
-  updateMusic(dt);
+  updateMusic(rdt);
 
   world.update(dt, camera.getWorldPosition(_v));
+  fx.update(dt, t, rdt);
   life.update(dt, t, { hands, body: camera.getWorldPosition(lifeBody), play: state === 'play', scale: scale(), blobs: lavaBlobs });
 
   if (state === 'menu' && !xr) {
@@ -2335,10 +2394,11 @@ function loop() {
     move = readXRInput();
     // arm-swing walking: pump both controllers like running to walk where you look
     const ys = [0, 1].map(i => { const h = hands.find(x => x.side === (i ? 'right' : 'left')); return h && h.ready && h.grip.visible ? h.grip.position.y - camera.position.y : null; });
-    const swing = armSwing.update(dt, ys);
+    const swing = armSwing.update(rdt, ys);
     if (!move && swing > 0) move = [0, -swing * 1.35];
   } else {
     camera.position.set(0, DESK_EYE, 0); camera.rotation.set(pitch, yaw, 0);
+    if (fx.shake > 0) { const k = fx.shake * fx.shake * 0.025; camera.rotation.x += rnd(-k, k); camera.rotation.y += rnd(-k, k); } // screen shake: flat screens only, never in VR
     const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     const mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
     if (mx || mz) move = [mx, mz];
@@ -2348,7 +2408,7 @@ function loop() {
   if (move && state !== 'celebrate') {
     const fwd = camDir();
     const right = tmp.set(-fwd.z, 0, fwd.x);
-    const sp = 1.3 * s * dt * gooSlow() * (koT > 0 ? 0 : 1) * (mirror.active ? 0.6 : 1);
+    const sp = 1.3 * s * rdt * gooSlow() * (koT > 0 ? 0 : 1) * (mirror.active ? 0.6 : 1);
     dolly.position.addScaledVector(fwd, -move[1] * sp).addScaledVector(right, move[0] * sp);
   }
   camera.getWorldPosition(camW);
@@ -2359,7 +2419,7 @@ function loop() {
   // ---- grow / shrink (keep the head where it is while scaling)
   if (active.grow <= 0) targetScale = 1;
   if (Math.abs(s - targetScale) > 0.001) {
-    const ns = s + clamp(targetScale - s, -dt * 1.2, dt * 1.2);
+    const ns = s + clamp(targetScale - s, -rdt * 1.2, rdt * 1.2);
     camera.getWorldPosition(camW);
     dolly.scale.setScalar(ns); dolly.updateMatrixWorld(true);
     camera.getWorldPosition(tmp);
@@ -2375,7 +2435,7 @@ function loop() {
     if (!xr) { // desktop punch animation
       const left = h.side === 'left';
       if (h.punch >= 0) {
-        h.punch += dt;
+        h.punch += rdt;
         const p = Math.sin(Math.min(h.punch / 0.28, 1) * Math.PI);
         claw.position.set((left ? -0.2 : 0.2) * (1 - p * 0.75), -0.2 + p * 0.14, -0.38 - p * 0.62);
         if (h.punch > 0.28) h.punch = -1;
@@ -2388,7 +2448,7 @@ function loop() {
     claw.userData.tip.getWorldPosition(h.world);
     h.local.copy(h.world); dolly.worldToLocal(h.local);
     if (!h.init) { h.prevLocal.copy(h.local); h.init = true; }
-    tmp.copy(h.local).sub(h.prevLocal).divideScalar(Math.max(dt, 0.001));
+    tmp.copy(h.local).sub(h.prevLocal).divideScalar(Math.max(rdt, 0.001));
     h.prevLocal.copy(h.local);
     h.speed = h.speed * 0.4 + tmp.length() * 0.6; // m/s in body units
     h.vel.copy(tmp).applyQuaternion(dolly.quaternion).multiplyScalar(S);
@@ -2398,8 +2458,8 @@ function loop() {
     const cs = thunder ? 1.35 : 1;
     claw.scale.set((h.side === 'left' ? -1 : 1) * cs, cs, cs);
   }
-  if (deskPound >= 0) { deskPound += dt; if (deskPound > 0.25) { deskPound = -1; groundPound(); } }
-  poundCD -= dt; roarCD -= dt; switchCD -= dt;
+  if (deskPound >= 0) { deskPound += rdt; if (deskPound > 0.25) { deskPound = -1; groundPound(); } }
+  poundCD -= rdt; roarCD -= rdt; switchCD -= rdt;
 
   const lh = hands.find(h => h.side === 'left');
   if (lh && xr && lh.xrClaw && wrist.parent !== lh.xrClaw) { lh.xrClaw.add(wrist); wrist.scale.x = -1; }
@@ -2423,7 +2483,7 @@ function loop() {
     }
   }
 
-  updateBody(dt, xr);
+  updateBody(rdt, xr);
   updateCommon(dt, t);
   if (xr) { wristT -= dt; if (wristT <= 0) { wristT = 0.25; drawWrist(); } }
   else { hudT -= dt; if (hudT <= 0) { hudT = 0.12; updateHud(); } }
@@ -2650,6 +2710,6 @@ window.__kaiju = {
   breathHelis, hurtPlayer, healPlayer, get health() { return healthOf(); }, get koT() { return koT; }, knockedOut, spawnHealthOrb, fireShell, shells,
   addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
-  boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
+  fx, boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
   setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
