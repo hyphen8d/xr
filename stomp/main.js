@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Music } from './music.js?v=3';
 import { Touch } from './touch.js?v=3';
-import { makeClaw, MonsterRig, MagicMirror, ArmSwing } from './monster.js?v=1';
+import { makeClaw, MonsterRig, MagicMirror, ArmSwing } from './monster.js?v=2';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=4';
 import { createLife } from './life.js?v=3';
 import { Showcase } from './showcase.js?v=2';
@@ -45,6 +45,11 @@ const POWERS = {
 };
 const POWER_KEYS = Object.keys(POWERS);
 const GROW_SCALE = 1.5;
+// The player plays at 3/4 size, so the whole city looks a third bigger: most buildings reach chest-to-head
+// height for swatting while the block count (and Quest cost) stays the same. Mega Grow is 1.5x this.
+const BASE_SCALE = 0.75;
+// Sandbox (?sb=1): nothing attacks you, no health loss, no level win; every power-up is on tap. For testing effects.
+const SANDBOX = new URLSearchParams(location.search).has('sb');
 
 // ---------------------------------------------------------------- renderer / scene
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -378,7 +383,7 @@ function buildCity(level) {
   const R = mulberry32(level * 9973 + 17);
   const N = Math.min(11 + level * 2, 17);
   citySize = N * CELL; cityHalf = citySize / 2;
-  const maxF = Math.min(9 + level * 2, 17);
+  const maxF = Math.min(12 + level * 2, 18); // tall enough to swat: most buildings reach a standing monster's chest
   plate = new THREE.Mesh(new THREE.PlaneGeometry(citySize, citySize), new THREE.MeshLambertMaterial({ map: roadTex }));
   roadTex.repeat.set(N, N);
   plate.rotation.x = -Math.PI / 2; plate.position.y = 0.002;
@@ -411,7 +416,7 @@ function buildCity(level) {
     if (dist < 1.1) continue; // spawn plaza
     const r = R();
     const downtown = 1 - clamp(Math.abs(dist - cityHalf * 0.45) / (cityHalf * 0.55), 0, 1);
-    const hgt = (lo, bonus = 0) => clamp(Math.round(lo + Math.pow(R(), 1.3) * (maxF - lo) * (0.35 + downtown * 0.8) + bonus), 2, maxF);
+    const hgt = (lo, bonus = 0) => clamp(Math.round(lo + Math.pow(R(), 1.1) * (maxF - lo) * (0.45 + downtown * 0.6) + bonus), 2, maxF);
     const q = LOT / 2;
     if (r < 0.07) { // park
       const n = 2 + ((R() * 3) | 0);
@@ -439,17 +444,17 @@ function buildCity(level) {
       }
     } else if (r < 0.7) { // one big building
       const kind = R();
-      if (kind < 0.35 + downtown * 0.3) tall(cx, cz, 5, 5, hgt(7, 2), 'office', { setback: R() < 0.6 });
-      else if (kind < 0.55) tall(cx, cz, ri(4, 5), ri(4, 5), hgt(5, 1), pick(['apt', 'office']), { round: true });
-      else if (kind < 0.8) tall(cx, cz, 5, ri(4, 5), hgt(3), 'apt', { lshape: R() < 0.5, shop: R() < 0.6 });
-      else tall(cx, cz, ri(4, 5), ri(4, 5), clamp(hgt(3), 3, 8), 'brick', { shop: R() < 0.7 });
+      if (kind < 0.35 + downtown * 0.3) tall(cx, cz, 5, 5, hgt(8, 2), 'office', { setback: R() < 0.6 });
+      else if (kind < 0.55) tall(cx, cz, ri(4, 5), ri(4, 5), hgt(7, 1), pick(['apt', 'office']), { round: true });
+      else if (kind < 0.8) tall(cx, cz, 5, ri(4, 5), hgt(6), 'apt', { lshape: R() < 0.5, shop: R() < 0.6 });
+      else tall(cx, cz, ri(4, 5), ri(4, 5), clamp(hgt(5), 5, 10), 'brick', { shop: R() < 0.7 });
     } else { // two side-by-side buildings
       const along = R() < 0.5;
       for (let i = 0; i < 2; i++) {
         const o = (i ? 0.5 : -0.5) * q;
         const type = R() < 0.5 ? 'apt' : 'brick';
         const nx = along ? 2 : 5, nz = along ? 5 : 2;
-        tall(cx + (along ? o : 0), cz + (along ? 0 : o), nx, nz, type === 'brick' ? clamp(hgt(3), 3, 7) : hgt(3), type, { shop: R() < 0.6 });
+        tall(cx + (along ? o : 0), cz + (along ? 0 : o), nx, nz, type === 'brick' ? clamp(hgt(5), 5, 9) : hgt(5), type, { shop: R() < 0.6 });
       }
     }
   }
@@ -1084,6 +1089,7 @@ function gooClaw(claw) {                // sticky blobs stuck to a claw, grown/s
   const g = claw.userData.goo; g.visible = goo > 0.02; g.scale.setScalar(Math.max(0.01, goo));
 }
 function addGoo(amt) {
+  if (SANDBOX) return;
   const was = goo; goo = Math.min(1, goo + amt);
   if (was < 0.3 && goo >= 0.3 && gooMsgT <= 0) {
     gooMsgT = 4;
@@ -1113,7 +1119,7 @@ for (let i = 0; i < 5; i++) { const sp = new THREE.Sprite(new THREE.SpriteMateri
 function resetHealth() { for (const m of MONSTERS) hp[m.id] = MAX_HP; knockedOut.clear(); koT = 0; invuln = 0; hurtFlash = 0; dizzy.visible = false; syncMonsterCards(); }
 function syncMonsterCards() { [...monBox.children].forEach((c, i) => c.classList.toggle('ko', knockedOut.has(MONSTERS[i].id))); }
 function hurtPlayer(amount, pos, word) {
-  if (state !== 'play' || koT > 0 || amount <= 0) return;
+  if (SANDBOX || state !== 'play' || koT > 0 || amount <= 0) return;
   const big = amount >= 3;
   if (big && invuln > 0) return;
   hp[monster.id] = Math.max(0, healthOf() - amount);
@@ -1406,14 +1412,14 @@ function updateStars(dt) {
 }
 
 // ---------------------------------------------------------------- game state
-const WIN_PCT = 0.5;
+const WIN_PCT = 0.42; // a bit lower since buildings got taller (more blocks per city)
 let state = 'menu'; // menu | play | celebrate
 let mode = 'desk'; // desk | vr | ar
 let level = 1, score = 0, combo = 0, comboT = 0, lastMult = 1, popT = 0, celebrateT = 0;
 let energy = 1, overheat = 0;
 const COOLDOWN = 5; // seconds to recharge after the breath meter is used up
 const active = { super: 0, grow: 0, thunder: 0, meteor: 0 };
-let targetScale = 1;
+let targetScale = BASE_SCALE;
 const scale = () => dolly.scale.x;
 
 function addScore(pts, pos, word) {
@@ -1780,8 +1786,8 @@ function freezeCars(p, r) {
 
 // ---------------------------------------------------------------- power-up orbs & meteors
 const orbs = [];
-function spawnOrb() {
-  const key = pick(POWER_KEYS), P = POWERS[key];
+function spawnOrb(want) {
+  const key = want || pick(POWER_KEYS), P = POWERS[key];
   const g = new THREE.Group();
   const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 2), new THREE.MeshBasicMaterial({ color: P.color, transparent: true, opacity: 0.45, depthWrite: false }));
   g.add(shell);
@@ -1808,12 +1814,16 @@ function collectOrb(o) {
     for (const h of hands) buzz(h, 0.6, 120);
     return;
   }
-  sfx.power(); Music.stinger('power', key); goalEvent('orbs');
   confetti(o.position.x, o.position.y, o.position.z, 25, 0.8);
+  givePower(key);
+}
+function givePower(key) {
+  const P = POWERS[key];
+  sfx.power(); Music.stinger('power', key); goalEvent('orbs');
   active[key] = P.dur;
   if (key === 'super') showBanner('SUPER ' + monster.breathName.split(' ')[0] + '!', '#ff4081', mode === 'desk' ? 'Hold F! It never runs out!' : 'Hold the TRIGGER! It never runs out!');
   else showBanner(P.name + '!', '#' + new THREE.Color(P.color).getHexString(), P.hint);
-  if (key === 'grow') targetScale = GROW_SCALE;
+  if (key === 'grow') targetScale = BASE_SCALE * GROW_SCALE;
   if (key === 'meteor') meteorTimer = 0;
   for (const h of hands) buzz(h, 0.8, 120);
 }
@@ -2133,6 +2143,7 @@ function bossCtx(dt) {
 }
 // a robot copy of one of the other kaiju drops into what's left of the city
 function startBoss(again) {
+  if (SANDBOX) return;
   const others = MONSTERS.filter(m => m.id !== monster.id);
   const M = again || others[bossCount++ % others.length];
   for (const h of helis) { h.alive = false; h.g.visible = false; h.respawn = 1e9; }
@@ -2145,6 +2156,20 @@ function startBoss(again) {
   Music.stinger('level');
 }
 
+// ---------------------------------------------------------------- sandbox helpers
+function sandboxCity(lv) { startLevel(lv); state = 'play'; showBanner(`CITY ${lv}`, '#ffd600', 'Sandbox: smash away!', '#ffffff', 2); }
+if (SANDBOX) {
+  const panel = document.createElement('div'); panel.id = 'sbPanel';
+  panel.innerHTML = '<b>SANDBOX</b>' + POWER_KEYS.map((k, i) => `<button data-p="${k}">${POWERS[k].emoji} ${i + 5}</button>`).join('') + '<button data-c="new">🏙️ New city (N)</button><button data-c="re">🔁 Rebuild (B)</button>';
+  panel.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || state === 'menu') return;
+    if (b.dataset.p) givePower(b.dataset.p); else sandboxCity(b.dataset.c === 'new' ? level % 6 + 1 : level);
+    e.stopPropagation();
+  });
+  panel.addEventListener('mousedown', (e) => e.stopPropagation());
+  document.body.appendChild(panel);
+}
+
 // ---------------------------------------------------------------- level flow
 let orbTimer = 4;
 function startLevel(lv) {
@@ -2153,8 +2178,10 @@ function startLevel(lv) {
   buildCity(level);
   for (const h of helis) scene.remove(h.g);
   helis.length = 0;
-  for (let i = 0; i < Math.min(1 + level, 6); i++) { const h = makeHeli(); helis.push(h); resetHeli(h); }
-  for (let i = 0; i < Math.min(1 + Math.floor((level - 1) / 2), 3); i++) { const h = makeHeli(true); helis.push(h); resetHeli(h); h.shootT = rnd(8, 12); }
+  if (!SANDBOX) {
+    for (let i = 0; i < Math.min(1 + level, 6); i++) { const h = makeHeli(); helis.push(h); resetHeli(h); }
+    for (let i = 0; i < Math.min(1 + Math.floor((level - 1) / 2), 3); i++) { const h = makeHeli(true); helis.push(h); resetHeli(h); h.shootT = rnd(8, 12); }
+  }
   for (const sh of shells) { sh.life = 0; sh.m.visible = false; }
   resetHealth();
   for (const o of orbs) scene.remove(o); orbs.length = 0;
@@ -2181,6 +2208,12 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') { e.preventDefault(); if (poundCD <= 0) { poundCD = 1; deskPound = 0.25; } }
   if (e.code === 'KeyR') roar();
   if (e.code === 'KeyQ') switchMonster(1);
+  if (SANDBOX) {
+    const pk = ['Digit5', 'Digit6', 'Digit7', 'Digit8'].indexOf(e.code);
+    if (pk >= 0) givePower(POWER_KEYS[pk]);
+    if (e.code === 'KeyN') sandboxCity(level % 6 + 1);
+    if (e.code === 'KeyB') sandboxCity(level);
+  }
   const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
   if (digit >= 0) switchMonster(0, MONSTERS[digit]);
 });
@@ -2266,12 +2299,15 @@ let gameStarted = false;
 function beginPlay(m) {
   mode = m;
   initAudio();
+  if (active.grow <= 0) targetScale = BASE_SCALE;
+  dolly.scale.setScalar(targetScale); dolly.updateMatrixWorld(true);
   if (!gameStarted) { gameStarted = true; score = 0; startLevel(1); }
   if (new URLSearchParams(location.search).has('boss') && !boss.active) setTimeout(startBoss, 1500); // ?boss=1 jumps straight to a boss battle
   state = 'play';
   $('menu').style.display = 'none';
   const desk = m === 'desk';
   $('hud').style.display = desk ? 'block' : 'none';
+  if (SANDBOX) $('sbPanel').style.display = desk ? 'flex' : 'none';
   $('cross').style.display = desk ? 'block' : 'none';
   $('keys').style.display = desk && !Touch.active ? 'block' : 'none';
   Touch.show(desk && Touch.active);
@@ -2279,6 +2315,7 @@ function beginPlay(m) {
   const ar = m === 'ar';
   world.setAR(ar); life.setAR(ar);
   setTimeout(() => showBanner(`LEVEL ${level}`, '#ffd600', `${monster.breathName}: ${monster.breathHint}`), 400);
+  if (SANDBOX) setTimeout(() => { if (state === 'play') showBanner('SANDBOX MODE', '#00e676', m === 'desk' ? 'Nothing attacks. Powers: 5-8 or the buttons' : 'Nothing attacks. Grab any orb!', '#ffffff', 3); }, 2000);
   setTimeout(() => { if (state === 'play') showBanner('SWITCH MONSTERS', '#80d8ff', m === 'desk' ? (Touch.active ? 'Tap 🔄 anytime' : 'Press Q or 1-4 anytime') : 'Press B or Y anytime', '#ffffff', 2.4); }, 3600);
 }
 function backToMenu() {
@@ -2286,6 +2323,7 @@ function backToMenu() {
   mirror.close();
   $('menu').style.display = 'flex'; $('pause').style.display = 'none';
   $('hud').style.display = 'none'; $('cross').style.display = 'none'; $('keys').style.display = 'none';
+  if (SANDBOX) $('sbPanel').style.display = 'none';
   Touch.show(false);
   breathSoundOn(false);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -2415,7 +2453,7 @@ function loop() {
   if (move && state !== 'celebrate') {
     const fwd = camDir();
     const right = tmp.set(-fwd.z, 0, fwd.x);
-    const sp = 1.3 * s * rdt * gooSlow() * (koT > 0 ? 0 : 1) * (mirror.active ? 0.6 : 1);
+    const sp = 1.5 * s * rdt * gooSlow() * (koT > 0 ? 0 : 1) * (mirror.active ? 0.6 : 1);
     dolly.position.addScaledVector(fwd, -move[1] * sp).addScaledVector(right, move[0] * sp);
   }
   camera.getWorldPosition(camW);
@@ -2424,7 +2462,7 @@ function loop() {
   if (Math.abs(camW.z) > lim) dolly.position.z -= camW.z - Math.sign(camW.z) * lim;
 
   // ---- grow / shrink (keep the head where it is while scaling)
-  if (active.grow <= 0) targetScale = 1;
+  if (active.grow <= 0) targetScale = BASE_SCALE;
   if (Math.abs(s - targetScale) > 0.001) {
     const ns = s + clamp(targetScale - s, -rdt * 1.2, rdt * 1.2);
     camera.getWorldPosition(camW);
@@ -2569,7 +2607,10 @@ function playUpdate(dt, t, xr) {
 
   // ---- orb spawning
   orbTimer -= dt;
-  if (orbTimer <= 0) { orbTimer = rnd(9, 15); if (orbs.length < 2) spawnOrb(); }
+  if (orbTimer <= 0) {
+    if (SANDBOX) { orbTimer = 2; const have = new Set(orbs.map(o => o.userData.key)); const miss = POWER_KEYS.find(k => !have.has(k)); if (miss) spawnOrb(miss); }
+    else { orbTimer = rnd(9, 15); if (orbs.length < 2) spawnOrb(); }
+  }
   for (const o of [...orbs]) {
     const u = o.userData; u.t += dt; u.life -= dt;
     o.position.y = u.baseY + Math.sin(u.t * 2) * 0.04 * s;
@@ -2653,7 +2694,7 @@ function playUpdate(dt, t, xr) {
   }
 
   // ---- win check
-  if (!boss.active && destroyedCells / totalCells >= WIN_PCT) {
+  if (!SANDBOX && !boss.active && destroyedCells / totalCells >= WIN_PCT) {
     state = 'celebrate'; celebrateT = 9; Music.stinger('win');
     sfx.fanfare(); sfx.roar();
     showBanner('CITY CRUSHED!', '#ff9100', '', '#ffffff', 8.5);
@@ -2714,7 +2755,7 @@ startLevel(1);
 renderer.setAnimationLoop(loop);
 window.__kaiju = {
   hands, rig, mirror, armSwing, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
-  breathHelis, hurtPlayer, healPlayer, get health() { return healthOf(); }, get koT() { return koT; }, knockedOut, spawnHealthOrb, fireShell, shells,
+  breathHelis, givePower, SANDBOX, hurtPlayer, healPlayer, get health() { return healthOf(); }, get koT() { return koT; }, knockedOut, spawnHealthOrb, fireShell, shells,
   addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   fx, boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
