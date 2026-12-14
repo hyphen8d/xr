@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Music } from './music.js?v=3';
 import { Touch } from './touch.js?v=1';
+import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor } from './env.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -50,9 +51,6 @@ renderer.xr.setReferenceSpaceType('local-floor');
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const SKY = 0x9ad7ff;
-scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 16, 45);
 
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.02, 150);
 camera.rotation.order = 'YXZ';
@@ -62,7 +60,8 @@ dolly.add(camera);
 const DESK_EYE = 1.25;
 camera.position.set(0, DESK_EYE, 0);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x7a8f5a, 1.8));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x7a8f5a, 1.8);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 1.7);
 sun.position.set(4, 8, 3);
 scene.add(sun);
@@ -83,9 +82,9 @@ function canvasTex(w, h, draw) {
 // Building block atlas: 4 x 2 tiles of 64px. Style ids:
 // 0 apartment window, 1 glass office, 2 brick, 3 house siding, 4 shop front, 5 roof, 6 factory metal, 7 plain
 const ST = { apt: 0, glass: 1, brick: 2, house: 3, shop: 4, roof: 5, metal: 6, plain: 7 };
-const atlasTex = canvasTex(256, 128, (g) => {
+const atlasTex = canvasTex(256, 256, (g) => {
   const T = 64;
-  const tile = (s, fn) => { g.save(); g.translate((s % 4) * T, (1 - Math.floor(s / 4)) * T); g.beginPath(); g.rect(0, 0, T, T); g.clip(); fn(); g.restore(); };
+  const tile = (s, fn) => { g.save(); g.translate((s % 4) * T, (3 - Math.floor(s / 4)) * T); g.beginPath(); g.rect(0, 0, T, T); g.clip(); fn(); g.restore(); };
   tile(0, () => {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
     g.fillStyle = '#dedede'; g.fillRect(0, T - 6, T, 6);
@@ -135,6 +134,50 @@ const atlasTex = canvasTex(256, 128, (g) => {
     g.fillStyle = '#ffeb3b'; g.fillRect(0, 26, T, 6);
   });
   tile(7, () => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T); });
+  // facade variants (env.js picks one per building)
+  tile(8, () => { // apartment with shutters and a flower box
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
+    g.fillStyle = '#e0e0e0'; g.fillRect(0, T - 5, T, 5);
+    g.fillStyle = '#5c8a4f'; g.fillRect(10, 14, 9, 32); g.fillRect(45, 14, 9, 32);
+    g.fillStyle = '#2e3b55'; g.fillRect(21, 14, 22, 32);
+    g.fillStyle = '#9cc3f0'; g.fillRect(23, 16, 8, 12);
+    g.fillStyle = '#8d5a3b'; g.fillRect(18, 46, 28, 6);
+    g.fillStyle = '#ff5c8a'; for (let x = 20; x < 46; x += 6) g.fillRect(x, 42, 4, 4);
+  });
+  tile(9, () => { // office with ribbon windows
+    g.fillStyle = '#eef2f5'; g.fillRect(0, 0, T, T);
+    const gr = g.createLinearGradient(0, 0, T, 0); gr.addColorStop(0, '#3d6f8e'); gr.addColorStop(1, '#6fa3c2');
+    g.fillStyle = gr; g.fillRect(0, 14, T, 34);
+    g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(6, 18, 14, 4);
+    g.fillStyle = '#d5dde3'; g.fillRect(0, 31, T, 2);
+  });
+  tile(10, () => { // brick with an arched window
+    g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, T, T);
+    g.fillStyle = '#c9c9c9';
+    for (let y = 0; y < T; y += 8) { g.fillRect(0, y, T, 2); for (let x = (y / 8) % 2 ? 0 : 8; x < T; x += 16) g.fillRect(x, y, 2, 8); }
+    g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(17, 52); g.lineTo(17, 26); g.arc(32, 26, 15, Math.PI, 0); g.lineTo(47, 52); g.fill();
+    g.fillStyle = '#2f3542'; g.beginPath(); g.moveTo(20, 50); g.lineTo(20, 26); g.arc(32, 26, 12, Math.PI, 0); g.lineTo(44, 50); g.fill();
+    g.fillStyle = '#ffffff'; g.fillRect(31, 14, 2, 36);
+  });
+  tile(11, () => { // house with a round window
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
+    g.fillStyle = '#e3e3e3'; for (let x = 4; x < T; x += 8) g.fillRect(x, 0, 2, T);
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(32, 32, 16, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#4a6fa5'; g.beginPath(); g.arc(32, 32, 12, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.fillRect(31, 20, 2, 24); g.fillRect(20, 31, 24, 2);
+  });
+  tile(12, () => { // concrete grid of small windows
+    g.fillStyle = '#f5f5f5'; g.fillRect(0, 0, T, T);
+    g.fillStyle = '#303a52';
+    for (const [x, y] of [[8, 10], [36, 10], [8, 36], [36, 36]]) g.fillRect(x, y, 20, 18);
+    g.fillStyle = '#9cc3f0'; for (const [x, y] of [[10, 12], [38, 12], [10, 38], [38, 38]]) g.fillRect(x, y, 6, 6);
+  });
+  tile(13, () => { // art deco stripes
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
+    g.fillStyle = '#26344a'; g.fillRect(10, 0, 16, T); g.fillRect(38, 0, 16, T);
+    g.fillStyle = '#e0c068'; g.fillRect(30, 0, 4, T);
+    g.fillStyle = 'rgba(160,200,255,.6)'; g.fillRect(12, 6, 5, 20); g.fillRect(40, 6, 5, 20);
+  });
 });
 function atlasMaterial() {
   const m = new THREE.MeshLambertMaterial({ map: atlasTex });
@@ -143,9 +186,9 @@ function atlasMaterial() {
 #ifdef USE_MAP
   {
     float st = aStyle;
-    if (abs(normal.y) > 0.5 && st < 6.5) st = 5.0;
+    if (abs(normal.y) > 0.5 && (st < 6.5 || st > 7.5)) st = 5.0;
     vec2 tile = vec2(mod(st, 4.0), floor(st / 4.0 + 0.01));
-    vMapUv = (tile + 0.04 + uv * 0.92) / vec2(4.0, 2.0);
+    vMapUv = (tile + 0.04 + uv * 0.92) / vec2(4.0, 4.0);
   }
 #endif`);
   };
@@ -228,31 +271,9 @@ function emojiTex(emoji) {
   return canvasTex(128, 128, (g) => { g.font = '96px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, 64, 72); });
 }
 
-// ---------------------------------------------------------------- scenery (hidden in mixed reality)
-const scenery = new THREE.Group();
-scene.add(scenery);
-{
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({ color: 0x7cc46a }));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01;
-  scenery.add(ground);
-  const hillMat = new THREE.MeshLambertMaterial({ color: 0x5aa65a, flatShading: true });
-  const snowMat = new THREE.MeshLambertMaterial({ color: 0x9db8c9, flatShading: true });
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2 + rnd(-0.1, 0.1), r = rnd(30, 42), h = rnd(4, 11);
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(rnd(5, 9), h, 6), i % 3 ? hillMat : snowMat);
-    hill.position.set(Math.cos(a) * r, h / 2 - 0.5, Math.sin(a) * r);
-    scenery.add(hill);
-  }
-  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
-  for (let i = 0; i < 14; i++) {
-    const cl = new THREE.Group();
-    for (let j = 0; j < 4; j++) { const p = new THREE.Mesh(new THREE.IcosahedronGeometry(rnd(0.8, 1.6), 0), cloudMat); p.position.set(j * 1.2 - 1.8, rnd(-0.3, 0.3), rnd(-0.5, 0.5)); cl.add(p); }
-    const a = rnd(0, Math.PI * 2), r = rnd(12, 30);
-    cl.position.set(Math.cos(a) * r, rnd(7, 13), Math.sin(a) * r);
-    cl.userData.spin = rnd(0.004, 0.01);
-    scenery.add(cl);
-  }
-}
+// ---------------------------------------------------------------- scenery (hidden in mixed reality): see env.js
+const world = createEnvironment(scene, { sun, hemi });
+const scenery = world.group;
 
 // ---------------------------------------------------------------- city: buildings made of blocks
 const city = new THREE.Group();
@@ -393,6 +414,10 @@ function buildCity(level) {
     }
   }
 
+  // facade variants, trim colours and rooftop / wall props (env.js), plus this level's sky
+  decorateCity(buildings, level, { addCap, topCell, CS, ST });
+  world.setLevel(level, cityHalf);
+
   // one instanced mesh for every block in the city
   let count = 0;
   for (const b of buildings) { b.base = count; count += b.n; }
@@ -415,17 +440,19 @@ function buildCity(level) {
   blockMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
   city.add(blockMesh);
 
-  // roofs, water tanks, antennas, smokestacks
-  for (const kind of Object.keys(CAP_GEO)) {
+  // roofs, water tanks, antennas, smokestacks, plus env.js decorations (signs, AC units, awnings, balconies, dishes)
+  for (const kind of [...Object.keys(CAP_GEO), ...Object.keys(DECO_GEO)]) {
     const list = caps.filter(c => c.kind === kind);
-    const mesh = new THREE.InstancedMesh(CAP_GEO[kind], new THREE.MeshLambertMaterial({ flatShading: kind === 'roof' }), Math.max(1, list.length));
+    const deco = !CAP_GEO[kind];
+    const mesh = new THREE.InstancedMesh(deco ? DECO_GEO[kind] : CAP_GEO[kind], deco ? decoMaterial(kind) : new THREE.MeshLambertMaterial({ flatShading: kind === 'roof' }), Math.max(1, list.length));
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false;
     mesh.setMatrixAt(0, ZERO); mesh.setColorAt(0, _c.set(0xffffff));
     list.forEach((c, i) => {
       c.mesh = mesh; c.idx = i;
-      _m.compose(c.p, _q.identity(), c.s); mesh.setMatrixAt(i, _m);
+      _m.compose(c.p, _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, c.rot || 0), c.s); mesh.setMatrixAt(i, _m);
       mesh.setColorAt(i, c.color);
     });
+    if (deco) finishDecoMesh(kind, mesh, list);
     capMeshes[kind] = mesh; city.add(mesh);
   }
 
@@ -444,8 +471,8 @@ function buildCity(level) {
 function cellColor(b, i) {
   const f = b.flags[i];
   if (f & 1) return _c.copy(ICE);
-  _c.copy(b.color);
   const y = Math.floor(i / (b.nx * b.nz));
+  if (!trimColor(b, i % b.nx, y, Math.floor(i / b.nx) % b.nz, _c)) _c.copy(b.color);
   if (y % 2) _c.offsetHSL(0, 0, -0.02);
   if (f & 2) _c.multiplyScalar(0.3);
   return _c;
@@ -1231,9 +1258,10 @@ function dropCap(cap) {
   cap.alive = false;
   cap.mesh.setMatrixAt(cap.idx, ZERO); cap.mesh.instanceMatrix.needsUpdate = true;
   const s = Math.max(cap.s.x, cap.s.z);
-  const n = cap.kind === 'roof' ? 8 : 4;
+  const small = cap.kind === 'box' || cap.kind === 'balcony' || cap.kind === 'awning';
+  const n = cap.kind === 'roof' ? 8 : small ? 2 : 4;
   for (let i = 0; i < n; i++) emit(debris, cap.p.x + rnd(-s, s) * 0.4, cap.p.y + cap.s.y * rnd(0.2, 0.8), cap.p.z + rnd(-s, s) * 0.4, rnd(-0.5, 0.5), rnd(0, 0.8), rnd(-0.5, 0.5), Math.min(s * 0.45, 0.07), rnd(2.5, 3.5), cap.color, ST.plain);
-  addScore(30, cap.p.clone(), null);
+  addScore(small ? 5 : 30, cap.p.clone(), null);
 }
 function freezeAt(p, r) {
   for (const b of buildings) {
@@ -1774,9 +1802,7 @@ function beginPlay(m) {
   Touch.show(desk && Touch.active);
   deskRig.visible = desk;
   const ar = m === 'ar';
-  scenery.visible = !ar;
-  scene.background = ar ? null : new THREE.Color(SKY);
-  scene.fog = ar ? null : new THREE.Fog(SKY, 16, 45);
+  world.setAR(ar);
   setTimeout(() => showBanner(`LEVEL ${level}`, '#ffd600', `${monster.breathName}: ${monster.breathHint}`), 400);
   setTimeout(() => { if (state === 'play') showBanner('SWITCH MONSTERS', '#80d8ff', m === 'desk' ? (Touch.active ? 'Tap 🔄 anytime' : 'Press Q or 1-4 anytime') : 'Press B or Y anytime', '#ffffff', 2.4); }, 3600);
 }
@@ -1794,7 +1820,7 @@ async function startXR(type) {
     const session = await navigator.xr.requestSession(type, { optionalFeatures: ['local-floor', 'bounded-floor'] });
     session.addEventListener('end', () => {
       camera.position.set(0, DESK_EYE, 0); camera.quaternion.identity();
-      scene.background = new THREE.Color(SKY); scenery.visible = true;
+      world.setAR(false);
       backToMenu(); mode = 'desk';
     });
     await renderer.xr.setSession(session);
@@ -1865,7 +1891,7 @@ function loop() {
   const xr = renderer.xr.isPresenting;
   updateMusic(dt);
 
-  for (const c of scenery.children) if (c.userData.spin) c.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP, c.userData.spin * dt);
+  world.update(dt, camera.getWorldPosition(_v));
 
   if (state === 'menu' && !xr) {
     menuT += dt * 0.12;
