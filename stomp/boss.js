@@ -22,6 +22,8 @@ const UP = v3(0, 1, 0), FWD = v3(0, 0, -1);
 const _v = v3(), _v2 = v3(), _v3 = v3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color();
 const mixHex = (a, b, t) => _c.setHex(a).lerp(new THREE.Color(b), t).getHex();
 
+// the mech's size relative to your standing eye height (1 = its eyes exactly at yours)
+export const BOSS_SIZE = 0.85;
 export const BOSS_HP = 200;
 const HATCH_TIME = 6.5;      // seconds the chest stays open
 const HATCH_DMG = 50;        // the hatch slams shut after this much damage in one opening
@@ -269,8 +271,9 @@ export function createBoss(scene, api) {
     const mech = B.mech = mechOf(M); B.M = M;
     rig.build(mech); rig.snapFeet(); rig.lastRoot = null;
     B.bits = outfit(rig, mech);
-    // exactly your size: the same rig scale as your own monster's body
-    B.s = ctx.s; B.standD = ctx.stand / ctx.s; B.k = ctx.stand / 1.6; B.g = ctx.ground; B.said = {};
+    // your size as you feel it: a kaiju's big head and belly read larger than your own body does from
+    // inside it, so its eyes sit a little below yours and the top of its head is about at your eye line
+    B.s = ctx.s; B.standD = ctx.stand * BOSS_SIZE / ctx.s; B.k = ctx.stand * BOSS_SIZE / 1.6; B.g = ctx.ground; B.said = {};
     B.dir.copy(ctx.fwd).setY(0).normalize();
     B.pos.copy(ctx.eye).addScaledVector(B.dir, 1.7 * ctx.s).setY(B.g);
     B.yaw = Math.atan2(B.dir.x, B.dir.z); // facing the player (back along dir)
@@ -496,6 +499,9 @@ export function createBoss(scene, api) {
   function update(ctx) {
     if (!B.active) return;
     const dt = ctx.dt; B.t += dt; B.stT += dt; B.s = ctx.s;
+    // keep following your real standing height (it settles over the first minute in VR), slowly so it never pops
+    const kT = ctx.stand * BOSS_SIZE / 1.6, ka = Math.min(1, dt * 0.6);
+    B.k += (kT - B.k) * ka; B.standD += (ctx.stand * BOSS_SIZE / ctx.s - B.standD) * ka;
     B.tinkT -= dt; B.flinch = Math.max(0, B.flinch - dt * 3);
     const st = B.state;
 
