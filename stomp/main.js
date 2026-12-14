@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { Music } from './music.js?v=3';
 import { Touch } from './touch.js?v=1';
-import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor } from './env.js?v=2';
+import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=3';
+import { createLife } from './life.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -191,6 +192,22 @@ function atlasMaterial() {
     vec2 tile = vec2(mod(st, 4.0), floor(st / 4.0 + 0.01));
     vMapUv = (tile + 0.04 + uv * 0.92) / vec2(4.0, 4.0);
   }
+#endif
+#ifdef USE_INSTANCING
+  { // about half the windows light up at dusk (a stable pick per block)
+    float hsh = fract(sin(float(gl_InstanceID) * 12.9898) * 43758.5453);
+    vLit = (abs(normal.y) < 0.5 && hsh < 0.5) ? 0.6 + hsh : 0.0;
+  }
+#endif`);
+    sh.vertexShader = 'varying float vLit;\n' + sh.vertexShader;
+    sh.uniforms.uNight = nightUniform;
+    sh.fragmentShader = 'uniform float uNight;\nvarying float vLit;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+  if (uNight > 0.0 && vLit > 0.0) {
+    vec3 sc = sampledDiffuseColor.rgb;
+    float win = step(dot(sc, vec3(0.3, 0.5, 0.2)), 0.12) * step(sc.r + 0.005, sc.b);
+    totalEmissiveRadiance += vec3(1.0, 0.78, 0.42) * win * vLit * uNight;
+  }
 #endif`);
   };
   m.customProgramCacheKey = () => 'kaiju-atlas';
@@ -275,6 +292,12 @@ function emojiTex(emoji) {
 // ---------------------------------------------------------------- scenery (hidden in mixed reality): see env.js
 const world = createEnvironment(scene, { sun, hemi });
 const scenery = world.group;
+// trains, boats, blimp, streetlights, signals, hydrants, birds, smoke (life.js)
+const life = createLife({
+  scene, world,
+  score: (pos, pts, word) => addScore(pts, pos, word),
+  sound: (name) => { if (name === 'clang') { tone('square', 900, 500, 0.08, 0.05); tone('triangle', 1400, 900, 0.15, 0.04); } else if (name === 'tweet') { tone('sine', 2600, 3400, 0.07, 0.04); tone('sine', 2900, 3800, 0.07, 0.04, 0.1); } },
+});
 
 // ---------------------------------------------------------------- city: buildings made of blocks
 const city = new THREE.Group();
@@ -418,6 +441,7 @@ function buildCity(level) {
   // facade variants, trim colours and rooftop / wall props (env.js), plus this level's sky
   decorateCity(buildings, level, { addCap, topCell, CS, ST });
   world.setLevel(level, cityHalf);
+  life.setLevel(level, { cityHalf, CELL });
 
   // one instanced mesh for every block in the city
   let count = 0;
@@ -1325,6 +1349,7 @@ function afterDamage(b, n, pos, power, ice = 0) {
   addScore(5 * n, pos, pick(HIT_WORDS));
   if (ice) sfx.shatter(); else sfx.crash(Math.min(2, power * (0.6 + n * 0.08)));
   checkSupport(b);
+  life.onDamage(pos, n, b);
 }
 // Anything no longer connected to the ground falls.
 const fillStack = [];
@@ -1989,7 +2014,7 @@ function beginPlay(m) {
   Touch.show(desk && Touch.active);
   deskRig.visible = desk;
   const ar = m === 'ar';
-  world.setAR(ar);
+  world.setAR(ar); life.setAR(ar);
   setTimeout(() => showBanner(`LEVEL ${level}`, '#ffd600', `${monster.breathName}: ${monster.breathHint}`), 400);
   setTimeout(() => { if (state === 'play') showBanner('SWITCH MONSTERS', '#80d8ff', m === 'desk' ? (Touch.active ? 'Tap 🔄 anytime' : 'Press Q or 1-4 anytime') : 'Press B or Y anytime', '#ffffff', 2.4); }, 3600);
 }
@@ -2007,7 +2032,7 @@ async function startXR(type) {
     const session = await navigator.xr.requestSession(type, { optionalFeatures: ['local-floor', 'bounded-floor'] });
     session.addEventListener('end', () => {
       camera.position.set(0, DESK_EYE, 0); camera.quaternion.identity();
-      world.setAR(false);
+      world.setAR(false); life.setAR(false);
       backToMenu(); mode = 'desk';
     });
     await renderer.xr.setSession(session);
@@ -2071,6 +2096,7 @@ function updateMusic(dt) {
   for (const b of balls) if (b.life > 0) shots++;
   Music.update(dt, { state, paused: $('pause').style.display === 'flex', combo, powers: active, helis: heli, shots, hit: splatT > 0, level });
 }
+const lifeBody = v3();
 function loop() {
   clock.update();
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -2079,6 +2105,7 @@ function loop() {
   updateMusic(dt);
 
   world.update(dt, camera.getWorldPosition(_v));
+  life.update(dt, t, { hands, body: camera.getWorldPosition(lifeBody), play: state === 'play', scale: scale() });
 
   if (state === 'menu' && !xr) {
     menuT += dt * 0.12;
