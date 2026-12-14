@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Music } from './music.js?v=3';
 import { Touch } from './touch.js?v=1';
+import { makeClaw, MonsterRig, MagicMirror, ArmSwing } from './monster.js?v=1';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=3';
 import { createLife } from './life.js?v=1';
 
@@ -943,58 +944,16 @@ function breathSoundOn(on) {
 
 // ---------------------------------------------------------------- monster body: claws, feet, tail
 function lambert(color, emissive) { const m = new THREE.MeshLambertMaterial({ color, flatShading: true }); if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.9; } return m; }
-function decoPiece(kind, size) {
-  const M = monster;
-  if (kind === 'crystals') return new THREE.Mesh(new THREE.OctahedronGeometry(size * 0.6, 0).scale(0.6, 1.6, 0.6), lambert(M.spike, M.glow));
-  if (kind === 'icicles') return new THREE.Mesh(new THREE.ConeGeometry(size * 0.35, size * 1.4, 4), new THREE.MeshLambertMaterial({ color: 0xe0f7fa, transparent: true, opacity: 0.85, flatShading: true }));
-  if (kind === 'rocks') { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.DodecahedronGeometry(size * 0.55, 0), lambert(M.spike))); const c = new THREE.Mesh(new THREE.DodecahedronGeometry(size * 0.3, 0), lambert(0xff6d00, 0xff3d00)); c.position.y = -size * 0.15; g.add(c); return g; }
-  return new THREE.Mesh(new THREE.ConeGeometry(size * 0.32, size, 4), lambert(M.spike));
-}
-function makeClaw(left) {
-  const M = monster;
-  const g = new THREE.Group();
-  const skin = lambert(M.skin), claw = lambert(M.claw);
-  const fist = new THREE.Mesh(new THREE.IcosahedronGeometry(0.055, 1), skin); fist.scale.set(1.05, 0.85, 1.2); fist.position.z = -0.01; g.add(fist);
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.24, 7), skin); arm.rotation.x = Math.PI / 2; arm.position.z = 0.13; g.add(arm);
-  const n = M.claws;
-  const thick = M.deco === 'rocks' ? 0.02 : M.deco === 'crystals' ? 0.011 : 0.015;
-  for (let i = 0; i < n; i++) {
-    const c = new THREE.Mesh(new THREE.ConeGeometry(thick, M.clawLen, 5), claw);
-    c.rotation.x = -Math.PI / 2 - 0.35; c.position.set((i - (n - 1) / 2) * (0.085 / Math.max(n - 1, 1)), -0.015, -0.06 - M.clawLen / 3); g.add(c);
-  }
-  const th = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.06, 5), claw); th.rotation.set(-Math.PI / 2, 0, 0.9); th.position.set(-0.055, -0.01, -0.035); g.add(th);
-  for (let i = 0; i < 4; i++) { const s = decoPiece(M.deco, 0.045); s.position.set(0, 0.05, -0.005 + i * 0.065); s.rotation.x = 0.4; g.add(s); }
-  if (M.deco === 'rocks') for (let i = 0; i < 3; i++) { const s = decoPiece('rocks', 0.035); s.position.set(i % 2 ? 0.045 : -0.045, 0.02, 0.05 + i * 0.05); g.add(s); }
-  const glow = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 1), new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
-  glow.visible = false; g.add(glow); g.userData.glow = glow;
-  const tip = new THREE.Object3D(); tip.position.set(0, -0.005, -0.055); g.add(tip); g.userData.tip = tip;
-  if (left) g.scale.x = -1;
-  return g;
-}
-function makeFoot() {
-  const g = new THREE.Group();
-  const sole = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 1), lambert(monster.skin)); sole.scale.set(1, 0.45, 1.45); sole.position.y = 0.04; g.add(sole);
-  for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.07, 5), lambert(monster.claw)); c.rotation.x = -Math.PI / 2; c.position.set((i - 1) * 0.05, 0.03, -0.14); g.add(c); }
-  return g;
-}
-function makeTail() {
-  const g = new THREE.Group(); const segs = [];
-  let parent = g;
-  for (let i = 0; i < 6; i++) {
-    const r = 0.11 - i * 0.016;
-    const seg = new THREE.Group();
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), lambert(monster.skin)); m.scale.set(1, 0.9, 1.6); seg.add(m);
-    const sp = decoPiece(monster.deco, r * 0.9); sp.position.y = r * 0.8; seg.add(sp);
-    seg.position.set(0, i ? -0.01 : 0, i ? r * 2.1 : 0);
-    parent.add(seg); segs.push(seg); parent = seg;
-  }
-  if (monster.glow) { const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.03, 1), new THREE.MeshBasicMaterial({ color: monster.glow })); orb.position.z = 0.05; parent.add(orb); }
-  g.userData.segs = segs;
-  return g;
-}
-const body = new THREE.Group(); dolly.add(body);
-let feet = [], tail = null, legs = [];
-const LIMB_GEO = new THREE.CylinderGeometry(1, 1, 1, 8);
+// your monster's body (belly, legs, feet, tail) lives in monster.js; it walks with planted feet
+const rig = new MonsterRig(scene), body = rig.root;
+const mirror = new MagicMirror(scene);   // shows your whole monster at the start of each level
+const armSwing = new ArmSwing();         // VR: pump your arms to walk
+let mirrorT = -1;                        // seconds until the mirror opens
+rig.onStep = (p, i, strength) => {
+  if (state === 'menu') return;
+  sfx.step();
+  puff(p.x, 0.02, p.z, 0.05 * scale() * (0.7 + strength * 0.6), 3);
+};
 const hands = [];
 for (let i = 0; i < 2; i++) {
   const grip = renderer.xr.getControllerGrip(i);
@@ -1011,25 +970,13 @@ function rebuildMonster() {
     if (h.xrClaw) h.grip.remove(h.xrClaw);
     if (h.deskClaw) deskRig.remove(h.deskClaw);
     const left = h.side === 'left';
-    h.xrClaw = makeClaw(left); h.grip.add(h.xrClaw);
-    h.deskClaw = makeClaw(left); deskRig.add(h.deskClaw);
+    h.xrClaw = makeClaw(monster, left); h.grip.add(h.xrClaw);
+    h.deskClaw = makeClaw(monster, left); deskRig.add(h.deskClaw);
     h.deskClaw.position.set(left ? -0.2 : 0.2, -0.2, -0.38);
     h.deskClaw.rotation.set(0.15, left ? -0.25 : 0.25, 0);
   }
-  for (const f of feet) body.remove(f);
-  for (const l of legs) { body.remove(l.thigh); body.remove(l.shin); body.remove(l.knee); }
-  if (tail) body.remove(tail);
-  feet = [makeFoot(), makeFoot()];
-  feet[0].position.set(-0.11, 0, -0.02); feet[1].position.set(0.11, 0, -0.02);
-  feet.forEach(f => body.add(f));
-  legs = [0, 1].map(() => {
-    const skin = lambert(monster.skin);
-    const thigh = new THREE.Mesh(LIMB_GEO, skin), shin = new THREE.Mesh(LIMB_GEO, skin);
-    const knee = decoPiece(monster.deco, 0.06);
-    body.add(thigh, shin, knee);
-    return { thigh, shin, knee };
-  });
-  tail = makeTail(); tail.position.set(0, 0.3, 0.22); body.add(tail);
+  rig.build(monster);
+  if (mirror.active) mirror.rig.build(monster);
   breathSoundOn(false);
 }
 rebuildMonster();
@@ -1693,7 +1640,7 @@ function groundPound() {
 let roarCD = 0;
 function roar() {
   if (roarCD > 0) return; roarCD = 1.8;
-  sfx.roar(); shakeGoo(0.5, camera.getWorldPosition(v3()));
+  sfx.roar(); shakeGoo(0.5, camera.getWorldPosition(v3())); mirror.roar();
   const s = scale();
   const c = camera.getWorldPosition(v3()); const fwd = camDir();
   popup('ROOOAAARRR!', c.clone().addScaledVector(fwd, 0.9 * s), 0.6 * s, '#' + new THREE.Color(monster.glow || monster.skin).getHexString(), 1.4);
@@ -1914,6 +1861,7 @@ function startLevel(lv) {
   buildCars(Math.min(18 + level * 6, 44));
   setupGoals(level);
   dolly.position.set(0, 0, 0);
+  rig.snapFeet(); mirror.close(); mirrorT = lv === 1 ? 6.3 : 1; // after the level banners
   orbTimer = 4; energy = 1;
   if (lv > 1) Music.stinger('level');
   updateHud();
@@ -2027,6 +1975,7 @@ function beginPlay(m) {
 }
 function backToMenu() {
   state = 'menu';
+  mirror.close();
   $('menu').style.display = 'flex'; $('pause').style.display = 'none';
   $('hud').style.display = 'none'; $('cross').style.display = 'none'; $('keys').style.display = 'none';
   Touch.show(false);
@@ -2067,7 +2016,7 @@ function updateHud() {
 
 // ---------------------------------------------------------------- main loop
 const clock = new THREE.Timer();
-let menuT = 0, walkPhase = 0, walkBlend = 0, turnLatch = false, smokeT = 0;
+let menuT = 0, turnLatch = false, smokeT = 0;
 const lastCam = v3(), camW = v3(), tmp = v3(), dir = v3();
 
 function readXRInput() {
@@ -2119,7 +2068,7 @@ function loop() {
     dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0); dolly.scale.setScalar(1);
     camera.position.set(Math.cos(menuT) * 6, 3.2, Math.sin(menuT) * 6);
     camera.lookAt(0, 0.3, 0);
-    deskRig.visible = false; body.visible = false;
+    deskRig.visible = false; body.visible = false; mirror.close(); mirror.update(dt, null);
     updateCommon(dt, t);
     renderer.render(scene, camera);
     return;
@@ -2130,8 +2079,13 @@ function loop() {
   // ---- input & locomotion
   let move = null;
   const s = scale();
-  if (xr) move = readXRInput();
-  else {
+  if (xr) {
+    move = readXRInput();
+    // arm-swing walking: pump both controllers like running to walk where you look
+    const ys = [0, 1].map(i => { const h = hands.find(x => x.side === (i ? 'right' : 'left')); return h && h.ready && h.grip.visible ? h.grip.position.y - camera.position.y : null; });
+    const swing = armSwing.update(dt, ys);
+    if (!move && swing > 0) move = [0, -swing * 1.35];
+  } else {
     camera.position.set(0, DESK_EYE, 0); camera.rotation.set(pitch, yaw, 0);
     const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     const mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
@@ -2142,7 +2096,7 @@ function loop() {
   if (move && state !== 'celebrate') {
     const fwd = camDir();
     const right = tmp.set(-fwd.z, 0, fwd.x);
-    const sp = 1.3 * s * dt * gooSlow();
+    const sp = 1.3 * s * dt * gooSlow() * (mirror.active ? 0.6 : 1);
     dolly.position.addScaledVector(fwd, -move[1] * sp).addScaledVector(right, move[0] * sp);
   }
   camera.getWorldPosition(camW);
@@ -2199,6 +2153,10 @@ function loop() {
   if (lh && xr && lh.xrClaw && wrist.parent !== lh.xrClaw) { lh.xrClaw.add(wrist); wrist.scale.x = -1; }
   wrist.visible = xr;
 
+  if (state === 'play' && mirrorT > 0 && (mirrorT -= dt) <= 0) {
+    if (banner.visible) mirrorT = 0.2; // wait for the banner so it doesn't cover the mirror
+    else { camera.getWorldPosition(camW); mirror.open(monster, camW, camDir(), dolly.position.y, s); }
+  }
   if (state === 'play') playUpdate(dt, t, xr);
   else if (state === 'celebrate') {
     breathSoundOn(false); beam.visible = false; muzzle.visible = false;
@@ -2208,7 +2166,7 @@ function loop() {
     if (celebrateT <= 0) { starPanel.visible = false; startLevel(level + 1); state = 'play'; showBanner(`LEVEL ${level}`, '#ffd600', 'A BIGGER city! Smash it!'); }
   }
 
-  updateBody(dt, t);
+  updateBody(dt, xr);
   updateCommon(dt, t);
   if (xr) { wristT -= dt; if (wristT <= 0) { wristT = 0.25; drawWrist(); } }
   else { hudT -= dt; if (hudT <= 0) { hudT = 0.12; updateHud(); } }
@@ -2361,62 +2319,27 @@ function knockTree(tr, d) {
   addScore(5, v3(tr.x, 0.2, tr.z), null);
 }
 
-function updateBody(dt, t) {
-  const cp = camera.position; // local to dolly
-  body.position.set(cp.x, 0, cp.z);
-  _e.setFromQuaternion(camera.quaternion, 'YXZ');
-  body.rotation.y = _e.y;
+// feed the body rig (and the mirror) where your head and hands are
+let standH = 1.5;
+const _hq = new THREE.Quaternion();
+function updateBody(dt, xr) {
+  const s = scale();
   camera.getWorldPosition(tmp);
-  const moved = Math.hypot(tmp.x - lastCam.x, tmp.z - lastCam.z);
-  lastCam.copy(tmp);
-  const sp = moved / Math.max(dt, 0.001) / scale();
-  const walking = sp > 0.15 && sp < 8;
-  walkBlend += ((walking ? Math.min(1, sp / 0.7) : 0) - walkBlend) * Math.min(1, dt * 6);
-  // stride: each step covers STRIDE of ground; the phase drives both legs half a cycle apart
-  const STRIDE = 0.3;
-  if (walking) {
-    const before = Math.floor(walkPhase / Math.PI);
-    walkPhase += (moved / scale()) / STRIDE * Math.PI;
-    if (Math.floor(walkPhase / Math.PI) !== before && state !== 'menu') { // a foot just planted
-      sfx.step();
-      const f = feet[Math.floor(walkPhase / Math.PI) % 2 ? 0 : 1]; f.getWorldPosition(_v); puff(_v.x, 0.02, _v.z, 0.05 * scale(), 3);
-    }
-  } else { // settle both feet back under you
-    const target = Math.round(walkPhase / Math.PI) * Math.PI;
-    walkPhase += (target - walkPhase) * Math.min(1, dt * 5);
+  camera.getWorldQuaternion(_hq);
+  _e.setFromQuaternion(_hq, 'YXZ');
+  const eyeH = Math.max(0.5, (tmp.y - dolly.position.y) / s);
+  standH = clamp(Math.max(standH - dt * 0.01, eyeH), 1.0, 1.9); // remember standing height so crouching bends the knees
+  const stand = xr ? standH : DESK_EYE;
+  rig.update(dt, { head: tmp, yaw: _e.y, ground: dolly.position.y, unit: s, stand, eye: xr ? eyeH : DESK_EYE, beat: armSwing.speed > 0.1 ? armSwing.beat : -1 });
+  if (mirror.busy) {
+    const hp = hands.map(h => {
+      const c = xr ? h.xrClaw : h.deskClaw;
+      if (!c || !h.active) return null;
+      return { pos: c.getWorldPosition(v3()), quat: c.getWorldQuaternion(new THREE.Quaternion()) };
+    });
+    const byside = [hp[hands.findIndex(h => h.side === 'left')], hp[hands.findIndex(h => h.side === 'right')]];
+    mirror.update(dt, { eye: tmp.clone(), quat: _hq.clone(), stand, eyeH: xr ? eyeH : DESK_EYE, unit: s, hands: byside });
   }
-  const headH = Math.max(0.8, camera.position.y);
-  const hipY = headH * 0.47, L = hipY * 1.02;
-  const amp = walkBlend;
-  feet.forEach((f, i) => {
-    const ph = walkPhase + i * Math.PI;
-    const fz = -0.03 - Math.sin(ph) * STRIDE * 0.5 * amp;
-    const lift = Math.max(0, Math.cos(ph)) * 0.08 * amp;
-    const side = i ? 0.11 : -0.11;
-    f.position.set(side, lift, fz);
-    f.rotation.x = Math.max(0, Math.cos(ph)) * 0.35 * amp - Math.sin(ph) * 0.1 * amp; // toes up on the swing
-    const lg = legs[i]; if (!lg) return;
-    const hip = _v.set(side * 0.9, hipY, 0.05);
-    const ankle = _v2.set(side, lift + 0.07, fz + 0.02);
-    const dvec = ankle.clone().sub(hip); let d = dvec.length();
-    const half = L / 2; d = Math.min(d, L * 0.999);
-    const mid = hip.clone().addScaledVector(dvec.normalize(), d / 2);
-    const h = Math.sqrt(Math.max(0, half * half - (d / 2) * (d / 2)));
-    const perp = v3(0, -dvec.z, dvec.y).normalize(); if (perp.z > 0) perp.negate(); // knees bend forward
-    const knee = mid.addScaledVector(perp, h);
-    placeLimb(lg.thigh, hip, knee, 0.075);
-    placeLimb(lg.shin, knee, ankle, 0.055);
-    lg.knee.position.copy(knee); lg.knee.rotation.x = -0.6;
-  });
-  const sway = Math.sin(walkPhase) * 0.25 * walkBlend;
-  if (tail) tail.userData.segs.forEach((sg, i) => { sg.rotation.y = Math.sin(t * 2.2 - i * 0.6) * 0.18 + sway * (i === 0 ? 1 : 0.3); sg.rotation.x = 0.12; });
-}
-const _up = v3(0, 1, 0);
-function placeLimb(mesh, a, b, r) {
-  const d = v3().subVectors(b, a); const len = d.length();
-  mesh.position.copy(a).addScaledVector(d, 0.5);
-  mesh.quaternion.setFromUnitVectors(_up, d.divideScalar(len || 1));
-  mesh.scale.set(r, len, r);
 }
 
 function updateCommon(dt, t) {
@@ -2438,7 +2361,7 @@ function updateCommon(dt, t) {
 startLevel(1);
 renderer.setAnimationLoop(loop);
 window.__kaiju = {
-  hands, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
+  hands, rig, mirror, armSwing, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
   breathHelis, addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
