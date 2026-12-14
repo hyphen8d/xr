@@ -1683,12 +1683,19 @@ function buildCars(count) {
 function placeCar(c) {
   const N = Math.round(citySize / CELL);
   c.axis = Math.random() < 0.5 ? 0 : 1; c.sign = Math.random() < 0.5 ? 1 : -1;
-  c.line = -cityHalf + Math.floor(Math.random() * (N + 1)) * CELL;
-  c.pos = rnd(-cityHalf, cityHalf);
+  // pick a spot on the road grid, not right under the monster (a fresh car there would get stomped at once)
+  camera.getWorldPosition(_v);
+  for (let tries = 0; tries < 8; tries++) {
+    c.line = -cityHalf + Math.floor(Math.random() * (N + 1)) * CELL;
+    c.pos = rnd(-cityHalf, cityHalf);
+    const x = c.axis === 0 ? c.pos : c.line, z = c.axis === 0 ? c.line : c.pos;
+    if (Math.hypot(x - _v.x, z - _v.z) > 0.6 * scale() && Math.hypot(x - dolly.position.x, z - dolly.position.z) > 0.6 * scale()) break;
+  }
   c.speed = rnd(0.22, 0.4) * (c.bus ? 0.75 : 1);
   c.alive = true; c.flying = false; c.frozen = false; c.bounces = 0; c.stuck = false; c.skidT = -1; c.skidYaw = 0; c.skidCD = 0;
   c.color.set(c.bus ? 0xffc107 : pick(CAR_COLORS));
   carMeshes[0].setColorAt(c.i, c.color); carMeshes[0].instanceColor.needsUpdate = true;
+  carDriveUpdate(c, 0); // set its world position now; it used to stay at the old spot (or the city centre) until the next frame
 }
 function carDriveUpdate(c, dt) {
   const prev = c.pos;
@@ -2154,9 +2161,9 @@ function startLevel(lv) {
   for (const m of meteors) scene.remove(m.g); meteors.length = 0;
   for (const b of balls) { b.life = 0; b.m.visible = false; }
   for (const L of lavaBlobs) { L.life = 0; L.m.visible = false; }
+  dolly.position.set(0, 0, 0); dolly.updateMatrixWorld(true);
   buildCars(Math.min(18 + level * 6, 44));
   setupGoals(level);
-  dolly.position.set(0, 0, 0);
   rig.snapFeet(); mirror.close(); mirrorT = lv === 1 ? 6.3 : 1; // after the level banners
   orbTimer = 4; energy = 1;
   if (lv > 1) Music.stinger('level');
