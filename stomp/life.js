@@ -158,7 +158,7 @@ export function createLife(api) {
     blimp.add(body, gond);
   }
   root.add(blimp);
-  const bl = { a: 0, r: 5, y: 2.9, bop: 0, vel: new THREE.Vector3(), spin: 0, home: new THREE.Vector3() };
+  const bl = { a: 0, r: 5, y: 1.65, bop: 0, vel: new THREE.Vector3(), spin: 0, home: new THREE.Vector3(), hp: 3, cd: 0, down: 0, respawn: 0, squash: 1 };
 
   // ---- birds
   const BIRDS = 27;
@@ -218,7 +218,7 @@ export function createLife(api) {
 
     // boats
     boats.forEach((b, i) => resetBoat(b, i));
-    bl.r = cityHalf * 0.85; bl.bop = 0; blimp.rotation.set(0, 0, 0);
+    bl.r = cityHalf + 1.1; bl.bop = 0; bl.hp = 3; bl.down = 0; bl.respawn = 0; bl.squash = 1; blimp.scale.set(1, 1, 1); blimp.visible = true; blimp.rotation.set(0, 0, 0);
     smokers.length = 0;
     for (const fl of flocks) { fl.flee = 0; fl.r = rnd(1.5, cityHalf * 0.7); }
   }
@@ -256,15 +256,40 @@ export function createLife(api) {
   function derail(vx, vy, vz, at) {
     if (train.wreck > 0) return;
     train.wreck = 7;
+    api.sound?.('crash');
+    for (let i = 0; i < 10; i++) emit(smoke, at.x + rnd(-0.2, 0.2), at.y, at.z + rnd(-0.2, 0.2), rnd(-0.1, 0.1), rnd(0.1, 0.3), rnd(-0.1, 0.1), rnd(1.5, 2.5), 0.05, 0.16, 0.02, 0x9e9e9e);
     train.cars.forEach((c, i) => { c.v.set(vx * (1 - i * 0.15) + rnd(-0.3, 0.3), Math.max(vy, 0.6) + rnd(0, 0.6), vz * (1 - i * 0.15) + rnd(-0.3, 0.3)); c.spin.set(rnd(-6, 6), rnd(-4, 4), rnd(-6, 6)); });
     burst(at.x, at.y, at.z, 12);
     api.score(at.clone(), 250, 'CHOO CHOO CRASH!');
   }
-  function bopBlimp(vx, vz) {
-    if (bl.bop > 0) return;
-    bl.bop = 6; bl.vel.set(vx * 0.4, 0.5, vz * 0.4); bl.spin = rnd(-3, 3);
-    burst(blimp.position.x, blimp.position.y, blimp.position.z, 10);
-    api.score(blimp.position.clone(), 150, 'BOP!');
+  // the blimp takes 3 hits: two bops that knock it around and tear a leak, then it deflates and spirals down
+  function hitBlimp(vx, vz, how) {
+    if (bl.cd > 0 || bl.down > 0 || bl.respawn > 0) return;
+    bl.cd = 0.45; bl.hp--;
+    const P = blimp.position;
+    burst(P.x, P.y, P.z, 14);
+    for (let i = 0; i < 6; i++) emit(smoke, P.x + rnd(-0.2, 0.2), P.y, P.z + rnd(-0.2, 0.2), rnd(-0.2, 0.2), rnd(0, 0.15), rnd(-0.2, 0.2), rnd(1, 1.6), 0.05, 0.14, 0.02, 0xdddddd);
+    api.sound?.('pop');
+    if (bl.hp > 0) {
+      bl.bop = 2.5; const l = Math.hypot(vx, vz) || 1; bl.vel.set(vx / l * 0.6, 0.15, vz / l * 0.6); bl.spin = rnd(-3, 3);
+      api.score(P.clone(), 100, how === 'breath' ? (api.breathWord?.() || 'DIRECT HIT!') : 'BOP!');
+    } else {
+      bl.down = 1; bl.bop = 0; bl.vel.set(vx * 0.2, 0.1, vz * 0.2); bl.spin = rnd(2.5, 4) * (Math.random() < 0.5 ? -1 : 1);
+      api.score(P.clone(), 300, 'BLIMP DOWN!');
+    }
+  }
+  function breathAt(p, r) {
+    if (blimp.position.distanceTo(p) < r + 0.4) hitBlimp(blimp.position.x - p.x, blimp.position.z - p.z, 'breath');
+    if (train.wreck <= 0) for (const c of train.cars) if (c.p.distanceTo(p) < r + 0.12) { derail(c.p.x - p.x, 0.8, c.p.z - p.z, c.p); break; }
+    if (harbor) for (const b of boats) if (!b.flip && b.p.distanceTo(p) < r + 0.15) flipBoat(b, b.x - p.x);
+  }
+  const _seg = new THREE.Vector3();
+  function distToRay(pt, o, d, len) { const t = Math.max(0, Math.min(len, _seg.copy(pt).sub(o).dot(d))); return _seg.copy(o).addScaledVector(d, t).distanceTo(pt); }
+  // Called every frame while a breath (fire, ice, laser) is on.
+  function breathRay(o, d, len) {
+    if (distToRay(blimp.position, o, d, len) < 0.42) hitBlimp(d.x, d.z, 'breath');
+    if (train.wreck <= 0) for (const c of train.cars) if (distToRay(_a.copy(c.p).setY(c.p.y + 0.045), o, d, len) < 0.12) { derail(d.x * 1.5, 1.0, d.z * 1.5, c.p); break; }
+    if (harbor) for (const b of boats) if (!b.flip && !b.respawn && distToRay(b.p, o, d, len) < 0.14) flipBoat(b, d.x);
   }
   function flipBoat(b, vx) {
     if (b.flip > 0 || b.respawn > 0) return;
@@ -316,10 +341,11 @@ export function createLife(api) {
         if (harbor) for (const b of boats) if (!b.flip && Math.hypot(b.x - H.p.x, b.z - H.p.z) < H.r + 0.2) flipBoat(b, H.v.x);
       }
       if (train.wreck <= 0) for (const c of train.cars) if (Math.hypot(c.p.x - H.p.x, c.p.z - H.p.z) < H.r + 0.1 && (H.body ? true : Math.abs(c.p.y + 0.04 - H.p.y) < H.r + 0.08)) { derail(H.v.x, H.v.y + 0.5, H.v.z, c.p); break; }
-      if (!H.body && bl.bop <= 0 && blimp.position.distanceTo(H.p) < 0.42 + H.r) bopBlimp(H.v.x, H.v.z);
+      if (!H.body && blimp.position.distanceTo(H.p) < 0.42 + H.r) hitBlimp(H.v.x, H.v.z, 'claw');
       if (!H.body) for (const fl of flocks) if (fl.flee <= 0 && fl.c.distanceTo(H.p) < 0.6) { fl.flee = 5; api.sound?.('tweet'); }
     }
     if (ctx.play) scareBirds(ctx.body.clone().setY(ctx.body.y), 0.9 * s);
+    if (ctx.play && ctx.blobs) for (const L of ctx.blobs) if (L.life > 0) breathAt(L.m.position, 0.06);
 
     // street furniture animation
     for (const L of lights) {
@@ -388,19 +414,41 @@ export function createLife(api) {
       hullMesh.instanceMatrix.needsUpdate = true; cabMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // blimp: a slow lazy circle; when bopped it spins off upward and floats back later
-    if (bl.bop > 0) {
+    // blimp: a slow lazy circle; bops knock it around, the last hit deflates it and it spirals down
+    bl.cd -= dt;
+    if (bl.respawn > 0) {
+      bl.respawn -= dt;
+      if (bl.respawn <= 0) { bl.hp = 3; bl.squash = 1; blimp.visible = true; blimp.scale.set(1, 1, 1); blimp.rotation.set(0, 0, 0); bl.a += Math.PI; blimp.position.set(Math.cos(bl.a) * bl.r, bl.y + 3, Math.sin(bl.a) * bl.r); }
+    } else if (bl.down > 0) {
+      bl.down += dt;
+      bl.squash = Math.max(0.35, bl.squash - dt * 0.25);
+      blimp.scale.set(0.6 + bl.squash * 0.4, bl.squash, bl.squash);
+      blimp.rotation.y += bl.spin * dt; blimp.rotation.z = Math.sin(bl.down * 9) * 0.35;
+      bl.vel.y = Math.max(bl.vel.y - dt * 0.6, -0.55);
+      blimp.position.addScaledVector(bl.vel, dt);
+      _a.set(-0.5, 0, 0).applyQuaternion(blimp.quaternion).multiplyScalar(blimp.scale.x).add(blimp.position);
+      if (Math.random() < 0.6) emit(smoke, _a.x, _a.y, _a.z, rnd(-0.05, 0.05), rnd(0, 0.05), rnd(-0.05, 0.05), rnd(1, 1.5), 0.03, 0.09, 0.03, 0xe0e0e0);
+      if (blimp.position.y < 0.12) { // landed in a heap
+        burst(blimp.position.x, 0.1, blimp.position.z, 16);
+        for (let i = 0; i < 14; i++) emit(smoke, blimp.position.x + rnd(-0.3, 0.3), 0.05, blimp.position.z + rnd(-0.3, 0.3), rnd(-0.2, 0.2), rnd(0.1, 0.3), rnd(-0.2, 0.2), rnd(1.5, 2.5), 0.06, 0.18, 0.02, 0xbdbdbd);
+        api.sound?.('crash');
+        blimp.visible = false; bl.down = 0; bl.respawn = 10;
+      }
+    } else if (bl.bop > 0) {
       bl.bop -= dt;
-      blimp.position.addScaledVector(bl.vel, dt); bl.vel.multiplyScalar(1 - dt * 0.3);
-      blimp.rotation.y += bl.spin * dt; blimp.rotation.z = Math.sin(t * 6) * 0.25 * Math.min(1, bl.bop);
+      blimp.position.addScaledVector(bl.vel, dt); bl.vel.multiplyScalar(1 - dt * 0.8);
+      blimp.rotation.y += bl.spin * dt; bl.spin *= 1 - dt * 0.8;
+      blimp.rotation.z = Math.sin(t * 8) * 0.3 * Math.min(1, bl.bop);
+      if (bl.hp < 3 && Math.random() < 0.4) emit(smoke, blimp.position.x, blimp.position.y, blimp.position.z, rnd(-0.05, 0.05), rnd(0, 0.05), rnd(-0.05, 0.05), rnd(0.8, 1.2), 0.03, 0.07, 0.03, 0xeeeeee);
       if (bl.bop <= 0) blimp.rotation.z = 0;
     } else {
       bl.a += dt * 0.03;
-      bl.home.set(Math.cos(bl.a) * bl.r, bl.y + Math.sin(t * 0.4) * 0.08, Math.sin(bl.a) * bl.r);
+      bl.home.set(Math.cos(bl.a) * bl.r, bl.y + Math.sin(t * 0.4) * 0.08 - (3 - bl.hp) * 0.15, Math.sin(bl.a) * bl.r);
       blimp.position.lerp(bl.home, Math.min(1, dt * 0.6));
       const want = -bl.a - Math.PI / 2;
       let d = want - blimp.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
       blimp.rotation.y += d * Math.min(1, dt * 1.5);
+      if (bl.hp < 3 && Math.random() < 0.15 * (3 - bl.hp)) { _a.set(-0.45, 0, 0).applyQuaternion(blimp.quaternion).add(blimp.position); emit(smoke, _a.x, _a.y, _a.z, 0, 0.03, 0, 1.2, 0.02, 0.07, 0.02, 0xeeeeee); }
     }
 
     // birds
@@ -434,7 +482,7 @@ export function createLife(api) {
     stepPool(sparks, dt); stepPool(smoke, dt); stepPool(water, dt);
   }
   function setAR(on) { root.visible = true; city.visible = true; trackMesh.visible = !on; hullMesh.visible = cabMesh.visible = !on; }
-  const api2 = { group: root, setLevel, onDamage, update, setAR, train, boats, flocks, smokers, blimp, get lights() { return lights; }, get hydrants() { return hydrants; } };
+  const api2 = { group: root, setLevel, onDamage, update, setAR, breathRay, breathAt, bl, train, boats, flocks, smokers, blimp, get lights() { return lights; }, get hydrants() { return hydrants; } };
   window.__life = api2; // for tests
   return api2;
 }
