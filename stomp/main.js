@@ -6,11 +6,11 @@ import * as THREE from 'three';
 import { Music } from './music.js?v=4';
 import { Touch } from './touch.js?v=3';
 import { makeClaw, MonsterRig, ArmSwing } from './monster.js?v=3';
-import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=7';
-import { createLife } from './life.js?v=6';
+import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=8';
+import { createLife } from './life.js?v=7';
 import { Showcase } from './showcase.js?v=2';
 import { createBoss, mechOf } from './boss.js?v=4';
-import { createFx } from './fx.js?v=2';
+import { createFx } from './fx.js?v=3';
 import { planCity, createCityPlan } from './cityplan.js?v=1';
 
 const $ = (id) => document.getElementById(id);
@@ -191,7 +191,7 @@ const atlasTex = canvasTex(256, 256, (g) => {
 function atlasMaterial() {
   const m = new THREE.MeshLambertMaterial({ map: atlasTex });
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'attribute float aStyle;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+    sh.vertexShader = 'attribute float aStyle;\nattribute float aSeed;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
 #ifdef USE_MAP
   {
     float st = mod(aStyle, 16.0);
@@ -202,7 +202,7 @@ function atlasMaterial() {
 #endif
 #ifdef USE_INSTANCING
   { // about half the windows light up at dusk (a stable pick per block)
-    float hsh = fract(sin(float(gl_InstanceID) * 12.9898) * 43758.5453);
+    float hsh = fract(sin(aSeed * 12.9898) * 43758.5453); // aSeed: the block's index in the city (or the debris slot)
     vLit = (abs(normal.y) < 0.5 && hsh < 0.5 && aStyle < 15.5) ? 0.6 + hsh : 0.0;
   }
 #endif`);
@@ -357,7 +357,8 @@ function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = 
 
 function clearCity() {
   for (const o of [blockMesh, treeTop, treeBall, treeTrunk, plate, ...Object.values(capMeshes)]) { if (o) { city.remove(o); o.dispose?.(); } }
-  blockMesh = null; capMeshes = {}; treeBall = null;
+  for (const F of faceBufs) { city.remove(F.mesh); F.mesh.dispose(); F.mesh.geometry.dispose(); }
+  blockMesh = null; capMeshes = {}; treeBall = null; faceBufs = [];
   buildings = []; caps = []; trees = []; dirtyM.clear(); dirtyC.clear();
 }
 
@@ -414,13 +415,15 @@ function buildCity(level) {
     const sup = []; for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) sup.push(((ny - 1) * nz + z) * nx + x);
     addCap('roof', b, cx, ny * CS, cz, nx * CS * 1.15, CS * 1.0, nz * CS * 1.15, ROOF_COLORS[(R() * ROOF_COLORS.length) | 0], sup);
   };
+  let rawF = 0; // the height hgt() rolled before the spawn cap: rolls below use it, so capping never shifts the random sequence
   const tall = (cx, cz, nx, nz, ny, type, opts = {}) => {
+    const rollNy = rawF || ny; rawF = 0;
     const b = newBuilding(R, type, cx, cz, nx, nz, ny, opts);
     const mx = Math.floor(nx / 2), mz = Math.floor(nz / 2);
     const ti = topCell(b, mx, mz);
     const top = Math.floor(ti / (nx * nz)) + 1;
     if (ti < 0) return b;
-    if (type === 'office' && ny >= 9 && R() < 0.8) addCap('antenna', b, b.x0 + (mx + 0.5) * CS, top * CS, b.z0 + (mz + 0.5) * CS, 0.12, 0.45, 0.12, 0xcfd8dc, [ti]);
+    if (type === 'office' && rollNy >= 9 && R() < 0.8 && ny >= 9) addCap('antenna', b, b.x0 + (mx + 0.5) * CS, top * CS, b.z0 + (mz + 0.5) * CS, 0.12, 0.45, 0.12, 0xcfd8dc, [ti]);
     else if ((type === 'apt' || type === 'brick') && R() < 0.45) {
       const tx = R() < 0.5 ? 0 : nx - 1, tz = R() < 0.5 ? 0 : nz - 1; const t2 = topCell(b, tx, tz);
       if (t2 >= 0) addCap('tank', b, b.x0 + (tx + 0.5) * CS, (Math.floor(t2 / (nx * nz)) + 1) * CS, b.z0 + (tz + 0.5) * CS, 0.09, 0.12, 0.09, 0x8d6e63, [t2]);
@@ -438,9 +441,14 @@ function buildCity(level) {
     const C = plan.at(gx, gz);
     const cx = C.x, cz = C.z, dist = C.d;
     if (C.kind === 'plaza' || C.kind === 'river' || C.kind === 'square' || C.kind === 'yard' || C.kind === 'under') continue;
+    // open spawn: the 4 corner cells beside the plaza are built as usual (so the random sequence, and the rest
+    // of the city, stays the same) and then thrown away; heights ramp from ~4 floors next to spawn to full ~3 cells out
+    const spawnCorner = Math.abs(gx - (N - 1) / 2) === 1 && Math.abs(gz - (N - 1) / 2) === 1 && C.kind !== 'plant' && C.kind !== 'park';
+    const mark = [buildings.length, caps.length, treeSpots.length];
+    const capF = Math.round(4 + (maxF - 4) * Math.pow(clamp((dist - 1.1) / 1.5, 0, 1), 1.5));
     const r = R();
     const downtown = 1 - clamp(Math.abs(dist - cityHalf * 0.45) / (cityHalf * 0.55), 0, 1);
-    const hgt = (lo, bonus = 0) => clamp(Math.round(lo + Math.pow(R(), 1.1) * (maxF - lo) * (0.45 + downtown * 0.6) + bonus), 2, maxF);
+    const hgt = (lo, bonus = 0) => { rawF = clamp(Math.round(lo + Math.pow(R(), 1.1) * (maxF - lo) * (0.45 + downtown * 0.6) + bonus), 2, maxF); return clamp(Math.min(capF, rawF), 2, maxF); };
     const q = LOT / 2;
     if (C.kind === 'park') { // lawns, a pond and round trees (cityplan.js draws the rest)
       const pk = plan.parks.find(p => p.gx === gx && p.gz === gz);
@@ -507,6 +515,7 @@ function buildCity(level) {
         tall(cx + (along ? o : 0), cz + (along ? 0 : o), nx, nz, type === 'brick' ? clamp(hgt(5), 5, 9) : hgt(5), type, { shop: R() < 0.6 });
       }
     }
+    if (spawnCorner) { buildings.length = mark[0]; caps.length = mark[1]; treeSpots.length = mark[2]; }
   }
 
   // facade variants, trim colours and rooftop / wall props (env.js), plus this level's sky
@@ -515,7 +524,7 @@ function buildCity(level) {
   life.setLevel(level, { cityHalf, CELL, buildings, layout: plan });
   extras.build(plan);
 
-  // one instanced mesh for every block in the city
+  // one instanced box per block in the city (never drawn: it holds each block's colour and style), drawn as face lists
   let count = 0;
   for (const b of buildings) { b.base = count; count += b.n; }
   totalCells = buildings.reduce((a, b) => a + b.n0, 0); destroyedCells = 0;
@@ -531,11 +540,13 @@ function buildCity(level) {
       styleArr[b.base + i] = (b.shop && y === 0) ? ST.shop : b.style;
       blockMesh.setColorAt(b.base + i, cellColor(b, i));
     }
-    writeBuilding(b);
   });
   geo.setAttribute('aStyle', new THREE.InstancedBufferAttribute(styleArr, 1));
+  geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count }, (_, i) => i), 1));
   blockMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  blockMesh.visible = false;
   city.add(blockMesh);
+  packFaces();
 
   // roofs, water tanks, antennas, smokestacks, plus env.js decorations (signs, AC units, awnings, balconies, dishes)
   for (const kind of [...Object.keys(CAP_GEO), ...Object.keys(DECO_GEO)]) {
@@ -583,38 +594,129 @@ function cellColor(b, i) {
   if (b.dark) _c.multiplyScalar(0.55);
   return _c;
 }
-// Only blocks with an open side are drawn; hidden inner blocks are collapsed to nothing.
-function writeBuilding(b) {
-  const { nx, ny, nz, alive } = b;
-  const layer = nx * nz;
-  for (let i = 0; i < b.n; i++) {
-    let show = false;
-    if (alive[i]) {
-      const x = i % nx, z = Math.floor(i / nx) % nz, y = Math.floor(i / layer);
-      show = x === 0 || x === nx - 1 || z === 0 || z === nz - 1 || y === ny - 1 ||
-        !alive[i - 1] || !alive[i + 1] || !alive[i - nx] || !alive[i + nx] || (y > 0 && !alive[i - layer]) || !alive[i + layer];
-      if (show) {
-        _m.makeScale(CS, CS, CS).setPosition(b.x0 + (x + 0.5) * CS, y * CS, b.z0 + (z + 0.5) * CS);
-        blockMesh.setMatrixAt(b.base + i, _m);
-      }
+// ---------------------------------------------------------------- block faces
+// Blocks are drawn face by face: six instanced quads (+x, -x, +y, -y, +z, -z), one per face that looks onto open
+// air, so the walls between neighbouring blocks cost nothing. blockMesh (one box per block) is never drawn: it
+// keeps each block's colour and style, and the face lists copy them. Each building owns a slice of every face
+// list with a little spare room; a damaged building rewrites only its own slices, a slice that outgrows its room
+// moves to the end of the list, and the lists are repacked only when they run out of room.
+const FACE_GEOS = [0, 1, 2, 3, 4, 5].map(f => { // BoxGeometry order: +x, -x, +y, -y, +z, -z; 4 vertices and 6 indices each
+  const g = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal', 'uv']) { const a = unitBox.attributes[k]; g.setAttribute(k, new THREE.Float32BufferAttribute(a.array.slice(f * 4 * a.itemSize, (f + 1) * 4 * a.itemSize), a.itemSize)); }
+  g.setIndex(Array.from(unitBox.index.array.slice(f * 6, f * 6 + 6), v => v - f * 4));
+  return g;
+});
+let faceBufs = []; // per direction: { mesh, cap, end, M, C, S, Sd }
+let faceTmp = FACE_GEOS.map(() => new Int32Array(1024));
+const faceN = new Int32Array(6);
+function exposedFaces(b) { // cell indices of b's open faces, per direction, into faceTmp / faceN
+  const { nx, ny, nz, n, alive: A } = b, L = nx * nz;
+  if (faceTmp[0].length < n) faceTmp = faceTmp.map(() => new Int32Array(n));
+  const [T0, T1, T2, T3, T4, T5] = faceTmp;
+  let n0 = 0, n1 = 0, n2 = 0, n3 = 0, n4 = 0, n5 = 0;
+  if (b.aliveCount > 0) for (let i = 0; i < n; i++) {
+    if (!A[i]) continue;
+    const x = i % nx, z = ((i / nx) | 0) % nz, y = (i / L) | 0;
+    if (x === nx - 1 || !A[i + 1]) T0[n0++] = i;
+    if (x === 0 || !A[i - 1]) T1[n1++] = i;
+    if (y === ny - 1 || !A[i + L]) T2[n2++] = i;
+    if (y > 0 && !A[i - L]) T3[n3++] = i; // the ground hides the bottom layer's undersides
+    if (z === nz - 1 || !A[i + nx]) T4[n4++] = i;
+    if (z === 0 || !A[i - nx]) T5[n5++] = i;
+  }
+  faceN[0] = n0; faceN[1] = n1; faceN[2] = n2; faceN[3] = n3; faceN[4] = n4; faceN[5] = n5;
+}
+function makeFaceBuf(f, cap) {
+  const g = FACE_GEOS[f].clone();
+  const S = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage);
+  const Sd = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('aStyle', S); g.setAttribute('aSeed', Sd);
+  const mesh = new THREE.InstancedMesh(g, blockMat, cap);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceMatrix.array.fill(0);
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false; mesh.count = 0;
+  city.add(mesh);
+  return { mesh, cap, end: 0, M: mesh.instanceMatrix.array, C: mesh.instanceColor.array, S: S.array, Sd: Sd.array };
+}
+// Lay every building's slices out afresh (new city, or a face list ran out of room).
+function packFaces() {
+  const need = [0, 0, 0, 0, 0, 0];
+  for (const b of buildings) {
+    exposedFaces(b);
+    b.fo = b.fo || new Int32Array(6); b.fc = b.fc || new Int32Array(6); b.fn = b.fn || new Int32Array(6);
+    for (let f = 0; f < 6; f++) { const c = faceN[f]; b.fc[f] = c ? c + (c >> 3) + 2 : 0; b.fo[f] = need[f]; b.fn[f] = 0; need[f] += b.fc[f]; }
+  }
+  for (let f = 0; f < 6; f++) {
+    const want = need[f] + Math.max(1024, need[f] >> 1); // free room at the end for slices that outgrow theirs
+    let F = faceBufs[f];
+    if (!F || F.cap < need[f] + Math.max(512, need[f] >> 2)) {
+      if (F) { city.remove(F.mesh); F.mesh.dispose(); F.mesh.geometry.dispose(); }
+      F = faceBufs[f] = makeFaceBuf(f, want);
+    } else F.M.fill(0, 0, F.end * 16);
+    F.end = need[f];
+  }
+  for (const b of buildings) writeFaces(b, true);
+  for (const F of faceBufs) {
+    const span = Math.max(F.end, F.mesh.count); // everything drawn before or after the repack
+    F.mesh.count = F.end;
+    // an explicit range, not "no ranges = whole buffer": ranges added later before the upload would shrink that to just themselves
+    for (const a of [F.mesh.instanceMatrix, F.mesh.instanceColor, F.mesh.geometry.attributes.aStyle, F.mesh.geometry.attributes.aSeed]) { a.addUpdateRange(0, span * a.itemSize); a.needsUpdate = true; }
+  }
+}
+// Rewrite building b's face slices. Returns true if that needed a full repack (which rewrote everything).
+function writeFaces(b, packing = false) {
+  exposedFaces(b);
+  const cols = blockMesh.instanceColor.array, sty = blockMesh.geometry.attributes.aStyle.array;
+  for (let f = 0; f < 6; f++) {
+    const F = faceBufs[f], n = faceN[f], T = faceTmp[f], M = F.M, C = F.C, S = F.S, Sd = F.Sd;
+    let o = b.fo[f], old = b.fn[f];
+    if (n > b.fc[f]) { // outgrew its slice: clear it and take a roomier one at the end
+      const cap = n + (n >> 1) + 8;
+      if (F.end + cap > F.cap) { packFaces(); return true; }
+      if (old) { M.fill(0, o * 16, (o + old) * 16); F.mesh.instanceMatrix.addUpdateRange(o * 16, old * 16); }
+      o = b.fo[f] = F.end; b.fc[f] = cap; old = 0; F.end += cap; F.mesh.count = F.end;
     }
-    if (!show) blockMesh.setMatrixAt(b.base + i, ZERO);
+    for (let k = 0; k < n; k++) {
+      const i = T[k], j = b.base + i, s = o + k, m = s * 16;
+      const x = i % b.nx, z = ((i / b.nx) | 0) % b.nz, y = (i / (b.nx * b.nz)) | 0;
+      M[m] = CS; M[m + 1] = 0; M[m + 2] = 0; M[m + 3] = 0; M[m + 4] = 0; M[m + 5] = CS; M[m + 6] = 0; M[m + 7] = 0;
+      M[m + 8] = 0; M[m + 9] = 0; M[m + 10] = CS; M[m + 11] = 0;
+      M[m + 12] = b.x0 + (x + 0.5) * CS; M[m + 13] = y * CS; M[m + 14] = b.z0 + (z + 0.5) * CS; M[m + 15] = 1;
+      C[s * 3] = cols[j * 3]; C[s * 3 + 1] = cols[j * 3 + 1]; C[s * 3 + 2] = cols[j * 3 + 2];
+      S[s] = sty[j]; Sd[s] = j;
+    }
+    if (old > n) M.fill(0, (o + n) * 16, (o + old) * 16);
+    b.fn[f] = n;
+    if (packing) continue;
+    const span = Math.max(n, old);
+    if (span) F.mesh.instanceMatrix.addUpdateRange(o * 16, span * 16);
+    if (n) {
+      F.mesh.instanceColor.addUpdateRange(o * 3, n * 3);
+      F.mesh.geometry.attributes.aStyle.addUpdateRange(o, n);
+      F.mesh.geometry.attributes.aSeed.addUpdateRange(o, n);
+    }
+  }
+  return false;
+}
+// Colour-only change (fire, ice, scorch, laser glow): copy b's block colours into its face slices.
+function writeFaceColors(b) {
+  const cols = blockMesh.instanceColor.array;
+  for (let f = 0; f < 6; f++) {
+    const F = faceBufs[f], o = b.fo[f], n = b.fn[f], C = F.C, Sd = F.Sd;
+    if (!n) continue;
+    for (let s = o; s < o + n; s++) { const j = Sd[s] * 3; C[s * 3] = cols[j]; C[s * 3 + 1] = cols[j + 1]; C[s * 3 + 2] = cols[j + 2]; }
+    F.mesh.instanceColor.addUpdateRange(o * 3, n * 3);
   }
 }
 function flushCity() {
   if (!blockMesh) return;
-  if (dirtyM.size) {
-    blockMesh.instanceMatrix.clearUpdateRanges();
-    for (const b of dirtyM) { writeBuilding(b); blockMesh.instanceMatrix.addUpdateRange(b.base * 16, b.n * 16); }
-    blockMesh.instanceMatrix.needsUpdate = true;
-    dirtyM.clear();
-  }
-  if (dirtyC.size) {
-    blockMesh.instanceColor.clearUpdateRanges();
-    for (const b of dirtyC) blockMesh.instanceColor.addUpdateRange(b.base * 3, b.n * 3);
-    blockMesh.instanceColor.needsUpdate = true;
-    dirtyC.clear();
-  }
+  if (!dirtyM.size && !dirtyC.size) return;
+  // (update ranges pile up until the next upload, which uploads and clears them)
+  let full = false;
+  for (const b of dirtyM) if (writeFaces(b)) { full = true; break; } // a repack rewrote everything
+  if (!full) for (const b of dirtyC) if (!dirtyM.has(b)) writeFaceColors(b);
+  for (const F of faceBufs) for (const a of [F.mesh.instanceMatrix, F.mesh.instanceColor, F.mesh.geometry.attributes.aStyle, F.mesh.geometry.attributes.aSeed]) if (a.updateRanges.length) a.needsUpdate = true;
+  dirtyM.clear(); dirtyC.clear();
 }
 function cellCenter(b, i, out) {
   const x = i % b.nx, z = Math.floor(i / b.nx) % b.nz, y = Math.floor(i / (b.nx * b.nz));
@@ -664,7 +766,7 @@ const fx = createFx({
     b.dark = on;
     const st = blockMesh.geometry.attributes.aStyle;
     for (let i = 0; i < b.n; i++) { st.array[b.base + i] = (st.array[b.base + i] % 16) + (on ? 16 : 0); if (b.alive[i]) blockMesh.setColorAt(b.base + i, cellColor(b, i)); }
-    st.needsUpdate = true; dirtyC.add(b);
+    st.needsUpdate = true; dirtyM.add(b); // rewrites the face lists' styles too
   },
   tintCar(c, col) { carMeshes[0].setColorAt(c.i, col); carMeshes[0].instanceColor.needsUpdate = true; },
   meltCar(c) {
@@ -692,12 +794,21 @@ const fx = createFx({
 });
 
 // ---------------------------------------------------------------- particles
+// Draw a particle pool only up to its last live slot (nothing at all when it's empty), and upload only that much.
+// Slots past the drawn count are always zero on the GPU: a slot is uploaded while it lives and on the frame it dies.
+function drawUpTo(mesh, hi, upload = true) {
+  const n = hi + 1, prev = mesh.count;
+  mesh.count = n; mesh.visible = n > 0;
+  if (upload && Math.max(n, prev)) { mesh.instanceMatrix.addUpdateRange(0, Math.max(n, prev) * 16); mesh.instanceMatrix.needsUpdate = true; }
+}
 function makePool(n, geo, mat, styled = false) {
   if (styled) geo.setAttribute('aStyle', new THREE.InstancedBufferAttribute(new Float32Array(n).fill(ST.plain), 1));
+  if (styled) geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(Float32Array.from({ length: n }, (_, i) => i), 1)); // lit-window pick per slot
   const mesh = new THREE.InstancedMesh(geo, mat, n);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;
   for (let i = 0; i < n; i++) { mesh.setMatrixAt(i, ZERO); mesh.setColorAt(i, _c.set(0xffffff)); }
+  mesh.count = 0; mesh.visible = false; // drawUpTo() grows it as particles appear
   scene.add(mesh);
   return { mesh, n, next: 0, p: new Float32Array(n * 3), v: new Float32Array(n * 3), r: new Float32Array(n * 3), w: new Float32Array(n * 3), s: new Float32Array(n), life: new Float32Array(n), max: new Float32Array(n), kind: new Uint8Array(n), bounced: new Uint8Array(n), styled };
 }
@@ -722,7 +833,7 @@ function emit(pool, x, y, z, vx, vy, vz, size, life, color, style = ST.plain, ki
 }
 
 function updateDebris(dt) {
-  const P = debris;
+  const P = debris; let hi = -1;
   for (let i = 0; i < P.n; i++) {
     if (P.life[i] <= 0) continue;
     const k = i * 3;
@@ -749,13 +860,13 @@ function updateDebris(dt) {
     const sc = P.s[i] * Math.min(1, P.life[i] / 0.5);
     _q.setFromEuler(_e.set(P.r[k], P.r[k + 1], P.r[k + 2]));
     _m.compose(_v.set(P.p[k], P.p[k + 1], P.p[k + 2]), _q, _v2.set(sc, sc, sc));
-    P.mesh.setMatrixAt(i, _m);
+    P.mesh.setMatrixAt(i, _m); hi = i;
   }
-  P.mesh.instanceMatrix.needsUpdate = true;
+  drawUpTo(P.mesh, hi); if (hi < 0) P.next = 0;
   if (styleDirty) { P.mesh.geometry.attributes.aStyle.needsUpdate = true; styleDirty = false; }
 }
 function updateDust(dt) {
-  const P = dust;
+  const P = dust; let hi = -1;
   for (let i = 0; i < P.n; i++) {
     if (P.life[i] <= 0) continue;
     const k = i * 3;
@@ -767,14 +878,14 @@ function updateDust(dt) {
     const sc = P.s[i] * (0.5 + t * 1.2) * Math.min(1, P.life[i] / 0.35);
     _q.setFromEuler(_e.set(P.r[k], P.r[k + 1] + t, 0));
     _m.compose(_v.set(P.p[k], P.p[k + 1], P.p[k + 2]), _q, _v2.set(sc, sc, sc));
-    P.mesh.setMatrixAt(i, _m);
+    P.mesh.setMatrixAt(i, _m); hi = i;
   }
-  P.mesh.instanceMatrix.needsUpdate = true;
+  drawUpTo(P.mesh, hi); if (hi < 0) P.next = 0;
 }
 const FIRE_A = new THREE.Color(0xfff59d), FIRE_B = new THREE.Color(0xff6d00), FIRE_C = new THREE.Color(0xd50000);
 function updateFire(dt) {
   const P = fire;
-  let colorDirty = false;
+  let colorDirty = false, hi = -1;
   for (let i = 0; i < P.n; i++) {
     if (P.life[i] <= 0) continue;
     const k = i * 3;
@@ -791,9 +902,9 @@ function updateFire(dt) {
     const sc = P.s[i] * (0.6 + t * 1.4) * Math.min(1, P.life[i] / 0.2);
     _q.setFromEuler(_e.set(P.r[k] + t * 3, P.r[k + 1], 0));
     _m.compose(_v.set(P.p[k], P.p[k + 1], P.p[k + 2]), _q, _v2.set(sc, sc, sc));
-    P.mesh.setMatrixAt(i, _m);
+    P.mesh.setMatrixAt(i, _m); hi = i;
   }
-  P.mesh.instanceMatrix.needsUpdate = true;
+  drawUpTo(P.mesh, hi); if (hi < 0) P.next = 0;
   if (colorDirty) P.mesh.instanceColor.needsUpdate = true;
 }
 
@@ -807,7 +918,7 @@ function streak(x, y, z, vx, vy, vz, width, lenK, life, color, grav = 0, drag = 
   streaks.w[k] = lenK; streaks.w[k + 1] = grav; streaks.w[k + 2] = drag;
 }
 function updateStreaks(dt) {
-  const P = streaks; let any = false;
+  const P = streaks; let any = false, hi = -1;
   for (let i = 0; i < P.n; i++) {
     if (P.life[i] <= 0) continue;
     const k = i * 3;
@@ -825,9 +936,10 @@ function updateStreaks(dt) {
     _m.compose(_v.set(P.p[k], P.p[k + 1], P.p[k + 2]), _q, _v2.set(w, w, Math.max(w, sp * P.w[k])));
     P.mesh.setMatrixAt(i, _m);
     P.mesh.setColorAt(i, _c.setRGB(P.r[k] * f, P.r[k + 1] * f, P.r[k + 2] * f));
-    any = true;
+    any = true; hi = i;
   }
-  if (any) { P.mesh.instanceMatrix.needsUpdate = true; P.mesh.instanceColor.needsUpdate = true; }
+  drawUpTo(P.mesh, hi, any); if (hi < 0) P.next = 0;
+  if (any) P.mesh.instanceColor.needsUpdate = true;
 }
 // Soft glow sprites: muzzle flare, impact flashes, lava blob halos
 const glowTex = canvasTex(128, 128, (g) => {
@@ -872,10 +984,19 @@ for (let i = 0; i < 20; i++) {
   popups.push({ sp, life: 0, max: 1, base: 1, rot: 0, spin: 0 });
 }
 let popIdx = 0;
+const POP_CAP = 3; // at most this many comic words at once: the newest wins, the oldest fades out fast
 function popup(text, pos, size = 0.3, color = '#ffffff', life = 1.0) {
+  if (/^COMBO x\d/.test(text)) { comboPop(text, color); return; }
+  if (MINOR_WORDS.has(text)) { size *= 0.6; life *= 0.6; } // everyday hit words stay small and quick
+  for (;;) {
+    let oldest = null, n = 0;
+    for (const q of popups) if (q.life > 0 && !q.dying) { n++; if (!oldest || q.max - q.life > oldest.max - oldest.life) oldest = q; }
+    if (n < POP_CAP) break;
+    oldest.dying = true; oldest.life = Math.min(oldest.life, 0.15);
+  }
   const p = popups[popIdx]; popIdx = (popIdx + 1) % popups.length;
   p.sp.material.map = burstTex(text, color); p.sp.material.needsUpdate = true;
-  p.sp.position.copy(pos); p.sp.visible = true; p.life = life * 1.25; p.max = p.life; p.base = size * 1.15;
+  p.sp.position.copy(pos); p.sp.visible = true; p.life = life * 1.25; p.max = p.life; p.base = size * 1.15; p.dying = false;
   p.rot = rnd(-0.28, 0.28); p.spin = rnd(14, 20);
   p.sp.scale.set(0.01, 0.01, 1);
 }
@@ -883,21 +1004,46 @@ const banner = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, de
 banner.renderOrder = 1000; banner.visible = false; scene.add(banner);
 const subBanner = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
 subBanner.renderOrder = 1000; subBanner.visible = false; scene.add(subBanner);
-let bannerLife = 0;
+let bannerLife = 0, bannerAge = 0, bannerText = '';
+// one combo counter that updates in place (instead of a new burst for every multiplier)
+const comboSp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
+comboSp.renderOrder = 999; comboSp.visible = false; scene.add(comboSp);
+let comboLife = 0, comboPulse = 0;
+function comboPop(text, color) {
+  const s = scale();
+  if (comboLife <= 0) { // place it to the right of where you're looking; it stays put while the combo runs
+    camera.getWorldPosition(_v); camera.getWorldDirection(_v2);
+    const right = v3().crossVectors(_v2, v3(0, 1, 0)).normalize();
+    comboSp.position.copy(_v).addScaledVector(_v2, 1.2 * s).addScaledVector(right, 0.5 * s); comboSp.position.y += 0.02 * s;
+  }
+  comboSp.material.map = burstTex(text, color); comboSp.material.needsUpdate = true;
+  comboSp.userData.s = s; comboSp.visible = true; comboLife = 1.8; comboPulse = 0;
+}
+// banners wait their turn instead of replacing each other (e.g. METEOR STORM then THUNDER FISTS in one frame)
+const bannerQ = [], BANNER_Q_MAX = 3;
 function showBanner(text, color = '#ffd600', sub = '', subColor = '#ffffff', life = 2.8) {
+  if (bannerLife <= 0 && !bannerQ.length) { displayBanner(text, color, sub, subColor, life); return; }
+  if ((bannerLife > 0 && text === bannerText) || bannerQ.some(q => q[0] === text)) return; // already showing or waiting
+  bannerQ.push([text, color, sub, subColor, life]);
+  if (bannerQ.length > BANNER_Q_MAX) bannerQ.shift(); // never back up: the newest wins
+  bannerLife = Math.min(bannerLife, Math.max(0.4, 1.6 - bannerAge) + 0.4); // the current one gets ~1.6 s, then fades
+}
+function displayBanner(text, color, sub, subColor, life) {
   const s = scale();
   camera.getWorldPosition(_v); camera.getWorldDirection(_v2); _v2.y = 0; _v2.normalize();
-  banner.position.copy(_v).addScaledVector(_v2, 1.6 * s); banner.position.y = _v.y + 0.18 * s;
+  banner.position.copy(_v).addScaledVector(_v2, 1.6 * s); banner.position.y = _v.y + 0.4 * s; // above the action, not across it
   banner.material.map = textTex(text, color, true); banner.material.needsUpdate = true;
-  banner.scale.set(1.3 * s, 0.325 * s, 1); banner.visible = true;
+  banner.scale.set(1.04 * s, 0.26 * s, 1); banner.visible = true;
   subBanner.visible = !!sub;
   if (sub) {
-    subBanner.position.copy(banner.position); subBanner.position.y -= 0.25 * s;
+    subBanner.position.copy(banner.position); subBanner.position.y -= 0.18 * s;
     subBanner.material.map = textTex(sub, subColor, true); subBanner.material.needsUpdate = true;
-    subBanner.scale.set(1.1 * s, 0.275 * s, 1);
+    subBanner.scale.set(0.825 * s, 0.206 * s, 1);
   }
-  bannerLife = life;
+  bannerLife = bannerQ.length ? Math.min(life, 2) : life; bannerAge = 0; bannerText = text;
+  banner.material.opacity = 1; subBanner.material.opacity = 1;
 }
+function clearBanners() { bannerQ.length = 0; bannerLife = 0; bannerText = ''; banner.visible = false; subBanner.visible = false; comboLife = 0; comboSp.visible = false; }
 function updatePopups(dt) {
   for (const p of popups) {
     if (p.life <= 0) continue;
@@ -915,10 +1061,17 @@ function updatePopups(dt) {
     p.sp.material.opacity = Math.min(1, p.life / 0.3);
   }
   if (bannerLife > 0) {
-    bannerLife -= dt;
+    bannerLife -= dt; bannerAge += dt;
     const o = Math.min(1, bannerLife / 0.4);
     banner.material.opacity = o; subBanner.material.opacity = o;
-    if (bannerLife <= 0) { banner.visible = false; subBanner.visible = false; }
+    if (bannerLife <= 0) { banner.visible = false; subBanner.visible = false; bannerText = ''; if (bannerQ.length) displayBanner(...bannerQ.shift()); }
+  }
+  if (comboLife > 0) {
+    comboLife -= dt; comboPulse += dt;
+    if (comboLife <= 0) comboSp.visible = false;
+    const s = comboSp.userData.s || 1, k = Math.min(1, comboPulse / 0.3), pop = 1 + Math.sin(k * Math.PI) * 0.25;
+    comboSp.scale.set(0.42 * s * pop, 0.21 * s * pop, 1);
+    comboSp.material.opacity = Math.min(1, comboLife / 0.3);
   }
 }
 
@@ -2137,6 +2290,8 @@ function firstHit(origin, dir, len, step, cands) {
 // Breath hits on flying things get a word that matches the breath; SWAT! stays for claw hits.
 const BREATH_WORDS = { fire: ['TOASTED!', 'SIZZLE!', 'FLAMBÉ!'], laser: ['ZAPPED!', 'PEW PEW!', 'ZZZAP!'], ice: ['FROZEN!', 'BRRR!', 'ICED!'] };
 const breathWord = () => pick(BREATH_WORDS[monster.breath] || ['BLASTED!']);
+// the everyday hit words: popup() shows these smaller and shorter
+const MINOR_WORDS = new Set([...HIT_WORDS, ...Object.values(BREATH_WORDS).flat(), 'BLASTED!', 'KA-THUNK!', 'CRUMBLE!', 'SHATTER!', 'CLANG!', 'SPLAT!', 'SPLASH!']);
 function breathHelis(p, r, vel) {
   life.breathAt(p, r, vel);
   extras.breathAt(p, r);
@@ -2359,6 +2514,7 @@ if (SANDBOX) {
 let orbTimer = 4;
 function startLevel(lv) {
   level = lv;
+  clearBanners();
   boss.clear();
   buildCity(level);
   for (const h of helis) scene.remove(h.g);
@@ -2449,7 +2605,7 @@ function setMonster(m) {
   rebuildMonster();
   showcase.build(m);
 }
-// Change monster in the middle of a game (B/Y in VR, Q or 1-4 on a computer).
+// Change monster in the middle of a game (B/Y in VR, Q or 1-3 on a computer).
 let switchCD = 0;
 function switchMonster(step, to) {
   if (state === 'menu' || switchCD > 0 || koT > 0) return;
@@ -2500,7 +2656,7 @@ function beginPlay(m) {
   world.setAR(ar); life.setAR(ar);
   setTimeout(() => showBanner(`LEVEL ${level}`, '#ffd600', `${monster.breathName}: ${monster.breathHint}`), 400);
   if (SANDBOX) setTimeout(() => { if (state === 'play') showBanner('SANDBOX MODE', '#00e676', m === 'desk' ? 'Nothing attacks. Powers: 5-8 or the buttons' : 'Nothing attacks. Grab any orb!', '#ffffff', 3); }, 2000);
-  setTimeout(() => { if (state === 'play') showBanner('SWITCH MONSTERS', '#80d8ff', m === 'desk' ? (Touch.active ? 'Tap 🔄 anytime' : 'Press Q or 1-4 anytime') : 'Press B or Y anytime', '#ffffff', 2.4); }, 3600);
+  setTimeout(() => { if (state === 'play') showBanner('SWITCH MONSTERS', '#80d8ff', m === 'desk' ? (Touch.active ? 'Tap 🔄 anytime' : 'Press Q or 1-3 anytime') : 'Press B or Y anytime', '#ffffff', 2.4); }, 3600);
 }
 function backToMenu() {
   state = 'menu';
@@ -2935,3 +3091,6 @@ window.__kaiju = {
   extras, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
   blastAt, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
+Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
+// test hooks for the pop-up / banner queue
+window.__kaiju.ui = { tick: updatePopups, showBanner, popup, bannerQ, popups, comboSp, banner, subBanner, get bannerLife() { return bannerLife; }, get bannerText() { return bannerText; } };

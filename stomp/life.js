@@ -3,8 +3,8 @@
 // Things react to the monster: lights get knocked over and flicker, birds flee, the train derails,
 // boats flip, the blimp gets bopped and hydrants burst. Everything is instanced to stay cheap on Quest.
 import * as THREE from 'three';
-import { nightUniform } from './env.js?v=7';
-import { createSites } from './sites.js?v=1';
+import { nightUniform } from './env.js?v=8';
+import { createSites } from './sites.js?v=2';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _e = new THREE.Euler(), _a = new THREE.Vector3();
@@ -31,9 +31,17 @@ function inst(geo, mat, n, parent) {
 const lambert = (color, flat = true) => new THREE.MeshLambertMaterial({ color, flatShading: flat });
 
 // ---------------------------------------------------------------- particle pools (sparks, smoke, water)
+// Draw a particle pool only up to its last live slot (nothing at all when it's empty), and upload only that much.
+// Slots past the drawn count are always zero on the GPU: a slot is uploaded while it lives and on the frame it dies.
+function drawUpTo(mesh, hi, upload = true) {
+  const n = hi + 1, prev = mesh.count;
+  mesh.count = n; mesh.visible = n > 0;
+  if (upload && Math.max(n, prev)) { mesh.instanceMatrix.addUpdateRange(0, Math.max(n, prev) * 16); mesh.instanceMatrix.needsUpdate = true; }
+}
 function makePool(parent, n, geo, mat) {
   const mesh = inst(geo, mat, n, parent);
   mesh.setColorAt(0, _c.set(0xffffff));
+  mesh.count = 0; mesh.visible = false; // drawUpTo() grows it as particles appear
   return { mesh, n, next: 0, p: new Float32Array(n * 3), v: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), s0: new Float32Array(n), s1: new Float32Array(n), g: new Float32Array(n), live: 0 };
 }
 function emit(P, x, y, z, vx, vy, vz, life, s0, s1, g, color) {
@@ -45,13 +53,13 @@ function emit(P, x, y, z, vx, vy, vz, life, s0, s1, g, color) {
 }
 function stepPool(P, dt) {
   if (!P.live) return;
-  let any = 0;
+  let any = 0, hi = -1;
   for (let i = 0; i < P.n; i++) {
     if (P.life[i] <= 0) continue;
     const k = i * 3;
     P.life[i] -= dt;
     if (P.life[i] <= 0) { P.mesh.setMatrixAt(i, ZERO); continue; }
-    any++;
+    any++; hi = i;
     P.v[k + 1] += P.g[i] * dt;
     P.p[k] += P.v[k] * dt; P.p[k + 1] += P.v[k + 1] * dt; P.p[k + 2] += P.v[k + 2] * dt;
     if (P.p[k + 1] < 0.005 && P.g[i] < 0) { P.life[i] = Math.min(P.life[i], 0.08); P.p[k + 1] = 0.005; }
@@ -60,8 +68,8 @@ function stepPool(P, dt) {
     _m.makeScale(sc, sc, sc).setPosition(P.p[k], P.p[k + 1], P.p[k + 2]);
     P.mesh.setMatrixAt(i, _m);
   }
-  P.mesh.instanceMatrix.needsUpdate = true;
-  if (!any) P.live = 0;
+  drawUpTo(P.mesh, hi);
+  if (!any) { P.live = 0; P.next = 0; }
 }
 
 // ---------------------------------------------------------------- geometry

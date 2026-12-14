@@ -28,6 +28,7 @@ export function createSites(ctx) {
   const fwMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), FW);
   fwMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); fwMesh.frustumCulled = false;
   for (let i = 0; i < FW; i++) { fwMesh.setMatrixAt(i, ZERO); fwMesh.setColorAt(i, _c.set(0xffffff)); }
+  fwMesh.count = 0; fwMesh.visible = false;
   root.add(fwMesh);
   const fp = { next: 0, p: new Float32Array(FW * 3), v: new Float32Array(FW * 3), life: new Float32Array(FW), max: new Float32Array(FW), size: new Float32Array(FW), g: new Float32Array(FW), drag: new Float32Array(FW), live: false };
   function fwEmit(x, y, z, vx, vy, vz, life, size, g, drag, color) {
@@ -72,12 +73,12 @@ export function createSites(ctx) {
       if (c.life <= 0) crackles.splice(i, 1);
     }
     if (!fp.live) return;
-    let any = false;
+    let any = false, hi = -1;
     for (let i = 0; i < FW; i++) {
       if (fp.life[i] <= 0) continue;
       const k = i * 3; fp.life[i] -= dt;
       if (fp.life[i] <= 0) { fwMesh.setMatrixAt(i, ZERO); continue; }
-      any = true;
+      any = true; hi = i;
       const dr = Math.max(0, 1 - fp.drag[i] * dt);
       fp.v[k] *= dr; fp.v[k + 1] = fp.v[k + 1] * dr + fp.g[i] * dt; fp.v[k + 2] *= dr;
       fp.p[k] += fp.v[k] * dt; fp.p[k + 1] += fp.v[k + 1] * dt; fp.p[k + 2] += fp.v[k + 2] * dt;
@@ -85,8 +86,11 @@ export function createSites(ctx) {
       _m.makeScale(sc, sc, sc).setPosition(fp.p[k], fp.p[k + 1], fp.p[k + 2]);
       fwMesh.setMatrixAt(i, _m);
     }
-    fwMesh.instanceMatrix.needsUpdate = true;
-    if (!any) fp.live = false;
+    // draw only up to the last live spark (nothing when the sky is clear); slots past it are already zero on the GPU
+    const n = hi + 1, upTo = Math.max(n, fwMesh.count);
+    fwMesh.count = n; fwMesh.visible = n > 0;
+    if (upTo) { fwMesh.instanceMatrix.addUpdateRange(0, upTo * 16); fwMesh.instanceMatrix.needsUpdate = true; }
+    if (!any) { fp.live = false; fp.next = 0; }
   }
   let factory = null, show = 0, showCD = 0, launchT = 0;
   function startShow(b) {
@@ -198,7 +202,9 @@ export function createSites(ctx) {
     // mast stands on the finished floors' middle block
     cr.support = ((y - 1) * nz + mz) * nx + mx;
     crane.position.set(site.x0 + (mx + 0.5) * 0.11, y * 0.11, site.z0 + (mz + 0.5) * 0.11);
-    top.rotation.y = Math.random() * 6;
+    // slew: the level picks the start angle; next to a tall tower the jib sweeps back and forth on the far side instead
+    cr.yaw0 = site.construction.yaw0 ?? 0; cr.avoid = site.construction.avoid; cr.slew = 0;
+    top.rotation.y = cr.avoid === undefined ? cr.yaw0 : cr.avoid + Math.PI + Math.sin(cr.yaw0) * 1.2;
     // machines work the street on the west and south sides of the site
     const off = 0.045;
     const W = machines[0].a, S = machines[1].a;
@@ -284,7 +290,8 @@ export function createSites(ctx) {
     if (cr.b) {
       beacon.visible = Math.sin(t * 5) > 0 || cr.state;
       if (!cr.state) {
-        top.rotation.y += dt * 0.18;
+        if (cr.avoid === undefined) top.rotation.y += dt * 0.18;
+        else { cr.slew += dt * 0.18 / 1.2; top.rotation.y = cr.avoid + Math.PI + Math.sin(cr.slew + cr.yaw0) * 1.2; } // +/-69 degrees around "away"
         trolley.position.x = JIB * (0.55 + Math.sin(t * 0.25) * 0.25);
         cr.swing = Math.max(0, cr.swing - dt * 0.4);
         hook.rotation.x = Math.sin(t * 2.2) * (0.08 + cr.swing * 0.5); hook.rotation.z = Math.sin(t * 1.7) * 0.05;

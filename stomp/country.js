@@ -128,7 +128,7 @@ export function createCountry(group, nightUniform) {
   }
 
   // ---------------------------------------------------------------- terrain mesh (one draw call)
-  const S = 56, D = 0.8, NG = Math.round(2 * S / D) + 1;
+  const S = 56, D = 1.6, NG = Math.round(2 * S / D) + 1; // 70x70 quads (~9.8k triangles)
   const tGeo = new THREE.BufferGeometry();
   const tPos = new Float32Array(NG * NG * 3), tCol = new Float32Array(NG * NG * 3), tH = new Float32Array(NG * NG);
   const idx = [];

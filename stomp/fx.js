@@ -29,9 +29,17 @@ function inst(geo, mat, n, parent) {
   parent.add(m);
   return m;
 }
+// Draw a particle pool only up to its last live slot (nothing at all when it's empty), and upload only that much.
+// Slots past the drawn count are always zero on the GPU: a slot is uploaded while it lives and on the frame it dies.
+function drawUpTo(mesh, hi, upload = true) {
+  const n = hi + 1, prev = mesh.count;
+  mesh.count = n; mesh.visible = n > 0;
+  if (upload && Math.max(n, prev)) { mesh.instanceMatrix.addUpdateRange(0, Math.max(n, prev) * 16); mesh.instanceMatrix.needsUpdate = true; }
+}
 // a little particle pool: position, velocity, life, start/end size, buoyancy, color
 function makePool(parent, n, geo, mat) {
-  return { mesh: inst(geo, mat, n, parent), n, next: 0, p: new Float32Array(n * 3), v: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), s0: new Float32Array(n), s1: new Float32Array(n), g: new Float32Array(n), drag: new Float32Array(n), kind: new Uint8Array(n), rot: new Float32Array(n), live: 0 };
+  const mesh = inst(geo, mat, n, parent); mesh.count = 0; mesh.visible = false; // drawUpTo() grows it as particles appear
+  return { mesh, n, next: 0, p: new Float32Array(n * 3), v: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), s0: new Float32Array(n), s1: new Float32Array(n), g: new Float32Array(n), drag: new Float32Array(n), kind: new Uint8Array(n), rot: new Float32Array(n), live: 0 };
 }
 function emit(P, x, y, z, vx, vy, vz, life, s0, s1, g, color, kind = 0, drag = 0) {
   const i = P.next; P.next = (P.next + 1) % P.n;
@@ -44,13 +52,13 @@ function emit(P, x, y, z, vx, vy, vz, life, s0, s1, g, color, kind = 0, drag = 0
 }
 function stepPool(P, dt) {
   if (!P.live) return;
-  let any = false, colorDirty = false;
+  let any = false, colorDirty = false, hi = -1;
   for (let i = 0; i < P.n; i++) {
     if (P.life[i] <= 0) continue;
     const k = i * 3;
     P.life[i] -= dt;
     if (P.life[i] <= 0) { P.mesh.setMatrixAt(i, ZERO); continue; }
-    any = true;
+    any = true; hi = i;
     const d = Math.max(0, 1 - P.drag[i] * dt);
     P.v[k] *= d; P.v[k + 2] *= d;
     P.v[k + 1] += P.g[i] * dt;
@@ -66,11 +74,15 @@ function stepPool(P, dt) {
     _m.compose(_p.set(P.p[k], P.p[k + 1], P.p[k + 2]), _q, _s.set(sc, sc, sc));
     P.mesh.setMatrixAt(i, _m);
   }
-  P.mesh.instanceMatrix.needsUpdate = true;
+  drawUpTo(P.mesh, hi);
   if (colorDirty) P.mesh.instanceColor.needsUpdate = true;
-  if (!any) P.live--; // one more pass to clear the last ones, then idle
+  if (!any) { P.live--; P.next = 0; } // one more pass to clear the last ones, then idle
 }
-function clearPool(P) { P.life.fill(0); for (let i = 0; i < P.n; i++) P.mesh.setMatrixAt(i, ZERO); P.mesh.instanceMatrix.needsUpdate = true; P.live = 0; }
+function clearPool(P) { // (an explicit full range: drawUpTo's ranges later this frame would otherwise shrink the upload)
+  P.life.fill(0); for (let i = 0; i < P.n; i++) P.mesh.setMatrixAt(i, ZERO);
+  P.mesh.instanceMatrix.addUpdateRange(0, P.n * 16); P.mesh.instanceMatrix.needsUpdate = true;
+  P.live = 0; P.next = 0; P.mesh.count = 0; P.mesh.visible = false;
+}
 
 // api: see main.js (createFx call) for what each hook does
 export function createFx(api) {
