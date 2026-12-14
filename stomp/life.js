@@ -270,7 +270,7 @@ export function createLife(api) {
     for (let i = 0; i < 10; i++) emit(smoke, at.x + rnd(-0.2, 0.2), at.y, at.z + rnd(-0.2, 0.2), rnd(-0.1, 0.1), rnd(0.1, 0.3), rnd(-0.1, 0.1), rnd(1.5, 2.5), 0.05, 0.16, 0.02, 0x9e9e9e);
     train.cars.forEach((c, i) => { c.v.set(vx * (1 - i * 0.15) + rnd(-0.3, 0.3), Math.max(vy, 0.6) + rnd(0, 0.6), vz * (1 - i * 0.15) + rnd(-0.3, 0.3)); c.spin.set(rnd(-6, 6), rnd(-4, 4), rnd(-6, 6)); });
     burst(at.x, at.y, at.z, 12);
-    api.score(at.clone(), 250, 'CHOO CHOO CRASH!');
+    api.score(at.clone(), 250, 'CHOO CHOO CRASH!'); api.event?.('train');
   }
   // the blimp takes 3 hits: two bops that knock it around and tear a leak, then it deflates and spirals down
   function hitBlimp(vx, vz, how) {
@@ -285,7 +285,7 @@ export function createLife(api) {
       api.score(P.clone(), 100, how === 'breath' ? (api.breathWord?.() || 'DIRECT HIT!') : 'BOP!');
     } else {
       bl.down = 1; bl.bop = 0; bl.vel.set(vx * 0.2, 0.1, vz * 0.2); bl.spin = rnd(2.5, 4) * (Math.random() < 0.5 ? -1 : 1);
-      api.score(P.clone(), 300, 'BLIMP DOWN!');
+      api.score(P.clone(), 300, 'BLIMP DOWN!'); api.event?.('blimp');
     }
   }
   function breathAt(p, r) {
@@ -307,7 +307,7 @@ export function createLife(api) {
     if (b.flip > 0 || b.respawn > 0) return;
     b.flip = 0.001; b.flipDir = vx >= 0 ? 1 : -1;
     splash(b.x, b.z, 24);
-    api.score(b.p.clone().setY(0.2), 120, 'SPLASH!');
+    api.score(b.p.clone().setY(0.2), 120, 'SPLASH!'); api.event?.('boat', b);
   }
   function breakHydrant(Hd) {
     if (Hd.state) return;
