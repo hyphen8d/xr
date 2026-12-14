@@ -296,6 +296,7 @@ const scenery = world.group;
 const life = createLife({
   scene, world,
   score: (pos, pts, word) => addScore(pts, pos, word),
+  breathWord: () => breathWord(),
   sound: (name) => { if (name === 'crash') { sfx.crash(1.6); sfx.rumble(); } else if (name === 'pop') { sfx.pop(); tone('sawtooth', 500, 120, 0.4, 0.08); } else if (name === 'clang') { tone('square', 900, 500, 0.08, 0.05); tone('triangle', 1400, 900, 0.15, 0.04); } else if (name === 'tweet') { tone('sine', 2600, 3400, 0.07, 0.04); tone('sine', 2900, 3800, 0.07, 0.04, 0.1); } },
 });
 
@@ -1473,10 +1474,10 @@ function shootBall(from, to) {
   tone('sine', 220, 520, 0.18, 0.12); noiseHit(0.12, 'lowpass', 900, 300, 0.12); // "gloop!"
   flash(from, 0x76ff03, 0.12, 0.15);
 }
-function knockHeli(h, vel) {
+function knockHeli(h, vel, word = 'SWAT!') {
   if (!h.alive || h.falling) return;
   h.falling = true; h.vel.copy(vel).multiplyScalar(0.6); h.vel.y = Math.max(h.vel.y, 0.6); h.spin = rnd(8, 14);
-  sfx.heli(); addScore(300, h.g.position.clone(), 'SWAT!'); goalEvent('helis');
+  sfx.heli(); addScore(300, h.g.position.clone(), word); goalEvent('helis');
 }
 
 // ---------------------------------------------------------------- cars driving the streets
@@ -1734,7 +1735,15 @@ function firstHit(origin, dir, len, step, cands) {
   }
   return null;
 }
-function breathHelis(p, r, vel) { life.breathAt(p, r, vel); for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(p) < r) knockHeli(hl, vel); }
+// Breath hits on flying things get a word that matches the breath; SWAT! stays for claw hits.
+const BREATH_WORDS = { fire: ['TOASTED!', 'SIZZLE!', 'FLAMBÉ!'], laser: ['ZAPPED!', 'PEW PEW!', 'ZZZAP!'], ice: ['FROZEN!', 'BRRR!', 'ICED!'], lava: ['SPLOOSH!', 'SCORCHED!', 'BLORP!'] };
+const breathWord = () => pick(BREATH_WORDS[monster.breath] || ['BLASTED!']);
+function breathHelis(p, r, vel) {
+  life.breathAt(p, r, vel);
+  for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(p) < r) {
+    knockHeli(hl, vel, breathWord());
+  }
+}
 function updateBreath(dt, holding) {
   const s = scale(), sup = active.super > 0;
   if (overheat > 0) { // used up: wait the full cooldown while the meter refills
@@ -2433,7 +2442,7 @@ startLevel(1);
 renderer.setAnimationLoop(loop);
 window.__kaiju = {
   hands, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
-  addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
+  breathHelis, addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
   setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },

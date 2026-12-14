@@ -272,7 +272,7 @@ export function createLife(api) {
     api.sound?.('pop');
     if (bl.hp > 0) {
       bl.bop = 2.5; const l = Math.hypot(vx, vz) || 1; bl.vel.set(vx / l * 0.6, 0.15, vz / l * 0.6); bl.spin = rnd(-3, 3);
-      api.score(P.clone(), 100, how === 'breath' ? 'DIRECT HIT!' : 'BOP!');
+      api.score(P.clone(), 100, how === 'breath' ? (api.breathWord?.() || 'DIRECT HIT!') : 'BOP!');
     } else {
       bl.down = 1; bl.bop = 0; bl.vel.set(vx * 0.2, 0.1, vz * 0.2); bl.spin = rnd(2.5, 4) * (Math.random() < 0.5 ? -1 : 1);
       api.score(P.clone(), 300, 'BLIMP DOWN!');
