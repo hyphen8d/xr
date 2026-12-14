@@ -2,6 +2,7 @@
 // a time-of-day theme per level, and the rooftop/facade decorations that dress up buildings.
 // Everything here is cheap for Quest: one shader sphere, a few merged meshes and instanced meshes.
 import * as THREE from 'three';
+import { createCountry } from './country.js?v=1';
 
 const UP = new THREE.Vector3(0, 1, 0);
 // 0 in daytime, 1 at twilight: drives lit windows (main.js atlas shader) and streetlights (life.js)
@@ -124,7 +125,7 @@ export function createEnvironment(scene, { sun, hemi }) {
   const R = mulberry32(4242);
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({ color: 0x7cc46a }));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01;
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.04;
   group.add(ground);
 
   const sky = makeSky(); group.add(sky);
@@ -160,10 +161,13 @@ export function createEnvironment(scene, { sun, hemi }) {
     const r0 = cityHalf * Math.SQRT2 + 1.2, r1 = 30;
     treeSpots.forEach(([a, u, s, tint], i) => {
       const f = forests[i & 1], k = i >> 1;
-      const r = r0 + Math.pow(u, 0.8) * (r1 - r0);
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const wet = x > harbor.x0 - 0.6 && x < harbor.x1 + 0.6 && z > harbor.z0 - 0.6 && z < harbor.z1 + 0.6;
-      _m.compose(_p.set(x, 0, z), _q.setFromAxisAngle(UP, a * 7), _s.setScalar(wet ? 0 : s * (i & 1 ? 1.1 : 1)));
+      // keep trees off the fields, roads, water and landmarks: nudge round the circle until a free spot turns up
+      let x = 0, z = 0, ok = false;
+      for (let tr = 0; tr < 8 && !ok; tr++) {
+        const aa = a + tr * 0.37, r = r0 + Math.pow((u + tr * 0.29) % 1, 0.8) * (r1 - r0);
+        x = Math.cos(aa) * r; z = Math.sin(aa) * r; ok = !country.blocked(x, z);
+      }
+      _m.compose(_p.set(x, country.heightAt(x, z) - 0.02, z), _q.setFromAxisAngle(UP, a * 7), _s.setScalar(ok ? s * (i & 1 ? 1.1 : 1) : 0));
       f.setMatrixAt(k, _m);
       // mostly greens, about two in five trees in autumn colours
       const c = tint < 0.6 ? TREE_COLORS[(tint / 0.6 * 7) | 0] : TREE_COLORS[7 + (((tint - 0.6) / 0.4 * 7) | 0)];
@@ -171,6 +175,8 @@ export function createEnvironment(scene, { sun, hemi }) {
     });
     for (const f of forests) { f.instanceMatrix.needsUpdate = true; f.instanceColor.needsUpdate = true; }
   }
+
+  const country = createCountry(group, nightUniform);
 
   // harbor: a bay of water just past the south edge of the city (boats live in life.js)
   const harbor = { x0: -5, x1: 5, z0: 6, z1: 10 };
@@ -268,7 +274,8 @@ export function createEnvironment(scene, { sun, hemi }) {
   let theme = THEMES[0], ar = false;
   const fog = new THREE.Fog(0xffffff, 18, 55);
 
-  function setLevel(level, cityHalf = 6) {
+  // layout (optional, from main.js buildCity): { river: { pts: [[x, z], ...], width } } for the river through the city
+  function setLevel(level, cityHalf = 6, layout = null) {
     theme = THEMES[(Math.max(1, level) - 1) % THEMES.length];
     const u = sky.material.uniforms;
     u.uTop.value.set(theme.top); u.uHorizon.value.set(theme.horizon); u.uGround.value.set(theme.haze);
@@ -282,6 +289,8 @@ export function createEnvironment(scene, { sun, hemi }) {
     nightUniform.value = theme.night;
     { const wu = waterMat.uniforms; wu.uSky.value.set(theme.horizon); wu.uSunDir.value.set(...theme.sunDir).normalize(); wu.uSun.value.set(theme.glow); wu.uDim.value = 1 - theme.night * 0.4; }
     placeHarbor(cityHalf);
+    country.place(cityHalf, harbor, layout);
+    country.setTheme(theme);
     placeForest(cityHalf);
     setAR(ar);
   }
@@ -294,12 +303,14 @@ export function createEnvironment(scene, { sun, hemi }) {
   function update(dt, camWorld) {
     clouds.rotation.y += dt * 0.006;
     waterMat.uniforms.uTime.value += dt;
+    country.update(dt);
     if (camWorld) sky.position.copy(camWorld);
   }
   setLevel(1);
   // life.js passes boat positions every frame for the foam rings: [{x, z, on}]
   function setBoatFoam(list) { list.forEach((b, i) => { if (i < 6) waterMat.uniforms.uBoats.value[i].set(b.x, b.z, b.on); }); }
-  return { group, harbor, setLevel, setAR, update, setBoatFoam, get theme() { return theme.name; } };
+  // world.river: where the countryside river meets the city ({ x, z, width, pts, mouth }); world.heightAt(x, z): ground height outside the city
+  return { group, harbor, setLevel, setAR, update, setBoatFoam, river: country.river, heightAt: country.heightAt, get theme() { return theme.name; } };
 }
 
 // ---------------------------------------------------------------- building decorations
