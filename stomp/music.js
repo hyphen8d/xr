@@ -59,6 +59,7 @@ const ARP = {
 };
 const LAYERS = ['pad', 'bells', 'bass', 'drumsLo', 'drumsHi', 'lead', 'arp', 'danger'];
 
+let resuming = false;
 let ctx = null, bus = null, tone = null, duckG = null, verb = null, noise = null;
 const L = {}; // layer gain nodes
 const target = {}; // last target sent per layer
@@ -91,7 +92,7 @@ function init(audioCtx, out) {
     ctx = audioCtx;
     tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 18000; tone.Q.value = 0.5;
     duckG = ctx.createGain();
-    bus = ctx.createGain(); bus.gain.value = enabled ? 0.42 : 0;
+    bus = ctx.createGain(); bus.gain.value = enabled ? 0.55 : 0;
     tone.connect(duckG); duckG.connect(bus); bus.connect(out);
     noise = makeNoise();
     verb = makeVerb();
@@ -161,7 +162,8 @@ function update(dt, info = {}) {
 
 // ------------------------------------------------------------------ scheduler
 function schedule() {
-  if (!ctx || !enabled || ctx.state !== 'running') return;
+  if (!ctx || !enabled) return;
+  if (ctx.state === 'suspended' && !resuming) { resuming = true; ctx.resume().catch(() => {}).finally(() => { resuming = false; }); }
   const now = ctx.currentTime;
   if (nextT < now - 0.05) nextT = now + 0.03; // resync after the page stalled
   while (nextT < now + LOOK) {
@@ -343,7 +345,7 @@ function setEnabled(on) {
   enabled = !!on;
   try { localStorage.setItem('kaiju:music', enabled ? 'on' : 'off'); } catch (e) {}
   if (!ctx) return;
-  bus.gain.setTargetAtTime(enabled ? 0.42 : 0, ctx.currentTime, 0.3);
+  bus.gain.setTargetAtTime(enabled ? 0.55 : 0, ctx.currentTime, 0.3);
   if (enabled) nextT = ctx.currentTime + 0.05;
 }
 
