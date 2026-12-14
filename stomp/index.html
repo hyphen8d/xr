@@ -51,7 +51,7 @@
   details.help summary::-webkit-details-marker { display: none; }
   details.help[open] summary { border-bottom: 4px dashed #ddd; }
   .help .rows { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; padding: 12px 16px 14px; font-size: 15px; color: #333; }
-  .help .rows div { display: flex; gap: 10px; align-items: flex-start; }
+  .help .rows > div { display: flex; gap: 10px; align-items: flex-start; }
   .help .rows span { font-size: 26px; line-height: 1; flex: none; }
   .help b { color: #000; }
   .note { font-size: 15px; font-weight: 700; color: #a33; margin-top: 10px; min-height: 1em; }
@@ -134,6 +134,32 @@
 </div>
 <div id="cross"></div>
 <div id="keys">WASD move · Mouse look · Left click / Right click punch · Space ground pound · R roar · F special breath · M music on/off · Esc pause</div>
+<script>
+// Shrink the menu panel to fit short windows (desktop browsers) so nothing scrolls; on big screens it stays full size.
+(function () {
+  const menu = document.getElementById('menu'), panel = menu.querySelector('.panel'), help = panel.querySelector('details.help');
+  function fit() {
+    if (getComputedStyle(menu).display === 'none') return;
+    const wasOpen = help && help.open;
+    if (wasOpen) help.open = false;                        // size for the closed help; open help just scrolls
+    panel.style.zoom = 1; panel.style.maxHeight = 'none'; panel.style.flexShrink = '0';
+    const natural = panel.getBoundingClientRect().height + 12;   // + bottom shadow
+    const room = menu.clientHeight - 32;                         // overlay padding
+    const z = Math.max(0.5, Math.min(1, room / natural));
+    panel.style.zoom = z < 0.995 ? z.toFixed(3) : 1;
+    panel.style.maxHeight = ''; panel.style.flexShrink = '';
+    if (wasOpen) help.open = true;
+  }
+  function onToggle() { if (help.open) help.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); else fit(); }
+  addEventListener('resize', fit);
+  if (help) help.addEventListener('toggle', onToggle);
+  if (document.fonts) document.fonts.ready.then(fit);
+  addEventListener('load', fit);
+  new MutationObserver(fit).observe(menu, { attributes: true, attributeFilter: ['style'] });
+  new MutationObserver(fit).observe(panel.querySelector('#monsters'), { childList: true });   // monster cards are added by main.js
+  fit();
+})();
+</script>
 <script type="module" src="./main.js?v=3"></script>
 </body>
 </html>
