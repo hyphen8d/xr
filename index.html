@@ -4,34 +4,195 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Colson's VR Games</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥽</text></svg>">
+<meta name="theme-color" content="#2b1d6b">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='6' y='26' width='88' height='50' rx='22' fill='%23ffd23f' stroke='%23222' stroke-width='7'/><circle cx='32' cy='51' r='13' fill='%2337d6ff' stroke='%23222' stroke-width='6'/><circle cx='68' cy='51' r='13' fill='%2337d6ff' stroke='%23222' stroke-width='6'/></svg>">
+<link rel="preload" href="assets/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  @font-face { font-family: "Lilita One"; src: url("assets/lilita-one.woff2") format("woff2"); font-display: swap; }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: linear-gradient(#7fd0ff, #c9f0ff 60%, #8fdc7a 60%); display: flex; flex-direction: column; align-items: center; padding: 40px 20px; }
-  h1 { margin: 0 0 30px; font-size: clamp(40px, 7vw, 72px); font-weight: 900; color: #fff; -webkit-text-stroke: 3px #222; text-shadow: 0 6px 0 #222; text-align: center; }
-  .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 340px)); gap: 26px; justify-content: center; width: 100%; max-width: 1100px; }
-  a.game { display: block; text-decoration: none; color: #222; background: #fff8e8; border: 6px solid #222; border-radius: 28px; box-shadow: 0 10px 0 #222; padding: 26px; text-align: center; transition: transform .1s; }
-  a.game:hover { transform: translateY(-4px) rotate(-1deg); }
-  a.game:active { transform: translateY(6px); box-shadow: 0 4px 0 #222; }
-  .icon { font-size: 96px; line-height: 1.1; }
-  .name { font-size: 36px; font-weight: 900; margin-top: 6px; }
-  .desc { font-size: 18px; font-weight: 600; margin-top: 8px; color: #444; }
-  .soon { opacity: .55; pointer-events: none; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: "Lilita One", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #222; overflow-x: hidden; min-height: 100vh;
+    background: radial-gradient(ellipse at 50% 18%, #6a4cff 0%, #3a24a8 45%, #1d1260 100%);
+    display: flex; flex-direction: column; align-items: center;
+  }
+  /* slowly turning sunburst behind the logo */
+  .rays { position: fixed; left: 50%; top: 200px; width: 2400px; height: 2400px; margin: -1200px 0 0 -1200px; z-index: 0; pointer-events: none;
+    background: repeating-conic-gradient(rgba(255,255,255,.09) 0 9deg, transparent 9deg 18deg);
+    -webkit-mask: radial-gradient(circle, #000 0, #000 22%, transparent 55%); mask: radial-gradient(circle, #000 0, #000 22%, transparent 55%);
+    animation: spin 90s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .7;
+    background-image: radial-gradient(2px 2px at 12% 20%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 82% 14%, #fff 50%, transparent 51%),
+      radial-gradient(3px 3px at 70% 42%, #ffe98a 50%, transparent 51%), radial-gradient(2px 2px at 25% 55%, #fff 50%, transparent 51%),
+      radial-gradient(3px 3px at 92% 60%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 6% 70%, #ffe98a 50%, transparent 51%),
+      radial-gradient(2px 2px at 48% 8%, #fff 50%, transparent 51%), radial-gradient(3px 3px at 36% 30%, #fff 50%, transparent 51%); }
+
+  header { position: relative; z-index: 1; width: 100%; display: flex; justify-content: center; padding: 18px 16px 4px; }
+  .logo { width: min(560px, 94vw); height: auto; display: block; filter: drop-shadow(0 10px 0 rgba(0,0,0,.25)); animation: bob 3.2s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-8px) rotate(1deg); } }
+  .logo .lens { animation: blink 5s infinite; transform-origin: center; transform-box: fill-box; }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+  .logo text { font-family: "Lilita One", system-ui, sans-serif; }
+
+  .tag { position: relative; z-index: 1; margin: 0 0 20px; color: #fff; font-size: clamp(20px, 3vw, 28px); letter-spacing: 1px; text-align: center;
+    text-shadow: 0 3px 0 #1d1260; padding: 0 16px; }
+
+  main { position: relative; z-index: 1; width: 100%; max-width: 1160px; padding: 0 22px 220px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 420px)); justify-content: center; gap: 34px; }
+
+  a.game { position: relative; display: flex; flex-direction: column; text-decoration: none; color: #222; border: 7px solid #222; border-radius: 34px;
+    background: #fff8e8; box-shadow: 0 12px 0 #222; overflow: hidden; transition: transform .12s ease, box-shadow .12s ease; outline: none; -webkit-tap-highlight-color: transparent; }
+  a.game:hover, a.game:focus-visible { transform: translateY(-8px) rotate(-1.2deg); box-shadow: 0 20px 0 #222; }
+  a.game:focus-visible { outline: 8px solid #ffd23f; outline-offset: 4px; }
+  a.game:active { transform: translateY(8px); box-shadow: 0 4px 0 #222; }
+  .art { position: relative; aspect-ratio: 400 / 230; border-bottom: 7px solid #222; overflow: hidden; }
+  .art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .info { padding: 18px 22px 24px; text-align: center; }
+  .name { font-size: 46px; line-height: 1; letter-spacing: 1px; color: #fff; -webkit-text-stroke: 2px #222; paint-order: stroke fill;
+    text-shadow: 0 5px 0 #222; }
+  .desc { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 800; font-size: 20px; margin-top: 10px; color: #3a3a3a; }
+  .play { display: inline-block; margin-top: 16px; padding: 12px 34px; font-size: 30px; letter-spacing: 1px; color: #222; background: #7ee081;
+    border: 5px solid #222; border-radius: 999px; box-shadow: 0 6px 0 #222; }
+  a.game:hover .play { background: #a3f59a; }
+    padding: 6px 50px; border-top: 4px solid #222; border-bottom: 4px solid #222; }
+
+  /* kaiju tile */
+  .stomp .name { color: #ff8a1f; }
+  .stomp .info { background: #d9f99d; }
+  .kaiju { transform-origin: 50% 100%; animation: stomp 1.4s ease-in-out infinite; }
+  @keyframes stomp { 0%,100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-10px) rotate(-3deg); } 50% { transform: translateY(0) rotate(0); } 75% { transform: translateY(-6px) rotate(3deg); } }
+  .falling { transform-origin: 80% 100%; animation: topple 2.8s ease-in infinite; }
+  @keyframes topple { 0%, 45% { transform: rotate(0); } 70%, 100% { transform: rotate(16deg); } }
+
+  /* coming soon tile */
+  .soon { cursor: default; pointer-events: none; }
+  .soon .info { background: #e9e2ff; }
+  .soon .name { color: #b69cff; }
+  .soon .play { background: #ddd; color: #777; }
+  .egg { transform-origin: 50% 90%; animation: wobble 2.4s ease-in-out infinite; }
+  @keyframes wobble { 0%, 60%, 100% { transform: rotate(0); } 68% { transform: rotate(-9deg); } 76% { transform: rotate(8deg); } 84% { transform: rotate(-5deg); } 92% { transform: rotate(3deg); } }
+
+  /* city skyline footer */
+  .city { position: fixed; left: 0; right: 0; bottom: 0; height: 150px; z-index: 0; pointer-events: none; }
+  .city svg { width: 100%; height: 100%; display: block; }
+
+  @media (max-width: 520px) { .name { font-size: 38px; } main { padding-bottom: 160px; } .city { height: 100px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
 </style>
 </head>
 <body>
-  <h1>COLSON'S VR GAMES</h1>
-  <div class="games">
-    <a class="game" href="stomp/" style="background:#d9f99d">
-      <div class="icon">🦖</div>
+<div class="rays"></div>
+<div class="stars"></div>
+
+<header>
+  <svg class="logo" viewBox="0 0 760 300" role="img" aria-label="Colson's VR Games">
+    <!-- headset strap -->
+    <path d="M40 150 Q20 150 18 180 L18 200 Q20 222 44 220" fill="none" stroke="#222" stroke-width="26" stroke-linecap="round"/>
+    <path d="M720 150 Q740 150 742 180 L742 200 Q740 222 716 220" fill="none" stroke="#222" stroke-width="26" stroke-linecap="round"/>
+    <path d="M40 150 Q20 150 18 180 L18 200 Q20 222 44 220" fill="none" stroke="#ff3d6e" stroke-width="12" stroke-linecap="round"/>
+    <path d="M720 150 Q740 150 742 180 L742 200 Q740 222 716 220" fill="none" stroke="#ff3d6e" stroke-width="12" stroke-linecap="round"/>
+    <!-- headset body -->
+    <rect x="40" y="112" width="680" height="176" rx="70" fill="#222"/>
+    <rect x="46" y="100" width="668" height="176" rx="66" fill="#ffd23f" stroke="#222" stroke-width="10"/>
+    <path d="M90 118 H670" stroke="#fff3b0" stroke-width="12" stroke-linecap="round"/>
+    <!-- nose notch -->
+    <path d="M330 276 Q380 220 430 276 Z" fill="#222"/>
+    <!-- lenses -->
+    <g class="lens">
+      <rect x="84" y="142" width="268" height="112" rx="52" fill="#37d6ff" stroke="#222" stroke-width="10"/>
+      <rect x="408" y="142" width="268" height="112" rx="52" fill="#37d6ff" stroke="#222" stroke-width="10"/>
+      <path d="M118 168 Q140 156 170 160" stroke="#fff" stroke-width="12" stroke-linecap="round" fill="none" opacity=".85"/>
+      <path d="M442 168 Q464 156 494 160" stroke="#fff" stroke-width="12" stroke-linecap="round" fill="none" opacity=".85"/>
+    </g>
+    <text x="218" y="223" text-anchor="middle" font-size="76" fill="#fff" stroke="#222" stroke-width="10" paint-order="stroke" letter-spacing="2">VR</text>
+    <text x="542" y="223" text-anchor="middle" font-size="62" fill="#fff" stroke="#222" stroke-width="10" paint-order="stroke" letter-spacing="1">GAMES</text>
+    <!-- name banner -->
+    <g transform="rotate(-3 380 58)">
+      <rect x="168" y="14" width="424" height="88" rx="26" fill="#222"/>
+      <rect x="160" y="6" width="424" height="88" rx="26" fill="#ff3d6e" stroke="#222" stroke-width="8"/>
+      <text x="372" y="76" text-anchor="middle" font-size="68" fill="#fff" stroke="#222" stroke-width="9" paint-order="stroke" letter-spacing="3">COLSON'S</text>
+    </g>
+    <!-- sparkles -->
+    <path d="M640 30 l8 20 20 8 -20 8 -8 20 -8 -20 -20 -8 20 -8z" fill="#fff" stroke="#222" stroke-width="4"/>
+    <path d="M108 44 l5 13 13 5 -13 5 -5 13 -5 -13 -13 -5 13 -5z" fill="#ffd23f" stroke="#222" stroke-width="4"/>
+  </svg>
+</header>
+<div class="tag">Pick a game, then put on your headset!</div>
+
+<main>
+  <a class="game stomp" href="stomp/">
+    <div class="art" style="background: linear-gradient(#8fd8ff, #d4f2ff 70%, #9be07f 70%);">
+      <svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <circle cx="60" cy="50" r="26" fill="#fff36b" stroke="#222" stroke-width="5"/>
+        <!-- buildings -->
+        <g stroke="#222" stroke-width="5" stroke-linejoin="round">
+          <rect x="20" y="110" width="52" height="60" fill="#ffb3c7"/>
+          <rect x="300" y="70" width="58" height="100" fill="#8ecae6"/>
+          <g class="falling"><rect x="250" y="96" width="44" height="74" fill="#ffd166"/></g>
+          <rect x="356" y="118" width="40" height="52" fill="#c3a6ff"/>
+        </g>
+        <g fill="#fff8b0" stroke="#222" stroke-width="3">
+          <rect x="30" y="122" width="12" height="12"/><rect x="50" y="122" width="12" height="12"/>
+          <rect x="312" y="84" width="12" height="14"/><rect x="334" y="84" width="12" height="14"/><rect x="312" y="110" width="12" height="14"/><rect x="334" y="110" width="12" height="14"/>
+        </g>
+        <!-- kaiju -->
+        <g class="kaiju" stroke="#222" stroke-width="6" stroke-linejoin="round">
+          <path d="M108 172 Q70 166 58 140 Q90 156 120 150 Z" fill="#4caf50"/>
+          <path d="M120 70 l12 -26 12 24 M146 60 l14 -28 12 26 M176 56 l14 -26 10 26" fill="#2e7d32"/>
+          <path d="M106 172 Q100 90 150 60 Q210 40 236 92 Q250 130 230 172 Z" fill="#5cb85c"/>
+          <path d="M140 172 Q138 120 176 112 Q212 116 210 172 Z" fill="#d9f99d"/>
+          <circle cx="160" cy="88" r="15" fill="#fff"/><circle cx="204" cy="86" r="15" fill="#fff"/>
+          <circle cx="164" cy="90" r="6" fill="#222" stroke="none"/><circle cx="200" cy="88" r="6" fill="#222" stroke="none"/>
+          <path d="M162 116 Q182 132 204 114 Z" fill="#c62828"/>
+          <path d="M170 117 l4 8 4 -7 M190 118 l4 7 4 -9" fill="#fff" stroke-width="3"/>
+          <path d="M230 120 Q260 104 262 84 l10 4 -6 -12 -10 6" fill="#5cb85c"/>
+          <path d="M114 128 Q94 118 88 100 l-10 2 8 -12 10 4" fill="#5cb85c"/>
+        </g>
+        <!-- crash puffs -->
+        <g fill="#fff" stroke="#222" stroke-width="4">
+          <circle cx="282" cy="172" r="12"/><circle cx="300" cy="166" r="9"/><circle cx="262" cy="170" r="8"/>
+        </g>
+        <rect x="0" y="170" width="400" height="60" fill="#7bc95e" stroke="#222" stroke-width="5"/>
+      </svg>
+    </div>
+    <div class="info">
       <div class="name">KAIJU STOMP</div>
       <div class="desc">Be a giant monster. Smash the city!</div>
-    </a>
-    <a class="game soon">
-      <div class="icon">❔</div>
-      <div class="name">COMING SOON</div>
-      <div class="desc">Another game is on the way.</div>
-    </a>
-  </div>
+      <div class="play">PLAY ▶</div>
+    </div>
+  </a>
+
+  <a class="game soon" aria-disabled="true">
+    <div class="art" style="background: linear-gradient(#cdbbff, #efe8ff);">
+      <svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <g fill="#fff" stroke="#222" stroke-width="4"><path d="M70 60 l6 14 14 6 -14 6 -6 14 -6 -14 -14 -6 14 -6z"/><path d="M330 50 l5 11 11 5 -11 5 -5 11 -5 -11 -11 -5 11 -5z"/></g>
+        <ellipse cx="200" cy="200" rx="90" ry="16" fill="#a48be0"/>
+        <g class="egg" stroke="#222" stroke-width="6" stroke-linejoin="round">
+          <path d="M200 40 C258 40 282 130 272 166 C262 200 232 208 200 208 C168 208 138 200 128 166 C118 130 142 40 200 40 Z" fill="#fff8e8"/>
+          <circle cx="170" cy="110" r="14" fill="#ff9ad1" stroke-width="4"/><circle cx="236" cy="144" r="18" fill="#7ee0ff" stroke-width="4"/><circle cx="196" cy="176" r="10" fill="#ffd23f" stroke-width="4"/>
+          <path d="M150 92 l18 14 14 -16 16 14 14 -16 18 14" fill="none" stroke-width="5"/>
+          <text x="204" y="160" text-anchor="middle" font-size="70" fill="#b69cff" stroke="#222" stroke-width="5" paint-order="stroke" style="font-family:'Lilita One',system-ui,sans-serif">?</text>
+        </g>
+      </svg>
+    </div>
+    <div class="info">
+      <div class="name">MYSTERY GAME</div>
+      <div class="desc">Something is about to hatch...</div>
+      <div class="play">COMING SOON</div>
+    </div>
+  </a>
+</main>
+
+<div class="city" aria-hidden="true">
+  <svg viewBox="0 0 1200 150" preserveAspectRatio="none">
+    <path d="M0 150 V96 H60 V70 H110 V104 H150 V52 H210 V88 H250 V110 H300 V64 H340 V40 H380 V78 H430 V100 H470 V58 H530 V92 H580 V74 H620 V46 H680 V96 H720 V66 H770 V104 H820 V56 H870 V84 H920 V36 H960 V92 H1010 V70 H1060 V102 H1110 V60 H1160 V88 H1200 V150 Z" fill="#150c48"/>
+    <g fill="#ffd23f" opacity=".85">
+      <rect x="164" y="64" width="10" height="10"/><rect x="186" y="80" width="10" height="10"/><rect x="352" y="54" width="10" height="10"/><rect x="484" y="72" width="10" height="10"/>
+      <rect x="640" y="60" width="10" height="10"/><rect x="658" y="80" width="10" height="10"/><rect x="834" y="70" width="10" height="10"/><rect x="932" y="50" width="10" height="10"/><rect x="1124" y="74" width="10" height="10"/>
+    </g>
+  </svg>
+</div>
 </body>
 </html>
