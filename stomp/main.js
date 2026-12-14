@@ -328,6 +328,8 @@ const CAP_GEO = {
   tank: new THREE.LatheGeometry([new THREE.Vector2(0.001, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0.5, 0.65), new THREE.Vector2(0.56, 0.68), new THREE.Vector2(0.001, 1.0)], 10),
   antenna: new THREE.LatheGeometry([new THREE.Vector2(0.12, 0), new THREE.Vector2(0.05, 0.1), new THREE.Vector2(0.04, 0.92), new THREE.Vector2(0.14, 0.94), new THREE.Vector2(0.001, 1.0)], 6),
   stack: new THREE.CylinderGeometry(0.38, 0.5, 1, 10).translate(0, 0.5, 0),
+  // power plant cooling tower: a pinched hourglass shell
+  cooling: new THREE.LatheGeometry([new THREE.Vector2(0.5, 0), new THREE.Vector2(0.42, 0.3), new THREE.Vector2(0.35, 0.62), new THREE.Vector2(0.37, 0.85), new THREE.Vector2(0.41, 1.0), new THREE.Vector2(0.001, 0.97)], 14),
 };
 
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -383,6 +385,7 @@ function buildCity(level) {
 
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
   const treeSpots = [];
+  let plants = 0;
   const house = (cx, cz) => {
     const nx = 2, nz = 2, ny = ri(1, 2);
     const b = newBuilding(R, 'house', cx, cz, nx, nz, ny);
@@ -416,6 +419,14 @@ function buildCity(level) {
       for (let i = 0; i < 4; i++) {
         const ox = (i % 2 ? 0.5 : -0.5) * q, oz = (i < 2 ? 0.5 : -0.5) * q;
         if (R() < 0.82) house(cx + ox, cz + oz); else treeSpots.push([cx + ox, cz + oz, 0.8 + R() * 0.4]);
+      }
+    } else if (r < 0.36 && plants < 2 + (level > 2 ? 1 : 0) && R() < 0.45 && dist > 2) { // power plant: smash it for a health orb
+      plants++;
+      const b = newBuilding(R, 'factory', cx - LOT * 0.18, cz, 3, 4, 2);
+      b.plant = true;
+      for (let k = 0; k < 2; k++) {
+        const tz = k ? 3 : 0, t = topCell(b, 1, tz);
+        addCap('cooling', b, cx + LOT * 0.2, 0, cz + (k ? 0.17 : -0.17), 0.24, 0.5, 0.24, 0xe0e4e8, [t]);
       }
     } else if (r < 0.36) { // factory with smokestacks
       const nx = ri(4, 5), nz = ri(3, 4), ny = ri(2, 3);
@@ -1030,6 +1041,100 @@ function addGoo(amt) {
     popup(mode === 'desk' ? 'GOOPED! PUNCH IT OFF!' : 'GOOPED! SHAKE IT OFF!', c, 0.55 * scale(), '#76ff03', 1.6);
   }
 }
+// ---------------------------------------------------------------- health
+// Each monster has its own health (0..100). Cannon shots and boss hits hurt. At 0 that monster is
+// KNOCKED OUT for the rest of this city and you switch to one of the others. Beat the city and
+// everyone comes back. If all four get knocked out, the city starts over with everyone healed.
+const MAX_HP = 100;
+const hp = {};
+const knockedOut = new Set();
+let hurtFlash = 0, invuln = 0, koT = 0, heartT = 0, hpShown = 100;
+const healthOf = () => hp[monster.id] ?? MAX_HP;
+const hurtTex = canvasTex(256, 256, (g) => {
+  const gr = g.createRadialGradient(128, 128, 70, 128, 128, 128);
+  gr.addColorStop(0, 'rgba(255,0,0,0)'); gr.addColorStop(0.6, 'rgba(255,23,68,0.55)'); gr.addColorStop(1, 'rgba(183,0,30,0.95)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+});
+const hurtOverlay = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: hurtTex, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+hurtOverlay.position.z = -0.21; hurtOverlay.renderOrder = 997; hurtOverlay.visible = false; camera.add(hurtOverlay);
+// dizzy stars spin around your head while knocked out
+const dizzy = new THREE.Group(); dizzy.position.set(0, 0.09, -0.35); dizzy.visible = false; camera.add(dizzy);
+for (let i = 0; i < 5; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex('⭐'), transparent: true, depthTest: false })); sp.renderOrder = 999; sp.scale.setScalar(0.045); dizzy.add(sp); }
+function resetHealth() { for (const m of MONSTERS) hp[m.id] = MAX_HP; knockedOut.clear(); koT = 0; invuln = 0; hurtFlash = 0; dizzy.visible = false; syncMonsterCards(); }
+function syncMonsterCards() { [...monBox.children].forEach((c, i) => c.classList.toggle('ko', knockedOut.has(MONSTERS[i].id))); }
+function hurtPlayer(amount, pos, word) {
+  if (state !== 'play' || koT > 0 || amount <= 0) return;
+  const big = amount >= 3;
+  if (big && invuln > 0) return;
+  hp[monster.id] = Math.max(0, healthOf() - amount);
+  hurtFlash = Math.max(hurtFlash, big ? 0.8 : 0.35);
+  if (big) {
+    invuln = 0.6; combo = 0; lastMult = 1;
+    tone('sine', 140, 50, 0.3, 0.45); noiseHit(0.2, 'lowpass', 700, 150, 0.35);
+    if (word) { const c = pos ? pos.clone() : camera.getWorldPosition(v3()).addScaledVector(camDir(), 0.8 * scale()); popup(word, c, 0.45 * scale(), '#ff1744', 1.0); }
+    for (const h of hands) buzz(h, 1, 160);
+  }
+  if (healthOf() <= 0) knockOut();
+}
+function healPlayer(amount) {
+  if (koT > 0) return;
+  hp[monster.id] = Math.min(MAX_HP, healthOf() + amount);
+}
+function knockOut() {
+  knockedOut.add(monster.id); syncMonsterCards();
+  koT = 3.2; breathSoundOn(false);
+  const left = MONSTERS.filter(m => !knockedOut.has(m.id));
+  showBanner(`${monster.name} KNOCKED OUT!`, '#ff1744', left.length ? 'A buddy is coming to help!' : 'Everyone is tired out...', '#ffffff', 3);
+  tone('triangle', 600, 150, 0.9, 0.3); tone('sine', 300, 80, 1.2, 0.3, 0.2);
+  Music.duck(0.4, 2);
+  for (const h of hands) buzz(h, 1, 400);
+}
+function updateHealth(dt, t) {
+  invuln -= dt; hurtFlash = Math.max(0, hurtFlash - dt * 1.4);
+  const hpv = healthOf(); hpShown += (hpv - hpShown) * Math.min(1, dt * 6);
+  const low = state === 'play' && hpv > 0 && hpv < 30;
+  if (low) { heartT -= dt; if (heartT <= 0) { heartT = 0.9; tone('sine', 70, 50, 0.12, 0.35); tone('sine', 70, 50, 0.12, 0.3, 0.18); } }
+  const o = Math.max(hurtFlash, low ? 0.25 + Math.sin(t * 7) * 0.12 : 0, koT > 0 ? 0.6 : 0);
+  hurtOverlay.visible = o > 0.01; hurtOverlay.material.opacity = Math.min(0.9, o);
+  dizzy.visible = koT > 0;
+  if (koT > 0) {
+    dizzy.children.forEach((sp, i) => { const a = t * 3 + i * 1.2566; sp.position.set(Math.cos(a) * 0.09, Math.sin(t * 5 + i) * 0.01, Math.sin(a) * 0.04); });
+    koT -= dt;
+    if (koT <= 0) {
+      dizzy.visible = false;
+      const next = MONSTERS.map((m, i) => MONSTERS[(MONSTERS.indexOf(monster) + 1 + i) % MONSTERS.length]).find(m => !knockedOut.has(m.id));
+      if (next) { switchCD = 0; switchMonster(0, next); invuln = 2; }
+      else { // all four knocked out: try this city again, everyone healed
+        startLevel(level); state = 'play';
+        showBanner('TRY AGAIN!', '#ffd600', 'Everyone is rested and ready!', '#ffffff', 3);
+      }
+    }
+  }
+}
+function spawnHealthOrb(at) {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 2), new THREE.MeshBasicMaterial({ color: 0x00e676, transparent: true, opacity: 0.5, depthWrite: false })));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.009, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffffff })); g.add(ring);
+  const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex('❤️'), transparent: true, depthWrite: false })); icon.scale.set(0.13, 0.13, 1); g.add(icon);
+  const halo = new THREE.Sprite(glowMat(0x00e676, 0.6)); halo.scale.setScalar(0.4); g.add(halo);
+  const s = scale();
+  g.position.set(at.x, 0.55 * s, at.z); g.scale.setScalar(s);
+  g.userData = { key: 'heal', ring, t: 0, baseY: g.position.y, life: 40 };
+  scene.add(g); orbs.push(g);
+  tone('sine', 900, 1500, 0.25, 0.1);
+}
+// a little lightning marker over each power plant when you're hurt, so you know where to go
+const plantMarks = [];
+function updatePlantMarks(t) {
+  const want = healthOf() < 70 && state === 'play';
+  const plants = want ? buildings.filter(b => b.plant && !b.plantDone) : [];
+  while (plantMarks.length < plants.length) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex('⚡'), transparent: true, depthWrite: false })); scene.add(sp); plantMarks.push(sp); }
+  plantMarks.forEach((sp, i) => {
+    const b = plants[i]; sp.visible = !!b; if (!b) return;
+    sp.position.set(b.x + LOT * 0.1, 0.95 + Math.sin(t * 3 + i) * 0.05, b.z); sp.scale.setScalar(0.22 * Math.max(1, scale()));
+  });
+}
+
 function shakeGoo(amt, from) {
   if (goo <= 0) return;
   goo = Math.max(0, goo - amt);
@@ -1074,10 +1179,10 @@ const beamLayers = [];
 }
 
 // wrist HUD: a chunky cartoon watch on the left wrist. Glance at it for breath, power-ups, city % and goals.
-const wristCanvas = document.createElement('canvas'); wristCanvas.width = 512; wristCanvas.height = 400;
+const wristCanvas = document.createElement('canvas'); wristCanvas.width = 512; wristCanvas.height = 460;
 const wristTex = new THREE.CanvasTexture(wristCanvas); wristTex.colorSpace = THREE.SRGBColorSpace; wristTex.anisotropy = 4;
 // Floats a little above the forearm and draws on top of it, so the chunky arm and its spikes never cut through the screen.
-const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.133), new THREE.MeshBasicMaterial({ map: wristTex, transparent: true, depthTest: false, depthWrite: false }));
+const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.153), new THREE.MeshBasicMaterial({ map: wristTex, transparent: true, depthTest: false, depthWrite: false }));
 wrist.position.set(0, 0.11, 0.13); wrist.rotation.x = -1.0; wrist.renderOrder = 200;
 let wristT = 0;
 function wristBar(g, x, y, w, h, frac, fill, label, right) {
@@ -1092,14 +1197,27 @@ function wristBar(g, x, y, w, h, frac, fill, label, right) {
 function drawWrist() {
   const g = wristCanvas.getContext('2d');
   const skin = '#' + new THREE.Color(monster.skin).getHexString();
-  g.clearRect(0, 0, 512, 400);
-  g.fillStyle = '#151722'; g.beginPath(); g.roundRect(6, 6, 500, 388, 34); g.fill();
+  g.clearRect(0, 0, 512, 460);
+  g.fillStyle = '#151722'; g.beginPath(); g.roundRect(6, 6, 500, 448, 34); g.fill();
   g.lineWidth = 10; g.strokeStyle = skin; g.stroke();
   g.textBaseline = 'middle'; g.font = `900 34px ${COMIC_FONT}`; g.fillStyle = '#fff';
   g.fillText(`${monster.emoji} ${monster.name}`, 26, 38);
   g.textAlign = 'right'; g.fillStyle = '#ffd600'; g.fillText(`${score.toLocaleString()}`, 486, 38); g.textAlign = 'left';
+  // health, plus your team (knocked-out monsters are greyed with an X)
+  const hv = healthOf();
+  const hcol = hv > 60 ? '#00e676' : hv > 30 ? '#ffc400' : '#ff1744';
+  wristBar(g, 22, 62, 318, 50, hpShown / MAX_HP, koT > 0 ? '#555' : hcol, koT > 0 ? 'KNOCKED OUT' : '❤ HEALTH', koT > 0 ? '' : `${Math.ceil(hv)}`);
+  MONSTERS.forEach((m, i) => {
+    const x = 368 + i * 35, y = 87, ko = knockedOut.has(m.id);
+    g.globalAlpha = ko ? 0.3 : 1; g.font = `28px "Noto Color Emoji", "Apple Color Emoji", sans-serif`; g.textAlign = 'center';
+    g.fillText(m.emoji, x, y + 2); g.globalAlpha = 1;
+    if (m === monster) { g.strokeStyle = '#ffd600'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 18, 0, Math.PI * 2); g.stroke(); }
+    if (ko) { g.strokeStyle = '#ff1744'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 12, y - 12); g.lineTo(x + 12, y + 12); g.moveTo(x + 12, y - 12); g.lineTo(x - 12, y + 12); g.stroke(); }
+    g.textAlign = 'left';
+  });
   // city smashed toward the win target
   const pct = Math.min(1, destroyedCells / totalCells / WIN_PCT);
+  g.translate(0, 60);
   wristBar(g, 22, 66, 468, 54, pct, '#ff6d00', 'CITY', `${Math.round(pct * 100)}%`);
   // breath meter
   const sup = active.super > 0, cool = overheat > 0;
@@ -1127,6 +1245,7 @@ function drawWrist() {
     let fs = 28; while (g.measureText(txt).width > 420 && fs > 16) { fs -= 2; g.font = `900 ${fs}px ${COMIC_FONT}`; }
     g.fillText(txt, 74, y + 2); g.font = `900 28px ${COMIC_FONT}`;
   });
+  g.setTransform(1, 0, 0, 1, 0, 0);
   wristTex.needsUpdate = true;
 }
 
@@ -1292,7 +1411,7 @@ function carveBuilding(b, cx, cy, cz, r, dir, power, frozenBonus = 0.08) {
 }
 function carveWorld(p, r, dir, power, frozenBonus) {
   let n = 0;
-  hitCars(p, r, dir.clone().multiplyScalar(power));
+  hitCars(p, r, dir.clone().multiplyScalar(power)); hitPlant(p, r);
   for (const b of buildings) if (sphereNearBuilding(b, p.x, p.y, p.z, r + 0.1)) n += carveBuilding(b, p.x, p.y, p.z, r, dir, power, frozenBonus);
   return n;
 }
@@ -1343,6 +1462,7 @@ function checkSupport(b) {
     }
   }
   for (const cap of b.caps) if (cap.alive && cap.support.some(i => !alive[i])) dropCap(cap);
+  plantCheck(b);
   if (b === tallest && !goalDone('tower') && (b.aliveCount <= b.n0 * 0.45 || topLayer(b) < b.ny * 0.5)) {
     goalEvent('tower'); popup('TOWER TOPPLED!', v3(b.x, 0.6 * scale(), b.z), 0.6 * scale(), '#ffea00', 1.6);
   }
@@ -1355,6 +1475,28 @@ function checkSupport(b) {
     dirtyM.add(b);
   }
 }
+// Power plants: knock over both cooling towers (or smash half the plant) and a health orb pops out.
+function plantCheck(b) {
+  if (!b.plant || b.plantDone || !(b.aliveCount <= b.n0 * 0.5 || b.caps.every(c => !c.alive))) return;
+  b.plantDone = true;
+  for (const c of b.caps) if (c.alive) dropCap(c);
+  popup('POWER PLANT DOWN!', v3(b.x, 0.5 * scale(), b.z), 0.55 * scale(), '#00e676', 1.5);
+  flash(v3(b.x + LOT * 0.1, 0.3, b.z), 0x40c4ff, 0.9 * scale(), 0.4);
+  for (let i = 0; i < 16; i++) streak(b.x, 0.25, b.z, rnd(-1.5, 1.5), rnd(0.5, 2.2), rnd(-1.5, 1.5), 0.008, 0.04, rnd(0.4, 0.8), 0x80d8ff, -3, 0.4);
+  sfx.zap(); spawnHealthOrb(v3(b.x + LOT * 0.1, 0, b.z));
+}
+function hitPlant(p, r) {
+  for (const c of caps) {
+    if (!c.alive || c.kind !== 'cooling') continue;
+    if (Math.hypot(p.x - c.p.x, p.z - c.p.z) < c.s.x * 0.5 + r && p.y < c.p.y + c.s.y + r && p.y > c.p.y - r) {
+      dropCap(c); sfx.crash?.(1); puff(c.p.x, c.s.y * 0.5, c.p.z, 0.1, 5, 0xffffff);
+      popup(pick(['KA-THUNK!', 'TOPPLE!', 'CRUMBLE!']), c.p.clone().setY(c.s.y), 0.4 * scale(), '#40c4ff', 1);
+      plantCheck(c.b);
+    }
+  }
+}
+function breathPlant(origin, fwd, len, r) { for (let d = 0.15; d < len; d += 0.1) hitPlant(_p3.copy(origin).addScaledVector(fwd, d), r); }
+const _p3 = v3();
 function dropCap(cap) {
   cap.alive = false;
   cap.mesh.setMatrixAt(cap.idx, ZERO); cap.mesh.instanceMatrix.needsUpdate = true;
@@ -1391,9 +1533,9 @@ function scorchAt(p, r) {
 
 // ---------------------------------------------------------------- helicopters & foam balls
 const helis = [];
-function makeHeli() {
+function makeHeli(gun = false) {
   const g = new THREE.Group();
-  const col = pick([0xff5252, 0xffd740, 0x69f0ae, 0x40c4ff, 0xe040fb, 0xff9100]);
+  const col = gun ? 0x556b2f : pick([0xff5252, 0xffd740, 0x69f0ae, 0x40c4ff, 0xe040fb, 0xff9100]);
   const bodyM = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 1), lambert(col)); bodyM.scale.set(1, 0.9, 1.5); g.add(bodyM);
   const glass = new THREE.Mesh(new THREE.IcosahedronGeometry(0.032, 1), lambert(0xb3e5fc)); glass.position.set(0, 0.012, -0.05); g.add(glass);
   const boom = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.13), lambert(col)); boom.position.set(0, 0.01, 0.11); g.add(boom);
@@ -1402,15 +1544,42 @@ function makeHeli() {
   for (let i = 0; i < 2; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.004, 0.016), lambert(0x333333)); bl.rotation.y = i * Math.PI / 2; rotor.add(bl); }
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.03), lambert(0x333333)); mast.position.y = 0.045; g.add(mast);
   for (const sx of [-1, 1]) { const sk = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.11), lambert(0x333333)); sk.position.set(sx * 0.035, -0.055, 0); g.add(sk); }
+  let sight = null;
+  if (gun) { // attack helicopter: stub wings with cannons, a stripe, and a blinking aim light
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.008, 0.03), lambert(0x3e4a22)); wing.position.set(0, -0.01, 0.01); g.add(wing);
+    for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.07, 8), lambert(0x222222)); c.rotation.x = Math.PI / 2; c.position.set(sx * 0.07, -0.02, -0.015); g.add(c); }
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.102, 0.012, 0.04), lambert(0xffd600)); stripe.position.set(0, 0.01, 0.03); g.add(stripe);
+    sight = new THREE.Sprite(glowMat(0xff1744, 0)); sight.scale.setScalar(0.12); sight.position.set(0, -0.02, -0.08); g.add(sight);
+  }
   scene.add(g);
-  return { g, rotor, ang: rnd(0, Math.PI * 2), rad: rnd(1.4, 2.6), hgt: rnd(0.95, 1.35), spd: rnd(0.25, 0.45) * (Math.random() < 0.5 ? 1 : -1), shootT: rnd(3, 6), alive: true, falling: false, vel: v3(), spin: 0, stun: 0, respawn: 0, bob: rnd(0, 6) };
+  return { g, rotor, gun, sight, aimT: 0, ang: rnd(0, Math.PI * 2), rad: rnd(1.4, 2.6), hgt: rnd(0.95, 1.35), spd: rnd(0.25, 0.45) * (Math.random() < 0.5 ? 1 : -1), shootT: rnd(3, 6), alive: true, falling: false, vel: v3(), spin: 0, stun: 0, respawn: 0, bob: rnd(0, 6) };
 }
 function resetHeli(h) {
   h.alive = true; h.falling = false; h.stun = 0; h.g.visible = true; h.g.rotation.set(0, 0, 0);
   h.ang = rnd(0, Math.PI * 2); h.rad = rnd(1.4, 2.6); h.hgt = rnd(0.95, 1.35);
   camera.getWorldPosition(_v);
   h.g.position.set(_v.x + Math.cos(h.ang) * 7, h.hgt * 1.5, _v.z + Math.sin(h.ang) * 7);
-  h.shootT = rnd(4, 7);
+  h.shootT = h.gun ? rnd(5, 8) : rnd(4, 7); h.aimT = 0; if (h.sight) h.sight.material.opacity = 0;
+}
+// cannon shells from attack helicopters: telegraphed (red aim light + rising beeps), slow enough to dodge or punch away
+const shells = [];
+const shellMat = lambert(0x263238);
+for (let i = 0; i < 8; i++) {
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.03, 1), shellMat); m.visible = false; scene.add(m);
+  const halo = new THREE.Sprite(glowMat(0xff6d00, 0.8)); halo.scale.setScalar(0.12); m.add(halo);
+  shells.push({ m, vel: v3(), life: 0 });
+}
+function fireShell(from, to) {
+  const b = shells.find(x => x.life <= 0); if (!b) return;
+  b.m.position.copy(from); b.vel.copy(to).sub(from).normalize().multiplyScalar(1.6 + Math.min(level, 6) * 0.08);
+  b.life = 5; b.m.visible = true;
+  noiseHit(0.25, 'lowpass', 1200, 200, 0.4); tone('square', 220, 60, 0.15, 0.12);
+  flash(from, 0xffab40, 0.2, 0.15);
+}
+function shellBoom(p, big) {
+  flash(p, 0xff6d00, (big ? 0.5 : 0.3) * scale(), 0.25);
+  for (let i = 0; i < 10; i++) streak(p.x, p.y, p.z, rnd(-1.5, 1.5), rnd(-0.5, 1.5), rnd(-1.5, 1.5), 0.008 * scale(), 0.03, rnd(0.3, 0.6), 0xffab40, -3, 0.5);
+  emit(dust, p.x, p.y, p.z, 0, 0.2, 0, 0.06 * scale(), 1.0, 0x555555);
 }
 const balls = [];
 const ballMat = new THREE.MeshLambertMaterial({ color: 0x76ff03, emissive: 0x2e7d32 });
@@ -1567,6 +1736,13 @@ function spawnOrb() {
 function collectOrb(o) {
   const { key } = o.userData; const P = POWERS[key];
   scene.remove(o); orbs.splice(orbs.indexOf(o), 1);
+  if (key === 'heal') {
+    healPlayer(60); sfx.power(); confetti(o.position.x, o.position.y, o.position.z, 25, 0.8);
+    flash(o.position, 0x00e676, 0.6 * scale(), 0.4);
+    showBanner('HEALTH UP!', '#00e676', '❤️ Feeling STRONG!', '#ffffff', 2);
+    for (const h of hands) buzz(h, 0.6, 120);
+    return;
+  }
   sfx.power(); Music.stinger('power', key); goalEvent('orbs');
   confetti(o.position.x, o.position.y, o.position.z, 25, 0.8);
   active[key] = P.dur;
@@ -1748,6 +1924,7 @@ function updateBreath(dt, holding) {
       }
       breathHelis(origin.clone().addScaledVector(fwd, hit ? hit.d * 0.5 : 1), 0.4 * s, fwd.clone().multiplyScalar(1.5));
       if (hit) hitCars(hit.p, 0.08 * big, fwd);
+      breathPlant(origin, fwd, hit ? hit.d : len, 0.06 * big);
       if (hit && hit.b) { scorchAt(hit.p, 0.16 * big); carveBuilding(hit.b, hit.p.x, hit.p.y, hit.p.z, 0.05 * big, fwd, 0.8); }
       else if (hit) puff(hit.p.x, 0.02, hit.p.z, 0.05, 1, 0x555555);
     }
@@ -1772,6 +1949,7 @@ function updateBreath(dt, holding) {
     if (breathTick <= 0) {
       breathTick = 0.05;
       const p = v3(); let firstD = -1;
+      breathPlant(origin, fwd, end, 0.04 * big);
       for (let d = 0.1; d < end; d += 0.035) {
         p.copy(origin).addScaledVector(fwd, d);
         for (const b of cands) {
@@ -1808,6 +1986,7 @@ function updateBreath(dt, holding) {
         for (let i = 0; i < 3; i++) streak(hit.p.x, hit.p.y, hit.p.z, rnd(-1.2, 1.2), rnd(-0.2, 1.2), rnd(-1.2, 1.2), 0.004 * s, 0.03, rnd(0.25, 0.5), WHITE, -2, 1);
       }
       breathHelis(origin.clone().addScaledVector(fwd, hit ? hit.d * 0.5 : 1), 0.4 * s, v3(0, -0.5, 0));
+      breathPlant(origin, fwd, hit ? hit.d : len, 0.06 * big);
       if (hit && hit.b) freezeAt(hit.p, 0.15 * big);
       if (hit) freezeCars(hit.p, 0.15 * big);
     }
@@ -1865,10 +2044,8 @@ const boss = createBoss(scene, {
     popup(text, c, 0.42 * s, color, life);
   },
   carve: (p, r, dir, power) => carveWorld(p, r, dir, power),
-  hurt(kind, pos) { // no losing: a hit just goos you up and slows you down
-    sfx.splat(); addGoo(0.4); combo = 0; lastMult = 1;
-    popup(kind === 'ring' ? 'ZAPPED!' : 'BONK!', pos, 0.5 * scale(), '#ff1744', 1.1);
-    for (const h of hands) buzz(h, 0.8, 200);
+  hurt(kind, pos, dmg) { // boss hits come out of your health
+    hurtPlayer(dmg ?? (kind === 'ring' ? 10 : 8), pos, kind === 'ring' ? 'ZAPPED!' : 'BONK!');
   },
   score: (pts, pos, word) => addScore(pts, pos, word),
   shootGoo: (from, to) => shootBall(from, to),
@@ -1908,6 +2085,9 @@ function startLevel(lv) {
   for (const h of helis) scene.remove(h.g);
   helis.length = 0;
   for (let i = 0; i < Math.min(1 + level, 6); i++) { const h = makeHeli(); helis.push(h); resetHeli(h); }
+  for (let i = 0; i < Math.min(1 + Math.floor((level - 1) / 2), 3); i++) { const h = makeHeli(true); helis.push(h); resetHeli(h); h.shootT = rnd(8, 12); }
+  for (const sh of shells) { sh.life = 0; sh.m.visible = false; }
+  resetHealth();
   for (const o of orbs) scene.remove(o); orbs.length = 0;
   for (const m of meteors) scene.remove(m.g); meteors.length = 0;
   for (const b of balls) { b.life = 0; b.m.visible = false; }
@@ -1977,6 +2157,7 @@ for (const m of MONSTERS) {
   monBox.appendChild(d);
 }
 function setMonster(m) {
+  if (gameStarted && knockedOut.has(m.id) && !knockedOut.has(monster.id)) { tone('square', 200, 120, 0.15, 0.1); return; } // resting until this city is beaten
   monster = m; try { localStorage.setItem('kaiju:monster', m.id); } catch (e) {}
   [...monBox.children].forEach((c, i) => c.classList.toggle('sel', MONSTERS[i] === m));
   rebuildMonster();
@@ -1985,9 +2166,11 @@ function setMonster(m) {
 // Change monster in the middle of a game (B/Y in VR, Q or 1-4 on a computer).
 let switchCD = 0;
 function switchMonster(step, to) {
-  if (state === 'menu' || switchCD > 0) return;
-  const m = to || MONSTERS[(MONSTERS.indexOf(monster) + step) % MONSTERS.length];
-  if (m === monster) return;
+  if (state === 'menu' || switchCD > 0 || koT > 0) return;
+  let m = to;
+  if (!m) for (let i = 1; i <= MONSTERS.length; i++) { const c = MONSTERS[(MONSTERS.indexOf(monster) + step * i + MONSTERS.length * 4) % MONSTERS.length]; if (!knockedOut.has(c.id)) { m = c; break; } }
+  if (!m || m === monster) return;
+  if (knockedOut.has(m.id)) { popup(`${m.name} IS KNOCKED OUT!`, camera.getWorldPosition(v3()).addScaledVector(camDir(), 0.9 * scale()), 0.4 * scale(), '#9e9e9e', 1.2); return; }
   switchCD = 0.6;
   breathSoundOn(false);
   setMonster(m);
@@ -2063,6 +2246,10 @@ function updateHud() {
   $('hudName').textContent = monster.name;
   $('hudScore').textContent = score.toLocaleString();
   $('hudLevel').textContent = level;
+  const hv = healthOf();
+  $('hudHP').style.width = (hpShown / MAX_HP * 100) + '%';
+  $('hudHP').style.background = hv > 60 ? '#00e676' : hv > 30 ? '#ffc400' : '#ff1744';
+  $('hudHPName').textContent = koT > 0 ? `${monster.name} KNOCKED OUT!` : `❤ HEALTH ${Math.ceil(hv)}   ` + MONSTERS.map(m => knockedOut.has(m.id) ? '❌' : m.emoji).join(' ');
   $('hudBar').style.width = Math.min(100, destroyedCells / totalCells / WIN_PCT * 100) + '%';
   $('hudBreath').style.width = (active.super > 0 ? 100 : energy * 100) + '%';
   $('hudBreathName').textContent = overheat > 0 ? `${monster.emoji} RECHARGING... ${Math.ceil(overheat)}` : `${monster.emoji} ${active.super > 0 ? 'SUPER ' : ''}${monster.breathName} ${Touch.active ? '' : '(hold F)'}`;
@@ -2106,6 +2293,7 @@ function updateMusic(dt) {
   let heli = 0, shots = 0;
   for (const h of helis) if (h.alive && !h.falling) heli++;
   for (const b of balls) if (b.life > 0) shots++;
+  for (const b of shells) if (b.life > 0) shots++;
   if (boss.active) { heli += 6; shots += Math.round(boss.threat * 3); } // boss battle: the score goes all out
   Music.update(dt, { state, paused: $('pause').style.display === 'flex', combo, powers: active, helis: heli, shots, hit: splatT > 0, level });
 }
@@ -2156,7 +2344,7 @@ function loop() {
   if (move && state !== 'celebrate') {
     const fwd = camDir();
     const right = tmp.set(-fwd.z, 0, fwd.x);
-    const sp = 1.3 * s * dt * gooSlow() * (mirror.active ? 0.6 : 1);
+    const sp = 1.3 * s * dt * gooSlow() * (koT > 0 ? 0 : 1) * (mirror.active ? 0.6 : 1);
     dolly.position.addScaledVector(fwd, -move[1] * sp).addScaledVector(right, move[0] * sp);
   }
   camera.getWorldPosition(camW);
@@ -2247,12 +2435,13 @@ function playUpdate(dt, t, xr) {
 
   // ---- claws vs buildings, helis, balls, orbs
   for (const h of hands) {
-    if (!h.active) continue;
+    if (!h.active || koT > 0) continue;
     const thunder = active.thunder > 0;
     if (goo > 0 && xr && h.speed > 1.6) shakeGoo(Math.min(h.speed, 5) * dt * 0.12, h.world);
     if (h.speed > 0.8 + goo * 0.6) {
       dir.copy(h.vel).normalize();
       const r = (thunder ? 0.2 : 0.05 + Math.min(h.speed, 4) * 0.018) * s * gooWeak();
+      hitPlant(h.world, r);
       for (const b of buildings) {
         if (!sphereNearBuilding(b, h.world.x, h.world.y, h.world.z, r + 0.08)) continue;
         if (t - b.hitT[h.i] < 0.09) continue;
@@ -2291,7 +2480,7 @@ function playUpdate(dt, t, xr) {
   hitCars(v3(camW.x, 0, camW.z), bodyR, null); // stomp on cars
 
   // ---- signature breath
-  updateBreath(dt, hands.some(h => h.trigger));
+  updateBreath(dt, koT <= 0 && hands.some(h => h.trigger));
   updateLava(dt);
   updateCars(dt);
 
@@ -2344,7 +2533,15 @@ function playUpdate(dt, t, xr) {
       h.g.rotation.y = Math.atan2(p.x - camW.x, p.z - camW.z);
       h.g.rotation.z = clamp((p.x - ox) * 10, -0.3, 0.3); h.g.rotation.x = clamp((p.z - oz) * 10, -0.3, 0.3) * 0.5;
       h.shootT -= dt;
-      if (h.shootT <= 0) { h.shootT = rnd(5, 8) - Math.min(level, 4) * 0.5; if (p.distanceTo(camW) < 4 * s) shootBall(p.clone(), camW.clone().add(tmp.set(0, -0.05, 0))); }
+      if (h.gun) { // aim for 1.3 s with a blinking light and rising beeps, then fire where you were
+        if (h.aimT > 0) {
+          h.aimT -= dt;
+          const blink = Math.sin(h.aimT * (12 + (1.3 - h.aimT) * 20)) > 0;
+          h.sight.material.opacity = blink ? 1 : 0.3; h.sight.scale.setScalar(0.12 + (1.3 - h.aimT) * 0.08);
+          if (blink && Math.random() < dt * 8) tone('square', 900 + (1.3 - h.aimT) * 900, 900 + (1.3 - h.aimT) * 900, 0.05, 0.04);
+          if (h.aimT <= 0) { h.sight.material.opacity = 0; fireShell(p.clone(), camW.clone().add(tmp.set(0, -0.08 * s, 0))); }
+        } else if (h.shootT <= 0 && koT <= 0) { h.shootT = rnd(6, 9) - Math.min(level, 4) * 0.4; if (p.distanceTo(camW) < 4.5 * s) h.aimT = 1.3; }
+      } else if (h.shootT <= 0) { h.shootT = rnd(5, 8) - Math.min(level, 4) * 0.5; if (p.distanceTo(camW) < 4 * s) shootBall(p.clone(), camW.clone().add(tmp.set(0, -0.05, 0))); }
     }
   }
   for (const b of balls) {
@@ -2360,10 +2557,25 @@ function playUpdate(dt, t, xr) {
     if (b.life <= 0 || b.m.position.y < 0) { b.life = 0; b.m.visible = false; }
   }
 
+  for (const b of shells) {
+    if (b.life <= 0) continue;
+    b.life -= dt; b.m.position.addScaledVector(b.vel, dt);
+    if (Math.random() < 0.6) emit(dust, b.m.position.x, b.m.position.y, b.m.position.z, 0, 0.05, 0, 0.02 * s, 0.6, 0x9e9e9e);
+    if (b.m.position.distanceTo(camW) < 0.16 * s) { b.life = 0; shellBoom(b.m.position, true); sfx.boom(); hurtPlayer(14, null, pick(['KA-BLAM!', 'OUCH!', 'BOOM!'])); }
+    for (const h of hands) if (b.life > 0 && h.active && b.m.position.distanceTo(h.world) < 0.12 * s) { // punched it away!
+      b.life = 0; shellBoom(b.m.position, false); sfx.pop(); addScore(40, b.m.position.clone(), 'BOOM BACK!'); buzz(h, 0.6, 60);
+    }
+    if (b.life > 0 && (b.m.position.y < 0.02 || hitAt(b.m.position))) { b.life = 0; shellBoom(b.m.position, false); carveWorld(b.m.position.clone(), 0.06, b.vel.clone().normalize(), 0.8); }
+    if (b.life <= 0) b.m.visible = false;
+  }
+
   // ---- smokestacks puff smoke
   smokeT -= dt;
   if (smokeT <= 0) {
     smokeT = 0.35;
+    for (const c of caps) if (c.alive && c.kind === 'cooling' && Math.hypot(c.p.x - camW.x, c.p.z - camW.z) < 7 * s && Math.random() < 0.7) {
+      emit(dust, c.p.x + rnd(-0.03, 0.03), c.p.y + c.s.y, c.p.z + rnd(-0.03, 0.03), rnd(-0.03, 0.03), rnd(0.1, 0.16), rnd(-0.03, 0.03), 0.07, 2.6, 0xffffff);
+    }
     for (const c of caps) if (c.alive && c.kind === 'stack' && Math.hypot(c.p.x - camW.x, c.p.z - camW.z) < 6 * s && Math.random() < 0.6) {
       emit(dust, c.p.x, c.p.y + c.s.y, c.p.z, rnd(-0.03, 0.03), rnd(0.12, 0.2), rnd(-0.03, 0.03), 0.035, 2.2, 0xbdbdbd);
     }
@@ -2419,6 +2631,7 @@ function updateCommon(dt, t) {
     r.m.material.opacity = 0.8 * (1 - r.t);
     if (r.t >= 1) { scene.remove(r.m); rings.splice(rings.indexOf(r), 1); }
   }
+  updateHealth(dt, t); updatePlantMarks(t);
   if (goo > 0 && state === 'play') goo = Math.max(0, goo - dt * 0.07);
   if (state !== 'play') goo = 0;
   gooMsgT -= dt; splatT = goo;
@@ -2430,7 +2643,8 @@ startLevel(1);
 renderer.setAnimationLoop(loop);
 window.__kaiju = {
   hands, rig, mirror, armSwing, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
-  breathHelis, addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
+  breathHelis, hurtPlayer, healPlayer, get health() { return healthOf(); }, get koT() { return koT; }, knockedOut, spawnHealthOrb, fireShell, shells,
+  addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
   setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
