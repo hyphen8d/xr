@@ -67,6 +67,9 @@
   #powers { margin-top: 6px; font-size: 18px; }
   #hud .bar.breath { height: 12px; margin-bottom: 2px; }
   #hud .bar.breath div { background: linear-gradient(90deg, #d500f9, #ff4081); }
+  #goals { margin-top: 8px; font-size: 16px; line-height: 1.5; }
+  #goals .done { color: #ffd600; }
+  #goals span { color: #ffd600; }
   #hudBreathName { font-size: 15px; margin-top: 6px; }
   #cross { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 3px solid rgba(255,255,255,.8); border-radius: 50%; pointer-events: none; display: none; }
   #keys { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); color: #fff; font-weight: 800; text-shadow: 0 2px 0 #000; font-size: 15px; pointer-events: none; display: none; white-space: nowrap; }
@@ -110,7 +113,7 @@
         <div><span>🕹️</span><div><b>Left stick</b> to stomp around. <b>Right stick</b> to turn.</div></div>
         <div><span>🔥</span><div><b>Hold the trigger</b> for your monster's special breath: fire, laser, ice or lava! Buildings crumble block by block.</div></div>
         <div><span>✨</span><div><b>Grab glowing orbs</b> for power ups: 💥 Super Breath, ⭐ Mega Grow, ⚡ Thunder Fists, ☄️ Meteor Storm.</div></div>
-        <div><span>🦖</span><div><b>A / X</b> to ROAR. <b>Slam both fists down</b> for a ground pound!</div></div>
+        <div><span>🦖</span><div><b>A / X</b> to ROAR. <b>B / Y</b> to switch monster. <b>Slam both fists down</b> for a ground pound!</div></div>
       </div>
     </details>
   </div>
@@ -131,6 +134,7 @@
   <div id="hudBreathName"></div>
   <div class="bar breath"><div id="hudBreath"></div></div>
   <div id="powers"></div>
+  <div id="goals"></div>
 </div>
 <div id="cross"></div>
 <div id="keys">WASD move · Mouse look · Left click / Right click punch · Space ground pound · R roar · F special breath · Q / 1-4 switch monster · M music on/off · Esc pause</div>
@@ -160,6 +164,6 @@
   fit();
 })();
 </script>
-<script type="module" src="./main.js?v=4"></script>
+<script type="module" src="./main.js?v=5"></script>
 </body>
 </html>

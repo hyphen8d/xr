@@ -181,6 +181,48 @@ function textTex(text, color = '#ffffff', big = false) {
   textCache.set(key, t);
   return t;
 }
+// Comic-book burst: jagged starburst with halftone dots behind chunky outlined text.
+const COMIC_FONT = '"Lilita One", "Arial Black", Impact, system-ui, sans-serif';
+document.fonts?.load?.('80px "Lilita One"').catch(() => {});
+function burstTex(text, color = '#ffea00') {
+  const key = 'burst' + text + color;
+  if (textCache.has(key)) return textCache.get(key);
+  let h = 7; for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  const R = mulberry32(h);
+  const W = 512, H = 256;
+  const t = canvasTex(W, H, (g) => {
+    const cx = W / 2, cy = H / 2, spikes = 13 + ((R() * 5) | 0);
+    const pts = [];
+    for (let i = 0; i < spikes * 2; i++) {
+      const a = (i / (spikes * 2)) * Math.PI * 2 + R() * 0.08;
+      const out = i % 2 === 0 ? 0.92 + R() * 0.08 : 0.62 + R() * 0.1;
+      pts.push([cx + Math.cos(a) * (W / 2 - 10) * out, cy + Math.sin(a) * (H / 2 - 8) * out]);
+    }
+    const path = () => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
+    g.save(); g.translate(8, 10); path(); g.fillStyle = '#222'; g.fill(); g.restore(); // drop shadow
+    path(); g.fillStyle = color; g.fill();
+    g.save(); path(); g.clip(); g.fillStyle = 'rgba(255,255,255,0.35)'; // halftone dots
+    for (let y = 6; y < H; y += 16) for (let x = (y / 16 % 2) * 8; x < W; x += 16) {
+      const d = 1 - Math.hypot((x - cx) / (W / 2), (y - cy) / (H / 2)); if (d <= 0) continue;
+      g.beginPath(); g.arc(x, y, 1.5 + d * 4, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+    path(); g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#222'; g.stroke();
+    const c = new THREE.Color(color), lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+    const ink = lum > 0.55 ? '#ff1744' : '#ffffff';
+    let size = 96;
+    const setF = () => { g.font = `900 ${size}px ${COMIC_FONT}`; };
+    setF(); while (g.measureText(text).width > W * 0.72 && size > 24) { size -= 4; setF(); }
+    g.save(); g.translate(cx, cy + 4); g.rotate(-0.06); g.transform(1, 0, -0.12, 1, 0, 0);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = size * 0.3; g.strokeStyle = '#222'; g.strokeText(text, 0, 0);
+    g.fillStyle = ink; g.fillText(text, 0, 0);
+    g.fillStyle = 'rgba(255,255,255,0.45)'; g.save(); g.beginPath(); g.rect(-W, -size * 0.5, W * 2, size * 0.32); g.clip(); g.fillText(text, 0, 0); g.restore();
+    g.restore();
+  });
+  textCache.set(key, t);
+  return t;
+}
 function emojiTex(emoji) {
   return canvasTex(128, 128, (g) => { g.font = '96px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, 64, 72); });
 }
@@ -583,17 +625,18 @@ function confetti(x, y, z, n = 30, spread = 1.5) {
 
 // ---------------------------------------------------------------- popups & banners
 const popups = [];
-for (let i = 0; i < 14; i++) {
+for (let i = 0; i < 20; i++) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
   sp.renderOrder = 999; sp.visible = false; scene.add(sp);
-  popups.push({ sp, life: 0, max: 1, base: 1 });
+  popups.push({ sp, life: 0, max: 1, base: 1, rot: 0, spin: 0 });
 }
 let popIdx = 0;
 function popup(text, pos, size = 0.3, color = '#ffffff', life = 1.0) {
   const p = popups[popIdx]; popIdx = (popIdx + 1) % popups.length;
-  p.sp.material.map = textTex(text, color); p.sp.material.needsUpdate = true;
-  p.sp.position.copy(pos); p.sp.visible = true; p.life = life; p.max = life; p.base = size;
-  p.sp.scale.set(size, size / 4, 1);
+  p.sp.material.map = burstTex(text, color); p.sp.material.needsUpdate = true;
+  p.sp.position.copy(pos); p.sp.visible = true; p.life = life * 1.25; p.max = p.life; p.base = size * 1.15;
+  p.rot = rnd(-0.28, 0.28); p.spin = rnd(14, 20);
+  p.sp.scale.set(0.01, 0.01, 1);
 }
 const banner = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
 banner.renderOrder = 1000; banner.visible = false; scene.add(banner);
@@ -620,9 +663,14 @@ function updatePopups(dt) {
     p.life -= dt;
     if (p.life <= 0) { p.sp.visible = false; continue; }
     const t = 1 - p.life / p.max;
-    p.sp.position.y += dt * 0.25 * scale();
-    const pop = t < 0.15 ? 0.6 + t / 0.15 * 0.5 : 1.1 - Math.min(0.1, (t - 0.15));
-    p.sp.scale.set(p.base * pop, p.base * pop / 4, 1);
+    const age = p.max - p.life;
+    p.sp.position.y += dt * (age < 0.25 ? 0.05 : 0.32) * scale();
+    // elastic pop-in, then a gentle squash-and-stretch wobble as it floats up
+    const k = Math.min(1, age / 0.45);
+    const pop = k >= 1 ? 1 : 1 - Math.cos(k * Math.PI * 3.2) * Math.exp(-k * 5.5);
+    const wob = Math.sin(age * p.spin) * 0.07 * (1 - t);
+    p.sp.scale.set(p.base * pop * (1 + wob), p.base * pop * (1 - wob) / 2, 1);
+    p.sp.material.rotation = p.rot * (1 - t * 0.5) + Math.sin(age * p.spin * 0.6) * 0.05 * (1 - t);
     p.sp.material.opacity = Math.min(1, p.life / 0.3);
   }
   if (bannerLife > 0) {
@@ -746,6 +794,8 @@ const sfx = {
   power() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.16, 0.25, i * 0.07)); },
   fanfare() { [523, 523, 523, 698, 880, 1047].forEach((f, i) => tone('square', f, f, i === 5 ? 0.6 : 0.14, 0.12, [0, 0.12, 0.24, 0.36, 0.56, 0.72][i])); },
   heli() { tone('sawtooth', 300, 60, 0.6, 0.15); noiseHit(0.4, 'bandpass', 2000, 300, 0.3, 3); },
+  goal() { [784, 988, 1175, 1568].forEach((f, i) => tone('triangle', f, f, 0.22, 0.28, i * 0.09)); tone('sine', 2093, 2093, 0.5, 0.12, 0.36); },
+  star(n) { const f = [880, 1109, 1319][n - 1] || 1319; tone('triangle', f, f, 0.35, 0.35); tone('sine', f * 2, f * 2, 0.5, 0.15, 0.05); tone('sine', f * 1.5, f * 1.5, 0.4, 0.1, 0.12); },
   zap() { noiseHit(0.15, 'highpass', 4000, 1500, 0.25); tone('square', 1200, 200, 0.12, 0.08); },
   roar() { if (actx) { Music.duck(0.4, 1.4); ROARS[monster.roar](); } },
 };
@@ -896,30 +946,163 @@ const beam = new THREE.Group(); beam.visible = false; scene.add(beam);
   beam.add(outer, inner);
 }
 
-// wrist HUD
-const wristCanvas = document.createElement('canvas'); wristCanvas.width = 512; wristCanvas.height = 256;
-const wristTex = new THREE.CanvasTexture(wristCanvas); wristTex.colorSpace = THREE.SRGBColorSpace;
-const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.08), new THREE.MeshBasicMaterial({ map: wristTex, transparent: true }));
-wrist.position.set(0, 0.06, 0.13); wrist.rotation.x = -1.0;
+// wrist HUD: a chunky cartoon watch on the left wrist. Glance at it for breath, power-ups, city % and goals.
+const wristCanvas = document.createElement('canvas'); wristCanvas.width = 512; wristCanvas.height = 400;
+const wristTex = new THREE.CanvasTexture(wristCanvas); wristTex.colorSpace = THREE.SRGBColorSpace; wristTex.anisotropy = 4;
+const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.133), new THREE.MeshBasicMaterial({ map: wristTex, transparent: true }));
+wrist.position.set(0, 0.065, 0.12); wrist.rotation.x = -1.0;
 let wristT = 0;
+function wristBar(g, x, y, w, h, frac, fill, label, right) {
+  g.fillStyle = '#2b2d3a'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill();
+  if (frac > 0.01) { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, Math.max(h, w * Math.min(1, frac)), h, h / 2); g.fill(); }
+  g.lineWidth = 5; g.strokeStyle = '#111'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.stroke();
+  g.font = `900 ${Math.round(h * 0.62)}px ${COMIC_FONT}`; g.textBaseline = 'middle';
+  g.lineWidth = 6; g.strokeStyle = '#111'; g.fillStyle = '#fff';
+  g.strokeText(label, x + 16, y + h / 2 + 2); g.fillText(label, x + 16, y + h / 2 + 2);
+  if (right) { g.textAlign = 'right'; g.strokeText(right, x + w - 16, y + h / 2 + 2); g.fillText(right, x + w - 16, y + h / 2 + 2); g.textAlign = 'left'; }
+}
 function drawWrist() {
   const g = wristCanvas.getContext('2d');
-  g.clearRect(0, 0, 512, 256);
-  g.fillStyle = 'rgba(20,20,30,0.85)'; g.beginPath(); g.roundRect(4, 4, 504, 248, 30); g.fill();
-  g.lineWidth = 6; g.strokeStyle = '#' + new THREE.Color(monster.skin).getHexString(); g.stroke();
-  g.fillStyle = '#fff'; g.font = '900 38px system-ui, sans-serif'; g.textBaseline = 'top';
-  g.fillText(`${monster.name}  ·  LV ${level}`, 26, 18);
-  g.font = '900 50px system-ui, sans-serif'; g.fillStyle = '#ffd600'; g.fillText(score.toLocaleString(), 26, 60);
+  const skin = '#' + new THREE.Color(monster.skin).getHexString();
+  g.clearRect(0, 0, 512, 400);
+  g.fillStyle = '#151722'; g.beginPath(); g.roundRect(6, 6, 500, 388, 34); g.fill();
+  g.lineWidth = 10; g.strokeStyle = skin; g.stroke();
+  g.textBaseline = 'middle'; g.font = `900 34px ${COMIC_FONT}`; g.fillStyle = '#fff';
+  g.fillText(`${monster.emoji} ${monster.name}`, 26, 38);
+  g.textAlign = 'right'; g.fillStyle = '#ffd600'; g.fillText(`${score.toLocaleString()}`, 486, 38); g.textAlign = 'left';
+  // city smashed toward the win target
   const pct = Math.min(1, destroyedCells / totalCells / WIN_PCT);
-  g.fillStyle = '#444'; g.fillRect(26, 122, 460, 28);
-  g.fillStyle = '#ff6d00'; g.fillRect(26, 122, 460 * pct, 28);
-  g.fillStyle = '#fff'; g.font = '800 22px system-ui, sans-serif'; g.fillText(`CITY SMASHED ${Math.round(pct * 100)}%`, 34, 125);
-  g.fillStyle = '#444'; g.fillRect(26, 160, 460, 22);
-  g.fillStyle = active.super > 0 ? '#ff4081' : overheat > 0 ? '#777777' : '#' + new THREE.Color(monster.glow || 0xff7b00).getHexString(); g.fillRect(26, 160, 460 * (active.super > 0 ? 1 : energy), 22);
-  g.fillStyle = '#fff'; g.font = '800 19px system-ui, sans-serif'; g.fillText(overheat > 0 ? `${monster.emoji} RECHARGING... ${Math.ceil(overheat)}` : `${monster.emoji} ${monster.breathName} (TRIGGER)`, 34, 161);
-  g.font = '800 32px system-ui, sans-serif'; let x = 26;
-  for (const k of POWER_KEYS) if (active[k] > 0) { g.fillText(`${k === 'super' ? monster.emoji : POWERS[k].emoji}${Math.ceil(active[k])}`, x, 196); x += 120; }
+  wristBar(g, 22, 66, 468, 54, pct, '#ff6d00', 'CITY', `${Math.round(pct * 100)}%`);
+  // breath meter
+  const sup = active.super > 0, cool = overheat > 0;
+  const bcol = sup ? '#ff4081' : cool ? '#6b6f80' : '#' + new THREE.Color(monster.glow || 0xff7b00).getHexString();
+  const pulse = cool ? 0.6 + 0.4 * Math.abs(Math.sin(performance.now() / 180)) : 1;
+  g.globalAlpha = pulse;
+  wristBar(g, 22, 130, 468, 46, sup ? 1 : energy, bcol, cool ? `RECHARGING ${Math.ceil(overheat)}` : sup ? 'SUPER BREATH!' : monster.breathName.toUpperCase(), cool ? '' : 'TRIGGER');
+  g.globalAlpha = 1;
+  // power-ups as little timer chips
+  let x = 22; const on = POWER_KEYS.filter(k => active[k] > 0);
+  for (const k of on) {
+    const w = Math.floor((468 - (on.length - 1) * 8) / Math.max(on.length, 1));
+    const P = POWERS[k];
+    wristBar(g, x, 186, w, 40, active[k] / P.dur, '#00b0ff', `${k === 'super' ? monster.emoji : P.emoji} ${Math.ceil(active[k])}`, '');
+    x += w + 8;
+  }
+  if (!on.length) { g.font = `900 24px ${COMIC_FONT}`; g.fillStyle = '#6b6f80'; g.fillText('Grab glowing orbs for power-ups!', 30, 207); }
+  // goals
+  g.font = `900 28px ${COMIC_FONT}`;
+  goals.forEach((gl, i) => {
+    const y = 262 + i * 42;
+    drawStarShape(g, 44, y, 17, gl.done ? '#ffd600' : '#3b3f50');
+    g.fillStyle = gl.done ? '#ffd600' : '#fff';
+    const txt = gl.done || gl.need === 1 ? gl.text : `${gl.text}  ${gl.have}/${gl.need}`;
+    let fs = 28; while (g.measureText(txt).width > 420 && fs > 16) { fs -= 2; g.font = `900 ${fs}px ${COMIC_FONT}`; }
+    g.fillText(txt, 74, y + 2); g.font = `900 28px ${COMIC_FONT}`;
+  });
   wristTex.needsUpdate = true;
+}
+
+// ---------------------------------------------------------------- rampage goals & stars
+// Every level has 3 goals: topple the tallest tower (marked by a big floating star) plus two that rotate per level.
+const GOAL_POOL = {
+  cars: { need: (lv) => 6 + lv * 2, text: (n) => `Stomp ${n} cars`, icon: '🚗' },
+  down: { need: (lv) => 6 + lv * 3, text: (n) => `Knock down ${n} buildings`, icon: '🏢' },
+  helis: { need: (lv) => Math.min(1 + lv, 5), text: (n) => `Swat ${n} helicopter${n > 1 ? 's' : ''}`, icon: '🚁' },
+  combo: { need: (lv) => Math.min(2 + lv, 6), text: (n) => `Hit a COMBO x${n}`, icon: '💥' },
+  orbs: { need: (lv) => 1 + lv, text: (n) => `Grab ${n} power-ups`, icon: '✨' },
+};
+const GOAL_ROTATION = ['cars', 'down', 'helis', 'combo', 'orbs'];
+let goals = [], tallest = null, totalStars = 0;
+try { totalStars = +localStorage.getItem('kaiju:stars') || 0; } catch (e) {}
+const towerStar = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(128, 128, (g) => {
+  g.translate(64, 66); g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 24 : 56; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  g.closePath(); g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = '#222'; g.stroke(); g.fillStyle = '#ffd600'; g.fill();
+}), transparent: true, depthWrite: false }));
+towerStar.visible = false; scene.add(towerStar);
+function topLayer(b) { for (let i = b.n - 1; i >= 0; i--) if (b.alive[i]) return Math.floor(i / (b.nx * b.nz)); return -1; }
+function setupGoals(lv) {
+  tallest = null;
+  for (const b of buildings) if (b.type !== 'house' && (!tallest || b.ny > tallest.ny || (b.ny === tallest.ny && b.n0 > tallest.n0))) tallest = b;
+  const a = GOAL_ROTATION[(lv * 2 - 2) % 5], c = GOAL_ROTATION[(lv * 2 - 1) % 5];
+  goals = [{ id: 'tower', need: 1, have: 0, done: false, text: 'Topple the tallest tower', icon: '⭐' }];
+  for (const id of [a, c]) { const G = GOAL_POOL[id], n = G.need(lv); goals.push({ id, need: n, have: 0, done: false, text: G.text(n), icon: G.icon }); }
+  towerStar.visible = !!tallest; starT = 0;
+}
+function goalDone(id) { const g = goals.find(x => x.id === id); return !g || g.done; }
+function goalEvent(id, val) {
+  if (state !== 'play') return;
+  const g = goals.find(x => x.id === id); if (!g || g.done) return;
+  g.have = val != null ? Math.max(g.have, val) : g.have + 1;
+  if (g.have >= g.need) {
+    g.have = g.need; g.done = true;
+    if (id === 'tower') towerStar.visible = false;
+    sfx.goal();
+    showBanner('⭐ GOAL! ⭐', '#ffd600', g.text, '#ffffff', 2.6);
+    camera.getWorldPosition(camW); confetti(camW.x, camW.y + 0.4 * scale(), camW.z, 30, 1);
+  }
+}
+let starT = 0;
+function updateTowerStar(dt, t) {
+  if (!towerStar.visible || !tallest) return;
+  starT -= dt;
+  if (starT <= 0) { starT = 0.4; towerStar.userData.top = (topLayer(tallest) + 1) * CS; }
+  const s = Math.max(1, scale());
+  towerStar.position.set(tallest.x, (towerStar.userData.top || 1) + 0.22 + Math.sin(t * 3) * 0.04, tallest.z);
+  towerStar.scale.setScalar(0.22 * s * (1 + Math.sin(t * 6) * 0.08));
+  towerStar.material.rotation = Math.sin(t * 2) * 0.25;
+}
+// end-of-level star panel: stars pop in one by one
+const starCanvas = document.createElement('canvas'); starCanvas.width = 1024; starCanvas.height = 620;
+const starTex = new THREE.CanvasTexture(starCanvas); starTex.colorSpace = THREE.SRGBColorSpace;
+const starPanel = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, transparent: true, depthTest: false, depthWrite: false }));
+starPanel.renderOrder = 1001; starPanel.visible = false; scene.add(starPanel);
+let starReveal = 0, starClock = 0, levelStars = 0;
+function drawStarShape(g, x, y, r, fill) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  g.closePath(); g.lineJoin = 'round'; g.lineWidth = Math.max(4, r * 0.12); g.strokeStyle = '#222'; g.stroke(); g.fillStyle = fill; g.fill();
+}
+function drawStarPanel() {
+  const g = starCanvas.getContext('2d');
+  g.clearRect(0, 0, 1024, 620);
+  g.fillStyle = 'rgba(20,20,40,0.9)'; g.beginPath(); g.roundRect(10, 10, 1004, 600, 44); g.fill();
+  g.lineWidth = 12; g.strokeStyle = '#222'; g.stroke();
+  g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = `900 54px ${COMIC_FONT}`; g.fillStyle = '#fff';
+  g.fillText(`SCORE ${score.toLocaleString()}`, 512, 64);
+  for (let i = 0; i < 3; i++) {
+    const lit = i < starReveal && i < levelStars;
+    drawStarShape(g, 512 + (i - 1) * 200, 200 - (i === 1 ? 18 : 0), i === 1 ? 100 : 84, lit ? '#ffd600' : '#555a66');
+  }
+  g.textAlign = 'left';
+  goals.forEach((gl, i) => {
+    const y = 380 + i * 72, show = i < starReveal;
+    g.font = `900 50px ${COMIC_FONT}`;
+    g.fillStyle = !show ? '#6b6f80' : gl.done ? '#69f0ae' : '#ff8a80';
+    g.fillText(show ? (gl.done ? '✔' : '✘') : '•', 60, y);
+    const txt = `${gl.text}${show && !gl.done && gl.need > 1 ? `  ${gl.have}/${gl.need}` : ''}`;
+    let fs = 50; while (g.measureText(txt).width > 860 && fs > 26) { fs -= 2; g.font = `900 ${fs}px ${COMIC_FONT}`; }
+    g.fillStyle = show ? '#fff' : '#9aa0b4'; g.fillText(txt, 120, y);
+  });
+  starTex.needsUpdate = true;
+}
+function showStars() {
+  levelStars = goals.filter(g => g.done).length; starReveal = 0; starClock = 0.9;
+  totalStars += levelStars; try { localStorage.setItem('kaiju:stars', totalStars); } catch (e) {}
+  towerStar.visible = false;
+  drawStarPanel();
+  const s = scale();
+  camera.getWorldPosition(_v); camera.getWorldDirection(_v2); _v2.y = 0; _v2.normalize();
+  starPanel.position.copy(_v).addScaledVector(_v2, 1.6 * s); starPanel.position.y = _v.y - 0.32 * s;
+  starPanel.scale.set(1.15 * s, 1.15 * s * 620 / 1024, 1); starPanel.visible = true;
+}
+function updateStars(dt) {
+  if (!starPanel.visible) return;
+  starClock -= dt;
+  if (starClock <= 0 && starReveal < 3) {
+    starReveal++; starClock = 0.7; drawStarPanel();
+    if (starReveal <= levelStars) sfx.star(starReveal); else sfx.blorp();
+  }
 }
 
 // ---------------------------------------------------------------- game state
@@ -937,13 +1120,14 @@ function addScore(pts, pos, word) {
   combo++; comboT = 2.0;
   const mult = Math.min(1 + Math.floor(combo / 8), 9);
   score += pts * mult;
-  if (mult > lastMult) popup(`COMBO x${mult}!`, v3().copy(pos).add(v3(0, 0.25 * scale(), 0)), 0.45 * scale(), '#ffea00', 1.2);
+  if (mult > lastMult) { popup(`COMBO x${mult}!`, v3().copy(pos).add(v3(0, 0.28 * scale(), 0)), 0.55 * scale(), '#d500f9', 1.4); goalEvent('combo', mult); }
   lastMult = mult;
-  if (word && popT <= 0) { popup(word, pos, 0.32 * scale(), pick(['#ffffff', '#ffea00', '#ff9100', '#80d8ff']), 0.9); popT = 0.25; }
+  if (word && popT <= 0) { popup(word, pos, 0.38 * scale(), pick(BURST_COLORS), 1.0); popT = 0.25; }
 }
 
 // ---------------------------------------------------------------- procedural destruction
-const HIT_WORDS = ['SMASH!', 'CRASH!', 'BAM!', 'KABLAM!', 'CRUNCH!', 'POW!', 'WHAM!', 'BOOM!'];
+const HIT_WORDS = ['SMASH!', 'CRASH!', 'BAM!', 'KABLAM!', 'CRUNCH!', 'POW!', 'WHAM!', 'KRAKOOM!', 'THWACK!', 'KA-POW!', 'BLAMMO!', 'KRUNCH!'];
+const BURST_COLORS = ['#ffea00', '#ff9100', '#ff1744', '#2979ff', '#00e676', '#ffffff'];
 const tmpC = v3();
 function killCell(b, i, dir, power, chunky = true) {
   b.alive[i] = 0; b.aliveCount--; destroyedCells++;
@@ -1030,8 +1214,11 @@ function checkSupport(b) {
     }
   }
   for (const cap of b.caps) if (cap.alive && cap.support.some(i => !alive[i])) dropCap(cap);
+  if (b === tallest && !goalDone('tower') && (b.aliveCount <= b.n0 * 0.45 || topLayer(b) < b.ny * 0.5)) {
+    goalEvent('tower'); popup('TOWER TOPPLED!', v3(b.x, 0.6 * scale(), b.z), 0.6 * scale(), '#ffea00', 1.6);
+  }
   if (!b.down && b.aliveCount <= b.n0 * 0.12) {
-    b.down = true;
+    b.down = true; goalEvent('down');
     addScore(100, v3(b.x, 0.3, b.z), null);
     popup('BUILDING DOWN!', v3(b.x, 0.45 * scale(), b.z), 0.5 * scale(), '#69f0ae', 1.3);
     for (let i = 0; i < b.n; i++) if (alive[i]) killCell(b, i, v3(rnd(-1, 1), 0, rnd(-1, 1)), 0.6);
@@ -1107,7 +1294,7 @@ function shootBall(from, to) {
 function knockHeli(h, vel) {
   if (!h.alive || h.falling) return;
   h.falling = true; h.vel.copy(vel).multiplyScalar(0.6); h.vel.y = Math.max(h.vel.y, 0.6); h.spin = rnd(8, 14);
-  sfx.heli(); addScore(300, h.g.position.clone(), 'SWAT!');
+  sfx.heli(); addScore(300, h.g.position.clone(), 'SWAT!'); goalEvent('helis');
 }
 
 // ---------------------------------------------------------------- cars driving the streets
@@ -1195,14 +1382,14 @@ function launchCar(c, vel) {
   if (c.frozen) { // frozen cars shatter
     for (let i = 0; i < 6; i++) emit(debris, c.p.x, 0.03, c.p.z, rnd(-0.8, 0.8), rnd(0.4, 1.2), rnd(-0.8, 0.8), 0.02, 2, ICE);
     c.alive = false; c.respawn = rnd(5, 9); sfx.shatter();
-    addScore(50, c.p.clone().setY(0.15), 'SHATTER!');
+    addScore(50, c.p.clone().setY(0.15), 'SHATTER!'); goalEvent('cars');
     return true;
   }
   c.flying = true; c.bounces = 0;
   c.vel.copy(vel).multiplyScalar(0.5); c.vel.y = Math.max(c.vel.y, 0) + rnd(1.2, 2.0);
   c.rot.set(0, c.yaw, 0); c.spin.set(rnd(-10, 10), rnd(-6, 6), rnd(-10, 10));
   tone('square', 440, 440, 0.12, 0.05); tone('square', 554, 554, 0.12, 0.05, 0.02); // honk!
-  addScore(50, c.p.clone().setY(0.15), pick(['HONK!', 'BEEP BEEP!', 'YEET!', 'FLIP!']));
+  addScore(50, c.p.clone().setY(0.15), pick(['HONK!', 'BEEP BEEP!', 'YEET!', 'FLIP!'])); goalEvent('cars');
   return true;
 }
 function hitCars(p, r, vel) {
@@ -1245,7 +1432,7 @@ function spawnOrb() {
 function collectOrb(o) {
   const { key } = o.userData; const P = POWERS[key];
   scene.remove(o); orbs.splice(orbs.indexOf(o), 1);
-  sfx.power(); Music.stinger('power', key);
+  sfx.power(); Music.stinger('power', key); goalEvent('orbs');
   confetti(o.position.x, o.position.y, o.position.z, 25, 0.8);
   active[key] = P.dur;
   if (key === 'super') showBanner('SUPER ' + monster.breathName.split(' ')[0] + '!', '#ff4081', mode === 'desk' ? 'Hold F! It never runs out!' : 'Hold the TRIGGER! It never runs out!');
@@ -1477,6 +1664,7 @@ function startLevel(lv) {
   for (const b of balls) { b.life = 0; b.m.visible = false; }
   for (const L of lavaBlobs) { L.life = 0; L.m.visible = false; }
   buildCars(Math.min(18 + level * 6, 44));
+  setupGoals(level);
   dolly.position.set(0, 0, 0);
   orbTimer = 4; energy = 1;
   if (lv > 1) Music.stinger('level');
@@ -1611,6 +1799,7 @@ function updateHud() {
   $('hudBar').style.width = Math.min(100, destroyedCells / totalCells / WIN_PCT * 100) + '%';
   $('hudBreath').style.width = (active.super > 0 ? 100 : energy * 100) + '%';
   $('hudBreathName').textContent = overheat > 0 ? `${monster.emoji} RECHARGING... ${Math.ceil(overheat)}` : `${monster.emoji} ${active.super > 0 ? 'SUPER ' : ''}${monster.breathName} (hold F)`;
+  $('goals').innerHTML = goals.map(g => `<div class="${g.done ? 'done' : ''}">${g.done ? '⭐' : '☆'} ${g.text}${g.done || g.need === 1 ? '' : ` <span>${g.have}/${g.need}</span>`}</div>`).join('');
   $('powers').textContent = POWER_KEYS.filter(k => active[k] > 0).map(k => `${k === 'super' ? monster.emoji : POWERS[k].emoji} ${POWERS[k].name} ${Math.ceil(active[k])}`).join('   ');
 }
 
@@ -1750,7 +1939,8 @@ function loop() {
     breathSoundOn(false); beam.visible = false;
     celebrateT -= dt;
     if (Math.random() < dt * 4) { camera.getWorldPosition(camW); confetti(camW.x + rnd(-3, 3), rnd(2, 3.5), camW.z + rnd(-3, 3), 40, 1.2); tone('sine', rnd(300, 900), 100, 0.4, 0.1); }
-    if (celebrateT <= 0) { startLevel(level + 1); state = 'play'; showBanner(`LEVEL ${level}`, '#ffd600', 'A BIGGER city! Smash it!'); }
+    updateStars(dt);
+    if (celebrateT <= 0) { starPanel.visible = false; startLevel(level + 1); state = 'play'; showBanner(`LEVEL ${level}`, '#ffd600', 'A BIGGER city! Smash it!'); }
   }
 
   updateBody(dt, t);
@@ -1764,6 +1954,7 @@ function playUpdate(dt, t, xr) {
   const s = scale();
   camera.getWorldPosition(camW);
   comboT -= dt; if (comboT <= 0) { combo = 0; lastMult = 1; }
+  updateTowerStar(dt, t);
   popT -= dt;
 
   // ---- claws vs buildings, helis, balls, orbs
@@ -1885,9 +2076,10 @@ function playUpdate(dt, t, xr) {
 
   // ---- win check
   if (destroyedCells / totalCells >= WIN_PCT) {
-    state = 'celebrate'; celebrateT = 6; Music.stinger('win');
+    state = 'celebrate'; celebrateT = 9; Music.stinger('win');
     sfx.fanfare(); sfx.roar();
-    showBanner('CITY CRUSHED!', '#ff9100', `Score ${score.toLocaleString()}`, '#ffffff', 4.5);
+    showBanner('CITY CRUSHED!', '#ff9100', '', '#ffffff', 8.5);
+    showStars();
     for (const k of POWER_KEYS) active[k] = 0;
   }
 }
@@ -1974,6 +2166,7 @@ startLevel(1);
 renderer.setAnimationLoop(loop);
 window.__kaiju = {
   hands, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
+  goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
   setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
