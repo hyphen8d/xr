@@ -644,6 +644,65 @@ function updateFire(dt) {
   if (colorDirty) P.mesh.instanceColor.needsUpdate = true;
 }
 
+// Streaks: fast, stretched-out additive sparks (breath sparks, embers, droplets). One pool for all breaths.
+const streaks = makePool(700, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+const ZAXIS = v3(0, 0, 1);
+function streak(x, y, z, vx, vy, vz, width, lenK, life, color, grav = 0, drag = 0) {
+  const i = emit(streaks, x, y, z, vx, vy, vz, width, life, color, ST.plain, 0, 0);
+  const k = i * 3, c = typeof color === 'number' ? _c.set(color) : color;
+  streaks.r[k] = c.r; streaks.r[k + 1] = c.g; streaks.r[k + 2] = c.b;
+  streaks.w[k] = lenK; streaks.w[k + 1] = grav; streaks.w[k + 2] = drag;
+}
+function updateStreaks(dt) {
+  const P = streaks; let any = false;
+  for (let i = 0; i < P.n; i++) {
+    if (P.life[i] <= 0) continue;
+    const k = i * 3;
+    P.life[i] -= dt;
+    if (P.life[i] <= 0) { P.mesh.setMatrixAt(i, ZERO); any = true; continue; }
+    const drag = Math.max(0, 1 - P.w[k + 2] * dt);
+    P.v[k] *= drag; P.v[k + 1] = P.v[k + 1] * drag + P.w[k + 1] * dt; P.v[k + 2] *= drag;
+    P.p[k] += P.v[k] * dt; P.p[k + 1] += P.v[k + 1] * dt; P.p[k + 2] += P.v[k + 2] * dt;
+    if (P.p[k + 1] < 0.01) { P.p[k + 1] = 0.01; P.v[k + 1] = Math.abs(P.v[k + 1]) * 0.25; P.v[k] *= 0.5; P.v[k + 2] *= 0.5; }
+    const f = Math.min(1, P.life[i] / P.max[i] * 1.6);
+    const sp = Math.hypot(P.v[k], P.v[k + 1], P.v[k + 2]) || 1e-4;
+    _v2.set(P.v[k] / sp, P.v[k + 1] / sp, P.v[k + 2] / sp);
+    _q.setFromUnitVectors(ZAXIS, _v2);
+    const w = P.s[i] * (0.4 + 0.6 * f);
+    _m.compose(_v.set(P.p[k], P.p[k + 1], P.p[k + 2]), _q, _v2.set(w, w, Math.max(w, sp * P.w[k])));
+    P.mesh.setMatrixAt(i, _m);
+    P.mesh.setColorAt(i, _c.setRGB(P.r[k] * f, P.r[k + 1] * f, P.r[k + 2] * f));
+    any = true;
+  }
+  if (any) { P.mesh.instanceMatrix.needsUpdate = true; P.mesh.instanceColor.needsUpdate = true; }
+}
+// Soft glow sprites: muzzle flare, impact flashes, lava blob halos
+const glowTex = canvasTex(128, 128, (g) => {
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.85)');
+  gr.addColorStop(0.45, 'rgba(255,255,255,0.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+});
+const glowMat = (color, opacity = 1) => new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+const flashes = [];
+for (let i = 0; i < 14; i++) { const sp = new THREE.Sprite(glowMat(0xffffff)); sp.visible = false; scene.add(sp); flashes.push({ sp, life: 0, max: 1, size: 1 }); }
+let flashIdx = 0;
+function flash(pos, color, size, life = 0.2) {
+  const f = flashes[flashIdx]; flashIdx = (flashIdx + 1) % flashes.length;
+  f.sp.position.copy(pos); f.sp.material.color.set(color); f.sp.visible = true;
+  f.life = f.max = life; f.size = size; f.sp.scale.setScalar(size);
+}
+function updateFlashes(dt) {
+  for (const f of flashes) {
+    if (f.life <= 0) continue;
+    f.life -= dt;
+    if (f.life <= 0) { f.sp.visible = false; continue; }
+    const t = f.life / f.max;
+    f.sp.material.opacity = t; f.sp.scale.setScalar(f.size * (1.25 - 0.25 * t));
+  }
+}
+const muzzle = new THREE.Sprite(glowMat(0xffffff, 0.9)); muzzle.visible = false; scene.add(muzzle);
+
 function puff(x, y, z, size, n = 4, color = 0xe8e2d6) {
   for (let i = 0; i < n; i++) emit(dust, x + rnd(-size, size), y + rnd(0, size), z + rnd(-size, size), rnd(-0.3, 0.3), rnd(0.1, 0.35), rnd(-0.3, 0.3), size * rnd(0.6, 1.1), rnd(0.8, 1.4), color);
 }
@@ -967,12 +1026,35 @@ let splatT = 0;
 
 // laser beam (Zazzra)
 const beam = new THREE.Group(); beam.visible = false; scene.add(beam);
+const beamLayers = [];
 {
-  const geo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
-  const outer = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xd500f9, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-  const inner = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  inner.scale.set(0.35, 0.35, 1);
-  beam.add(outer, inner);
+  // A white-hot core inside soft glowing shells. Each shell fades toward its edges (view-angle falloff)
+  // and has energy bands racing along it, so the beam looks thick and alive from any angle.
+  const geo = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+  const layer = (radius, color, pow, opacity, bands, normal = false) => {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(color) }, uPow: { value: pow }, uOpacity: { value: opacity }, uTime: { value: 0 }, uLen: { value: 1 }, uBands: { value: bands } },
+      vertexShader: `varying vec3 vN; varying vec3 vV; varying float vZ;
+        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vZ = position.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uPow, uOpacity, uTime, uLen, uBands; varying vec3 vN; varying vec3 vV; varying float vZ;
+        void main() {
+          float f = pow(abs(dot(normalize(vN), normalize(vV))), uPow);
+          float d = vZ * uLen;
+          float band = 1.0 - uBands + uBands * (0.55 + 0.45 * sin(d * 38.0 - uTime * 55.0) * sin(d * 11.0 - uTime * 23.0));
+          float tip = smoothstep(0.0, 0.04, d) * smoothstep(0.0, 0.08, uLen - d);
+          float a = f * uOpacity * band * tip;
+          gl_FragColor = ${normal ? 'vec4(uColor, a)' : 'vec4(uColor * a, a)'};
+        }`,
+      transparent: true, blending: normal ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const m = new THREE.Mesh(geo, mat); m.scale.set(radius, radius, 1); m.frustumCulled = false;
+    beam.add(m); beamLayers.push(m);
+  };
+  layer(6.5, 0xaa00ff, 2.0, 0.5, 0.5, true); // wide purple halo (normal blend so it shows against a bright sky)
+  layer(2.6, 0xd500f9, 1.1, 1.0, 0.6);   // hot purple glow
+  layer(1.5, 0xf8d8ff, 0.6, 1.0, 0.3);   // lavender rim of the core
+  const core = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff })); core.scale.set(0.85, 0.85, 1); core.frustumCulled = false;
+  beam.add(core);
 }
 
 // wrist HUD: a chunky cartoon watch on the left wrist. Glance at it for breath, power-ups, city % and goals.
@@ -1498,7 +1580,11 @@ function meteorImpact(p) {
 // lava blobs (Lavazor)
 const lavaBlobs = [];
 const lavaMat = lambert(0xff6d00, 0xff3d00);
-for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.04, 1), lavaMat); m.visible = false; scene.add(m); lavaBlobs.push({ m, vel: v3(), life: 0, big: 1 }); }
+for (let i = 0; i < 10; i++) {
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.04, 1), lavaMat); m.visible = false; scene.add(m);
+  const halo = new THREE.Sprite(glowMat(0xff6d00, 0.85)); halo.scale.setScalar(0.22); m.add(halo); // glowing heat haze around each blob
+  lavaBlobs.push({ m, halo, vel: v3(), life: 0, big: 1 });
+}
 
 // shockwave rings (ground pound, meteors, roar)
 const rings = [];
@@ -1559,7 +1645,9 @@ function camDir() { const d = v3(); camera.getWorldDirection(d); d.y = 0; return
 function buzz(h, intensity, ms) { try { const a = h.src?.gamepad?.hapticActuators?.[0]; if (a?.pulse) a.pulse(intensity, ms); } catch (e) {} }
 
 // ---------------------------------------------------------------- breath attacks
-let breathTick = 0;
+let breathTick = 0, breathOnT = 0;
+const LAV = new THREE.Color(0xf3c4ff), EMBER = new THREE.Color(0xffb300), FROST = new THREE.Color(0xb3f5ff);
+const _p1 = v3(), _p2 = v3(), UPV = v3(0, 1, 0);
 const PURPLE = new THREE.Color(0xea80fc), WHITE = new THREE.Color(0xffffff), CYAN = new THREE.Color(0x84ffff);
 function rayCandidates(origin, len) {
   return buildings.filter(b => b.aliveCount > 0 && Math.hypot(b.x - origin.x, b.z - origin.z) < len + 0.5);
@@ -1586,8 +1674,9 @@ function updateBreath(dt, holding) {
   }
   const can = holding && (sup || overheat <= 0) && state === 'play';
   breathSoundOn(can);
-  beam.visible = false;
-  if (!can) { if (overheat <= 0) energy = Math.min(1, energy + dt * 0.14); return; }
+  beam.visible = false; muzzle.visible = false;
+  if (!can) { breathOnT = 0; if (overheat <= 0) energy = Math.min(1, energy + dt * 0.14); return; }
+  breathOnT += dt;
   if (!sup) {
     energy = Math.max(0, energy - dt * 0.2);
     if (energy <= 0) {
@@ -1603,12 +1692,27 @@ function updateBreath(dt, holding) {
   const big = sup ? 1.7 : 1;
   breathTick -= dt;
   const kind = monster.breath;
+  // perpendicular axes around the breath direction, for spreading sparks around it
+  _p1.crossVectors(fwd, UPV); if (_p1.lengthSq() < 1e-4) _p1.set(1, 0, 0); _p1.normalize(); _p2.crossVectors(_p1, fwd);
+  const flick = 0.85 + Math.random() * 0.3;
+  muzzle.visible = true; muzzle.position.copy(origin).addScaledVector(fwd, 0.06 * s);
+  muzzle.material.color.set({ fire: 0xff9100, laser: 0xe040fb, ice: 0x80deea, lava: 0xff5722 }[kind]);
+  muzzle.scale.setScalar((kind === 'laser' ? 0.16 : 0.13) * s * big * flick * Math.min(1, 0.4 + breathOnT * 4));
   if (kind === 'fire') {
-    for (let i = 0; i < 5; i++) emit(fire, origin.x, origin.y, origin.z, fwd.x * 3.5 * s + rnd(-0.4, 0.4) * s * big, fwd.y * 3.5 * s + rnd(-0.3, 0.4) * s, fwd.z * 3.5 * s + rnd(-0.4, 0.4) * s * big, rnd(0.03, 0.05) * s * big, rnd(0.45, 0.7), 0xffffff);
+    for (let i = 0; i < 6; i++) emit(fire, origin.x, origin.y, origin.z, fwd.x * 3.5 * s + rnd(-0.4, 0.4) * s * big, fwd.y * 3.5 * s + rnd(-0.3, 0.4) * s, fwd.z * 3.5 * s + rnd(-0.4, 0.4) * s * big, rnd(0.03, 0.05) * s * big, rnd(0.45, 0.7), 0xffffff);
+    // white-hot inner jet + flying embers that curl upward
+    for (let i = 0; i < 2; i++) emit(fire, origin.x, origin.y, origin.z, fwd.x * 4.5 * s + rnd(-0.1, 0.1) * s, fwd.y * 4.5 * s + rnd(-0.1, 0.1) * s, fwd.z * 4.5 * s + rnd(-0.1, 0.1) * s, rnd(0.015, 0.025) * s * big, rnd(0.2, 0.3), 0xfffde7, ST.plain, 1);
+    for (let i = 0; i < 3; i++) { const sp = rnd(2.5, 4.5) * s; streak(origin.x, origin.y, origin.z, fwd.x * sp + (_p1.x * rnd(-1, 1) + _p2.x * rnd(-1, 1)) * 0.7 * s, fwd.y * sp + rnd(-0.3, 0.6) * s, fwd.z * sp + (_p1.z * rnd(-1, 1) + _p2.z * rnd(-1, 1)) * 0.7 * s, 0.006 * s, 0.025, rnd(0.5, 0.9), Math.random() < 0.6 ? EMBER : FIRE_A, 1.2 * s, 2.2); }
     if (breathTick <= 0) {
       breathTick = 0.07;
       const len = 2.6 * s, cands = rayCandidates(origin, len);
       const hit = firstHit(origin, fwd, len, 0.05, cands);
+      const tip = hit ? hit.p : origin.clone().addScaledVector(fwd, len * 0.75);
+      emit(dust, tip.x + rnd(-0.05, 0.05) * s, tip.y + 0.03 * s, tip.z + rnd(-0.05, 0.05) * s, rnd(-0.1, 0.1), rnd(0.25, 0.45) * s, rnd(-0.1, 0.1), rnd(0.04, 0.07) * s * big, rnd(1.0, 1.6), 0x4a4a4a);
+      if (hit) {
+        flash(hit.p, 0xff6d00, rnd(0.25, 0.35) * s * big, 0.14);
+        for (let i = 0; i < 4; i++) streak(hit.p.x, hit.p.y, hit.p.z, -fwd.x * rnd(0.3, 1) + rnd(-1, 1), rnd(0.5, 1.6), -fwd.z * rnd(0.3, 1) + rnd(-1, 1), 0.007 * s, 0.03, rnd(0.4, 0.7), EMBER, -2.5, 0.5);
+      }
       breathHelis(origin.clone().addScaledVector(fwd, hit ? hit.d * 0.5 : 1), 0.4 * s, fwd.clone().multiplyScalar(1.5));
       if (hit) hitCars(hit.p, 0.08 * big, fwd);
       if (hit && hit.b) { scorchAt(hit.p, 0.16 * big); carveBuilding(hit.b, hit.p.x, hit.p.y, hit.p.z, 0.05 * big, fwd, 0.8); }
@@ -1619,8 +1723,19 @@ function updateBreath(dt, holding) {
     let end = len;
     if (fwd.y < -0.01) end = Math.min(end, origin.y / -fwd.y);
     beam.visible = true; beam.position.copy(origin); beam.lookAt(origin.clone().add(fwd));
-    const w = 0.014 * s * big * (1 + Math.sin(performance.now() * 0.05) * 0.2);
+    const now = performance.now() / 1000;
+    // charges up with a little overshoot, then shimmers
+    const ramp = breathOnT < 0.18 ? breathOnT / 0.18 * 1.35 : 1 + Math.max(0, 0.35 - (breathOnT - 0.18) * 2.5);
+    const w = 0.018 * s * big * ramp * (1 + Math.sin(now * 47) * 0.08 + Math.sin(now * 13) * 0.06);
     beam.scale.set(w, w, end);
+    for (const L of beamLayers) { L.material.uniforms.uTime.value = now; L.material.uniforms.uLen.value = end / s; }
+    // streaking sparks racing along the beam
+    for (let i = 0; i < 9; i++) {
+      const d = Math.random() * end, ang = Math.random() * 6.283, rr = w * rnd(1.5, 6);
+      const ox = (_p1.x * Math.cos(ang) + _p2.x * Math.sin(ang)) * rr, oy = (_p1.y * Math.cos(ang) + _p2.y * Math.sin(ang)) * rr, oz = (_p1.z * Math.cos(ang) + _p2.z * Math.sin(ang)) * rr;
+      const sp = rnd(3, 6) * s, out = rnd(0.05, 0.4) * s / Math.max(rr, 1e-4) * w * 2;
+      streak(origin.x + fwd.x * d + ox, origin.y + fwd.y * d + oy, origin.z + fwd.z * d + oz, fwd.x * sp + ox * out * 40, fwd.y * sp + oy * out * 40, fwd.z * sp + oz * out * 40, rnd(0.004, 0.008) * s, 0.045, rnd(0.18, 0.4), Math.random() < 0.35 ? WHITE : Math.random() < 0.5 ? LAV : PURPLE, 0, 1.5);
+    }
     if (breathTick <= 0) {
       breathTick = 0.05;
       const p = v3(); let firstD = -1;
@@ -1636,13 +1751,29 @@ function updateBreath(dt, holding) {
       }
       for (let d = 0.2; d < end; d += 0.15) breathHelis(p.copy(origin).addScaledVector(fwd, d), 0.1 * s, fwd.clone().multiplyScalar(1.2));
       if (end < len) { p.copy(origin).addScaledVector(fwd, end); puff(p.x, 0.02, p.z, 0.04, 1, 0x7b1fa2); }
+      // burning impact point where the beam first bites
+      const hp = firstD >= 0 ? v3().copy(origin).addScaledVector(fwd, firstD) : end < len ? v3().copy(origin).addScaledVector(fwd, end) : null;
+      if (hp) {
+        flash(hp, 0xe040fb, rnd(0.3, 0.42) * s * big, 0.1);
+        flash(hp, 0xffffff, rnd(0.1, 0.16) * s * big, 0.08);
+        for (let i = 0; i < 6; i++) streak(hp.x, hp.y, hp.z, -fwd.x * rnd(0.5, 1.5) + rnd(-1.4, 1.4), rnd(0.3, 2.0), -fwd.z * rnd(0.5, 1.5) + rnd(-1.4, 1.4), 0.005 * s, 0.035, rnd(0.3, 0.6), Math.random() < 0.5 ? WHITE : LAV, -4, 0.3);
+      }
     }
   } else if (kind === 'ice') {
     for (let i = 0; i < 5; i++) emit(fire, origin.x, origin.y, origin.z, fwd.x * 2.6 * s + rnd(-0.35, 0.35) * s * big, fwd.y * 2.6 * s + rnd(-0.3, 0.3) * s, fwd.z * 2.6 * s + rnd(-0.35, 0.35) * s * big, rnd(0.02, 0.04) * s * big, rnd(0.5, 0.8), Math.random() < 0.5 ? CYAN : WHITE, 0, 1);
+    // glittering frost needles swirling in the blast
+    for (let i = 0; i < 4; i++) { const sp = rnd(2, 3.5) * s, sw = rnd(0.4, 1.0) * s; streak(origin.x, origin.y, origin.z, fwd.x * sp + (_p1.x * rnd(-1, 1) + _p2.x * rnd(-1, 1)) * sw, fwd.y * sp + rnd(-0.4, 0.4) * sw, fwd.z * sp + (_p1.z * rnd(-1, 1) + _p2.z * rnd(-1, 1)) * sw, 0.004 * s, 0.022, rnd(0.4, 0.8), Math.random() < 0.5 ? WHITE : FROST, -0.6 * s, 1.6); }
     if (breathTick <= 0) {
       breathTick = 0.07;
       const len = 2.4 * s, cands = rayCandidates(origin, len);
       const hit = firstHit(origin, fwd, len, 0.05, cands);
+      const tip = hit ? hit.p : origin.clone().addScaledVector(fwd, len * 0.7);
+      emit(dust, tip.x + rnd(-0.06, 0.06) * s, tip.y, tip.z + rnd(-0.06, 0.06) * s, rnd(-0.15, 0.15), rnd(-0.05, 0.1), rnd(-0.15, 0.15), rnd(0.05, 0.09) * s * big, rnd(0.9, 1.4), 0xd8f6ff);
+      if (hit) {
+        flash(hit.p, 0x4dd0e1, rnd(0.22, 0.3) * s * big, 0.16);
+        for (let i = 0; i < 2; i++) emit(debris, hit.p.x, hit.p.y, hit.p.z, -fwd.x * rnd(0.3, 0.8) + rnd(-0.6, 0.6), rnd(0.4, 1.2), -fwd.z * rnd(0.3, 0.8) + rnd(-0.6, 0.6), rnd(0.008, 0.016) * s, rnd(0.8, 1.3), ICE);
+        for (let i = 0; i < 3; i++) streak(hit.p.x, hit.p.y, hit.p.z, rnd(-1.2, 1.2), rnd(-0.2, 1.2), rnd(-1.2, 1.2), 0.004 * s, 0.03, rnd(0.25, 0.5), WHITE, -2, 1);
+      }
       breathHelis(origin.clone().addScaledVector(fwd, hit ? hit.d * 0.5 : 1), 0.4 * s, v3(0, -0.5, 0));
       if (hit && hit.b) freezeAt(hit.p, 0.15 * big);
       if (hit) freezeCars(hit.p, 0.15 * big);
@@ -1658,6 +1789,7 @@ function updateBreath(dt, holding) {
       }
     }
     for (let i = 0; i < 2; i++) emit(fire, origin.x, origin.y, origin.z, fwd.x * 0.8 + rnd(-0.2, 0.2), rnd(0, 0.3), fwd.z * 0.8 + rnd(-0.2, 0.2), 0.02 * s, 0.3, 0xffffff);
+    if (Math.random() < 0.5) streak(origin.x, origin.y, origin.z, fwd.x * 1.2 * s + rnd(-0.4, 0.4), rnd(0.2, 0.8), fwd.z * 1.2 * s + rnd(-0.4, 0.4), 0.006 * s, 0.03, rnd(0.4, 0.7), EMBER, -3, 0.3);
   }
 }
 function updateLava(dt) {
@@ -1668,6 +1800,9 @@ function updateLava(dt) {
     L.m.position.addScaledVector(L.vel, dt);
     const p = L.m.position;
     if (Math.random() < 0.7) emit(fire, p.x, p.y, p.z, rnd(-0.1, 0.1), rnd(0, 0.2), rnd(-0.1, 0.1), 0.03 * scale(), 0.4, 0xffffff);
+    L.halo.scale.setScalar(0.2 + Math.random() * 0.06);
+    for (let i = 0; i < 2; i++) streak(p.x, p.y, p.z, L.vel.x * 0.2 + rnd(-0.3, 0.3), L.vel.y * 0.2 + rnd(-0.1, 0.4), L.vel.z * 0.2 + rnd(-0.3, 0.3), 0.007 * scale() * L.big, 0.05, rnd(0.3, 0.55), Math.random() < 0.5 ? EMBER : FIRE_B, -2.5, 0.8);
+    if (Math.random() < 0.25) emit(dust, p.x, p.y, p.z, 0, rnd(0.1, 0.25), 0, rnd(0.025, 0.04) * scale() * L.big, rnd(0.8, 1.2), 0x3e2723);
     const hb = hitAt(p);
     if (hb || p.y <= 0.01 || L.life <= 0) {
       L.life = 0; L.m.visible = false;
@@ -1675,6 +1810,12 @@ function updateLava(dt) {
       carveWorld(p, r, L.vel.clone().normalize(), 1.4);
       scorchAt(p, r * 1.8);
       for (let i = 0; i < 12; i++) emit(fire, p.x, Math.max(p.y, 0.03), p.z, rnd(-1, 1), rnd(0.3, 1.5), rnd(-1, 1), rnd(0.03, 0.06), rnd(0.3, 0.6), 0xffffff);
+      // splash of glowing molten droplets, a hot flash and a smoke plume
+      const ps = scale() * L.big;
+      for (let i = 0; i < 22; i++) streak(p.x, Math.max(p.y, 0.03), p.z, rnd(-1.6, 1.6) * ps, rnd(0.8, 2.6) * ps, rnd(-1.6, 1.6) * ps, 0.009 * ps, 0.03, rnd(0.6, 1.1), Math.random() < 0.5 ? EMBER : FIRE_B, -6 * scale(), 0.2);
+      flash(p, 0xff3d00, 0.7 * ps, 0.35); flash(p, 0xffe082, 0.3 * ps, 0.2);
+      for (let i = 0; i < 4; i++) emit(dust, p.x + rnd(-0.05, 0.05), Math.max(p.y, 0.03), p.z + rnd(-0.05, 0.05), rnd(-0.08, 0.08), rnd(0.25, 0.5), rnd(-0.08, 0.08), rnd(0.05, 0.09) * ps, rnd(1.4, 2.2), 0x3e2723);
+      if (p.y < 0.05) shockwave(p.x, p.z, 0.45 * ps, 0xff8a50);
       breathHelis(p, 0.25 * scale(), v3(0, 1, 0));
       sfx.crash(1.2); tone('sine', 120, 40, 0.3, 0.4);
     }
@@ -1981,7 +2122,7 @@ function loop() {
 
   if (state === 'play') playUpdate(dt, t, xr);
   else if (state === 'celebrate') {
-    breathSoundOn(false); beam.visible = false;
+    breathSoundOn(false); beam.visible = false; muzzle.visible = false;
     celebrateT -= dt;
     if (Math.random() < dt * 4) { camera.getWorldPosition(camW); confetti(camW.x + rnd(-3, 3), rnd(2, 3.5), camW.z + rnd(-3, 3), 40, 1.2); tone('sine', rnd(300, 900), 100, 0.4, 0.1); }
     updateStars(dt);
@@ -2197,7 +2338,7 @@ function placeLimb(mesh, a, b, r) {
 
 function updateCommon(dt, t) {
   flushCity();
-  updateDebris(dt); updateDust(dt); updateFire(dt); updatePopups(dt);
+  updateDebris(dt); updateDust(dt); updateFire(dt); updateStreaks(dt); updateFlashes(dt); updatePopups(dt);
   for (const r of [...rings]) {
     r.t += dt / 0.6;
     r.m.scale.setScalar(0.05 + r.t * r.radius);
