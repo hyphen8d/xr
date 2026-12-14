@@ -1,8 +1,167 @@
 # Colson's VR Games
 
-WebXR games for Meta Quest, hosted on GitHub Pages at https://hyphen8d.github.io/xr/
+**Version: Beta 1**
 
-- `stomp/` — **Kaiju Stomp**: be a giant monster and smash a tiny city. VR, mixed reality ("city in my room"), and keyboard/mouse fallback.
+Original WebXR games made for Colson to play on a Meta Quest 3S. Open the hub in the Quest browser and pick a game:
 
-Everything is static files. Three.js is vendored in each game's `lib/` folder, so nothing loads from a CDN.
-Test locally with `python3 -m http.server` and open http://localhost:8000/ (VR needs https, so test VR on the live Pages URL).
+**https://hyphen8d.github.io/xr/**
+
+Everything runs in the browser, so there's nothing to install. The games also work on a computer and on an iPad.
+
+| Game | Link | What it is |
+| --- | --- | --- |
+| Kaiju Stomp | [/xr/stomp/](https://hyphen8d.github.io/xr/stomp/) | Be a giant monster and smash a tiny city |
+| Mystery Game | coming soon | Something is about to hatch... |
+
+---
+
+## Kaiju Stomp
+
+You are a GIANT MONSTER. The city is tiny. Smash it all!
+
+Kaiju Stomp is a cartoon rampage game. You stand over a toy-sized city, swing your claws through buildings, breathe fire (or lasers, or ice, or lava), grab power ups, swat helicopters and knock down the tallest tower. Everything is bright and silly: buildings crumble into blocks, cars bounce away with a "HONK!", and nobody gets hurt.
+
+### Pick your monster
+
+Four monsters, each with their own look, roar and special breath. You can switch monsters any time, even in the middle of a level.
+
+| Monster | Breath | What it does |
+| --- | --- | --- |
+| 🔥 **Gronk** (green, spiky) | Fire Breath | Burns right through walls |
+| 🟣 **Zazzra** (purple, crystals) | Laser Breath | Slices buildings in half |
+| ❄️ **Blizzorak** (icy blue, icicles) | Ice Breath | Freeze it, then SHATTER it |
+| 🌋 **Lavazor** (rocky, glowing) | Lava Spit | Lobs exploding lava blobs |
+
+Breath runs on a meter. If you use it all up, it takes a 5 second cooldown to refill, so pick your moments.
+
+The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and roars. At the start of each level a magic mirror appears so you can see your whole monster copying your moves.
+
+### Smash the city
+
+- **Block-by-block destruction.** Every building is made of small blocks. Punch a hole, burn a slice, or freeze and shatter a corner, and anything left hanging falls down.
+- **Lots of building types.** Apartments, glass office towers with setbacks, round towers, brick buildings, L-shaped blocks with shops on the ground floor, factories and little houses, with balconies, awnings and rooftop details. Colours come from matched wall and trim pairs so the city always looks good together.
+- **A living city.** Cars and yellow buses drive the streets, an elevated train loops around town, boats sail in the harbor, a blimp floats overhead, and there are streetlights, traffic signals, fire hydrants (they spray water), birds, smoke and sparks. Most of it can be smashed.
+- **Helicopters fight back.** They shoot sticky goo that slows you down. Wave your claws hard, punch, or roar to shake it off.
+- **Comic pop-up words.** SMASH! CRUNCH! TOASTED! FROZEN! SPLOOSH! Combos pop up as COMBO x3 and up.
+- **Ground pound.** Slam both fists down to send a shockwave through the streets.
+
+### Power ups
+
+Glowing orbs float near you. Grab one for a power up:
+
+| Power up | What it does |
+| --- | --- |
+| 💥 Super Breath | Your breath gets much stronger |
+| ⭐ Mega Grow | You grow 1.5x bigger |
+| ⚡ Thunder Fists | Giant smashing punches |
+| ☄️ Meteor Storm | Meteors rain down on the city |
+
+### Goals, stars and levels
+
+- Each level has **3 rampage goals**: topple the tallest tower (marked by a big floating star) plus two more that change each level, like stomping cars, knocking down buildings, swatting helicopters, hitting a combo or grabbing power ups.
+- Each goal you finish earns a **gold star**, shown on a star panel when the level ends.
+- Smash half the city to win the level. The next city is bigger.
+- Each level has its own sky, mountains and time of day: morning, noon, golden hour, sunset and twilight (with lit windows).
+- In VR, a **wrist watch** on your left claw shows your breath meter, power ups, how much city is left and your goals. Just glance at it.
+
+### Music and sound
+
+- An original **adaptive soundtrack**, made live in the browser (no music files). It stays calm while you explore, builds up as you smash, turns tense when helicopters attack, and plays a victory fanfare when the city falls. Power ups get their own musical stinger.
+- Every monster has its own roar, plus sound effects for smashing, breath, power ups and goals.
+
+### Ways to play
+
+| Mode | Where | How |
+| --- | --- | --- |
+| 🥽 **Play in VR** | Meta Quest | The city is all around you |
+| 🏠 **City in My Room** | Meta Quest (passthrough) | The tiny city appears in your real room |
+| 💻 **Play on Computer** | Any desktop browser | Keyboard and mouse |
+| 👆 **Touch** | iPad or tablet | On-screen joystick and buttons (turns on by itself on touch screens) |
+
+---
+
+## How to play
+
+### On the Quest 3S
+
+1. Open the **Browser** on the Quest and go to **hyphen8d.github.io/xr** (bookmark it).
+2. Tap **Kaiju Stomp**, pick a monster, then press **Play in VR** or **City in My Room**.
+3. Clear some floor space. You don't need to stomp your feet: everything is done with your arms.
+
+| Control | What it does |
+| --- | --- |
+| Swing your claws | Smash buildings (swing harder for bigger smashes) |
+| Pump both arms like running | Walk (arm-swing walking) |
+| Left stick | Stomp around |
+| Right stick | Snap turn left or right |
+| Hold trigger | Special breath |
+| A / X | Roar |
+| B / Y | Switch monster |
+| Slam both fists down | Ground pound |
+| Look at your left wrist | Watch HUD with meter, power ups and goals |
+
+### On a computer
+
+Open https://hyphen8d.github.io/xr/stomp/ and press **Play on Computer**. Click the game to capture the mouse.
+
+| Key | What it does |
+| --- | --- |
+| W A S D | Move |
+| Mouse | Look |
+| Left / right click | Punch with left / right claw |
+| F | Special breath |
+| Space | Ground pound |
+| R | Roar |
+| Q or 1-4 | Switch monster |
+| M | Music on / off |
+| Esc | Pause |
+
+### On an iPad
+
+Open the same link in Safari. Touch controls turn on automatically (add `?touch=1` to the address to force them on, or `?touch=0` to turn them off).
+
+- **Left thumb:** floating joystick to stomp around.
+- **Right thumb:** drag anywhere to look and turn. A quick tap smashes.
+- **Buttons:** Smash (hold to keep punching), Breath (hold, with a meter), Roar, Pound, Switch monster, and Pause.
+
+---
+
+## For developers
+
+- **No build step.** Every page is plain static HTML and JavaScript modules. Edit a file and reload.
+- **Three.js is vendored** in each game's `lib/` folder (r187), so nothing loads from a CDN.
+- **Hosting:** GitHub Pages serves the `main` branch root at https://hyphen8d.github.io/xr/. Merging to `main` deploys.
+- **Version:** lives in one place, [`version.js`](version.js). The hub and the Kaiju Stomp menu show it in the bottom-right corner. Bump it there for a new release.
+- **Cache busting:** bump `main.js?v=` in `stomp/index.html` whenever the game's scripts change, so browsers load the new code.
+
+### Run it locally
+
+```sh
+python3 -m http.server
+```
+
+Then open http://localhost:8000/. Desktop and touch modes work locally. VR needs https, so test VR on the live Pages URL from the Quest.
+
+### Layout
+
+```
+index.html          the hub (game picker)
+version.js          the version number shown on the menus
+assets/             shared font (Lilita One) used by the hub and game menus
+stomp/              Kaiju Stomp
+  index.html        menu, HUD and page styles
+  main.js           game loop, monsters, buildings, breath, power ups, goals
+  env.js            sky, clouds, mountains, harbor, time of day, building looks and colours
+  life.js           trains, boats, blimp, streetlights, signals, hydrants, birds, smoke
+  monster.js        monster body and claws, magic mirror, arm-swing walking
+  showcase.js       3D monster on the menu's pedestal
+  music.js          adaptive procedural soundtrack
+  touch.js          iPad / tablet controls
+  lib/              vendored Three.js
+```
+
+To add a game, make a new folder next to `stomp/` and replace the "Mystery Game" tile in the root `index.html`.
+
+## Release history
+
+- **Beta 1** (December 2026): Kaiju Stomp with four monsters, block-by-block destruction, power ups, helicopters, a living city, rampage goals and stars, time of day, adaptive music, passthrough mode, arm-swing walking, the magic mirror, the 3D monster select and iPad touch controls.
