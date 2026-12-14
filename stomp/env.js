@@ -264,9 +264,30 @@ const dishGeo = (() => {
   return mergeGeos([new THREE.CylinderGeometry(0.06, 0.1, 0.55, 6).translate(0, 0.27, 0), dish]);
 })();
 
-export const DECO_GEO = { box, awning: awningGeo, balcony: balconyGeo, dish: dishGeo };
+function colorParts(parts) { // merge [geometry, hex] pairs with baked vertex colours
+  const g = mergeGeos(parts.map(p => p[0]));
+  const col = [];
+  for (const [geo, c] of parts) { const n = (geo.index ? geo.toNonIndexed() : geo).attributes.position.count; _c.set(c); for (let i = 0; i < n; i++) col.push(_c.r, _c.g, _c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+// fireworks rockets standing on the fireworks factory roof (banded body, cone nose, dark fins)
+const rocketGeo = colorParts([
+  [new THREE.CylinderGeometry(0.18, 0.18, 0.25, 8).translate(0, 0.125, 0), 0xffffff],
+  [new THREE.CylinderGeometry(0.185, 0.185, 0.2, 8).translate(0, 0.35, 0), 0xfff176],
+  [new THREE.CylinderGeometry(0.18, 0.18, 0.25, 8).translate(0, 0.575, 0), 0xffffff],
+  [new THREE.ConeGeometry(0.22, 0.3, 8).translate(0, 0.85, 0), 0xfff176],
+  [new THREE.BoxGeometry(0.6, 0.18, 0.06).translate(0, 0.09, 0), 0x37474f],
+]);
+// rooftop swimming pool: white deck rim around blue water
+const poolGeo = colorParts([
+  [new THREE.BoxGeometry(1, 0.3, 0.12).translate(0, 0.15, 0.44), 0xf5f5f5], [new THREE.BoxGeometry(1, 0.3, 0.12).translate(0, 0.15, -0.44), 0xf5f5f5],
+  [new THREE.BoxGeometry(0.12, 0.3, 0.76).translate(0.44, 0.15, 0), 0xf5f5f5], [new THREE.BoxGeometry(0.12, 0.3, 0.76).translate(-0.44, 0.15, 0), 0xf5f5f5],
+  [new THREE.BoxGeometry(0.76, 0.22, 0.76).translate(0, 0.11, 0), 0x29b6f6],
+]);
+export const DECO_GEO = { box, awning: awningGeo, balcony: balconyGeo, dish: dishGeo, rocket: rocketGeo, pool: poolGeo };
 export function decoMaterial(kind) {
-  return new THREE.MeshLambertMaterial({ flatShading: true });
+  return new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: kind === 'rocket' || kind === 'pool' });
 }
 // hook main.js calls after filling a deco InstancedMesh (nothing needed now that signs are gone)
 export function finishDecoMesh() {}
@@ -289,14 +310,21 @@ const AWNINGS = [0xe53935, 0x43a047, 0x1e88e5, 0xfdd835, 0x8e24aa, 0xff7043, 0x0
 export function decorateCity(buildings, level, api) {
   const R = mulberry32(level * 7919 + 101);
   const { addCap, topCell, CS } = api;
+  // one fireworks factory and one construction site per city
+  const dist = (b) => Math.hypot(b.x, b.z);
+  const fw = buildings.filter(b => b.type === 'factory' && !b.plant && dist(b) > 1.6).sort((a, b) => dist(a) - dist(b))[0];
+  if (fw) fw.fireworks = true;
+  const site = buildings.filter(b => (b.type === 'apt' || b.type === 'office') && b.nx >= 4 && b.nz >= 4 && b.ny >= 6 && !b.plant && dist(b) > 1.8).sort((a, b) => b.ny - a.ny)[0];
+  if (site) makeConstruction(site, CS);
   for (const b of buildings) {
     const { nx, nz, ny } = b, layer = nx * nz;
     const idx = (x, y, z) => (y * nz + z) * nx + x;
     const ok = (x, y, z) => x >= 0 && z >= 0 && y >= 0 && x < nx && z < nz && y < ny && b.alive[idx(x, y, z)];
     const vars = STYLE_VARIANTS[b.type]; if (vars) b.style = vars[(R() * vars.length) | 0];
     if (b.type !== 'house') {
-      const sc = SCHEMES[b.type] || SCHEMES.apt, [wall, trim] = sc[(R() * sc.length) | 0];
+      const sc = b.fireworks ? [[0xff7043, 0xffee58]] : b.construction ? [[0xc9cdd1, 0xffc107]] : SCHEMES[b.type] || SCHEMES.apt, [wall, trim] = sc[(R() * sc.length) | 0];
       b.color.set(wall);
+      if (b.construction) b.style = 12;
       b.trim = new THREE.Color(trim);
       b.trimTop = R() < 0.8; b.pilaster = b.type !== 'office' && R() < 0.45;
       b.band = b.type === 'apt' && R() < 0.5 ? 3 + ((R() * 2) | 0) : 0;
@@ -307,12 +335,34 @@ export function decorateCity(buildings, level, api) {
     const roofY = (ti) => (Math.floor(ti / layer) + 1) * CS;
     const cx = (x) => b.x0 + (x + 0.5) * CS, cz = (z) => b.z0 + (z + 0.5) * CS;
 
+    if (b.fireworks) { // a row of giant rockets on the roof, ready to launch
+      const RC = [0xe53935, 0x1e88e5, 0x43a047, 0x8e24aa, 0xff9800];
+      for (let x = 0; x < nx; x++) for (const z of [0, nz - 1]) {
+        if ((x + z) % 2) continue;
+        const ti = topCell(b, x, z); if (ti < 0 || !free(x, z)) continue;
+        const cap = addCap('rocket', b, cx(x), roofY(ti), cz(z), 0.075, 0.16, 0.075, RC[(R() * RC.length) | 0], [ti]);
+        cap.rocket = true;
+      }
+      continue;
+    }
+    if (b.construction) continue; // life.js puts the crane on it
+
     if (b.type === 'house') {
       const x = R() < 0.5 ? 0 : nx - 1, z = R() < 0.5 ? 0 : nz - 1, ti = topCell(b, x, z);
       if (ti >= 0 && R() < 0.75) addCap('box', b, cx(x) + (x ? -1 : 1) * CS * 0.15, roofY(ti), cz(z) + (z ? -1 : 1) * CS * 0.15, 0.03, 0.1, 0.03, 0xa0522d, [ti]);
       continue;
     }
 
+    // rooftop swimming pool on some flat roofs
+    if ((b.type === 'apt' || b.type === 'office') && nx >= 4 && nz >= 4 && R() < 0.3) {
+      const x0 = 1, z0 = 1, t0 = topCell(b, x0, z0), t1 = topCell(b, x0 + 1, z0 + 1), t2 = topCell(b, x0 + 1, z0), t3 = topCell(b, x0, z0 + 1);
+      const lv = Math.floor(t0 / layer);
+      if (t0 >= 0 && [t1, t2, t3].every(t => t >= 0 && Math.floor(t / layer) === lv) && free(x0, z0) && free(x0 + 1, z0 + 1)) {
+        const cap = addCap('pool', b, b.x0 + (x0 + 1) * CS, roofY(t0), b.z0 + (z0 + 1) * CS, CS * 1.8, CS * 0.22, CS * 1.8, 0xffffff, [t0, t1, t2, t3]);
+        cap.water = 1.6;
+        used.push([x0, z0], [x0 + 1, z0 + 1]);
+      }
+    }
     // satellite dish on offices
     if (b.type === 'office' && R() < 0.5) {
       const x = 1 + ((R() * (nx - 2)) | 0), z = R() < 0.5 ? 0 : nz - 1, ti = topCell(b, x, z);
@@ -367,4 +417,20 @@ export function trimColor(b, x, y, z, out) {
   if (b.baseTrim && y === 0) { out.copy(b.trim).multiplyScalar(0.85); return true; }
   if (b.band && y % b.band === 0 && y > 0) { out.copy(b.color).lerp(b.trim, 0.45); return true; }
   return false;
+}
+
+// An unfinished tower: solid lower floors, then only the corner columns and two bare slabs.
+function makeConstruction(b, CS) {
+  const { nx, ny, nz } = b, layer = nx * nz;
+  const done = Math.max(3, Math.ceil(ny * 0.5));
+  for (let y = done; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
+    const i = (y * nz + z) * nx + x;
+    const corner = (x === 0 || x === nx - 1) && (z === 0 || z === nz - 1);
+    const slab = (y === done + 2 || y === done + 5) && y < ny;
+    if (!corner && !slab) b.alive[i] = 0;
+  }
+  b.n0 = b.aliveCount = b.alive.reduce((a, v) => a + v, 0);
+  for (const c of b.caps) { c.alive = false; c.s.set(0, 0, 0); } // its roof props would float over the gap
+  b.construction = { done, top: ny * CS };
+  b.shop = false;
 }

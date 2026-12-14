@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { Music } from './music.js?v=3';
 import { Touch } from './touch.js?v=3';
 import { makeClaw, MonsterRig, MagicMirror, ArmSwing } from './monster.js?v=1';
-import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=3';
-import { createLife } from './life.js?v=2';
+import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=4';
+import { createLife } from './life.js?v=3';
 import { Showcase } from './showcase.js?v=2';
 import { createBoss, mechOf } from './boss.js?v=2';
 
@@ -300,7 +300,7 @@ const life = createLife({
   scene, world,
   score: (pos, pts, word) => addScore(pts, pos, word),
   breathWord: () => breathWord(),
-  sound: (name) => { if (name === 'crash') { sfx.crash(1.6); sfx.rumble(); } else if (name === 'pop') { sfx.pop(); tone('sawtooth', 500, 120, 0.4, 0.08); } else if (name === 'clang') { tone('square', 900, 500, 0.08, 0.05); tone('triangle', 1400, 900, 0.15, 0.04); } else if (name === 'tweet') { tone('sine', 2600, 3400, 0.07, 0.04); tone('sine', 2900, 3800, 0.07, 0.04, 0.1); } },
+  sound: (name) => { if (name === 'whistle') { tone('sine', 900, 2400, 0.7, 0.04); } else if (name === 'bang') { noiseHit(0.5, 'lowpass', 1800, 200, 0.35); tone('sine', 90, 40, 0.3, 0.3); } else if (name === 'splash') { noiseHit(0.9, 'bandpass', 2500, 600, 0.35); } else if (name === 'creak') { tone('sawtooth', 140, 70, 1.0, 0.08); } else if (name === 'crash') { sfx.crash(1.6); sfx.rumble(); } else if (name === 'pop') { sfx.pop(); tone('sawtooth', 500, 120, 0.4, 0.08); } else if (name === 'clang') { tone('square', 900, 500, 0.08, 0.05); tone('triangle', 1400, 900, 0.15, 0.04); } else if (name === 'tweet') { tone('sine', 2600, 3400, 0.07, 0.04); tone('sine', 2900, 3800, 0.07, 0.04, 0.1); } },
 });
 
 // ---------------------------------------------------------------- city: buildings made of blocks
@@ -456,7 +456,7 @@ function buildCity(level) {
   // facade variants, trim colours and rooftop / wall props (env.js), plus this level's sky
   decorateCity(buildings, level, { addCap, topCell, CS, ST });
   world.setLevel(level, cityHalf);
-  life.setLevel(level, { cityHalf, CELL });
+  life.setLevel(level, { cityHalf, CELL, buildings });
 
   // one instanced mesh for every block in the city
   let count = 0;
@@ -1508,6 +1508,7 @@ function dropCap(cap) {
   const n = cap.kind === 'roof' ? 8 : small ? 2 : 4;
   for (let i = 0; i < n; i++) emit(debris, cap.p.x + rnd(-s, s) * 0.4, cap.p.y + cap.s.y * rnd(0.2, 0.8), cap.p.z + rnd(-s, s) * 0.4, rnd(-0.5, 0.5), rnd(0, 0.8), rnd(-0.5, 0.5), Math.min(s * 0.45, 0.07), rnd(2.5, 3.5), cap.color, ST.plain);
   addScore(small ? 5 : 30, cap.p.clone(), null);
+  life.onCapDrop(cap); // water towers / pools splash, fireworks rockets launch
 }
 function freezeAt(p, r) {
   for (const b of buildings) {

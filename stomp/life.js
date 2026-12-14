@@ -3,7 +3,8 @@
 // Things react to the monster: lights get knocked over and flicker, birds flee, the train derails,
 // boats flip, the blimp gets bopped and hydrants burst. Everything is instanced to stay cheap on Quest.
 import * as THREE from 'three';
-import { nightUniform } from './env.js?v=3';
+import { nightUniform } from './env.js?v=4';
+import { createSites } from './sites.js?v=1';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _e = new THREE.Euler(), _a = new THREE.Vector3();
@@ -173,9 +174,18 @@ export function createLife(api) {
   // ---- smoke columns from damaged spots
   const smokers = [];
 
+  // ---- fireworks factory, water towers / pools, construction site (sites.js)
+  const sites = createSites({
+    root, score: api.score, sound: api.sound,
+    water: (x, y, z, vx, vy, vz, life, s0, s1) => emit(water, x, y, z, vx, vy, vz, life, s0, s1, -4, 0xd6f1ff),
+    burst: (x, y, z, n) => burst(x, y, z, n),
+    smoke: (x, y, z, n) => { for (let i = 0; i < n; i++) emit(smoke, x + rnd(-0.05, 0.05), y, z + rnd(-0.05, 0.05), rnd(-0.1, 0.1), rnd(0.1, 0.25), rnd(-0.1, 0.1), rnd(1.5, 2.5), 0.05, 0.16, 0.02, 0xbdbdbd); },
+  });
+
   let cityHalf = 6, harbor = null;
   function setLevel(level, opts) {
     cityHalf = opts.cityHalf; harbor = api.world.harbor;
+    sites.setLevel(opts.buildings || [], opts.CELL);
     const { CELL } = opts, N = Math.round(cityHalf * 2 / CELL);
     const R = mulberry32(level * 3571 + 9);
     lights = []; signals = []; hydrants = [];
@@ -236,7 +246,7 @@ export function createLife(api) {
     else _q.setFromAxisAngle(UP, o.yaw);
     _m.compose(_p.set(o.x, 0, o.z), _q, _s.set(1, 1, 1));
     mesh.setMatrixAt(o.i, _m);
-    if (bulb) bulb.setMatrixAt(o.i, (o.state === 2 || (o.flick > 0 && Math.random() < 0.5)) ? ZERO : _m);
+    if (bulb) bulb.setMatrixAt(o.i, (o.state === 2 || o.dark || (o.flick > 0 && Math.random() < 0.5)) ? ZERO : _m);
   }
   function knock(o, dx, dz) { // tip over away from the push
     if (o.state === 2) return false;
@@ -279,6 +289,7 @@ export function createLife(api) {
     }
   }
   function breathAt(p, r) {
+    sites.breathAt(p, r);
     if (blimp.position.distanceTo(p) < r + 0.4) hitBlimp(blimp.position.x - p.x, blimp.position.z - p.z, 'breath');
     if (train.wreck <= 0) for (const c of train.cars) if (c.p.distanceTo(p) < r + 0.12) { derail(c.p.x - p.x, 0.8, c.p.z - p.z, c.p); break; }
     if (harbor) for (const b of boats) if (!b.flip && b.p.distanceTo(p) < r + 0.15) flipBoat(b, b.x - p.x);
@@ -287,6 +298,7 @@ export function createLife(api) {
   function distToRay(pt, o, d, len) { const t = Math.max(0, Math.min(len, _seg.copy(pt).sub(o).dot(d))); return _seg.copy(o).addScaledVector(d, t).distanceTo(pt); }
   // Called every frame while a breath (fire, ice, laser) is on.
   function breathRay(o, d, len) {
+    sites.breathRay(o, d, len);
     if (distToRay(blimp.position, o, d, len) < 0.42) hitBlimp(d.x, d.z, 'breath');
     if (train.wreck <= 0) for (const c of train.cars) if (distToRay(_a.copy(c.p).setY(c.p.y + 0.045), o, d, len) < 0.12) { derail(d.x * 1.5, 1.0, d.z * 1.5, c.p); break; }
     if (harbor) for (const b of boats) if (!b.flip && !b.respawn && distToRay(b.p, o, d, len) < 0.14) flipBoat(b, d.x);
@@ -306,6 +318,7 @@ export function createLife(api) {
 
   // Called from main.js afterDamage: anything that broke nearby reacts.
   function onDamage(pos, n, b) {
+    sites.onDamage(pos, n, b);
     burst(pos.x, pos.y, pos.z, Math.min(8, 2 + n));
     scareBirds(pos, 2.2);
     for (const L of lights) { const d = Math.hypot(L.x - pos.x, L.z - pos.z); if (d < 1.4) L.flick = Math.max(L.flick, 1.2 - d * 0.5); if (d < 0.14 && pos.y < 0.25) knock(L, L.x - pos.x, L.z - pos.z); }
@@ -360,7 +373,7 @@ export function createLife(api) {
     // traffic signal lamps: green 3 s, yellow 1 s, red 4 s
     sigT += dt;
     for (const S of signals) {
-      if (S.state === 2) { lampMesh.setMatrixAt(S.i, ZERO); continue; }
+      if (S.state === 2 || S.dark) { lampMesh.setMatrixAt(S.i, ZERO); continue; }
       const c = (sigT + S.ph) % 8, slot = c < 3 ? 2 : c < 4 ? 1 : 0;
       lampMesh.setColorAt(S.i, _c.set(slot === 2 ? 0x00e676 : slot === 1 ? 0xffd600 : 0xff1744));
       _p.set(0.0, 0.138 - slot * 0.013, 0.0665).applyAxisAngle(UP, S.yaw);
@@ -479,10 +492,17 @@ export function createLife(api) {
         emit(smoke, sm.x + rnd(-0.04, 0.04), sm.y + 0.03, sm.z + rnd(-0.04, 0.04), rnd(-0.03, 0.03) + 0.03, rnd(0.12, 0.2), rnd(-0.03, 0.03), rnd(3.0, 4.0), 0.04, 0.2, 0.01, _c.setRGB(g, g, g * 1.04).getHex());
       }
     }
+    sites.update(dt, t, hits);
     stepPool(sparks, dt); stepPool(smoke, dt); stepPool(water, dt);
   }
+  // power cut (fx.js blackouts): lights and signals within r of (x, z) go dark until power comes back
+  function setPower(x, z, r, on) {
+    for (const L of lights) if (Math.hypot(L.x - x, L.z - z) < r && !!L.dark === on) { L.dark = !on; placeUpright(poleMesh, L, 1, bulbMesh); }
+    for (const S of signals) if (Math.hypot(S.x - x, S.z - z) < r) S.dark = !on;
+    poleMesh.instanceMatrix.needsUpdate = true; bulbMesh.instanceMatrix.needsUpdate = true;
+  }
   function setAR(on) { root.visible = true; city.visible = true; trackMesh.visible = !on; hullMesh.visible = cabMesh.visible = !on; }
-  const api2 = { group: root, setLevel, onDamage, update, setAR, breathRay, breathAt, bl, train, boats, flocks, smokers, blimp, get lights() { return lights; }, get hydrants() { return hydrants; } };
+  const api2 = { group: root, setLevel, onDamage, update, setAR, setPower, breathRay, breathAt, bl, sites, onCapDrop: (cap) => sites.onCapDrop(cap), train, boats, flocks, smokers, blimp, get lights() { return lights; }, get hydrants() { return hydrants; } };
   window.__life = api2; // for tests
   return api2;
 }
