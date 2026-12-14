@@ -13,7 +13,7 @@
   .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; }
   @font-face { font-family: "Lilita One"; src: url("../assets/lilita-one.woff2") format("woff2"); font-display: swap; }
   #menu { background: radial-gradient(ellipse at 50% 35%, rgba(255,255,255,.18), rgba(20,12,70,.7)); flex-direction: column; }
-  .panel { background: #fff8e8; border: 7px solid #222; border-radius: 34px; box-shadow: 0 12px 0 #222; padding: 18px 26px 22px; max-width: 860px; width: 100%; text-align: center; max-height: 100%; overflow: auto; }
+  .panel { background: #fff8e8; border: 7px solid #222; border-radius: 34px; box-shadow: 0 12px 0 #222; padding: 18px 26px 22px; max-width: 860px; width: 100%; text-align: center; max-height: 100%; overflow: auto; position: relative; }
   h1 { margin: 0; font-family: "Lilita One", system-ui, sans-serif; font-weight: 400; font-size: clamp(42px, 8vw, 72px); letter-spacing: 2px; color: #ff7b00; -webkit-text-stroke: 3px #222; paint-order: stroke fill; text-shadow: 0 5px 0 #222; line-height: 1; }
   .logo { display: block; width: min(470px, 100%); height: auto; margin: -4px auto 0; }
   .logo text { font-family: "Lilita One", system-ui, sans-serif; }
@@ -21,13 +21,14 @@
   @keyframes rumble { 0%, 80%, 100% { transform: none; } 84% { transform: translate(-3px, 2px) rotate(-1deg); } 88% { transform: translate(3px, -1px) rotate(1deg); } 92% { transform: translate(-2px, 1px); } 96% { transform: translate(2px, 0); } }
   .sub { margin: 2px 0 8px; font-size: 20px; font-weight: 800; color: #333; }
   .pick { font-family: "Lilita One", system-ui, sans-serif; font-size: 30px; letter-spacing: 1px; margin: 2px 0 10px; color: #222; }
-  .monsters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 0 4px 20px; }
+  .monsters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin: 12px 8px 22px; }
   .mon { position: relative; border: 6px solid #222; border-radius: 26px; padding: 16px 6px 12px; cursor: pointer; background: #eee; box-shadow: 0 7px 0 #222;
     font-family: "Lilita One", system-ui, sans-serif; font-size: 24px; letter-spacing: 1px; color: #222; transition: transform .12s ease, box-shadow .12s ease; -webkit-tap-highlight-color: transparent; user-select: none; }
   .mon:hover { transform: translateY(-5px); box-shadow: 0 12px 0 #222; }
   .mon:active { transform: translateY(5px); box-shadow: 0 2px 0 #222; }
-  .mon.sel { transform: translateY(-6px) scale(1.06); box-shadow: 0 12px 0 #222, 0 0 0 7px #ffd23f, 0 0 34px 10px rgba(255,210,63,.8); z-index: 1; }
-  .mon.sel::after { content: "✓"; position: absolute; top: -16px; right: -14px; width: 40px; height: 40px; line-height: 31px; border-radius: 50%; background: #ffd23f; border: 5px solid #222; font-family: system-ui, sans-serif; font-weight: 900; font-size: 22px; }
+  .mon.sel { background-image: linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,0)); box-shadow: 0 7px 0 #222, 0 0 0 6px #ffd23f; z-index: 1; }
+  .mon.sel:hover { transform: none; }
+  .mon.sel::after { content: "✓"; position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; line-height: 26px; border-radius: 50%; background: #ffd23f; border: 4px solid #222; font-family: system-ui, sans-serif; font-weight: 900; font-size: 18px; }
   .mon.sel .face { animation: hop .7s ease-in-out infinite alternate; }
   @keyframes hop { from { transform: translateY(0); } to { transform: translateY(-6px); } }
   .mon small { display: block; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 13px; font-weight: 900; letter-spacing: 0; margin-top: 4px; opacity: .85; }
@@ -55,12 +56,12 @@
   .help .rows span { font-size: 26px; line-height: 1; flex: none; }
   .help b { color: #000; }
   .note { font-size: 15px; font-weight: 700; color: #a33; margin-top: 10px; min-height: 1em; }
-  .home { position: fixed; top: 14px; left: 14px; z-index: 2; font-family: "Lilita One", system-ui, sans-serif; font-size: 22px; letter-spacing: 1px; color: #222; text-decoration: none;
-    background: #fff8e8; border: 5px solid #222; border-radius: 999px; padding: 8px 20px; box-shadow: 0 5px 0 #222; }
+  .home { position: absolute; top: 14px; left: 14px; z-index: 2; font-family: "Lilita One", system-ui, sans-serif; font-size: 18px; letter-spacing: 1px; color: #222; text-decoration: none;
+    background: #fff8e8; border: 5px solid #222; border-radius: 999px; padding: 6px 16px; box-shadow: 0 4px 0 #222; }
   .home:hover { background: #ffd23f; }
   .home:active { transform: translateY(4px); box-shadow: 0 1px 0 #222; }
   #pause button.big { grid-column: 1 / -1; }
-  @media (max-width: 700px) { .monsters { grid-template-columns: repeat(2, 1fr); } .help .rows { grid-template-columns: 1fr; } .btns { grid-template-columns: 1fr; } .home { position: static; align-self: flex-start; margin-bottom: 10px; } }
+  @media (max-width: 700px) { .monsters { grid-template-columns: repeat(2, 1fr); } .help .rows { grid-template-columns: 1fr; } .btns { grid-template-columns: 1fr; } .home { position: static; display: inline-block; margin-bottom: 8px; } .panel { text-align: center; } }
   #hud { position: fixed; top: 12px; left: 12px; color: #fff; font-weight: 900; text-shadow: 0 2px 0 #000, 0 0 6px #000; font-size: 20px; pointer-events: none; display: none; }
   #hud .bar { width: 220px; height: 16px; border: 3px solid #222; border-radius: 10px; background: #fff; overflow: hidden; margin-top: 4px; }
   #hud .bar div { height: 100%; width: 0; background: linear-gradient(90deg, #ff7b00, #ff3d00); }
@@ -80,8 +81,8 @@
 </head>
 <body>
 <div id="menu" class="overlay">
-  <a class="home" href="../">◀ All games</a>
   <div class="panel">
+    <a class="home" href="../">◀ All games</a>
     <svg class="logo" viewBox="0 0 560 170" role="img" aria-label="Kaiju Stomp">
       <!-- claw scratches -->
       <g stroke="#222" stroke-width="12" stroke-linecap="round"><path d="M446 22 L506 82"/><path d="M466 14 L530 78"/><path d="M488 10 L546 68"/></g>
