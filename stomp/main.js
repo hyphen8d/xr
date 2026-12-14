@@ -1010,19 +1010,59 @@ function rebuildMonster() {
 }
 rebuildMonster();
 
-// splat overlay (camera-locked, used in VR and desktop)
-const splatTex = canvasTex(256, 256, (g) => {
-  g.fillStyle = '#ff6fb5';
-  for (let i = 0; i < 16; i++) { // blobs around the edges so you can still see
-    const a = rnd(0, Math.PI * 2), r = rnd(80, 125);
-    g.beginPath(); g.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, rnd(14, 36), 0, Math.PI * 2); g.fill();
-  }
-  g.fillStyle = '#ffffff'; g.globalAlpha = 0.5;
-  for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(rnd(40, 216), rnd(40, 216), rnd(4, 10), 0, Math.PI * 2); g.fill(); }
+// goo overlay (camera-locked): sticky green goo dripping around the edges of your view, centre stays clear
+const splatTex = canvasTex(512, 512, (g) => {
+  const blob = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+  const paint = (col, grow) => {
+    g.fillStyle = col;
+    for (let x = 0; x < 512; x += 22) { // drips hanging from the top edge
+      const len = 70 + rnd(10, 90) * (Math.abs(x - 256) > 120 ? 1.3 : 0.5);
+      g.fillRect(x - 8 - grow, 0, 16 + grow * 2, len); blob(x, len, 11 + grow);
+    }
+    for (let i = 0; i < 22; i++) { // gobs around the edges
+      const a = rnd(0, Math.PI * 2), r = rnd(185, 240);
+      blob(256 + Math.cos(a) * r, 256 + Math.sin(a) * r, rnd(22, 46) + grow);
+    }
+  };
+  paint('#1b5e20', 5); paint('#76ff03', 0);
+  g.fillStyle = 'rgba(255,255,255,0.6)'; // shiny highlights
+  for (let i = 0; i < 26; i++) { const a = rnd(0, Math.PI * 2), r = rnd(180, 235); blob(256 + Math.cos(a) * r - 6, 256 + Math.sin(a) * r - 8, rnd(4, 10)); }
 });
 const splat = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: splatTex, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
-splat.position.z = -0.22; splat.renderOrder = 1001; splat.visible = false; camera.add(splat);
+splat.position.z = -0.22; splat.renderOrder = 998; splat.visible = false; camera.add(splat);
 let splatT = 0;
+// GOO: helicopters shoot sticky goo. It slows your walking and your swings until you shake it off
+// (wave your claws hard, punch, or roar), and it slowly wears off on its own.
+let goo = 0, gooMsgT = 0;
+const GOO_GREEN = new THREE.Color(0x76ff03);
+const gooMat = new THREE.MeshLambertMaterial({ color: 0x64dd17, emissive: 0x1b5e20 });
+const gooSlow = () => 1 - goo * 0.6;    // walking speed multiplier
+const gooWeak = () => 1 - goo * 0.45;   // smash size multiplier
+function gooClaw(claw) {                // sticky blobs stuck to a claw, grown/shrunk by the goo level
+  if (!claw.userData.goo) {
+    const g = new THREE.Group();
+    for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.028, 1), gooMat); m.position.set(rnd(-0.04, 0.04), rnd(-0.01, 0.04), rnd(-0.1, 0.02)); m.scale.set(1, 0.7, 1.2); g.add(m); }
+    claw.add(g); claw.userData.goo = g;
+  }
+  const g = claw.userData.goo; g.visible = goo > 0.02; g.scale.setScalar(Math.max(0.01, goo));
+}
+function addGoo(amt) {
+  const was = goo; goo = Math.min(1, goo + amt);
+  if (was < 0.3 && goo >= 0.3 && gooMsgT <= 0) {
+    gooMsgT = 4;
+    const c = camera.getWorldPosition(v3()).addScaledVector(camDir(), 0.9 * scale()); c.y -= 0.05 * scale();
+    popup(mode === 'desk' ? 'GOOPED! PUNCH IT OFF!' : 'GOOPED! SHAKE IT OFF!', c, 0.55 * scale(), '#76ff03', 1.6);
+  }
+}
+function shakeGoo(amt, from) {
+  if (goo <= 0) return;
+  goo = Math.max(0, goo - amt);
+  if (from) for (let i = 0; i < 3; i++) streak(from.x, from.y, from.z, rnd(-1.2, 1.2), rnd(0, 1.2), rnd(-1.2, 1.2), 0.01 * scale(), 0.02, rnd(0.5, 0.9), GOO_GREEN, -4, 0.5);
+  if (goo === 0) {
+    const c = camera.getWorldPosition(v3()).addScaledVector(camDir(), 0.9 * scale());
+    popup('SHOOK IT OFF!', c, 0.5 * scale(), '#ffea00', 1.2); sfx.pop();
+  }
+}
 
 // laser beam (Zazzra)
 const beam = new THREE.Group(); beam.visible = false; scene.add(beam);
@@ -1395,13 +1435,18 @@ function resetHeli(h) {
   h.shootT = rnd(4, 7);
 }
 const balls = [];
-const ballMat = new THREE.MeshLambertMaterial({ color: 0xff6fb5, emissive: 0x551133 });
-for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 1), ballMat); m.visible = false; scene.add(m); balls.push({ m, vel: v3(), life: 0 }); }
+const ballMat = new THREE.MeshLambertMaterial({ color: 0x76ff03, emissive: 0x2e7d32 });
+for (let i = 0; i < 12; i++) {
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 1), ballMat); m.visible = false; scene.add(m);
+  const halo = new THREE.Sprite(glowMat(0x76ff03, 0.5)); halo.scale.setScalar(0.16); m.add(halo);
+  balls.push({ m, vel: v3(), life: 0 });
+}
 function shootBall(from, to) {
   const b = balls.find(x => x.life <= 0); if (!b) return;
   b.m.position.copy(from); b.vel.copy(to).sub(from).normalize().multiplyScalar(1.0 + level * 0.08);
   b.life = 6; b.m.visible = true;
-  tone('square', 900, 500, 0.08, 0.05);
+  tone('sine', 220, 520, 0.18, 0.12); noiseHit(0.12, 'lowpass', 900, 300, 0.12); // "gloop!"
+  flash(from, 0x76ff03, 0.12, 0.15);
 }
 function knockHeli(h, vel) {
   if (!h.alive || h.falling) return;
@@ -1623,7 +1668,7 @@ function groundPound() {
 let roarCD = 0;
 function roar() {
   if (roarCD > 0) return; roarCD = 1.8;
-  sfx.roar();
+  sfx.roar(); shakeGoo(0.5, camera.getWorldPosition(v3()));
   const s = scale();
   const c = camera.getWorldPosition(v3()); const fwd = camDir();
   popup('ROOOAAARRR!', c.clone().addScaledVector(fwd, 0.9 * s), 0.6 * s, '#' + new THREE.Color(monster.glow || monster.skin).getHexString(), 1.4);
@@ -1862,7 +1907,7 @@ renderer.domElement.addEventListener('mousedown', (e) => {
   if (Touch.active) return;
   if (!locked) { renderer.domElement.requestPointerLock?.(); return; }
   const h = hands.find(x => x.side === (e.button === 2 ? 'left' : 'right'));
-  if (h && h.punch < 0) h.punch = 0;
+  if (h && h.punch < 0) { h.punch = 0; shakeGoo(0.14, h.world); }
 });
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('mousemove', (e) => {
@@ -1872,7 +1917,7 @@ addEventListener('mousemove', (e) => {
 // ---------------------------------------------------------------- input: touch (iPad / tablets, see touch.js)
 Touch.init({
   look(dx, dy) { yaw -= dx; pitch = clamp(pitch - dy, -1.3, 1.2); },
-  punch(side) { const h = hands.find(x => x.side === side); if (h && h.punch < 0) h.punch = 0; },
+  punch(side) { const h = hands.find(x => x.side === side); if (h && h.punch < 0) { h.punch = 0; shakeGoo(0.14, h.world); } },
   roar: () => roar(),
   pound() { if (poundCD <= 0) { poundCD = 1; deskPound = 0.25; } },
   switchMonster: () => switchMonster(1),
@@ -2063,7 +2108,7 @@ function loop() {
   if (move && state !== 'celebrate') {
     const fwd = camDir();
     const right = tmp.set(-fwd.z, 0, fwd.x);
-    const sp = 1.3 * s * dt;
+    const sp = 1.3 * s * dt * gooSlow();
     dolly.position.addScaledVector(fwd, -move[1] * sp).addScaledVector(right, move[0] * sp);
   }
   camera.getWorldPosition(camW);
@@ -2147,9 +2192,10 @@ function playUpdate(dt, t, xr) {
   for (const h of hands) {
     if (!h.active) continue;
     const thunder = active.thunder > 0;
-    if (h.speed > 0.8) {
+    if (goo > 0 && xr && h.speed > 1.6) shakeGoo(Math.min(h.speed, 5) * dt * 0.12, h.world);
+    if (h.speed > 0.8 + goo * 0.6) {
       dir.copy(h.vel).normalize();
-      const r = (thunder ? 0.2 : 0.05 + Math.min(h.speed, 4) * 0.018) * s;
+      const r = (thunder ? 0.2 : 0.05 + Math.min(h.speed, 4) * 0.018) * s * gooWeak();
       for (const b of buildings) {
         if (!sphereNearBuilding(b, h.world.x, h.world.y, h.world.z, r + 0.08)) continue;
         if (t - b.hitT[h.i] < 0.09) continue;
@@ -2160,7 +2206,7 @@ function playUpdate(dt, t, xr) {
       for (const tr of trees) if (tr.alive && Math.hypot(tr.x - h.world.x, tr.z - h.world.z) < 0.08 * s + 0.05 && h.world.y < 0.3 * tr.s) knockTree(tr, dir);
       if (h.world.y < 0.12 * s && hitCars(h.world, 0.05 * s, h.vel)) buzz(h, 0.6, 60);
     }
-    for (const bl of balls) if (bl.life > 0 && bl.m.position.distanceTo(h.world) < 0.1 * s) { bl.life = 0; bl.m.visible = false; sfx.pop(); confetti(bl.m.position.x, bl.m.position.y, bl.m.position.z, 8, 0.6); addScore(25, bl.m.position.clone(), 'BLOCKED!'); buzz(h, 0.4, 40); }
+    for (const bl of balls) if (bl.life > 0 && bl.m.position.distanceTo(h.world) < 0.1 * s) { bl.life = 0; bl.m.visible = false; sfx.pop(); for (let i = 0; i < 8; i++) streak(bl.m.position.x, bl.m.position.y, bl.m.position.z, rnd(-1.5, 1.5), rnd(0, 1.5), rnd(-1.5, 1.5), 0.01 * s, 0.02, rnd(0.4, 0.7), GOO_GREEN, -4, 0.5); addScore(25, bl.m.position.clone(), 'SPLAT BACK!'); buzz(h, 0.4, 40); }
     for (const o of [...orbs]) if (o.position.distanceTo(h.world) < 0.16 * s) collectOrb(o);
   }
   for (const o of [...orbs]) if (Math.hypot(o.position.x - camW.x, o.position.z - camW.z) < 0.28 * s) collectOrb(o);
@@ -2244,8 +2290,11 @@ function playUpdate(dt, t, xr) {
   for (const b of balls) {
     if (b.life <= 0) continue;
     b.life -= dt; b.m.position.addScaledVector(b.vel, dt); b.m.rotation.x += dt * 5;
+    const wob = 1 + Math.sin(t * 18 + b.life * 7) * 0.18; b.m.scale.set(wob, 2 - wob, wob); // wobbly glob
+    if (Math.random() < 0.5) streak(b.m.position.x, b.m.position.y, b.m.position.z, rnd(-0.1, 0.1), -0.2, rnd(-0.1, 0.1), 0.008 * s, 0.05, 0.5, GOO_GREEN, -2, 0);
     if (b.m.position.distanceTo(camW) < 0.17 * s) {
-      b.life = 0; sfx.splat(); splatT = 1.0; combo = 0; lastMult = 1;
+      b.life = 0; sfx.splat(); addGoo(0.45); combo = 0; lastMult = 1;
+      for (let i = 0; i < 10; i++) streak(b.m.position.x, b.m.position.y, b.m.position.z, rnd(-1.5, 1.5), rnd(-0.5, 1.2), rnd(-1.5, 1.5), 0.012 * s, 0.02, rnd(0.4, 0.8), GOO_GREEN, -4, 0.5);
       for (const h of hands) buzz(h, 0.5, 100);
     }
     if (b.life <= 0 || b.m.position.y < 0) { b.life = 0; b.m.visible = false; }
@@ -2345,13 +2394,18 @@ function updateCommon(dt, t) {
     r.m.material.opacity = 0.8 * (1 - r.t);
     if (r.t >= 1) { scene.remove(r.m); rings.splice(rings.indexOf(r), 1); }
   }
-  if (splatT > 0) { splatT -= dt; splat.visible = true; splat.material.opacity = Math.min(0.6, splatT); } else splat.visible = false;
+  if (goo > 0 && state === 'play') goo = Math.max(0, goo - dt * 0.07);
+  if (state !== 'play') goo = 0;
+  gooMsgT -= dt; splatT = goo;
+  if (goo > 0.01) { splat.visible = true; splat.material.opacity = Math.min(0.85, goo * 1.1); splat.position.y = -goo * 0.01 + Math.sin(t * 2) * 0.002; } else splat.visible = false;
+  for (const h of hands) { if (h.xrClaw) gooClaw(h.xrClaw); if (h.deskClaw) gooClaw(h.deskClaw); }
 }
 
 startLevel(1);
 renderer.setAnimationLoop(loop);
 window.__kaiju = {
   hands, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
+  addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
   setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
