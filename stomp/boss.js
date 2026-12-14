@@ -22,9 +22,9 @@ const UP = v3(0, 1, 0), FWD = v3(0, 0, -1);
 const _v = v3(), _v2 = v3(), _v3 = v3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color();
 const mixHex = (a, b, t) => _c.setHex(a).lerp(new THREE.Color(b), t).getHex();
 
-export const BOSS_HP = 100;
+export const BOSS_HP = 200;
 const HATCH_TIME = 6.5;      // seconds the chest stays open
-const HATCH_DMG = 36;        // the hatch slams shut after this much damage in one opening
+const HATCH_DMG = 50;        // the hatch slams shut after this much damage in one opening
 const ATTACKS = ['punch', 'breath', 'goo', 'punch', 'breath'];
 const PUNCH_DMG = 8, BEAM_DPS = 12;
 
@@ -32,14 +32,17 @@ const PUNCH_DMG = 8, BEAM_DPS = 12;
 export function mechOf(M) {
   return {
     ...M, mechOf: M, name: 'MECHA-' + M.name,
-    skin: mixHex(0xa9b4bf, M.skin, 0.4), belly: mixHex(0x66727e, M.belly, 0.12),
+    skin: mixHex(0xa2aebb, M.skin, 0.3), belly: mixHex(0x6f7b87, M.belly, 0.1),
     claw: 0xeceff1, spike: M.skin, eye: M.glow || 0xff3d00,
   };
 }
 
 // ---------------------------------------------------------------- shared look
 const lam = (color, emissive = 0) => new THREE.MeshLambertMaterial({ color, emissive, flatShading: true });
-const STEEL = lam(0x8f9ba7), DARK = lam(0x37474f), HAZARD = lam(0xffc400, 0x332200), RIVET = lam(0xd7dde2);
+// shiny metal: Phong highlights on flat facets (cheap, no environment map needed)
+const metal = (color, emissive = 0, shininess = 70) => new THREE.MeshPhongMaterial({ color, emissive, flatShading: true, specular: 0xb0bcc6, shininess });
+const METAL_VC = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, specular: 0x9aa6b0, shininess: 60 }); // the body itself
+const STEEL = metal(0x8f9ba7), DARK = metal(0x37474f, 0, 40), HAZARD = metal(0xffc400, 0x221800), RIVET = metal(0xe4e9ee, 0, 110);
 const glowTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -98,7 +101,9 @@ function gearGeo() {
 
 // Bolt the robot parts onto a freshly built rig. Returns the moving bits.
 function outfit(rig, M) {
-  const accent = lam(M.mechOf.skin), eyeCol = M.eye;
+  const accent = metal(M.mechOf.skin), eyeCol = M.eye;
+  // the monster body's matte material becomes shiny metal (its glow parts stay glowing)
+  rig.parts.traverse((o) => { if (o.isMesh && o.material.vertexColors && o.material.isMeshLambertMaterial) o.material = METAL_VC; });
   const glow = new THREE.MeshBasicMaterial({ color: eyeCol });
   const t = rig.torso, bits = {};
   // chest: an armour plate in the monster's colour, a hazard-striped frame and the hatch doors
@@ -148,7 +153,18 @@ function outfit(rig, M) {
     bits.visor = glow;
   }
   // glowing knee and wrist joints
-  for (const s of rig.shins) part(s, new THREE.IcosahedronGeometry(0.04, 1), glow, 0, 0, -0.09);
+  for (const s of rig.shins) {
+    part(s, new THREE.IcosahedronGeometry(0.04, 1), glow, 0, 0, -0.09);
+    part(s, new THREE.TorusGeometry(0.088, 0.01, 4, 14), DARK, 0, -0.2, 0, Math.PI / 2);
+    for (let a = 0; a < 4; a++) part(s, rivetGeo, RIVET, Math.sin(a * 1.57 + 0.78) * 0.09, -0.26, Math.cos(a * 1.57 + 0.78) * 0.09);
+  }
+  for (const th of rig.thighs) {
+    part(th, new THREE.TorusGeometry(0.118, 0.012, 4, 14), DARK, 0, -0.12, 0, Math.PI / 2);
+    part(th, new THREE.TorusGeometry(0.1, 0.012, 4, 14), DARK, 0, -0.3, 0, Math.PI / 2);
+    for (let a = 0; a < 5; a++) part(th, rivetGeo, RIVET, Math.sin(a * 1.26) * 0.12, -0.16, Math.cos(a * 1.26) * 0.12);
+  }
+  // seams across the belly and back
+  for (const y of [0.02, 0.6]) part(t, new THREE.TorusGeometry(0.235, 0.008, 4, 20), DARK, 0, y, 0.05, Math.PI / 2);
   for (const f of rig.footMeshes) {
     part(f, new THREE.BoxGeometry(0.2, 0.03, 0.22), DARK, 0, 0.03, -0.04);
     const fl = part(f, new THREE.ConeGeometry(0.06, 0.25, 8), flameMat(), 0, 0, -0.02, Math.PI);
@@ -157,7 +173,7 @@ function outfit(rig, M) {
   }
   if (rig.arms) for (const a of rig.arms) part(a.claw, new THREE.TorusGeometry(0.064, 0.013, 5, 12), glow, 0, 0, 0.1);
   const keep = new Set([core, ...bits.flames, ...(bits.footFlames || []), bits.antenna].filter(Boolean));
-  for (const p of [t, rig.head, ...rig.footMeshes, ...bits.doors]) if (p) mergeBolted(p, keep);
+  for (const p of [t, rig.head, ...rig.footMeshes, ...rig.shins, ...rig.thighs, ...bits.doors]) if (p) mergeBolted(p, keep);
   bolted.clear();
   return bits;
 }
@@ -231,7 +247,7 @@ export function createBoss(scene, api) {
     active: false, state: 'off', M: null, hp: BOSS_HP, k: 1, s: 1, g: 0,
     pos: v3(), dir: v3(0, 0, -1), yaw: 0, lift: 0, t: 0, stT: 0, atk: 0, attacksSinceHatch: 0,
     open: 0, hatchDmg: 0, stunT: 0, crouch: 0, look: 0, flinch: 0, shake: 0, cOff: 0.2, standD: 1.5,
-    swing: { n: -1 }, swings: 2, beamDir: v3(), mouthW: v3(), beamWordT: 0, said: {},
+    swing: { n: -1 }, swings: 2, walking: false, inReach: false, shW: [v3(), v3()], jaw: 0, beamDir: v3(), mouthW: v3(), beamWordT: 0, said: {},
     handCD: [0, 0], breathWordT: 0, tinkT: 0, barShown: -1, carveT: 0, beepT: 0, coreW: v3(), chestW: v3(), headW: v3(),
     bits: null, mech: null, heap: v3(),
   };
@@ -244,7 +260,7 @@ export function createBoss(scene, api) {
 
   function setState(s) {
     B.state = s; B.stT = 0;
-    if (s === 'punch') { B.swing.n = -1; B.swing.phase = null; B.swings = B.hp < 50 ? 3 : 2; }
+    if (s === 'punch') { B.swing.n = -1; B.swing.phase = null; B.swings = B.hp < BOSS_HP / 2 ? 3 : 2; B.inReach = false; }
   }
   function local(x, y, z, out) { return out.set(x, y, z).multiplyScalar(B.k).applyAxisAngle(UP, B.yaw).add(B.pos).setY(B.g + B.lift + y * B.k); }
 
@@ -259,7 +275,8 @@ export function createBoss(scene, api) {
     B.pos.copy(ctx.eye).addScaledVector(B.dir, 1.7 * ctx.s).setY(B.g);
     B.yaw = Math.atan2(B.dir.x, B.dir.z); // facing the player (back along dir)
     B.hp = BOSS_HP; B.open = 0; B.hatchDmg = 0; B.atk = 0; B.attacksSinceHatch = 0; B.lift = 7 * ctx.s;
-    B.active = true; B.barShown = -1; B.t = 0;
+    B.active = true; B.barShown = -1; B.t = 0; B.walking = false; B.jaw = 0; B.cOff = 0.2 * B.k;
+    for (let i = 0; i < 2; i++) local(i ? 0.25 : -0.25, 1.3, 0.35, B.shW[i]);
     rig.root.visible = true; bar.sp.visible = true;
     setState('enter');
     // warning siren
@@ -384,7 +401,7 @@ export function createBoss(scene, api) {
     if (sw.phase === 'strike' && !sw.hit && (sw.landed || fist.distanceTo(ctx.eye) < 0.16 * ctx.s)) {
       if (sw.aim.distanceTo(ctx.eye) < 0.24 * ctx.s || fist.distanceTo(ctx.eye) < 0.16 * ctx.s) {
         sw.hit = true;
-        api.hurt('punch', fist.clone(), PUNCH_DMG); sparks(fist, 10); api.sfx.crash(1.2);
+        api.hurt('punch', _v.copy(ctx.eye).addScaledVector(ctx.fwd, 0.8 * ctx.s).add(_v2.set(0, -0.1 * ctx.s, 0)).clone(), PUNCH_DMG); sparks(fist, 10); api.sfx.crash(1.2);
       }
     }
   }
@@ -489,21 +506,26 @@ export function createBoss(scene, api) {
     }
 
     // ---- where to stand: in front of the player, closer when the hatch is open
-    const toMech = _v.subVectors(B.pos, ctx.eye).setY(0);
-    if (toMech.lengthSq() > 1e-6) B.dir.lerp(toMech.normalize(), Math.min(1, dt * 2)).normalize();
-    if (st === 'idle') B.dir.applyAxisAngle(UP, Math.sin(B.t * 0.7) * 0.35 * dt); // circle around a bit
+    // It picks a spot and stays planted there; it only walks when you've moved well away,
+    // so it doesn't shuffle and jitter with every little head movement.
     const near = st === 'hatch', melee = st === 'punch';
-    const D = near ? (ctx.xr ? 0.55 : 0.9) * ctx.s : melee ? (ctx.xr ? 0.62 : 0.8) * ctx.s : 1.45 * ctx.s;
+    const D = near ? (ctx.xr ? 0.55 : 0.9) * ctx.s : melee ? 0.62 * B.k : 1.45 * ctx.s;
+    const want = _v.subVectors(B.pos, ctx.eye).setY(0);
+    if (want.lengthSq() > 1e-6) {
+      want.normalize();
+      if (B.walking || B.dir.angleTo(want) > 0.35) B.dir.lerp(want, Math.min(1, dt * 1.5)).normalize();
+    }
     const target = _v2.copy(ctx.eye).addScaledVector(B.dir, D - B.cOff).setY(B.g);
     if (st !== 'enter' && st !== 'dying') {
-      const step = _v3.subVectors(target, B.pos), dist = step.length(), maxV = (near ? 1.4 : 0.8) * ctx.s * dt;
-      if (dist > 0.02 * ctx.s) B.pos.addScaledVector(step, Math.min(1, maxV / dist));
+      const step = _v3.subVectors(target, B.pos), dist = step.length(), maxV = (near || melee ? 1.2 : 0.8) * ctx.s * dt;
+      if (!B.walking && dist > (near || melee ? 0.08 : 0.22) * ctx.s) B.walking = true;
+      if (B.walking) { B.pos.addScaledVector(step, Math.min(1, maxV / dist)); if (dist < 0.03 * ctx.s) B.walking = false; }
     }
     B.yaw = Math.atan2(B.dir.x, B.dir.z);
 
     // ---- state machine
     let L = [-0.24, 1.08, -0.26], R = [0.24, 1.08, -0.26], LW = null, RW = null;
-    const bob = Math.sin(B.t * 3) * 0.02; L[1] += bob; R[1] -= bob;
+    const bob = Math.sin(B.t * 2) * 0.008; L[1] += bob; R[1] -= bob;
     let crouch = 0, lookUp = 0, eyeGlow = 0.6, jets = 0.15, hatchTarget = 0;
     charge.visible = false;
     if (st !== 'breath') beam.visible = false;
@@ -531,13 +553,17 @@ export function createBoss(scene, api) {
     } else if (st === 'punch') {
       // a few big swings, right then left
       const W = 0.9, S = 0.22, H = 0.18, R2 = 0.45, T = W + S + H + R2;
+      const reach = 0.5 * B.k + 0.26 * ctx.s; // shoulder to knuckles with the arm straight (long robot arms)
       const n = Math.floor(B.stT / T), u = B.stT - n * T, sw = B.swing;
-      if (n >= B.swings) { setState('idle'); sw.phase = null; }
+      if (!B.inReach) { // walk right up to you first: it only punches up close
+        if (B.shW[1].distanceTo(ctx.eye) < reach + 0.06 * ctx.s) { B.inReach = true; B.stT = 0; }
+        else if (B.stT > 4) setState('idle');
+      } else if (n >= B.swings) { setState('idle'); sw.phase = null; }
       else {
         if (sw.n !== n) { sw.n = n; sw.side = n % 2 ? 0 : 1; sw.phase = 'wind'; sw.hit = false; sw.aim = null; }
         const sx = sw.side ? 1 : -1, guard = sw.side ? R : L;
         const back = [sx * 0.36, 1.32, 0.14];
-        const shoulder = local(sx * 0.25, 1.3, 0.3, v3());
+        const shoulder = B.shW[sw.side];
         let arm = guard;
         if (sw.phase === 'blocked') { arm = [sx * 0.5, 1.35, 0.2]; lookUp = 0.3; } // knocked back
         else if (u < W) {
@@ -551,7 +577,7 @@ export function createBoss(scene, api) {
         } else if (u < W + S + H) {
           if (!sw.aim) { // lock on where your head is now, but it can only reach so far
             sw.aim = ctx.eye.clone(); sw.aim.y -= 0.03 * ctx.s;
-            const d = sw.aim.distanceTo(shoulder), reach = 1.25 * B.k;
+            const d = sw.aim.distanceTo(shoulder);
             if (d > reach) sw.aim.sub(shoulder).multiplyScalar(reach / d).add(shoulder);
             sw.from = local(back[0], back[1], back[2], v3());
             api.noise(0.25, 'bandpass', 500, 2000, 0.3, 2); api.tone('sawtooth', 300, 120, 0.2, 0.06);
@@ -570,7 +596,7 @@ export function createBoss(scene, api) {
       }
     } else if (st === 'breath') {
       const W = 1.3, F = 2.2;
-      B.mouthW.copy(B.headW).addScaledVector(B.dir, -0.25 * B.k); B.mouthW.y -= 0.06 * B.k;
+      rig.head.localToWorld(B.mouthW.set(0, 0.11, -0.27));
       if (B.stT < dt * 1.5) { rig.roar(); hint('breath', 'RAINBOW BEAM! STEP ASIDE!', '#ff4081'); }
       if (B.stT < W) { // the mouth glows through every colour
         const p = B.stT / W;
@@ -626,26 +652,37 @@ export function createBoss(scene, api) {
     const k = B.k, qYaw = _q2.setFromAxisAngle(UP, B.yaw);
     const fl = B.flinch;
     const hands = [L, R].map((a, i) => {
+      const straight = !!(i ? RW : LW);
       const pos = (i ? RW : LW)?.clone() || local(a[0], a[1], a[2], v3());
-      if (fl > 0) pos.addScaledVector(B.dir, fl * 0.08 * k);
-      return { pos, quat: qYaw.clone().multiply(_q.setFromEuler(_e.set(-0.15, i ? -0.15 : 0.15, 0))) };
+      if (fl > 0) pos.addScaledVector(B.dir, fl * 0.05 * k);
+      // the forearm points from just below the shoulder to the fist (straight out when punching),
+      // so the elbow bends naturally instead of the arm kinking sideways
+      const from = _v3.copy(B.shW[i]); if (!straight) from.y -= 0.24 * k;
+      if (from.distanceToSquared(pos) < 1e-6) from.y -= 0.01;
+      _m4.lookAt(from, pos, UP);
+      return { pos, quat: new THREE.Quaternion().setFromRotationMatrix(_m4) };
     });
     const head = _v.copy(B.pos);
     if (B.shake) head.add(_v3.set(rnd(-1, 1), 0, rnd(-1, 1)).multiplyScalar(B.shake * k));
     rig.update(dt, {
       head, yaw: B.yaw, ground: B.g + B.lift, unit: ctx.s, stand: B.standD, eye: B.standD * (1 - crouch / 1.6), beat: -1,
-      headQuat: qYaw.clone().multiply(_q.setFromEuler(_e.set(lookUp + fl * 0.3, Math.sin(B.t * 0.9) * 0.15, fl * 0.2 * Math.sin(B.t * 30)))), hands,
+      headQuat: qYaw.clone().multiply(_q.setFromEuler(_e.set(lookUp + fl * 0.25, 0, 0))), hands,
     });
+    // jaw: wide open while it charges and fires the rainbow beam
+    const jawT = st === 'breath' ? 1 : 0;
+    B.jaw += clamp(jawT - B.jaw, -dt * 4, dt * 5);
+    if (B.jaw > 0.01) rig.head.userData.jaw.rotation.x = Math.max(rig.head.userData.jaw.rotation.x, B.jaw * 0.8);
+    for (let i = 0; i < 2; i++) rig.torso.localToWorld(B.shW[i].set(i ? 0.25 : -0.25, 0.5, 0.08));
     // remember where its chest, core and head are this frame
     B.bits.core.getWorldPosition(B.coreW);
     rig.torso.localToWorld(B.chestW.set(0, 0.35, 0.05));
     rig.head.localToWorld(B.headW.set(0, 0.18, -0.05));
-    B.cOff = Math.hypot(B.coreW.x - B.pos.x, B.coreW.z - B.pos.z) * Math.sign(_v.subVectors(B.coreW, B.pos).dot(B.dir) || 1);
+    if (st === 'taunt') B.cOff = Math.hypot(B.coreW.x - B.pos.x, B.coreW.z - B.pos.z) * Math.sign(_v.subVectors(B.coreW, B.pos).dot(B.dir) || 1); // measured once, standing still
 
     // ---- the mech smashes through whatever it walks into, and you can't walk through it
     B.carveT -= dt;
     if (B.carveT <= 0 && st !== 'enter') { B.carveT = 0.2; api.carve(_v3.set(B.chestW.x, B.g + 0.35 * k, B.chestW.z), 0.3 * k, _v.copy(B.dir).negate(), 0.9); }
-    const dx = ctx.eye.x - B.chestW.x, dz = ctx.eye.z - B.chestW.z, dd = Math.hypot(dx, dz), minD = 0.36 * k + 0.12 * ctx.s;
+    const dx = ctx.eye.x - B.chestW.x, dz = ctx.eye.z - B.chestW.z, dd = Math.hypot(dx, dz), minD = 0.3 * k + 0.05 * ctx.s;
     if (dd < minD && dd > 1e-4) ctx.push(dx / dd * (minD - dd), dz / dd * (minD - dd));
 
     // ---- health bar over its head
