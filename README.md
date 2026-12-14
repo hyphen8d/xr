@@ -19,18 +19,17 @@ Everything runs in the browser, so there's nothing to install. The games also wo
 
 You are a GIANT MONSTER. The city is tiny. Smash it all!
 
-Kaiju Stomp is a cartoon rampage game. You stand over a toy-sized city, swing your claws through buildings, breathe fire (or lasers, or ice, or lava), grab power ups, swat helicopters and knock down the tallest tower. Everything is bright and silly: buildings crumble into blocks, cars bounce away with a "HONK!", and nobody gets hurt.
+Kaiju Stomp is a cartoon rampage game. You stand over a toy-sized city, swing your claws through buildings, breathe fire (or lasers, or ice), grab power ups, swat helicopters and knock down the tallest tower. Everything is bright and silly: buildings crumble into blocks, cars bounce away with a "HONK!", and nobody gets hurt.
 
 ### Pick your monster
 
-Four monsters, each with their own look, roar and special breath. You can switch monsters any time, even in the middle of a level.
+Three monsters, each with their own look, roar and special breath. You can switch monsters any time, even in the middle of a level.
 
 | Monster | Breath | What it does |
 | --- | --- | --- |
 | 🔥 **Gronk** (green, spiky) | Fire Breath | Burns right through walls |
 | 🟣 **Zazzra** (purple, crystals) | Laser Breath | Slices buildings in half |
 | ❄️ **Blizzorak** (icy blue, icicles) | Ice Breath | Freeze it, then SHATTER it |
-| 🌋 **Lavazor** (rocky, glowing) | Lava Spit | Lobs exploding lava blobs |
 
 Breath runs on a meter. If you use it all up, it takes a 5 second cooldown to refill, so pick your moments.
 
@@ -66,7 +65,7 @@ Glowing orbs float near you. Grab one for a power up:
 
 ### Mech boss battles
 
-Every third city, a robot copy of one of the other monsters (Mecha-Gronk, Mecha-Zazzra, Mecha-Blizzorak or Mecha-Lavazor) rockets down into the ruins. It's exactly your size, with steel armour in its monster's colours, a glowing visor, an antenna, a jetpack and a chest hatch.
+Every third city, a robot copy of one of the other monsters (Mecha-Gronk, Mecha-Zazzra or Mecha-Blizzorak) rockets down into the ruins. It's exactly your size, with steel armour in its monster's colours, a glowing visor, an antenna, a jetpack and a chest hatch.
 
 - **Big punches:** its fist glows while it winds up, then it swings at your head. Punch its fist to block it (that knocks it silly and pops the hatch open), or step out of reach.
 - **Rainbow beam:** every mech has the same rainbow breath. Its mouth flashes through the colours, then the beam sweeps toward you and slowly follows you. Step aside.
@@ -123,7 +122,7 @@ Open https://hyphen8d.github.io/xr/stomp/ and press **Play on Computer**. Click 
 | F | Special breath |
 | Space | Ground pound |
 | R | Roar |
-| Q or 1-4 | Switch monster |
+| Q or 1-3 | Switch monster |
 | M | Music on / off |
 | Esc | Pause |
 

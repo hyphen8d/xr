@@ -1,4 +1,4 @@
-// KAIJU STOMP: the monster's own body. Model and animation for the four kaiju.
+// KAIJU STOMP: the monster's own body. Model and animation for the kaiju.
 //  - makeClaw(M, left): the claws you see on your hands (VR controllers or the desktop rig)
 //  - MonsterRig: the body you see when you look down (belly, chunky legs, big feet, tail),
 //    with planted feet that step, weight shift, a hip dip on every stomp and idle breathing.
@@ -65,7 +65,7 @@ class Builder {
 }
 const ball = (d = 2) => new THREE.IcosahedronGeometry(1, d);
 
-// Per-monster spikes: Gronk spikes, Zazzra glowing crystals, Blizzorak icicles, Lavazor lava rocks.
+// Per-monster spikes: Gronk spikes, Zazzra glowing crystals, Blizzorak icicles.
 function deco(b, M, size, m) {
   const P = palette(M);
   if (M.deco === 'crystals') {
