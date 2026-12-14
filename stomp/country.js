@@ -362,7 +362,9 @@ export function createCountry(group, nightUniform) {
     const lr = layout && layout.river && layout.river.pts && layout.river.pts.length ? layout.river : null;
     const x0 = lr ? lr.pts[0][0] : -cityHalf + (Math.floor(N * 0.35) + 0.5) * CELL;
     const z0 = lr ? lr.pts[0][1] : -cityHalf - 0.55;
-    T.riverW = Math.max(0.7, lr && lr.width ? lr.width : 0.7);
+    // the river matches the city's river width exactly where they join and widens upstream
+    T.cityW = lr && lr.width ? lr.width : 0.6;
+    T.riverW = Math.max(0.8, T.cityW);
     // dam and reservoir up in the northern hills; the river winds down from the dam to the city
     const dam = T.dam = { x: x0 - 1, z: -32.5, w: 4.6, top: 2.0 };
     T.res = { x: dam.x, z: dam.z - 3.3, r: 3.1, top: dam.top };
@@ -396,7 +398,7 @@ export function createCountry(group, nightUniform) {
     buildTerrain();
 
     // water
-    const wAt = (t) => T.riverW * (0.8 + 0.2 * t);
+    const wAt = (t) => T.riverW + (T.cityW - T.riverW) * ss(0.75, 1, t); // t: 0 at the dam, 1 at the city edge
     riverMesh.geometry.dispose(); riverMesh.geometry = ribbon(T.river, T.riverW, 0.035, 5, true, wAt);
     lakeMesh.geometry.dispose(); lakeMesh.geometry = disc(T.lake.x, T.lake.z, T.lake.r, 0.02);
     resMesh.geometry.dispose(); resMesh.geometry = disc(T.res.x, T.res.z, T.res.r + 0.3, T.res.top - 0.03);
@@ -452,7 +454,7 @@ export function createCountry(group, nightUniform) {
     wires.geometry.dispose(); wires.geometry = new THREE.BufferGeometry(); wires.geometry.setAttribute('position', new THREE.Float32BufferAttribute(wirePos, 3));
     // culvert where the river reaches the city (hidden when the city draws its own river)
     const mouth = [];
-    { const mx = x0, mz = z0 + 0.12, y = 0, w = T.riverW + 0.3;
+    { const mx = x0, mz = z0 + 0.12, y = 0, w = T.cityW + 0.3;
       mouth.push([box.clone().scale(w + 0.25, 0.32, 0.3).translate(mx, y - 0.02, mz), 0x9e978a]);
       mouth.push([new THREE.CircleGeometry(w * 0.42, 12, 0, Math.PI).rotateY(Math.PI).translate(mx, y + 0.01, mz - 0.155), 0x263238]);
       mouth.push([box.clone().scale(w + 0.35, 0.05, 0.36).translate(mx, y + 0.3, mz), 0x8a8378]); }
