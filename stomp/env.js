@@ -136,54 +136,110 @@ export function createEnvironment(scene, { sun, hemi }) {
   ];
   for (const r of ridges) group.add(r);
 
-  // countryside trees between the city and the hills: one instanced mesh, baked two-tone colour
-  const treeGeo = (() => {
-    const top = new THREE.ConeGeometry(0.3, 0.75, 6).translate(0, 0.62, 0);
+  // countryside trees between the city and the hills: pines and round trees, greens mixed with autumn colours.
+  // Canopies are white in the vertex colours so each tree's instance colour paints them; trunks stay brown.
+  function treeGeoOf(canopy) {
     const trunk = new THREE.CylinderGeometry(0.05, 0.06, 0.3, 5).translate(0, 0.15, 0);
-    const g = mergeGeos([top, trunk]);
-    const n = g.attributes.position.count, nTop = top.toNonIndexed().attributes.position.count;
+    const g = mergeGeos([canopy, trunk]);
+    const n = g.attributes.position.count, nTop = canopy.toNonIndexed().attributes.position.count;
     const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { (i < nTop ? _c.set(0x3f9b4a) : _c.set(0x8d5a3b)).toArray(col, i * 3); }
+    for (let i = 0; i < n; i++) { (i < nTop ? _c.set(0xffffff) : _c.set(0x6d4c41)).toArray(col, i * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
-  })();
-  const TREES = 220;
-  const forest = new THREE.InstancedMesh(treeGeo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), TREES);
-  forest.frustumCulled = false;
-  group.add(forest);
+  }
+  const pineGeo = treeGeoOf(new THREE.ConeGeometry(0.3, 0.75, 6).translate(0, 0.62, 0));
+  const roundGeo = treeGeoOf(mergeGeos([new THREE.IcosahedronGeometry(0.3, 0).translate(0, 0.55, 0), new THREE.IcosahedronGeometry(0.2, 0).translate(0.12, 0.72, 0.05)]));
+  const TREES = 240;
+  const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const forests = [new THREE.InstancedMesh(pineGeo, treeMat, TREES / 2), new THREE.InstancedMesh(roundGeo, treeMat, TREES / 2)];
+  for (const f of forests) { f.frustumCulled = false; group.add(f); }
+  const TREE_COLORS = [0x2e7d32, 0x388e3c, 0x43a047, 0x558b2f, 0x1b5e20, 0x7cb342, 0x00796b, // greens
+    0xef6c00, 0xf57c00, 0xd84315, 0xc62828, 0xfbc02d, 0xffb300, 0xad1457]; // autumn oranges, reds, yellows, a berry pink
   const treeSpots = []; for (let i = 0; i < TREES; i++) treeSpots.push([R() * Math.PI * 2, R(), 0.7 + R() * 0.8, R()]);
   function placeForest(cityHalf) {
     const r0 = cityHalf * Math.SQRT2 + 1.2, r1 = 30;
     treeSpots.forEach(([a, u, s, tint], i) => {
+      const f = forests[i & 1], k = i >> 1;
       const r = r0 + Math.pow(u, 0.8) * (r1 - r0);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       const wet = x > harbor.x0 - 0.6 && x < harbor.x1 + 0.6 && z > harbor.z0 - 0.6 && z < harbor.z1 + 0.6;
-      _m.compose(_p.set(x, 0, z), _q.setFromAxisAngle(UP, a * 7), _s.setScalar(wet ? 0 : s));
-      forest.setMatrixAt(i, _m);
-      forest.setColorAt(i, _c.setHSL(0.27 + tint * 0.1, 0.35, 0.75 + tint * 0.25));
+      _m.compose(_p.set(x, 0, z), _q.setFromAxisAngle(UP, a * 7), _s.setScalar(wet ? 0 : s * (i & 1 ? 1.1 : 1)));
+      f.setMatrixAt(k, _m);
+      // mostly greens, about two in five trees in autumn colours
+      const c = tint < 0.6 ? TREE_COLORS[(tint / 0.6 * 7) | 0] : TREE_COLORS[7 + (((tint - 0.6) / 0.4 * 7) | 0)];
+      f.setColorAt(k, _c.set(c).offsetHSL(0, 0, (R() - 0.5) * 0.06));
     });
-    forest.instanceMatrix.needsUpdate = true; forest.instanceColor.needsUpdate = true;
+    for (const f of forests) { f.instanceMatrix.needsUpdate = true; f.instanceColor.needsUpdate = true; }
   }
 
   // harbor: a bay of water just past the south edge of the city (boats live in life.js)
   const harbor = { x0: -5, x1: 5, z0: 6, z1: 10 };
-  const rippleTex = canvasTex(128, 128, (g, w) => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, w);
-    g.strokeStyle = 'rgba(120,170,220,0.55)'; g.lineWidth = 3;
-    for (let i = 0; i < 9; i++) { const x = (i * 37) % w, y = (i * 53) % w; g.beginPath(); g.arc(x, y, 10, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+  // Cartoon water: gentle vertex waves, a deep-to-shallow gradient, sky-tinted sheen toward the horizon,
+  // sparkly sun glints, and foam along the shore and around each boat. One draw call, no textures.
+  const waterMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 }, uSize: { value: new THREE.Vector2(10, 4) },
+      uDeep: { value: new THREE.Color(0x1565c0) }, uShallow: { value: new THREE.Color(0x4fc3f7) }, uSky: { value: new THREE.Color(0xc7ecff) },
+      uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Color(0xffffff) }, uDim: { value: 1 },
+      uBoats: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, 0)) },
+    },
+    vertexShader: `uniform float uTime; varying vec3 vW; varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        float edge = smoothstep(0.0, 0.06, uv.x) * smoothstep(0.0, 0.06, 1.0 - uv.x) * smoothstep(0.0, 0.08, uv.y) * smoothstep(0.0, 0.08, 1.0 - uv.y);
+        w.y += (sin(w.x * 5.0 + uTime * 1.6) * 0.5 + sin(w.z * 7.0 - uTime * 1.2 + w.x * 1.3) * 0.5) * 0.005 * edge;
+        vW = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `uniform float uTime, uDim; uniform vec2 uSize; uniform vec3 uDeep, uShallow, uSky, uSunDir, uSun; uniform vec3 uBoats[6]; varying vec3 vW; varying vec2 vUv;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        // distance to the shore in metres
+        vec2 d2 = min(vUv, 1.0 - vUv) * uSize;
+        float shore = min(d2.x, d2.y);
+        vec3 col = mix(uShallow, uDeep, smoothstep(0.0, 1.6, shore));
+        // wave bands and sheen
+        float n1 = noise(vW.xz * 3.0 + vec2(uTime * 0.25, uTime * 0.1));
+        float n2 = noise(vW.xz * 7.0 - vec2(uTime * 0.18, -uTime * 0.3));
+        float waves = n1 * 0.6 + n2 * 0.4;
+        col = mix(col, col * 1.18, smoothstep(0.45, 0.75, waves));
+        vec3 V = normalize(cameraPosition - vW);
+        float fres = pow(1.0 - max(V.y, 0.0), 3.0);
+        col = mix(col, uSky, fres * 0.55);
+        // sun glints: a reflected-sun lobe broken up by the ripples
+        vec3 N = normalize(vec3((n1 - 0.5) * 0.5, 1.0, (n2 - 0.5) * 0.5));
+        float spec = pow(max(dot(reflect(-uSunDir, N), V), 0.0), 60.0);
+        float glint = step(0.82, noise(vW.xz * 22.0 + uTime * 0.8)) * 0.6;
+        col += uSun * (spec * 0.9 + glint * spec * 3.0 + glint * 0.12);
+        // foam: a wobbly band along the shore and rings around the boats
+        float foamN = noise(vW.xz * 14.0 + vec2(uTime * 0.6, 0.0));
+        float foam = 1.0 - smoothstep(0.03, 0.12 + foamN * 0.08, shore);
+        for (int i = 0; i < 6; i++) {
+          vec3 b = uBoats[i];
+          if (b.z <= 0.0) continue;
+          float db = length(vW.xz - b.xy);
+          foam = max(foam, (1.0 - smoothstep(0.1, 0.24 + foamN * 0.06, db)) * b.z);
+        }
+        col = mix(col, vec3(1.0), clamp(foam, 0.0, 1.0) * 0.85);
+        gl_FragColor = vec4(col * uDim, 1.0);
+        #include <colorspace_fragment>
+      }`,
   });
-  rippleTex.wrapS = rippleTex.wrapT = THREE.RepeatWrapping;
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0x3e9ad8, map: rippleTex }));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 64, 24), waterMat);
   water.rotation.x = -Math.PI / 2;
   const shore = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xe8d6a0 }));
   const piers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x9c6b43, flatShading: true }), 4);
   group.add(shore, water, piers);
   function placeHarbor(cityHalf) {
     const hw = Math.min(cityHalf - 0.4, 6);
-    Object.assign(harbor, { x0: -hw, x1: hw, z0: cityHalf + 0.95, z1: cityHalf + 5.2 });
+    // kept narrow so a monster standing on the shore can breathe on every boat
+    Object.assign(harbor, { x0: -hw, x1: hw, z0: cityHalf + 0.95, z1: cityHalf + 3.3 });
     const w = harbor.x1 - harbor.x0, d = harbor.z1 - harbor.z0;
-    water.scale.set(w, d, 1); water.position.set(0, 0.004, (harbor.z0 + harbor.z1) / 2);
-    rippleTex.repeat.set(w / 1.2, d / 1.2);
+    water.scale.set(w, d, 1); water.position.set(0, 0.011, (harbor.z0 + harbor.z1) / 2);
+    waterMat.uniforms.uSize.value.set(w, d);
     shore.scale.set(w + 0.5, 0.01, d + 0.5); shore.position.set(0, -0.004, water.position.z);
     for (let i = 0; i < 4; i++) {
       _m.compose(_p.set(harbor.x0 + (i + 0.5) * w / 4, 0.012, harbor.z0 + 0.35), _q.identity(), _s.set(0.12, 0.018, 0.7));
@@ -224,6 +280,7 @@ export function createEnvironment(scene, { sun, hemi }) {
     fog.color.set(theme.haze);
     tintRidge(ridges[0], _c2.set(theme.haze)); tintRidge(ridges[1], _c2.set(theme.haze)); tintRidge(ridges[2], _c2.set(theme.haze));
     nightUniform.value = theme.night;
+    { const wu = waterMat.uniforms; wu.uSky.value.set(theme.horizon); wu.uSunDir.value.set(...theme.sunDir).normalize(); wu.uSun.value.set(theme.glow); wu.uDim.value = 1 - theme.night * 0.4; }
     placeHarbor(cityHalf);
     placeForest(cityHalf);
     setAR(ar);
@@ -236,11 +293,13 @@ export function createEnvironment(scene, { sun, hemi }) {
   }
   function update(dt, camWorld) {
     clouds.rotation.y += dt * 0.006;
-    rippleTex.offset.x += dt * 0.03; rippleTex.offset.y += dt * 0.012;
+    waterMat.uniforms.uTime.value += dt;
     if (camWorld) sky.position.copy(camWorld);
   }
   setLevel(1);
-  return { group, harbor, setLevel, setAR, update, get theme() { return theme.name; } };
+  // life.js passes boat positions every frame for the foam rings: [{x, z, on}]
+  function setBoatFoam(list) { list.forEach((b, i) => { if (i < 6) waterMat.uniforms.uBoats.value[i].set(b.x, b.z, b.on); }); }
+  return { group, harbor, setLevel, setAR, update, setBoatFoam, get theme() { return theme.name; } };
 }
 
 // ---------------------------------------------------------------- building decorations
