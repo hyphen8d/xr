@@ -202,7 +202,9 @@ export function createSites(ctx) {
     // mast stands on the finished floors' middle block
     cr.support = ((y - 1) * nz + mz) * nx + mx;
     crane.position.set(site.x0 + (mx + 0.5) * 0.11, y * 0.11, site.z0 + (mz + 0.5) * 0.11);
-    top.rotation.y = Math.random() * 6;
+    // slew: the level picks the start angle; next to a tall tower the jib sweeps back and forth on the far side instead
+    cr.yaw0 = site.construction.yaw0 ?? 0; cr.avoid = site.construction.avoid; cr.slew = 0;
+    top.rotation.y = cr.avoid === undefined ? cr.yaw0 : cr.avoid + Math.PI + Math.sin(cr.yaw0) * 1.2;
     // machines work the street on the west and south sides of the site
     const off = 0.045;
     const W = machines[0].a, S = machines[1].a;
@@ -288,7 +290,8 @@ export function createSites(ctx) {
     if (cr.b) {
       beacon.visible = Math.sin(t * 5) > 0 || cr.state;
       if (!cr.state) {
-        top.rotation.y += dt * 0.18;
+        if (cr.avoid === undefined) top.rotation.y += dt * 0.18;
+        else { cr.slew += dt * 0.18 / 1.2; top.rotation.y = cr.avoid + Math.PI + Math.sin(cr.slew + cr.yaw0) * 1.2; } // +/-69 degrees around "away"
         trolley.position.x = JIB * (0.55 + Math.sin(t * 0.25) * 0.25);
         cr.swing = Math.max(0, cr.swing - dt * 0.4);
         hook.rotation.x = Math.sin(t * 2.2) * (0.08 + cr.swing * 0.5); hook.rotation.z = Math.sin(t * 1.7) * 0.05;

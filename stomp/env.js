@@ -16,7 +16,8 @@ const THEMES = [
   { name: 'noon', night: 0, top: 0x2a7fea, horizon: 0xa9dcff, ground: 0x78c25e, sun: 0xffffff, sunI: 1.9, sunDir: [-0.3, 0.9, 0.25], hemiSky: 0xffffff, hemiGround: 0x7a8f5a, hemiI: 1.8, cloud: 0xffffff, haze: 0xb4dcf2, glow: 0xffffff, stars: 0 },
   { name: 'golden', night: 0.15, top: 0x5486d8, horizon: 0xffdca6, ground: 0x8cbf5a, sun: 0xffd08a, sunI: 1.9, sunDir: [-0.6, 0.38, -0.55], hemiSky: 0xffe9c4, hemiGround: 0x7a7a4a, hemiI: 1.7, cloud: 0xfff0d8, haze: 0xf3d9b0, glow: 0xffc46b, stars: 0 },
   { name: 'sunset', night: 0.6, top: 0x3a4a9e, horizon: 0xff9d6e, ground: 0x7aa85a, sun: 0xffa060, sunI: 1.8, sunDir: [0.75, 0.16, -0.5], hemiSky: 0xffc0a8, hemiGround: 0x6a5a6a, hemiI: 1.8, cloud: 0xffb8a0, haze: 0xe8a088, glow: 0xff7a3d, stars: 0.25 },
-  { name: 'twilight', night: 1, top: 0x1a2260, horizon: 0xb76a9e, ground: 0x5c8a60, sun: 0xd8b0ff, sunI: 1.3, sunDir: [-0.4, 0.5, 0.6], hemiSky: 0xc8b8ff, hemiGround: 0x4a4a6a, hemiI: 2.2, cloud: 0xd8b0e0, haze: 0x9a6a9e, glow: 0xff8ad8, stars: 1 },
+  // blue dusk: navy sky, a warm low sun and a cooler, dimmer fill so the lit windows pop (country.js follows ground/haze)
+  { name: 'twilight', night: 1, top: 0x0d1b4a, horizon: 0x4a6aa8, ground: 0x5c8a60, sun: 0xffc890, sunI: 2.1, sunDir: [-0.4, 0.5, 0.6], hemiSky: 0x9fb4e0, hemiGround: 0x34384e, hemiI: 1.25, cloud: 0x8a98c4, haze: 0x34507f, glow: 0xffa860, stars: 1 },
 ];
 
 // ---------------------------------------------------------------- helpers
@@ -378,15 +379,35 @@ const AWNINGS = [0xe53935, 0x43a047, 0x1e88e5, 0xfdd835, 0x8e24aa, 0xff7043, 0x0
 // Give every building its own look: facade variant, trim colours and props.
 // api = { addCap, topCell, CS, ST }
 export function decorateCity(buildings, level, api) {
-  const R = mulberry32(level * 7919 + 101);
   const { addCap, topCell, CS } = api;
   // one fireworks factory and one construction site per city
   const dist = (b) => Math.hypot(b.x, b.z);
   const fw = buildings.filter(b => b.type === 'factory' && !b.plant && dist(b) > 1.6).sort((a, b) => dist(a) - dist(b))[0];
   if (fw) fw.fireworks = true;
-  const site = buildings.filter(b => (b.type === 'apt' || b.type === 'office') && b.nx >= 4 && b.nz >= 4 && b.ny >= 6 && !b.plant && dist(b) > 1.8).sort((a, b) => b.ny - a.ny)[0];
-  if (site) makeConstruction(site, CS);
+  // construction site: the tallest apt/office that has room for the crane, i.e. no neighbour within the jib's
+  // reach rising more than 4 floors above its finished part (so the jib never swings through a tower or the
+  // star over the tallest one). If none has room, take the tallest anyway and keep the jib's swing away from
+  // the tall neighbour.
+  const cands = buildings.filter(b => (b.type === 'apt' || b.type === 'office') && b.nx >= 4 && b.nz >= 4 && b.ny >= 6 && !b.plant && dist(b) > 1.8).sort((a, b) => b.ny - a.ny);
+  const topNy = Math.max(0, ...buildings.filter(b => b.type !== 'house').map(b => b.ny));
+  const blocker = (s) => { // the tallest too-tall neighbour within reach, or null
+    const done = Math.max(3, Math.ceil(s.ny * 0.5));
+    let worst = null;
+    for (const o of buildings) if (o !== s && o.ny > done + 4 && Math.hypot(o.x - s.x, o.z - s.z) < 1.45 && (!worst || o.ny > worst.ny)) worst = o;
+    return worst;
+  };
+  const unique = (b) => b.ny === topNy && buildings.filter(o => o.type !== 'house' && o.ny === topNy).length === 1; // keep the star tower whole
+  const site = cands.find(b => !unique(b) && !blocker(b)) || cands.find(b => !unique(b)) || cands[0];
+  if (site) {
+    makeConstruction(site, CS);
+    const CR = mulberry32(level * 4421 + 77);
+    site.construction.yaw0 = CR() * Math.PI * 2;
+    const w = blocker(site);
+    if (w) site.construction.avoid = Math.atan2(-(w.z - site.z), w.x - site.x); // jib yaw that points at it
+  }
   for (const b of buildings) {
+    // each building gets its own random stream from where it stands, so one building's height (or a cleared lot) can't reshuffle the rest
+    const R = mulberry32((level * 7919 + 101) ^ Math.imul(Math.round(b.x * 100) + 5000, 73856093) ^ Math.imul(Math.round(b.z * 100) + 5000, 19349663));
     const { nx, nz, ny } = b, layer = nx * nz;
     const idx = (x, y, z) => (y * nz + z) * nx + x;
     const ok = (x, y, z) => x >= 0 && z >= 0 && y >= 0 && x < nx && z < nz && y < ny && b.alive[idx(x, y, z)];
