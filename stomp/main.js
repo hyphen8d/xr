@@ -3,6 +3,7 @@
 // Buildings are made of breakable blocks: they crumble where you hit them, and
 // anything left hanging with nothing holding it up comes crashing down.
 import * as THREE from 'three';
+import { Music } from './music.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -641,6 +642,7 @@ function initAudio() {
     const comp = actx.createDynamicsCompressor();
     master = actx.createGain(); master.gain.value = 0.8;
     master.connect(comp); comp.connect(actx.destination);
+    Music.init(actx, comp); // adaptive soundtrack, its own bus
     noiseBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     distCurve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; distCurve[i] = Math.tanh(x * 3.5); }
@@ -734,9 +736,9 @@ const sfx = {
     tone('sine', 120, 40, 0.25, 0.45 * Math.min(power, 1.5));
     if (Math.random() < 0.5) noiseHit(0.12, 'highpass', 3000, 2000, 0.1);
   },
-  rumble() { noiseHit(1.6, 'lowpass', 600, 60, 0.7); tone('sine', 60, 30, 1.2, 0.6); },
+  rumble() { Music.duck(0.6, 1.2); noiseHit(1.6, 'lowpass', 600, 60, 0.7); tone('sine', 60, 30, 1.2, 0.6); },
   shatter() { if (!actx) return; noiseHit(0.3, 'highpass', 5000, 2500, 0.25); [2500, 3200, 4100].forEach((f, i) => tone('sine', f * rnd(0.9, 1.1), f, 0.25, 0.05, i * 0.04)); },
-  boom() { noiseHit(1.3, 'lowpass', 900, 60, 0.9); tone('sine', 70, 28, 1.0, 0.9); },
+  boom() { Music.duck(0.5, 1.0); noiseHit(1.3, 'lowpass', 900, 60, 0.9); tone('sine', 70, 28, 1.0, 0.9); },
   step() { tone('sine', 70, 35, 0.18, 0.5); noiseHit(0.12, 'lowpass', 400, 100, 0.2); },
   pop() { tone('sine', 500, 1300, 0.12, 0.3); },
   blorp() { tone('sine', 180, 60, 0.25, 0.4); noiseHit(0.2, 'lowpass', 800, 200, 0.2); },
@@ -745,7 +747,7 @@ const sfx = {
   fanfare() { [523, 523, 523, 698, 880, 1047].forEach((f, i) => tone('square', f, f, i === 5 ? 0.6 : 0.14, 0.12, [0, 0.12, 0.24, 0.36, 0.56, 0.72][i])); },
   heli() { tone('sawtooth', 300, 60, 0.6, 0.15); noiseHit(0.4, 'bandpass', 2000, 300, 0.3, 3); },
   zap() { noiseHit(0.15, 'highpass', 4000, 1500, 0.25); tone('square', 1200, 200, 0.12, 0.08); },
-  roar() { if (actx) ROARS[monster.roar](); },
+  roar() { if (actx) { Music.duck(0.4, 1.4); ROARS[monster.roar](); } },
 };
 // continuous breath sound, different per monster
 let breathSound = null;
@@ -1120,7 +1122,7 @@ function spawnOrb() {
 function collectOrb(o) {
   const { key } = o.userData; const P = POWERS[key];
   scene.remove(o); orbs.splice(orbs.indexOf(o), 1);
-  sfx.power();
+  sfx.power(); Music.stinger('power', key);
   confetti(o.position.x, o.position.y, o.position.z, 25, 0.8);
   active[key] = P.dur;
   if (key === 'super') showBanner('SUPER ' + monster.breathName.split(' ')[0] + '!', '#ff4081', mode === 'desk' ? 'Hold F! It never runs out!' : 'Hold the TRIGGER! It never runs out!');
@@ -1335,6 +1337,7 @@ function startLevel(lv) {
   for (const L of lavaBlobs) { L.life = 0; L.m.visible = false; }
   dolly.position.set(0, 0, 0);
   orbTimer = 4; energy = 1;
+  if (lv > 1) Music.stinger('level');
   updateHud();
 }
 
@@ -1344,6 +1347,7 @@ let yaw = 0, pitch = -0.25, locked = false;
 let deskPound = -1, poundCD = 0;
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
+  if (e.code === 'KeyM') Music.toggle();
   if (state === 'menu' || mode !== 'desk') return;
   if (e.code === 'Space') { e.preventDefault(); if (poundCD <= 0) { poundCD = 1; deskPound = 0.25; } }
   if (e.code === 'KeyR') roar();
@@ -1476,11 +1480,19 @@ function snapTurn(a) {
   dolly.rotateY(a);
 }
 
+// feed the adaptive soundtrack what is happening right now
+function updateMusic(dt) {
+  let heli = 0, shots = 0;
+  for (const h of helis) if (h.alive && !h.falling) heli++;
+  for (const b of balls) if (b.life > 0) shots++;
+  Music.update(dt, { state, paused: $('pause').style.display === 'flex', combo, powers: active, helis: heli, shots, hit: splatT > 0, level });
+}
 function loop() {
   clock.update();
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.getElapsed();
   const xr = renderer.xr.isPresenting;
+  updateMusic(dt);
 
   for (const c of scenery.children) if (c.userData.spin) c.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP, c.userData.spin * dt);
 
@@ -1705,7 +1717,7 @@ function playUpdate(dt, t, xr) {
 
   // ---- win check
   if (destroyedCells / totalCells >= WIN_PCT) {
-    state = 'celebrate'; celebrateT = 6;
+    state = 'celebrate'; celebrateT = 6; Music.stinger('win');
     sfx.fanfare(); sfx.roar();
     showBanner('CITY CRUSHED!', '#ff9100', `Score ${score.toLocaleString()}`, '#ffffff', 4.5);
     for (const k of POWER_KEYS) active[k] = 0;
