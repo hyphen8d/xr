@@ -44,6 +44,8 @@ const CSS = `
 #touch .roar { width: 92px; height: 92px; right: 40px; bottom: 186px; background: #7ee081; font-size: 15px; }
 #touch .pound { width: 92px; height: 92px; right: 150px; bottom: 160px; background: #ffd166; font-size: 15px; }
 #touch .swap { width: 82px; height: 82px; right: 248px; bottom: 150px; background: #8ecae6; font-size: 14px; }
+#touch .duck { display: none; width: 92px; height: 92px; right: 40px; bottom: 296px; background: #40c4ff; font-size: 15px; }
+#touch.boss .duck { display: flex; }
 #touch .tb.pause { width: 64px; height: 64px; right: 18px; top: 16px; bottom: auto; background: #fff8e8; border-width: 5px; box-shadow: 0 5px 0 #222; }
 #touch .tb.pause span { font-size: 26px; }
 #touch .flash { position: absolute; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; border: 6px solid #fff; pointer-events: none; animation: tflash .3s ease-out forwards; }
@@ -53,6 +55,7 @@ const CSS = `
   #touch .breath { width: 92px; height: 92px; right: 144px; bottom: 14px; }
   #touch .roar { width: 76px; height: 76px; right: 30px; bottom: 148px; }
   #touch .pound { width: 76px; height: 76px; right: 122px; bottom: 130px; }
+  #touch .duck { width: 76px; height: 76px; right: 30px; bottom: 236px; }
   #touch .swap { width: 68px; height: 68px; right: 206px; bottom: 120px; }
   #touch .tb { font-size: 13px; }
 }
@@ -105,6 +108,7 @@ function build() {
   press(btn('pound', '💥', 'POUND'), () => hooks.pound());
   press(btn('swap', '🔄', 'SWITCH'), () => hooks.switchMonster());
   press(btn('pause', '⏸', ''), null, () => hooks.pause());
+  press(btn('duck', '⬇️', 'DUCK'), () => { Touch.duck = true; }, () => { Touch.duck = false; }); // only shown in boss battles
 
   root.addEventListener('pointerdown', onDown);
   root.addEventListener('pointermove', onMove);
@@ -182,6 +186,7 @@ function tick(now) {
   if (!shown || !hooks) return;
   if (smashHeld) { smashT += dt; if (smashT > 0.3) { smashT = 0; punch(); } }
   const s = hooks.state();
+  root.classList.toggle('boss', !!s.boss);
   const off = s.overheat > 0;
   breathBtn.classList.toggle('off', off);
   breathCount.textContent = off ? Math.ceil(s.overheat) : '';
@@ -193,6 +198,7 @@ function tick(now) {
 export const Touch = {
   active: forced === '1' || (forced !== '0' && detected),
   breath: false,
+  duck: false,
   init(h) {
     hooks = h;
     if (!Touch.active) {
@@ -204,7 +210,7 @@ export const Touch = {
     if (on && !root) build();
     shown = !!on;
     if (root) root.style.display = shown ? 'block' : 'none';
-    if (!shown) { Touch.breath = false; smashHeld = false; joyId = null; looks.clear(); moveVec[0] = moveVec[1] = 0; if (root) idleJoy(); }
+    if (!shown) { Touch.breath = false; Touch.duck = false; smashHeld = false; joyId = null; looks.clear(); moveVec[0] = moveVec[1] = 0; if (root) idleJoy(); }
   },
   move() { return shown && (moveVec[0] || moveVec[1]) ? moveVec : null; },
 };

@@ -4,11 +4,12 @@
 // anything left hanging with nothing holding it up comes crashing down.
 import * as THREE from 'three';
 import { Music } from './music.js?v=3';
-import { Touch } from './touch.js?v=1';
+import { Touch } from './touch.js?v=2';
 import { makeClaw, MonsterRig, MagicMirror, ArmSwing } from './monster.js?v=1';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=3';
 import { createLife } from './life.js?v=2';
 import { Showcase } from './showcase.js?v=2';
+import { createBoss, mechOf } from './boss.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -1723,6 +1724,7 @@ function updateBreath(dt, holding) {
   breathTick -= dt;
   const kind = monster.breath;
   if (kind !== 'lava') life.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind);
+  if (kind !== 'lava') boss.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind, dt, sup ? 1.6 : 1);
   // perpendicular axes around the breath direction, for spreading sparks around it
   _p1.crossVectors(fwd, UPV); if (_p1.lengthSq() < 1e-4) _p1.set(1, 0, 0); _p1.normalize(); _p2.crossVectors(_p1, fwd);
   const flick = 0.85 + Math.random() * 0.3;
@@ -1834,7 +1836,7 @@ function updateLava(dt) {
     L.halo.scale.setScalar(0.2 + Math.random() * 0.06);
     for (let i = 0; i < 2; i++) streak(p.x, p.y, p.z, L.vel.x * 0.2 + rnd(-0.3, 0.3), L.vel.y * 0.2 + rnd(-0.1, 0.4), L.vel.z * 0.2 + rnd(-0.3, 0.3), 0.007 * scale() * L.big, 0.05, rnd(0.3, 0.55), Math.random() < 0.5 ? EMBER : FIRE_B, -2.5, 0.8);
     if (Math.random() < 0.25) emit(dust, p.x, p.y, p.z, 0, rnd(0.1, 0.25), 0, rnd(0.025, 0.04) * scale() * L.big, rnd(0.8, 1.2), 0x3e2723);
-    const hb = hitAt(p);
+    const hb = hitAt(p) || boss.hitSphere(p, 0.04 * L.big * scale(), L.big);
     if (hb || p.y <= 0.01 || L.life <= 0) {
       L.life = 0; L.m.visible = false;
       const r = 0.1 * L.big * scale();
@@ -1853,10 +1855,55 @@ function updateLava(dt) {
   }
 }
 
+// ---------------------------------------------------------------- mech boss (every third city, see boss.js)
+let bossCount = 0, bossDoneLevel = 0, deskDuck = 0;
+const standEye = () => (renderer.xr.isPresenting ? standH : DESK_EYE) * scale(); // standing eye height above the ground
+const boss = createBoss(scene, {
+  popup, flash, streak, puff, confetti, shockwave, tone, noise: noiseHit, sfx,
+  say(text, color, life = 1.4) {
+    const s = scale(), c = camera.getWorldPosition(v3()).addScaledVector(camDir(), 0.9 * s); c.y -= 0.3 * s; // low, so it doesn't hide the mech
+    popup(text, c, 0.42 * s, color, life);
+  },
+  carve: (p, r, dir, power) => carveWorld(p, r, dir, power),
+  hurt(kind, pos) { // no losing: a hit just goos you up and slows you down
+    sfx.splat(); addGoo(0.4); combo = 0; lastMult = 1;
+    popup(kind === 'ring' ? 'ZAPPED!' : 'BONK!', pos, 0.5 * scale(), '#ff1744', 1.1);
+    for (const h of hands) buzz(h, 0.8, 200);
+  },
+  score: (pts, pos, word) => addScore(pts, pos, word),
+  shootGoo: (from, to) => shootBall(from, to),
+  buzz(i, ms) { for (const h of hands) buzz(h, i, ms); },
+  duck: (a, secs) => Music.duck(a, secs),
+  defeated(M) {
+    bossDoneLevel = level; state = 'celebrate'; celebrateT = 7;
+    Music.stinger('win'); sfx.fanfare(); sfx.roar();
+    showBanner(`${mechOf(M).name} DEFEATED!`, '#ff9100', 'BIGGEST MONSTER IN TOWN!', '#ffffff', 6.5);
+    for (const k of POWER_KEYS) active[k] = 0;
+  },
+});
+const bossPush = (dx, dz) => { dolly.position.x += dx; dolly.position.z += dz; };
+function bossCtx(dt) {
+  camera.getWorldPosition(camW);
+  return { dt, eye: camW, fwd: camDir(), ground: dolly.position.y, s: scale(), stand: standEye(), xr: renderer.xr.isPresenting, thunder: active.thunder > 0, hands, push: bossPush };
+}
+// a robot copy of one of the other kaiju drops into what's left of the city
+function startBoss() {
+  const others = MONSTERS.filter(m => m.id !== monster.id);
+  const M = others[bossCount++ % others.length];
+  for (const h of helis) { h.alive = false; h.g.visible = false; h.respawn = 1e9; }
+  for (const b of balls) { b.life = 0; b.m.visible = false; }
+  starPanel.visible = false; towerStar.visible = false; mirror.close(); mirrorT = -1;
+  state = 'play';
+  showBanner('WARNING!', '#ff1744', `${mechOf(M).name} IS COMING!`, '#ffffff', 3.2);
+  boss.start(M, bossCtx(0));
+  Music.stinger('level');
+}
+
 // ---------------------------------------------------------------- level flow
 let orbTimer = 4;
 function startLevel(lv) {
   level = lv;
+  boss.clear();
   buildCity(level);
   for (const h of helis) scene.remove(h.g);
   helis.length = 0;
@@ -1909,7 +1956,7 @@ Touch.init({
   pound() { if (poundCD <= 0) { poundCD = 1; deskPound = 0.25; } },
   switchMonster: () => switchMonster(1),
   pause() { $('pause').style.display = 'flex'; },
-  state: () => ({ energy, overheat, cooldown: COOLDOWN, superOn: active.super > 0, emoji: monster.emoji, color: '#' + new THREE.Color(monster.glow || monster.skin).getHexString() }),
+  state: () => ({ boss: boss.active && boss.state !== 'done', energy, overheat, cooldown: COOLDOWN, superOn: active.super > 0, emoji: monster.emoji, color: '#' + new THREE.Color(monster.glow || monster.skin).getHexString() }),
   onActivate() { touchLabels(); if (state !== 'menu' && mode === 'desk') { Touch.show(true); $('keys').style.display = 'none'; } },
 });
 function touchLabels() { if (Touch.active) $('btnDesk').textContent = '👆 Play with Touch'; }
@@ -1968,6 +2015,7 @@ function beginPlay(m) {
   mode = m;
   initAudio();
   if (!gameStarted) { gameStarted = true; score = 0; startLevel(1); }
+  if (new URLSearchParams(location.search).has('boss') && !boss.active) setTimeout(startBoss, 1500); // ?boss=1 jumps straight to a boss battle
   state = 'play';
   $('menu').style.display = 'none';
   const desk = m === 'desk';
@@ -2058,6 +2106,7 @@ function updateMusic(dt) {
   let heli = 0, shots = 0;
   for (const h of helis) if (h.alive && !h.falling) heli++;
   for (const b of balls) if (b.life > 0) shots++;
+  if (boss.active) { heli += 6; shots += Math.round(boss.threat * 3); } // boss battle: the score goes all out
   Music.update(dt, { state, paused: $('pause').style.display === 'flex', combo, powers: active, helis: heli, shots, hit: splatT > 0, level });
 }
 const lifeBody = v3();
@@ -2096,7 +2145,8 @@ function loop() {
     const swing = armSwing.update(dt, ys);
     if (!move && swing > 0) move = [0, -swing * 1.35];
   } else {
-    camera.position.set(0, DESK_EYE, 0); camera.rotation.set(pitch, yaw, 0);
+    deskDuck += ((keys.KeyC || keys.ShiftLeft || keys.ShiftRight || Touch.duck ? 1 : 0) - deskDuck) * Math.min(1, dt * 12);
+    camera.position.set(0, DESK_EYE - deskDuck * 0.45, 0); camera.rotation.set(pitch, yaw, 0);
     const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     const mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
     if (mx || mz) move = [mx, mz];
@@ -2173,7 +2223,12 @@ function loop() {
     celebrateT -= dt;
     if (Math.random() < dt * 4) { camera.getWorldPosition(camW); confetti(camW.x + rnd(-3, 3), rnd(2, 3.5), camW.z + rnd(-3, 3), 40, 1.2); tone('sine', rnd(300, 900), 100, 0.4, 0.1); }
     updateStars(dt);
-    if (celebrateT <= 0) { starPanel.visible = false; startLevel(level + 1); state = 'play'; showBanner(`LEVEL ${level}`, '#ffd600', 'A BIGGER city! Smash it!'); }
+    if (boss.active) boss.update(bossCtx(dt)); // the gear pile settles
+    if (celebrateT <= 0) {
+      starPanel.visible = false;
+      if (level % 3 === 0 && bossDoneLevel !== level) startBoss(); // every third city: boss battle
+      else { startLevel(level + 1); state = 'play'; showBanner(`LEVEL ${level}`, '#ffd600', 'A BIGGER city! Smash it!'); }
+    }
   }
 
   updateBody(dt, xr);
@@ -2212,6 +2267,9 @@ function playUpdate(dt, t, xr) {
     for (const o of [...orbs]) if (o.position.distanceTo(h.world) < 0.16 * s) collectOrb(o);
   }
   for (const o of [...orbs]) if (Math.hypot(o.position.x - camW.x, o.position.z - camW.z) < 0.28 * s) collectOrb(o);
+
+  // ---- mech boss
+  if (boss.active) { boss.update(bossCtx(dt)); camera.getWorldPosition(camW); }
 
   // ---- ground pound (VR): both fists slammed downward low
   if (xr) {
@@ -2312,7 +2370,7 @@ function playUpdate(dt, t, xr) {
   }
 
   // ---- win check
-  if (destroyedCells / totalCells >= WIN_PCT) {
+  if (!boss.active && destroyedCells / totalCells >= WIN_PCT) {
     state = 'celebrate'; celebrateT = 9; Music.stinger('win');
     sfx.fanfare(); sfx.roar();
     showBanner('CITY CRUSHED!', '#ff9100', '', '#ffffff', 8.5);
@@ -2340,7 +2398,7 @@ function updateBody(dt, xr) {
   const eyeH = Math.max(0.5, (tmp.y - dolly.position.y) / s);
   standH = clamp(Math.max(standH - dt * 0.01, eyeH), 1.0, 1.9); // remember standing height so crouching bends the knees
   const stand = xr ? standH : DESK_EYE;
-  rig.update(dt, { head: tmp, yaw: _e.y, ground: dolly.position.y, unit: s, stand, eye: xr ? eyeH : DESK_EYE, beat: armSwing.speed > 0.1 ? armSwing.beat : -1 });
+  rig.update(dt, { head: tmp, yaw: _e.y, ground: dolly.position.y, unit: s, stand, eye: xr ? eyeH : DESK_EYE - deskDuck * 0.45, beat: armSwing.speed > 0.1 ? armSwing.beat : -1 });
   if (mirror.busy) {
     const hp = hands.map(h => {
       const c = xr ? h.xrClaw : h.deskClaw;
@@ -2374,6 +2432,6 @@ window.__kaiju = {
   hands, rig, mirror, armSwing, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
   breathHelis, addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
-  buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
+  boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
   setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
