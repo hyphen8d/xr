@@ -1075,8 +1075,9 @@ const beamLayers = [];
 // wrist HUD: a chunky cartoon watch on the left wrist. Glance at it for breath, power-ups, city % and goals.
 const wristCanvas = document.createElement('canvas'); wristCanvas.width = 512; wristCanvas.height = 400;
 const wristTex = new THREE.CanvasTexture(wristCanvas); wristTex.colorSpace = THREE.SRGBColorSpace; wristTex.anisotropy = 4;
-const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.133), new THREE.MeshBasicMaterial({ map: wristTex, transparent: true }));
-wrist.position.set(0, 0.065, 0.12); wrist.rotation.x = -1.0;
+// Floats a little above the forearm and draws on top of it, so the chunky arm and its spikes never cut through the screen.
+const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.133), new THREE.MeshBasicMaterial({ map: wristTex, transparent: true, depthTest: false, depthWrite: false }));
+wrist.position.set(0, 0.11, 0.13); wrist.rotation.x = -1.0; wrist.renderOrder = 200;
 let wristT = 0;
 function wristBar(g, x, y, w, h, frac, fill, label, right) {
   g.fillStyle = '#2b2d3a'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill();
@@ -2372,7 +2373,7 @@ renderer.setAnimationLoop(loop);
 window.__kaiju = {
   hands, rig, mirror, armSwing, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
   breathHelis, addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
-  goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
+  goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
   setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
