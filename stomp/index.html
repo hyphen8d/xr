@@ -61,6 +61,37 @@
   .home:hover { background: #ffd23f; }
   .home:active { transform: translateY(4px); box-shadow: 0 1px 0 #222; }
   #pause button.big { grid-column: 1 / -1; }
+  /* stage: the picked 3D monster stands here, beside the panel (wide screens only) */
+  #stage { display: none; }
+  @media (min-width: 1000px) and (min-aspect-ratio: 5/4) {
+    #menu { flex-direction: row; gap: 10px; padding: 16px 24px;
+      background: linear-gradient(90deg, transparent 35%, rgba(20,12,70,.5)); }
+    #stage { display: block; position: relative; flex: 1 1 0; align-self: stretch; min-width: 300px; pointer-events: none; }
+    #stage .tag { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; }
+    #stageName { font-family: "Lilita One", system-ui, sans-serif; font-size: clamp(40px, 5vw, 64px); letter-spacing: 3px; color: #fff; -webkit-text-stroke: 9px #222; paint-order: stroke fill; text-shadow: 0 6px 0 #222; line-height: 1; }
+    #stageBreath { display: inline-block; margin-top: 10px; font-family: "Lilita One", system-ui, sans-serif; font-size: 22px; letter-spacing: 1px; color: #222; background: #fff8e8;
+      border: 5px solid #222; border-radius: 999px; padding: 4px 18px; box-shadow: 0 5px 0 #222; }
+    #menu .panel { flex: 0 1 auto; width: min(620px, 54vw); }
+    #menu .monsters { grid-template-columns: repeat(2, 1fr); gap: 14px 18px; }
+    #menu .mon { display: grid; grid-template-columns: auto 1fr; align-items: center; text-align: left; gap: 0 12px; padding: 10px 14px; font-size: 22px; }
+    #menu .mon .face { grid-row: span 2; width: 66px; height: 58px; margin: 12px 0 2px; border-radius: 32px 32px 20px 20px; }
+    #menu .mon .face::before, #menu .mon .face::after { top: 12px; width: 14px; height: 17px; }
+    #menu .mon .face::before { left: 10px; } #menu .mon .face::after { right: 10px; }
+    #menu .mon .face i { left: 16px; right: 16px; bottom: 6px; }
+    #menu .mon .face b { border-left-width: 7px; border-right-width: 7px; border-bottom-width: 12px; top: -12px; }
+    #menu .face b:nth-of-type(1) { left: 9px !important; } #menu .face b:nth-of-type(2) { left: 26px !important; } #menu .face b:nth-of-type(3) { right: 9px !important; }
+    #menu .mon small { align-self: start; margin-top: 2px; }
+    #menu .mon { align-content: center; }
+    #menu .mon.sel::after { top: -14px; right: -12px; width: 34px; height: 34px; line-height: 26px; }
+    #menu button.big { font-size: 24px; } #menu #btnVR { font-size: 36px; }
+    #menu .home { position: fixed; top: 16px; left: 18px; font-size: 22px; padding: 8px 20px; box-shadow: 0 5px 0 #222; }
+  }
+  /* cards come alive: faces wiggle on hover, the picked card pops */
+  .mon:hover .face { animation: wiggle .5s ease-in-out; }
+  @keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-10deg) scale(1.06); } 60% { transform: rotate(8deg); } }
+  .mon.sel { animation: picked .45s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes picked { 0% { transform: scale(.9); } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { .mon, .mon .face { animation: none !important; } }
   @media (max-width: 700px) { .monsters { grid-template-columns: repeat(2, 1fr); } .help .rows { grid-template-columns: 1fr; } .btns { grid-template-columns: 1fr; } .home { position: static; display: inline-block; margin-bottom: 8px; } .panel { text-align: center; } }
   #hud { position: fixed; top: 12px; left: 12px; color: #fff; font-weight: 900; text-shadow: 0 2px 0 #000, 0 0 6px #000; font-size: 20px; pointer-events: none; display: none; }
   #hud .bar { width: 220px; height: 16px; border: 3px solid #222; border-radius: 10px; background: #fff; overflow: hidden; margin-top: 4px; }
@@ -81,6 +112,7 @@
 </head>
 <body>
 <div id="menu" class="overlay">
+  <div id="stage" aria-hidden="true"><div class="tag"><div id="stageName"></div><div id="stageBreath"></div></div></div>
   <div class="panel">
     <a class="home" href="../">◀ All Games</a>
     <svg class="logo" viewBox="0 0 560 170" role="img" aria-label="Kaiju Stomp">
@@ -165,6 +197,6 @@
   fit();
 })();
 </script>
-<script type="module" src="./main.js?v=14"></script>
+<script type="module" src="./main.js?v=15"></script>
 </body>
 </html>

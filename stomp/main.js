@@ -8,6 +8,7 @@ import { Touch } from './touch.js?v=1';
 import { makeClaw, MonsterRig, MagicMirror, ArmSwing } from './monster.js?v=1';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=3';
 import { createLife } from './life.js?v=2';
+import { Showcase } from './showcase.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -948,6 +949,8 @@ function lambert(color, emissive) { const m = new THREE.MeshLambertMaterial({ co
 // your monster's body (belly, legs, feet, tail) lives in monster.js; it walks with planted feet
 const rig = new MonsterRig(scene), body = rig.root;
 const mirror = new MagicMirror(scene);   // shows your whole monster at the start of each level
+const showcase = new Showcase();         // your monster on a pedestal next to the menu
+showcase.build(monster);
 const armSwing = new ArmSwing();         // VR: pump your arms to walk
 let mirrorT = -1;                        // seconds until the mirror opens
 rig.onStep = (p, i, strength) => {
@@ -1922,13 +1925,14 @@ for (const m of MONSTERS) {
   const hex = '#' + new THREE.Color(m.skin).getHexString(), spk = '#' + new THREE.Color(m.glow || m.spike).getHexString();
   d.innerHTML = `<div class="face" style="background:${hex}"><b style="left:10px;border-bottom-color:${spk}"></b><b style="left:25px;border-bottom-color:${spk}"></b><b style="right:10px;border-bottom-color:${spk}"></b><i></i></div>${m.name}<small>${m.emoji} ${m.breathName}</small>`;
   d.style.background = new THREE.Color(m.belly).getStyle();
-  d.onclick = () => { setMonster(m); initAudio(); sfx.roar(); };
+  d.onclick = () => { setMonster(m); showcase.pick(m); initAudio(); sfx.roar(); }; // pops in with a roar and a breath demo
   monBox.appendChild(d);
 }
 function setMonster(m) {
   monster = m; try { localStorage.setItem('kaiju:monster', m.id); } catch (e) {}
   [...monBox.children].forEach((c, i) => c.classList.toggle('sel', MONSTERS[i] === m));
   rebuildMonster();
+  showcase.build(m);
 }
 // Change monster in the middle of a game (B/Y in VR, Q or 1-4 on a computer).
 let switchCD = 0;
@@ -2074,6 +2078,8 @@ function loop() {
     deskRig.visible = false; body.visible = false; mirror.close(); mirror.update(dt, null);
     updateCommon(dt, t);
     renderer.render(scene, camera);
+    const stage = $('stage'), sr = stage && stage.offsetWidth > 0 ? stage.getBoundingClientRect() : null;
+    if (sr) showcase.render(renderer, dt, sr.left + sr.width / 2, sr.top + sr.height * 0.46, innerWidth, innerHeight); // your monster, beside the menu
     return;
   }
   body.visible = true;
