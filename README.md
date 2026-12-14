@@ -73,6 +73,14 @@ Glowing orbs float near you. Grab one for a power up:
 - Each level has its own sky, mountains and time of day: morning, noon, golden hour, sunset and twilight (with lit windows).
 - In VR, a **wrist watch** on your left claw shows your breath meter, power ups, how much city is left and your goals. Just glance at it.
 
+### Trophy Room and saved progress
+
+- **Saved progress.** The game remembers which city you reached. Next time, the menu shows **Continue City N** (picked) and **Start Fresh**, which goes back to city 1. Stars and trophies are never wiped.
+- **Trophy Room.** The 🏆 button on the menu shows your star total and everything you've earned. Tap an unlocked trophy to wear it; tap it again to take it off.
+- **Star unlocks**, in order: Fire Trail (3 ⭐), Party Hat (6), Midnight colours (10), Rainbow Trail (14), Big Horns (18), Golden colours (23), Sparkle Trail (28), Royal Crown (34), Toxic colours (40), Lightning Trail (46), Viking Helmet (53), Candy colours (60). A new unlock is put on right away with a "NEW TROPHY!" banner.
+- **Claw trails** glow behind your claws when you swing fast. **Colours** change your claws, legs and tail. **Hats and horns** show on your monster on the menu (you can't see your own head in VR).
+- **Mech gears.** Beating each mech boss adds its gear to the Trophy Room, with how many times you've beaten it.
+
 ### Mech boss battles
 
 Every third city, a robot copy of one of the other monsters (Mecha-Gronk, Mecha-Zazzra or Mecha-Blizzorak) rockets down into the ruins. It's exactly your size, with steel armour in its monster's colours, a glowing visor, an antenna, a jetpack and a chest hatch.
@@ -190,6 +198,7 @@ stomp/              Kaiju Stomp
   monster.js        monster body and claws, arm-swing walking
   boss.js           mech boss battles every third city
   showcase.js       3D monster on the menu's pedestal
+  trophies.js       Trophy Room, star unlocks, claw trails, hats, saved progress
   music.js          adaptive procedural soundtrack
   touch.js          iPad / tablet controls
   lib/              vendored Three.js
