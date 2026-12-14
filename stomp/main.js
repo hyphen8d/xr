@@ -4,12 +4,12 @@
 // anything left hanging with nothing holding it up comes crashing down.
 import * as THREE from 'three';
 import { Music } from './music.js?v=3';
-import { Touch } from './touch.js?v=2';
+import { Touch } from './touch.js?v=3';
 import { makeClaw, MonsterRig, MagicMirror, ArmSwing } from './monster.js?v=1';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=3';
 import { createLife } from './life.js?v=2';
 import { Showcase } from './showcase.js?v=2';
-import { createBoss, mechOf } from './boss.js?v=1';
+import { createBoss, mechOf } from './boss.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -1104,7 +1104,10 @@ function updateHealth(dt, t) {
       dizzy.visible = false;
       const next = MONSTERS.map((m, i) => MONSTERS[(MONSTERS.indexOf(monster) + 1 + i) % MONSTERS.length]).find(m => !knockedOut.has(m.id));
       if (next) { switchCD = 0; switchMonster(0, next); invuln = 2; }
-      else { // all four knocked out: try this city again, everyone healed
+      else if (boss.active && !boss.beaten) { // all four knocked out in a boss fight: the same mech comes back for a rematch
+        resetHealth(); startBoss(boss.M);
+        showBanner('TRY AGAIN!', '#ffd600', 'Everyone is rested and ready!', '#ffffff', 3);
+      } else { // all four knocked out: try this city again, everyone healed
         startLevel(level); state = 'play';
         showBanner('TRY AGAIN!', '#ffd600', 'Everyone is rested and ready!', '#ffffff', 3);
       }
@@ -2035,7 +2038,7 @@ function updateLava(dt) {
 }
 
 // ---------------------------------------------------------------- mech boss (every third city, see boss.js)
-let bossCount = 0, bossDoneLevel = 0, deskDuck = 0;
+let bossCount = 0, bossDoneLevel = 0;
 const standEye = () => (renderer.xr.isPresenting ? standH : DESK_EYE) * scale(); // standing eye height above the ground
 const boss = createBoss(scene, {
   popup, flash, streak, puff, confetti, shockwave, tone, noise: noiseHit, sfx,
@@ -2044,8 +2047,8 @@ const boss = createBoss(scene, {
     popup(text, c, 0.42 * s, color, life);
   },
   carve: (p, r, dir, power) => carveWorld(p, r, dir, power),
-  hurt(kind, pos, dmg) { // boss hits come out of your health
-    hurtPlayer(dmg ?? (kind === 'ring' ? 10 : 8), pos, kind === 'ring' ? 'ZAPPED!' : 'BONK!');
+  hurt(kind, pos, dmg) { // boss hits come out of your health; the rainbow beam arrives as many small silent ticks
+    hurtPlayer(dmg ?? 8, pos, kind === 'punch' ? 'BONK!' : null);
   },
   score: (pts, pos, word) => addScore(pts, pos, word),
   shootGoo: (from, to) => shootBall(from, to),
@@ -2064,14 +2067,15 @@ function bossCtx(dt) {
   return { dt, eye: camW, fwd: camDir(), ground: dolly.position.y, s: scale(), stand: standEye(), xr: renderer.xr.isPresenting, thunder: active.thunder > 0, hands, push: bossPush };
 }
 // a robot copy of one of the other kaiju drops into what's left of the city
-function startBoss() {
+function startBoss(again) {
   const others = MONSTERS.filter(m => m.id !== monster.id);
-  const M = others[bossCount++ % others.length];
+  const M = again || others[bossCount++ % others.length];
   for (const h of helis) { h.alive = false; h.g.visible = false; h.respawn = 1e9; }
   for (const b of balls) { b.life = 0; b.m.visible = false; }
+  for (const sh of shells) { sh.life = 0; sh.m.visible = false; }
   starPanel.visible = false; towerStar.visible = false; mirror.close(); mirrorT = -1;
   state = 'play';
-  showBanner('WARNING!', '#ff1744', `${mechOf(M).name} IS COMING!`, '#ffffff', 3.2);
+  if (!again) showBanner('WARNING!', '#ff1744', `${mechOf(M).name} IS COMING!`, '#ffffff', 3.2);
   boss.start(M, bossCtx(0));
   Music.stinger('level');
 }
@@ -2136,7 +2140,7 @@ Touch.init({
   pound() { if (poundCD <= 0) { poundCD = 1; deskPound = 0.25; } },
   switchMonster: () => switchMonster(1),
   pause() { $('pause').style.display = 'flex'; },
-  state: () => ({ boss: boss.active && boss.state !== 'done', energy, overheat, cooldown: COOLDOWN, superOn: active.super > 0, emoji: monster.emoji, color: '#' + new THREE.Color(monster.glow || monster.skin).getHexString() }),
+  state: () => ({ energy, overheat, cooldown: COOLDOWN, superOn: active.super > 0, emoji: monster.emoji, color: '#' + new THREE.Color(monster.glow || monster.skin).getHexString() }),
   onActivate() { touchLabels(); if (state !== 'menu' && mode === 'desk') { Touch.show(true); $('keys').style.display = 'none'; } },
 });
 function touchLabels() { if (Touch.active) $('btnDesk').textContent = '👆 Play with Touch'; }
@@ -2333,8 +2337,7 @@ function loop() {
     const swing = armSwing.update(dt, ys);
     if (!move && swing > 0) move = [0, -swing * 1.35];
   } else {
-    deskDuck += ((keys.KeyC || keys.ShiftLeft || keys.ShiftRight || Touch.duck ? 1 : 0) - deskDuck) * Math.min(1, dt * 12);
-    camera.position.set(0, DESK_EYE - deskDuck * 0.45, 0); camera.rotation.set(pitch, yaw, 0);
+    camera.position.set(0, DESK_EYE, 0); camera.rotation.set(pitch, yaw, 0);
     const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     const mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
     if (mx || mz) move = [mx, mz];
@@ -2610,7 +2613,7 @@ function updateBody(dt, xr) {
   const eyeH = Math.max(0.5, (tmp.y - dolly.position.y) / s);
   standH = clamp(Math.max(standH - dt * 0.01, eyeH), 1.0, 1.9); // remember standing height so crouching bends the knees
   const stand = xr ? standH : DESK_EYE;
-  rig.update(dt, { head: tmp, yaw: _e.y, ground: dolly.position.y, unit: s, stand, eye: xr ? eyeH : DESK_EYE - deskDuck * 0.45, beat: armSwing.speed > 0.1 ? armSwing.beat : -1 });
+  rig.update(dt, { head: tmp, yaw: _e.y, ground: dolly.position.y, unit: s, stand, eye: xr ? eyeH : DESK_EYE, beat: armSwing.speed > 0.1 ? armSwing.beat : -1 });
   if (mirror.busy) {
     const hp = hands.map(h => {
       const c = xr ? h.xrClaw : h.deskClaw;

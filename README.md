@@ -66,13 +66,13 @@ Glowing orbs float near you. Grab one for a power up:
 
 ### Mech boss battles
 
-Every third city, a giant robot copy of one of the other monsters (Mecha-Gronk, Mecha-Zazzra, Mecha-Blizzorak or Mecha-Lavazor) rockets down into the ruins. It has steel armour in its monster's colours, a glowing visor, an antenna, a jetpack and a chest hatch.
+Every third city, a robot copy of one of the other monsters (Mecha-Gronk, Mecha-Zazzra, Mecha-Blizzorak or Mecha-Lavazor) rockets down into the ruins. It's exactly your size, with steel armour in its monster's colours, a glowing visor, an antenna, a jetpack and a chest hatch.
 
-- **Rocket fist:** its fist charges up, glows and flies at your head. Punch it back to stun the mech, or lean out of the way.
-- **Energy ring:** its eyes glow, then a ring of light spreads out at head height. Duck under it.
+- **Big punches:** its fist glows while it winds up, then it swings at your head. Punch its fist to block it (that knocks it silly and pops the hatch open), or step out of reach.
+- **Rainbow beam:** every mech has the same rainbow breath. Its mouth flashes through the colours, then the beam sweeps toward you and slowly follows you. Step aside.
 - **Goo globs:** its shoulder pods spit goo. Swat them away.
 - **Chest hatch:** every couple of attacks the hatch opens and shows a glowing core. Punch it or breathe into it. A few good hits and the mech falls apart into a pile of gears.
-- There's no losing: getting hit just goos you up and slows you down for a moment. Shake it off and keep fighting.
+- Its hits take away your health.
 - Add `?boss=1` to the address to jump straight into a boss battle.
 
 ### Music and sound
@@ -122,7 +122,6 @@ Open https://hyphen8d.github.io/xr/stomp/ and press **Play on Computer**. Click 
 | Left / right click | Punch with left / right claw |
 | F | Special breath |
 | Space | Ground pound |
-| C or Shift | Duck (boss battles) |
 | R | Roar |
 | Q or 1-4 | Switch monster |
 | M | Music on / off |
@@ -134,7 +133,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 
 - **Left thumb:** floating joystick to stomp around.
 - **Right thumb:** drag anywhere to look and turn. A quick tap smashes.
-- **Buttons:** Smash (hold to keep punching), Breath (hold, with a meter), Roar, Pound, Switch monster, and Pause. A Duck button shows up during boss battles.
+- **Buttons:** Smash (hold to keep punching), Breath (hold, with a meter), Roar, Pound, Switch monster, and Pause.
 
 ---
 
