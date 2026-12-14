@@ -492,7 +492,7 @@ export function createFx(api) {
       const sp = rnd(0.35, 0.8) * (big ? 1.3 : 1);
       const x = b.x + dx * hx, z = b.z + dz * hz;
       const g = rnd(0.72, 0.88);
-      emit(smoke, x, rnd(0.02, 0.1), z, dx * sp, rnd(0.02, 0.1), dz * sp, rnd(2.8, 4.5), rnd(0.06, 0.1), rnd(0.2, 0.32) * (big ? 1.25 : 1), 0.005, _c.setRGB(g, g * 0.95, g * 0.88), 0, 0.7);
+      emit(smoke, x, rnd(0.02, 0.1), z, dx * sp, rnd(0.02, 0.1), dz * sp, rnd(2.8, 4.5), rnd(0.045, 0.07), rnd(0.13, 0.21) * (big ? 1.2 : 1), 0.005, _c.setRGB(g, g * 0.95, g * 0.88), 0, 0.7);
     }
     // a rubble pile stays where it fell
     const pieces = Math.min(big ? 40 : 18, Math.ceil(n / (big ? 4 : 6)));

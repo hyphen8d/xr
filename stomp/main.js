@@ -10,7 +10,7 @@ import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh
 import { createLife } from './life.js?v=4';
 import { Showcase } from './showcase.js?v=2';
 import { createBoss, mechOf } from './boss.js?v=4';
-import { createFx } from './fx.js?v=1';
+import { createFx } from './fx.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
