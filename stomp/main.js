@@ -4,6 +4,7 @@
 // anything left hanging with nothing holding it up comes crashing down.
 import * as THREE from 'three';
 import { Music } from './music.js?v=3';
+import { Touch } from './touch.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -1688,6 +1689,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (mode !== 'desk' || state === 'menu') return;
+  if (Touch.active) return;
   if (!locked) { renderer.domElement.requestPointerLock?.(); return; }
   const h = hands.find(x => x.side === (e.button === 2 ? 'left' : 'right'));
   if (h && h.punch < 0) h.punch = 0;
@@ -1697,6 +1699,19 @@ addEventListener('mousemove', (e) => {
   if (!locked || mode !== 'desk') return;
   yaw -= e.movementX * 0.0025; pitch = clamp(pitch - e.movementY * 0.0025, -1.3, 1.2);
 });
+// ---------------------------------------------------------------- input: touch (iPad / tablets, see touch.js)
+Touch.init({
+  look(dx, dy) { yaw -= dx; pitch = clamp(pitch - dy, -1.3, 1.2); },
+  punch(side) { const h = hands.find(x => x.side === side); if (h && h.punch < 0) h.punch = 0; },
+  roar: () => roar(),
+  pound() { if (poundCD <= 0) { poundCD = 1; deskPound = 0.25; } },
+  switchMonster: () => switchMonster(1),
+  pause() { $('pause').style.display = 'flex'; },
+  state: () => ({ energy, overheat, cooldown: COOLDOWN, superOn: active.super > 0, emoji: monster.emoji, color: '#' + new THREE.Color(monster.glow || monster.skin).getHexString() }),
+  onActivate() { touchLabels(); if (state !== 'menu' && mode === 'desk') { Touch.show(true); $('keys').style.display = 'none'; } },
+});
+function touchLabels() { if (Touch.active) $('btnDesk').textContent = '👆 Play with touch'; }
+touchLabels();
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
   if (mode === 'desk' && state !== 'menu') $('pause').style.display = locked ? 'none' : 'flex';
@@ -1755,19 +1770,21 @@ function beginPlay(m) {
   const desk = m === 'desk';
   $('hud').style.display = desk ? 'block' : 'none';
   $('cross').style.display = desk ? 'block' : 'none';
-  $('keys').style.display = desk ? 'block' : 'none';
+  $('keys').style.display = desk && !Touch.active ? 'block' : 'none';
+  Touch.show(desk && Touch.active);
   deskRig.visible = desk;
   const ar = m === 'ar';
   scenery.visible = !ar;
   scene.background = ar ? null : new THREE.Color(SKY);
   scene.fog = ar ? null : new THREE.Fog(SKY, 16, 45);
   setTimeout(() => showBanner(`LEVEL ${level}`, '#ffd600', `${monster.breathName}: ${monster.breathHint}`), 400);
-  setTimeout(() => { if (state === 'play') showBanner('SWITCH MONSTERS', '#80d8ff', m === 'desk' ? 'Press Q or 1-4 anytime' : 'Press B or Y anytime', '#ffffff', 2.4); }, 3600);
+  setTimeout(() => { if (state === 'play') showBanner('SWITCH MONSTERS', '#80d8ff', m === 'desk' ? (Touch.active ? 'Tap 🔄 anytime' : 'Press Q or 1-4 anytime') : 'Press B or Y anytime', '#ffffff', 2.4); }, 3600);
 }
 function backToMenu() {
   state = 'menu';
   $('menu').style.display = 'flex'; $('pause').style.display = 'none';
   $('hud').style.display = 'none'; $('cross').style.display = 'none'; $('keys').style.display = 'none';
+  Touch.show(false);
   breathSoundOn(false);
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -1786,8 +1803,8 @@ async function startXR(type) {
 }
 $('btnVR').onclick = () => startXR('immersive-vr');
 $('btnAR').onclick = () => startXR('immersive-ar');
-$('btnDesk').onclick = () => { beginPlay('desk'); renderer.domElement.requestPointerLock?.(); };
-$('btnResume').onclick = () => { renderer.domElement.requestPointerLock?.(); $('pause').style.display = 'none'; };
+$('btnDesk').onclick = () => { beginPlay('desk'); if (!Touch.active) renderer.domElement.requestPointerLock?.(); };
+$('btnResume').onclick = () => { if (!Touch.active) renderer.domElement.requestPointerLock?.(); $('pause').style.display = 'none'; };
 $('btnMenu').onclick = () => backToMenu();
 
 // ---------------------------------------------------------------- HUD (desktop)
@@ -1798,7 +1815,7 @@ function updateHud() {
   $('hudLevel').textContent = level;
   $('hudBar').style.width = Math.min(100, destroyedCells / totalCells / WIN_PCT * 100) + '%';
   $('hudBreath').style.width = (active.super > 0 ? 100 : energy * 100) + '%';
-  $('hudBreathName').textContent = overheat > 0 ? `${monster.emoji} RECHARGING... ${Math.ceil(overheat)}` : `${monster.emoji} ${active.super > 0 ? 'SUPER ' : ''}${monster.breathName} (hold F)`;
+  $('hudBreathName').textContent = overheat > 0 ? `${monster.emoji} RECHARGING... ${Math.ceil(overheat)}` : `${monster.emoji} ${active.super > 0 ? 'SUPER ' : ''}${monster.breathName} ${Touch.active ? '' : '(hold F)'}`;
   $('goals').innerHTML = goals.map(g => `<div class="${g.done ? 'done' : ''}">${g.done ? '⭐' : '☆'} ${g.text}${g.done || g.need === 1 ? '' : ` <span>${g.have}/${g.need}</span>`}</div>`).join('');
   $('powers').textContent = POWER_KEYS.filter(k => active[k] > 0).map(k => `${k === 'super' ? monster.emoji : POWERS[k].emoji} ${POWERS[k].name} ${Math.ceil(active[k])}`).join('   ');
 }
@@ -1872,7 +1889,8 @@ function loop() {
     const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     const mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
     if (mx || mz) move = [mx, mz];
-    for (const h of hands) h.trigger = !!keys.KeyF;
+    const tm = Touch.move(); if (tm) move = tm;
+    for (const h of hands) h.trigger = !!keys.KeyF || Touch.breath;
   }
   if (move && state !== 'celebrate') {
     const fwd = camDir();
