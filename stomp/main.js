@@ -414,13 +414,15 @@ function buildCity(level) {
     const sup = []; for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) sup.push(((ny - 1) * nz + z) * nx + x);
     addCap('roof', b, cx, ny * CS, cz, nx * CS * 1.15, CS * 1.0, nz * CS * 1.15, ROOF_COLORS[(R() * ROOF_COLORS.length) | 0], sup);
   };
+  let rawF = 0; // the height hgt() rolled before the spawn cap: rolls below use it, so capping never shifts the random sequence
   const tall = (cx, cz, nx, nz, ny, type, opts = {}) => {
+    const rollNy = rawF || ny; rawF = 0;
     const b = newBuilding(R, type, cx, cz, nx, nz, ny, opts);
     const mx = Math.floor(nx / 2), mz = Math.floor(nz / 2);
     const ti = topCell(b, mx, mz);
     const top = Math.floor(ti / (nx * nz)) + 1;
     if (ti < 0) return b;
-    if (type === 'office' && ny >= 9 && R() < 0.8) addCap('antenna', b, b.x0 + (mx + 0.5) * CS, top * CS, b.z0 + (mz + 0.5) * CS, 0.12, 0.45, 0.12, 0xcfd8dc, [ti]);
+    if (type === 'office' && rollNy >= 9 && R() < 0.8 && ny >= 9) addCap('antenna', b, b.x0 + (mx + 0.5) * CS, top * CS, b.z0 + (mz + 0.5) * CS, 0.12, 0.45, 0.12, 0xcfd8dc, [ti]);
     else if ((type === 'apt' || type === 'brick') && R() < 0.45) {
       const tx = R() < 0.5 ? 0 : nx - 1, tz = R() < 0.5 ? 0 : nz - 1; const t2 = topCell(b, tx, tz);
       if (t2 >= 0) addCap('tank', b, b.x0 + (tx + 0.5) * CS, (Math.floor(t2 / (nx * nz)) + 1) * CS, b.z0 + (tz + 0.5) * CS, 0.09, 0.12, 0.09, 0x8d6e63, [t2]);
@@ -438,9 +440,14 @@ function buildCity(level) {
     const C = plan.at(gx, gz);
     const cx = C.x, cz = C.z, dist = C.d;
     if (C.kind === 'plaza' || C.kind === 'river' || C.kind === 'square' || C.kind === 'yard' || C.kind === 'under') continue;
+    // open spawn: the 4 corner cells beside the plaza are built as usual (so the random sequence, and the rest
+    // of the city, stays the same) and then thrown away; heights ramp from ~4 floors next to spawn to full ~3 cells out
+    const spawnCorner = Math.abs(gx - (N - 1) / 2) === 1 && Math.abs(gz - (N - 1) / 2) === 1 && C.kind !== 'plant' && C.kind !== 'park';
+    const mark = [buildings.length, caps.length, treeSpots.length];
+    const capF = Math.round(4 + (maxF - 4) * Math.pow(clamp((dist - 1.1) / 1.5, 0, 1), 1.5));
     const r = R();
     const downtown = 1 - clamp(Math.abs(dist - cityHalf * 0.45) / (cityHalf * 0.55), 0, 1);
-    const hgt = (lo, bonus = 0) => clamp(Math.round(lo + Math.pow(R(), 1.1) * (maxF - lo) * (0.45 + downtown * 0.6) + bonus), 2, maxF);
+    const hgt = (lo, bonus = 0) => { rawF = clamp(Math.round(lo + Math.pow(R(), 1.1) * (maxF - lo) * (0.45 + downtown * 0.6) + bonus), 2, maxF); return clamp(Math.min(capF, rawF), 2, maxF); };
     const q = LOT / 2;
     if (C.kind === 'park') { // lawns, a pond and round trees (cityplan.js draws the rest)
       const pk = plan.parks.find(p => p.gx === gx && p.gz === gz);
@@ -507,6 +514,7 @@ function buildCity(level) {
         tall(cx + (along ? o : 0), cz + (along ? 0 : o), nx, nz, type === 'brick' ? clamp(hgt(5), 5, 9) : hgt(5), type, { shop: R() < 0.6 });
       }
     }
+    if (spawnCorner) { buildings.length = mark[0]; caps.length = mark[1]; treeSpots.length = mark[2]; }
   }
 
   // facade variants, trim colours and rooftop / wall props (env.js), plus this level's sky
@@ -872,10 +880,19 @@ for (let i = 0; i < 20; i++) {
   popups.push({ sp, life: 0, max: 1, base: 1, rot: 0, spin: 0 });
 }
 let popIdx = 0;
+const POP_CAP = 3; // at most this many comic words at once: the newest wins, the oldest fades out fast
 function popup(text, pos, size = 0.3, color = '#ffffff', life = 1.0) {
+  if (/^COMBO x\d/.test(text)) { comboPop(text, color); return; }
+  if (MINOR_WORDS.has(text)) { size *= 0.6; life *= 0.6; } // everyday hit words stay small and quick
+  for (;;) {
+    let oldest = null, n = 0;
+    for (const q of popups) if (q.life > 0 && !q.dying) { n++; if (!oldest || q.max - q.life > oldest.max - oldest.life) oldest = q; }
+    if (n < POP_CAP) break;
+    oldest.dying = true; oldest.life = Math.min(oldest.life, 0.15);
+  }
   const p = popups[popIdx]; popIdx = (popIdx + 1) % popups.length;
   p.sp.material.map = burstTex(text, color); p.sp.material.needsUpdate = true;
-  p.sp.position.copy(pos); p.sp.visible = true; p.life = life * 1.25; p.max = p.life; p.base = size * 1.15;
+  p.sp.position.copy(pos); p.sp.visible = true; p.life = life * 1.25; p.max = p.life; p.base = size * 1.15; p.dying = false;
   p.rot = rnd(-0.28, 0.28); p.spin = rnd(14, 20);
   p.sp.scale.set(0.01, 0.01, 1);
 }
@@ -883,21 +900,46 @@ const banner = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, de
 banner.renderOrder = 1000; banner.visible = false; scene.add(banner);
 const subBanner = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
 subBanner.renderOrder = 1000; subBanner.visible = false; scene.add(subBanner);
-let bannerLife = 0;
+let bannerLife = 0, bannerAge = 0, bannerText = '';
+// one combo counter that updates in place (instead of a new burst for every multiplier)
+const comboSp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
+comboSp.renderOrder = 999; comboSp.visible = false; scene.add(comboSp);
+let comboLife = 0, comboPulse = 0;
+function comboPop(text, color) {
+  const s = scale();
+  if (comboLife <= 0) { // place it to the right of where you're looking; it stays put while the combo runs
+    camera.getWorldPosition(_v); camera.getWorldDirection(_v2);
+    const right = v3().crossVectors(_v2, v3(0, 1, 0)).normalize();
+    comboSp.position.copy(_v).addScaledVector(_v2, 1.2 * s).addScaledVector(right, 0.5 * s); comboSp.position.y += 0.02 * s;
+  }
+  comboSp.material.map = burstTex(text, color); comboSp.material.needsUpdate = true;
+  comboSp.userData.s = s; comboSp.visible = true; comboLife = 1.8; comboPulse = 0;
+}
+// banners wait their turn instead of replacing each other (e.g. METEOR STORM then THUNDER FISTS in one frame)
+const bannerQ = [], BANNER_Q_MAX = 3;
 function showBanner(text, color = '#ffd600', sub = '', subColor = '#ffffff', life = 2.8) {
+  if (bannerLife <= 0 && !bannerQ.length) { displayBanner(text, color, sub, subColor, life); return; }
+  if ((bannerLife > 0 && text === bannerText) || bannerQ.some(q => q[0] === text)) return; // already showing or waiting
+  bannerQ.push([text, color, sub, subColor, life]);
+  if (bannerQ.length > BANNER_Q_MAX) bannerQ.shift(); // never back up: the newest wins
+  bannerLife = Math.min(bannerLife, Math.max(0.4, 1.6 - bannerAge) + 0.4); // the current one gets ~1.6 s, then fades
+}
+function displayBanner(text, color, sub, subColor, life) {
   const s = scale();
   camera.getWorldPosition(_v); camera.getWorldDirection(_v2); _v2.y = 0; _v2.normalize();
-  banner.position.copy(_v).addScaledVector(_v2, 1.6 * s); banner.position.y = _v.y + 0.18 * s;
+  banner.position.copy(_v).addScaledVector(_v2, 1.6 * s); banner.position.y = _v.y + 0.4 * s; // above the action, not across it
   banner.material.map = textTex(text, color, true); banner.material.needsUpdate = true;
-  banner.scale.set(1.3 * s, 0.325 * s, 1); banner.visible = true;
+  banner.scale.set(1.04 * s, 0.26 * s, 1); banner.visible = true;
   subBanner.visible = !!sub;
   if (sub) {
-    subBanner.position.copy(banner.position); subBanner.position.y -= 0.25 * s;
+    subBanner.position.copy(banner.position); subBanner.position.y -= 0.18 * s;
     subBanner.material.map = textTex(sub, subColor, true); subBanner.material.needsUpdate = true;
-    subBanner.scale.set(1.1 * s, 0.275 * s, 1);
+    subBanner.scale.set(0.825 * s, 0.206 * s, 1);
   }
-  bannerLife = life;
+  bannerLife = bannerQ.length ? Math.min(life, 2) : life; bannerAge = 0; bannerText = text;
+  banner.material.opacity = 1; subBanner.material.opacity = 1;
 }
+function clearBanners() { bannerQ.length = 0; bannerLife = 0; bannerText = ''; banner.visible = false; subBanner.visible = false; comboLife = 0; comboSp.visible = false; }
 function updatePopups(dt) {
   for (const p of popups) {
     if (p.life <= 0) continue;
@@ -915,10 +957,17 @@ function updatePopups(dt) {
     p.sp.material.opacity = Math.min(1, p.life / 0.3);
   }
   if (bannerLife > 0) {
-    bannerLife -= dt;
+    bannerLife -= dt; bannerAge += dt;
     const o = Math.min(1, bannerLife / 0.4);
     banner.material.opacity = o; subBanner.material.opacity = o;
-    if (bannerLife <= 0) { banner.visible = false; subBanner.visible = false; }
+    if (bannerLife <= 0) { banner.visible = false; subBanner.visible = false; bannerText = ''; if (bannerQ.length) displayBanner(...bannerQ.shift()); }
+  }
+  if (comboLife > 0) {
+    comboLife -= dt; comboPulse += dt;
+    if (comboLife <= 0) comboSp.visible = false;
+    const s = comboSp.userData.s || 1, k = Math.min(1, comboPulse / 0.3), pop = 1 + Math.sin(k * Math.PI) * 0.25;
+    comboSp.scale.set(0.42 * s * pop, 0.21 * s * pop, 1);
+    comboSp.material.opacity = Math.min(1, comboLife / 0.3);
   }
 }
 
@@ -2137,6 +2186,8 @@ function firstHit(origin, dir, len, step, cands) {
 // Breath hits on flying things get a word that matches the breath; SWAT! stays for claw hits.
 const BREATH_WORDS = { fire: ['TOASTED!', 'SIZZLE!', 'FLAMBÉ!'], laser: ['ZAPPED!', 'PEW PEW!', 'ZZZAP!'], ice: ['FROZEN!', 'BRRR!', 'ICED!'] };
 const breathWord = () => pick(BREATH_WORDS[monster.breath] || ['BLASTED!']);
+// the everyday hit words: popup() shows these smaller and shorter
+const MINOR_WORDS = new Set([...HIT_WORDS, ...Object.values(BREATH_WORDS).flat(), 'BLASTED!', 'KA-THUNK!', 'CRUMBLE!', 'SHATTER!', 'CLANG!', 'SPLAT!', 'SPLASH!']);
 function breathHelis(p, r, vel) {
   life.breathAt(p, r, vel);
   extras.breathAt(p, r);
@@ -2359,6 +2410,7 @@ if (SANDBOX) {
 let orbTimer = 4;
 function startLevel(lv) {
   level = lv;
+  clearBanners();
   boss.clear();
   buildCity(level);
   for (const h of helis) scene.remove(h.g);
@@ -2449,7 +2501,7 @@ function setMonster(m) {
   rebuildMonster();
   showcase.build(m);
 }
-// Change monster in the middle of a game (B/Y in VR, Q or 1-4 on a computer).
+// Change monster in the middle of a game (B/Y in VR, Q or 1-3 on a computer).
 let switchCD = 0;
 function switchMonster(step, to) {
   if (state === 'menu' || switchCD > 0 || koT > 0) return;
@@ -2500,7 +2552,7 @@ function beginPlay(m) {
   world.setAR(ar); life.setAR(ar);
   setTimeout(() => showBanner(`LEVEL ${level}`, '#ffd600', `${monster.breathName}: ${monster.breathHint}`), 400);
   if (SANDBOX) setTimeout(() => { if (state === 'play') showBanner('SANDBOX MODE', '#00e676', m === 'desk' ? 'Nothing attacks. Powers: 5-8 or the buttons' : 'Nothing attacks. Grab any orb!', '#ffffff', 3); }, 2000);
-  setTimeout(() => { if (state === 'play') showBanner('SWITCH MONSTERS', '#80d8ff', m === 'desk' ? (Touch.active ? 'Tap 🔄 anytime' : 'Press Q or 1-4 anytime') : 'Press B or Y anytime', '#ffffff', 2.4); }, 3600);
+  setTimeout(() => { if (state === 'play') showBanner('SWITCH MONSTERS', '#80d8ff', m === 'desk' ? (Touch.active ? 'Tap 🔄 anytime' : 'Press Q or 1-3 anytime') : 'Press B or Y anytime', '#ffffff', 2.4); }, 3600);
 }
 function backToMenu() {
   state = 'menu';
@@ -2935,3 +2987,5 @@ window.__kaiju = {
   extras, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
   blastAt, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
+// test hooks for the pop-up / banner queue
+window.__kaiju.ui = { tick: updatePopups, showBanner, popup, bannerQ, popups, comboSp, banner, subBanner, get bannerLife() { return bannerLife; }, get bannerText() { return bannerText; } };
