@@ -1524,10 +1524,58 @@ function carveWorld(p, r, dir, power, frozenBonus) {
 function afterDamage(b, n, pos, power, ice = 0) {
   dirtyM.add(b);
   puff(pos.x, pos.y, pos.z, CS * 0.6, Math.min(3, 1 + (n >> 2)));
-  addScore(5 * n, pos, pick(HIT_WORDS));
+  addScore(5 * n, pos, quietHit ? null : pick(HIT_WORDS));
   if (ice) sfx.shatter(); else sfx.crash(Math.min(2, power * (0.6 + n * 0.08)));
   checkSupport(b);
   life.onDamage(pos, n, b);
+}
+// Little delayed-call queue (landing booms etc.), ticked in the main loop.
+const timers = [];
+function later(t, fn) { timers.push({ t, fn }); }
+function updateTimers(dt) { for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
+function buzzAll(intensity, ms) { for (const h of hands) buzz(h, intensity, ms); }
+// BOOM: knock out a ball of blocks that fly outward from the centre, with a flash, a boom, a big word and a buzz.
+// Used by the fire build-up fireball and lava blob craters. No camera shake (VR comfort).
+const _bd = v3(); let quietHit = false;
+function blastAt(p, r, power, o = {}) {
+  let n = 0;
+  hitCars(p, r, v3(0, power, 0)); hitPlant(p, r);
+  for (const b of buildings) {
+    if (!sphereNearBuilding(b, p.x, p.y, p.z, r + 0.1)) continue;
+    const x0 = Math.max(0, Math.floor((p.x - r - b.x0) / CS)), x1 = Math.min(b.nx - 1, Math.floor((p.x + r - b.x0) / CS));
+    const z0 = Math.max(0, Math.floor((p.z - r - b.z0) / CS)), z1 = Math.min(b.nz - 1, Math.floor((p.z + r - b.z0) / CS));
+    const y0 = Math.max(0, Math.floor((p.y - r) / CS)), y1 = Math.min(b.ny - 1, Math.floor((p.y + r) / CS));
+    let k = 0, ice = 0;
+    for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+      const i = (y * b.nz + z) * b.nx + x;
+      if (!b.alive[i]) continue;
+      cellCenter(b, i, tmpC);
+      const d = tmpC.distanceTo(p);
+      if (d > r * rnd(0.8, 1.05)) continue; // ragged crater edge
+      if (b.flags[i] & 1) ice++;
+      _bd.copy(tmpC).sub(p); _bd.y = Math.abs(_bd.y) + 0.3 * r; _bd.normalize();
+      const f = power * (1.2 - 0.6 * d / r) * rnd(0.7, 1.3);
+      killCell(b, i, _bd, 0, false);
+      if (k < 70 || Math.random() < 0.25) {
+        emit(debris, tmpC.x, tmpC.y, tmpC.z, _bd.x * f, _bd.y * f + rnd(0.3, 0.9), _bd.z * f, CS * rnd(0.5, 0.85), rnd(2.4, 3.6), o.char ? cellColor(b, i).clone().lerp(_c.set(0x3e2723), 0.5) : cellColor(b, i).clone(), b.style);
+        if (o.flame && k % 3 === 0) streak(tmpC.x, tmpC.y, tmpC.z, _bd.x * f, _bd.y * f + 0.5, _bd.z * f, 0.012, 0.04, rnd(0.5, 0.9), Math.random() < 0.5 ? EMBER : FIRE_A, GRAV * 0.6, 0.3);
+      }
+      k++;
+    }
+    if (k) { quietHit = !!o.word; afterDamage(b, k, p.clone(), power, ice); quietHit = false; if (o.flame) fx.ignite(b, p); }
+    n += k;
+  }
+  const sz = Math.min(2, 0.6 + n / 40);
+  flash(p, o.color || 0xff6d00, r * 5 * sz, 0.35); flash(p, 0xffffff, r * 2.2 * sz, 0.18); flash(p, 0xfff3c4, r * 9 * sz, 0.12);
+  for (let i = 0; i < 18; i++) streak(p.x, p.y, p.z, rnd(-2.5, 2.5), rnd(-0.5, 2.8), rnd(-2.5, 2.5), 0.008, 0.035, rnd(0.4, 0.8), Math.random() < 0.5 ? WHITE : (o.spark || EMBER), GRAV, 0.4);
+  for (let i = 0; i < 6; i++) emit(fire, p.x + rnd(-r, r) * 0.6, p.y + rnd(-r, r) * 0.6, p.z + rnd(-r, r) * 0.6, rnd(-0.6, 0.6), rnd(0.2, 1.0), rnd(-0.6, 0.6), r * rnd(0.6, 1.1), rnd(0.35, 0.6), 0xffffff);
+  for (let i = 0; i < 5; i++) emit(dust, p.x, p.y, p.z, rnd(-0.3, 0.3), rnd(0.2, 0.6), rnd(-0.3, 0.3), r * rnd(0.3, 0.5), rnd(1.5, 2.4), 0x424242);
+  if (p.y < 0.35) shockwave(p.x, p.z, r * 4, o.ring || 0xffab40);
+  breathHelis(p, r * 2, v3(0, 1.5, 0));
+  Music.duck(0.5, 0.8); noiseHit(0.8 + sz * 0.4, 'lowpass', 1400, 60, 0.6 + sz * 0.2); tone('sine', 90, 30, 0.7, 0.5 + sz * 0.2);
+  buzzAll(Math.min(1, 0.35 + n / 60), 60 + Math.min(n, 120) * 2);
+  if (o.word && (n > 3 || o.always)) popup(pick(o.word), v3(p.x, p.y + r + 0.1, p.z), (0.45 + sz * 0.15) * scale(), o.wordColor || '#ff9100', 1.3);
+  return n;
 }
 // Anything no longer connected to the ground falls.
 const fillStack = [];
@@ -1548,13 +1596,18 @@ function checkSupport(b) {
   }
   let fell = 0;
   const gvx = rnd(-0.25, 0.25), gvz = rnd(-0.25, 0.25), gw = rnd(-1, 1);
+  // a laser cut makes the loose top slide off the way the beam swept: higher blocks move faster, so it tips over
+  const push = b.pushT && performance.now() - b.pushT < 300 ? b.push : null;
+  let lowY = 1e9, sumX = 0, sumZ = 0;
   for (let i = 0; i < n; i++) {
     if (!alive[i] || seen[i]) continue;
     killCell(b, i, _v2.set(0, 0, 0), 0, false);
     if (fell < 260 || (fell & 1)) { // the loose part falls together, then breaks apart on the ground
       cellCenter(b, i, tmpC);
-      const k = emit(debris, tmpC.x, tmpC.y, tmpC.z, gvx, rnd(-0.05, 0.05), gvz, CS * 0.98, rnd(3.0, 4.2), cellColor(b, i).clone(), (b.shop && i < layer) ? ST.shop : b.style, 0, 0);
-      debris.w[k * 3 + 2] = gw;
+      const tip = push ? 0.25 + Math.max(0, tmpC.y - b.cutY) * 1.5 : 0;
+      const k = emit(debris, tmpC.x, tmpC.y, tmpC.z, gvx + (push ? push.x * tip : 0), rnd(-0.05, 0.05) + (push ? 0.15 : 0), gvz + (push ? push.z * tip : 0), CS * 0.98, rnd(3.0, 4.2), cellColor(b, i).clone(), (b.shop && i < layer) ? ST.shop : b.style, 0, 0);
+      debris.w[k * 3 + 2] = push ? -push.x * 1.5 : gw; if (push) debris.w[k * 3] = push.z * 1.5;
+      if (tmpC.y < lowY) lowY = tmpC.y; sumX += tmpC.x; sumZ += tmpC.z;
     }
     fell++;
   }
@@ -1566,6 +1619,17 @@ function checkSupport(b) {
       addScore(4 * fell, v3(b.x, 0.4, b.z), null);
       puff(b.x, 0.05, b.z, Math.max(b.nx, b.nz) * CS * 0.5, 6);
       fx.collapse(b, fell);
+    }
+    if (push && fell > 10) { // purple shockwave where the sliced top lands
+      const n0 = Math.min(fell, 260), lx = sumX / n0 + push.x * 0.35, lz = sumZ / n0 + push.z * 0.35, t = Math.sqrt(2 * Math.max(0.05, lowY) / -GRAV);
+      b.pushT = 0;
+      later(t, () => {
+        shockwave(lx, lz, 0.5 + Math.min(fell, 300) / 300, 0xe040fb); shockwave(lx, lz, 0.3 + Math.min(fell, 300) / 500, 0xffffff);
+        const at = v3(lx, 0.1, lz);
+        flash(at, 0xe040fb, 0.6, 0.3); puff(lx, 0.05, lz, 0.3, 6);
+        sfx.boom(); buzzAll(Math.min(1, 0.4 + fell / 200), 160);
+        popup(pick(['SLICED!', 'KRA-KOOM!', 'CHOP!']), v3(lx, 0.45, lz), 0.6 * scale(), '#e040fb', 1.4);
+      });
     }
   }
   for (const cap of b.caps) if (cap.alive && cap.support.some(i => !alive[i])) dropCap(cap);
@@ -1994,6 +2058,8 @@ function breathHelis(p, r, vel) {
     knockHeli(hl, vel, breathWord());
   }
 }
+const laserPrev = v3(0, 0, 0), _sw = v3();
+const FIRE_HEAT = 1.0; // seconds of beam on one building before it bursts
 function updateBreath(dt, holding) {
   const s = scale(), sup = active.super > 0;
   if (overheat > 0) { // used up: wait the full cooldown while the meter refills
@@ -2004,7 +2070,7 @@ function updateBreath(dt, holding) {
   const can = holding && (sup || overheat <= 0) && state === 'play';
   breathSoundOn(can);
   beam.visible = false; muzzle.visible = false;
-  if (!can) { breathOnT = 0; if (overheat <= 0) energy = Math.min(1, energy + dt * 0.14); return; }
+  if (!can) { breathOnT = 0; laserPrev.set(0, 0, 0); if (overheat <= 0) energy = Math.min(1, energy + dt * 0.14); return; }
   breathOnT += dt;
   if (SANDBOX) energy = 1; // sandbox: endless breath, no drain or cooldown
   else if (!sup) {
@@ -2048,7 +2114,20 @@ function updateBreath(dt, holding) {
       breathHelis(origin.clone().addScaledVector(fwd, hit ? hit.d * 0.5 : 1), 0.4 * s, fwd.clone().multiplyScalar(1.5));
       if (hit) hitCars(hit.p, 0.08 * big, fwd);
       breathPlant(origin, fwd, hit ? hit.d : len, 0.06 * big);
-      if (hit && hit.b) { scorchAt(hit.p, 0.16 * big); fx.ignite(hit.b, hit.p); carveBuilding(hit.b, hit.p.x, hit.p.y, hit.p.z, 0.05 * big, fwd, 0.8); }
+      if (hit && hit.b) {
+        scorchAt(hit.p, 0.16 * big); fx.ignite(hit.b, hit.p); carveBuilding(hit.b, hit.p.x, hit.p.y, hit.p.z, 0.05 * big, fwd, 1.1);
+        // heat builds up on the building; when it's hot enough a chunk bursts in a fireball (bigger the longer you've held the beam)
+        const b = hit.b, nowMs = performance.now();
+        b.heat = (nowMs - (b.heatT || 0) < 600 ? b.heat || 0 : 0) + 0.07 * big; b.heatT = nowMs;
+        const h = b.heat / FIRE_HEAT;
+        if (h > 0.4) flash(hit.p, h > 0.8 ? 0xfff59d : 0xff3d00, (0.2 + h * 0.35) * s * big, 0.12);
+        if (h > 0.7 && Math.random() < 0.5) tone('sawtooth', 200 + h * 500, 260 + h * 600, 0.07, 0.04);
+        if (h >= 1) {
+          b.heat = 0;
+          const r = (0.15 + Math.min(breathOnT, 4) * 0.045) * big;
+          blastAt(hit.p.clone().addScaledVector(fwd, r * 0.4), r, 1.6 + r * 3, { flame: true, char: true, color: 0xff6d00, word: ['KA-BOOM!', 'FWOOSH!', 'INFERNO!', 'FIREBALL!'] });
+        }
+      }
       else if (hit) puff(hit.p.x, 0.02, hit.p.z, 0.05, 1, 0x555555);
     }
   } else if (kind === 'laser') {
@@ -2070,19 +2149,33 @@ function updateBreath(dt, holding) {
       streak(origin.x + fwd.x * d + ox, origin.y + fwd.y * d + oy, origin.z + fwd.z * d + oz, fwd.x * sp + ox * out * 40, fwd.y * sp + oy * out * 40, fwd.z * sp + oz * out * 40, rnd(0.004, 0.008) * s, 0.045, rnd(0.18, 0.4), Math.random() < 0.35 ? WHITE : Math.random() < 0.5 ? LAV : PURPLE, 0, 1.5);
     }
     if (breathTick <= 0) {
-      breathTick = 0.05;
+      const tdt = Math.max(0.016, 0.05 - breathTick); breathTick = 0.05;
       const p = v3(); let firstD = -1, firstB = null;
       breathPlant(origin, fwd, end, 0.04 * big);
-      for (let d = 0.1; d < end; d += 0.035) {
-        p.copy(origin).addScaledVector(fwd, d);
-        for (const b of cands) {
-          if (p.x < b.x0 - 0.05 || p.z < b.z0 - 0.05 || p.x > b.x0 + b.nx * CS + 0.05 || p.z > b.z0 + b.nz * CS + 0.05 || p.y > bHeight(b) + 0.05) continue;
-          const n = carveBuilding(b, p.x, p.y, p.z, 0.035 * big, fwd, 0.5, 0.03);
-          if (n) { if (firstD < 0) { firstD = d; firstB = b; } for (let k = 0; k < 2; k++) emit(fire, p.x, p.y, p.z, rnd(-0.8, 0.8), rnd(0, 1), rnd(-0.8, 0.8), 0.012, 0.35, Math.random() < 0.5 ? PURPLE : WHITE, 0, 1); }
+      // sweep: fill in the rays between last tick's aim and this one so a quick swipe cuts clean through
+      const prev = laserPrev.lengthSq() > 0 && breathOnT > 0.06 ? laserPrev : fwd;
+      const ang = prev.angleTo(fwd), steps = Math.min(6, Math.max(1, Math.ceil(ang * 1.5 / 0.08)));
+      _sw.copy(fwd).sub(prev); _sw.y = 0;
+      const sweepV = _sw.length() / tdt; // rad/s-ish of horizontal swipe
+      if (_sw.lengthSq() > 1e-8) _sw.normalize();
+      const rd = v3();
+      for (let st = 1; st <= steps; st++) {
+        rd.copy(prev).lerp(fwd, st / steps).normalize();
+        let fd = -1;
+        for (let d = 0.1; d < end; d += 0.035) {
+          p.copy(origin).addScaledVector(rd, d);
+          if (p.y < 0) break;
+          for (const b of cands) {
+            if (p.x < b.x0 - 0.05 || p.z < b.z0 - 0.05 || p.x > b.x0 + b.nx * CS + 0.05 || p.z > b.z0 + b.nz * CS + 0.05 || p.y > bHeight(b) + 0.05) continue;
+            if (sweepV > 0.4) { b.push = b.push || v3(); b.push.copy(_sw).multiplyScalar(Math.min(1.4, 0.4 + sweepV * 0.25)); b.pushT = performance.now(); b.cutY = p.y; }
+            const n = carveBuilding(b, p.x, p.y, p.z, 0.035 * big, rd, 1.0, 0.03);
+            if (n) { if (fd < 0) fd = d; if (st === steps && firstD < 0) { firstD = d; firstB = b; } if (st === steps) for (let k = 0; k < 2; k++) emit(fire, p.x, p.y, p.z, rnd(-0.8, 0.8), rnd(0, 1), rnd(-0.8, 0.8), 0.012, 0.35, Math.random() < 0.5 ? PURPLE : WHITE, 0, 1); }
+          }
+          if (st === steps && p.y < 0.08) hitCars(p, 0.03 * big, fwd);
+          if (fd >= 0 && d - fd > 1.0 * s) break; // cuts about a meter deep
         }
-        if (p.y < 0.08) hitCars(p, 0.03 * big, fwd);
-        if (firstD >= 0 && d - firstD > 1.0 * s) break; // cuts about a meter deep
       }
+      laserPrev.copy(fwd);
       for (let d = 0.2; d < end; d += 0.15) breathHelis(p.copy(origin).addScaledVector(fwd, d), 0.1 * s, fwd.clone().multiplyScalar(1.2));
       if (end < len) { p.copy(origin).addScaledVector(fwd, end); puff(p.x, 0.02, p.z, 0.04, 1, 0x7b1fa2); }
       // burning impact point where the beam first bites
@@ -2145,8 +2238,8 @@ function updateLava(dt) {
       L.life = 0; L.m.visible = false;
       const r = 0.1 * L.big * scale();
       fx.lavaSplash(p, L.big * scale(), hb && hb.nx ? hb : null); // bubbling puddle, sets buildings alight
-      carveWorld(p, r, L.vel.clone().normalize(), 1.4);
-      scorchAt(p, r * 1.8);
+      blastAt(p, 0.15 * L.big, 1.7, { char: true, flame: true, color: 0xff3d00, ring: 0xff8a50, spark: FIRE_B, word: ['KA-BLOOEY!', 'MAGMA BOOM!', 'BLAMMO!', 'KER-SPLOOSH!'] });
+      scorchAt(p, 0.15 * L.big * 1.6);
       for (let i = 0; i < 12; i++) emit(fire, p.x, Math.max(p.y, 0.03), p.z, rnd(-1, 1), rnd(0.3, 1.5), rnd(-1, 1), rnd(0.03, 0.06), rnd(0.3, 0.6), 0xffffff);
       // splash of glowing molten droplets, a hot flash and a smoke plume
       const ps = scale() * L.big;
@@ -2638,7 +2731,7 @@ function playUpdate(dt, t, xr) {
 
   // ---- signature breath
   updateBreath(dt, koT <= 0 && hands.some(h => h.trigger));
-  updateLava(dt);
+  updateLava(dt); updateTimers(dt);
   updateCars(dt);
 
   // ---- meteors
@@ -2807,5 +2900,5 @@ window.__kaiju = {
   addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   fx, boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
-  setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
+  blastAt, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
