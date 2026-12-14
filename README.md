@@ -33,7 +33,9 @@ Three monsters, each with their own look, roar and special breath. You can switc
 
 Breath runs on a meter. If you use it all up, it takes a 5 second cooldown to refill, so pick your moments.
 
-The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and roars. At the start of each level a magic mirror appears so you can see your whole monster copying your moves.
+The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and roars.
+
+**Health and knock-outs.** Each monster has its own health bar. Cannon shells and boss hits take some away. If a monster runs out, it's KNOCKED OUT (dizzy stars!) and a buddy takes over. A knocked-out monster can't be picked again in that city, but everyone comes back when you beat it. If all three get knocked out, the city starts over with everyone healed.
 
 ### Smash the city
 
@@ -44,7 +46,11 @@ The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and 
 - **Parks and a town square.** Parks have ponds, paths, benches and round trees. The town square has a fountain that bursts into a geyser and a bronze statue in a top hat that you can knock over.
 - **Power plants.** Each plant has a fenced yard with transformers, glowing turbines and pipes that spark and steam when you hit them. Pylons carry power lines into town and topple over with a shower of sparks. Smash all the transformers (or the cooling towers) to black out the district and get a health orb.
 - **A living city.** Cars and yellow buses drive the streets, an elevated train loops around town, boats sail in the harbor, a blimp floats overhead, and there are streetlights, traffic signals, fire hydrants (they spray water), birds, smoke and sparks. Most of it can be smashed.
-- **Helicopters fight back.** They shoot sticky goo that slows you down. Wave your claws hard, punch, or roar to shake it off.
+- **Helicopters fight back.** They shoot sticky goo that slows you down. Wave your claws hard, punch, or roar to shake it off. Gunship helicopters fire cannon shells instead: watch for the red aim light and beeps, then dodge or punch the shell away.
+- **Damage that sticks around.** Gronk's fire keeps burning and creeps to the building next door. Blizzorak leaves icy streets (cars skid and spin) and frost on frozen walls, and hitting any frozen block shatters every frozen block connected to it in one big chain. Zazzra's laser leaves glowing purple scorch lines. Big collapses roll dust clouds down the streets and leave rubble piles, smashed power plants black out their part of town, and the tallest tower topples in slow motion.
+- **Big booms.** Hold fire on a building and the heat bursts into a fireball. Slice a building with the laser and the top slides off and lands with a purple shockwave.
+- **The countryside.** Outside the city there are rolling hills, farms with barns, hay bales and a windmill, a river flowing from a dam, a lake, a lighthouse, radio towers with blinking lights and a smoking volcano far away. Trees come in greens and autumn colours.
+- **The harbor.** Shiny shader water with foam trails behind the boats, and every boat sails close enough to reach.
 - **Comic pop-up words.** SMASH! CRUNCH! TOASTED! FROZEN! SPLOOSH! Combos pop up as COMBO x3 and up.
 - **Ground pound.** Slam both fists down to send a shockwave through the streets.
 
@@ -61,7 +67,7 @@ Glowing orbs float near you. Grab one for a power up:
 
 ### Goals, stars and levels
 
-- Each level has **3 rampage goals**: topple the tallest tower (marked by a big floating star) plus two more that change each level, like stomping cars, knocking down buildings, swatting helicopters, smashing bridges, toppling the statue or pylons, wrecking the highway, hitting a combo or grabbing power ups.
+- Each level has **3 rampage goals**: topple the tallest tower (marked by a big floating star) plus two more that change each level, like stomping cars, knocking down buildings, swatting helicopters, smashing bridges, toppling the statue or pylons, wrecking the highway, sinking the boats, smashing the blimp, derailing the train, shattering ice, hitting a combo or grabbing power ups.
 - Each goal you finish earns a **gold star**, shown on a star panel when the level ends.
 - Smash half the city to win the level. The next city is bigger.
 - Each level has its own sky, mountains and time of day: morning, noon, golden hour, sunset and twilight (with lit windows).
@@ -78,9 +84,13 @@ Every third city, a robot copy of one of the other monsters (Mecha-Gronk, Mecha-
 - Its hits take away your health.
 - Add `?boss=1` to the address to jump straight into a boss battle.
 
+### Sandbox mode
+
+Add `?sb=1` to the address to just play around: nothing attacks you, breath never runs out and power orbs keep coming. On a computer, keys 5-8 give you each power up, N makes a new city and B rebuilds this one.
+
 ### Music and sound
 
-- An original **adaptive soundtrack**, made live in the browser (no music files). It stays calm while you explore, builds up as you smash, turns tense when helicopters attack, and plays a victory fanfare when the city falls. Power ups get their own musical stinger.
+- An original **synthwave adaptive soundtrack**, made live in the browser (no music files). It stays calm while you explore, builds up as you smash, turns tense when helicopters attack, and plays a victory fanfare when the city falls. Power ups get their own musical stinger.
 - Every monster has its own roar, plus sound effects for smashing, breath, power ups and goals.
 
 ### Ways to play
@@ -148,6 +158,12 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 - **Version:** lives in one place, [`version.js`](version.js). The hub and the Kaiju Stomp menu show it in the bottom-right corner. Bump it there for a new release.
 - **Cache busting:** bump `main.js?v=` in `stomp/index.html` whenever the game's scripts change, so browsers load the new code.
 
+### Test links
+
+- [`?sb=1`](https://hyphen8d.github.io/xr/stomp/?sb=1): sandbox mode (nothing attacks, endless breath, powers on keys 5-8)
+- [`?boss=1`](https://hyphen8d.github.io/xr/stomp/?boss=1): jump straight into a boss battle
+- [`?touch=1`](https://hyphen8d.github.io/xr/stomp/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/stomp/?touch=0): force touch controls on or off
+
 ### Run it locally
 
 ```sh
@@ -166,8 +182,12 @@ stomp/              Kaiju Stomp
   index.html        menu, HUD and page styles
   main.js           game loop, monsters, buildings, breath, power ups, goals
   env.js            sky, clouds, mountains, harbor, time of day, building looks and colours
+  cityplan.js       city layout: districts, river and bridges, avenues, highway, parks, power plants
+  country.js        countryside: hills, farms, windmill, dam and river, lake, lighthouse, volcano
   life.js           trains, boats, blimp, streetlights, signals, hydrants, birds, smoke
-  monster.js        monster body and claws, magic mirror, arm-swing walking
+  sites.js          fireworks factory, construction site, rooftop pools, water towers
+  fx.js             lasting damage: fire, ice, scorch lines, dust, rubble, blackouts, slow-mo topple
+  monster.js        monster body and claws, arm-swing walking
   boss.js           mech boss battles every third city
   showcase.js       3D monster on the menu's pedestal
   music.js          adaptive procedural soundtrack
@@ -179,4 +199,5 @@ To add a game, make a new folder next to `stomp/` and replace the "Mystery Game"
 
 ## Release history
 
+- **Unreleased (since Beta 1)**: three monsters (Lavazor retired), the magic mirror removed, per-monster health with knock-outs, gunship helicopters, lasting damage effects and ice chain shatter, fireballs and laser slices, the countryside, shader harbor water and autumn trees, synthwave music, new goals (boats, blimp, train, ice) and sandbox mode.
 - **Beta 1** (December 2026): Kaiju Stomp with four monsters, block-by-block destruction, power ups, helicopters, a living city, rampage goals and stars, time of day, adaptive music, passthrough mode, arm-swing walking, the magic mirror, the 3D monster select and iPad touch controls.
