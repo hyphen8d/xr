@@ -127,10 +127,10 @@ export function makeClaw(M, left, renderOrder = 60) {
 }
 
 // ---------------------------------------------------------------- body parts (rig units: a 1.6 m tall monster)
-const L1 = 0.43, L2 = 0.41;            // thigh, shin
-const HIP_Y = 0.8, PELVIS_Z = 0.27;    // pelvis height and how far behind your eyes it sits
+const L1 = 0.36, L2 = 0.35;            // thigh, shin: legs almost straight when standing
+const HIP_Y = 0.8, PELVIS_Z = 0.16;    // pelvis height and how far behind your eyes it sits
 const HIP_X = 0.145;
-const FOOT_REST = [v3(-0.17, 0, -0.08), v3(0.17, 0, -0.08)];
+const FOOT_REST = [v3(-0.16, 0, 0.04), v3(0.16, 0, 0.04)]; // under the hips
 const ANKLE = v3(0, 0.1, 0.03);
 
 function buildTorso(M, { shoulders = false } = {}) {
@@ -139,9 +139,9 @@ function buildTorso(M, { shoulders = false } = {}) {
     if (c.z < lim && Math.abs(c.x) < 0.72) return Math.floor((c.y + 1) * bands) % 2 ? P.belly : P.bellyDark;
     return c.y < -0.7 ? P.dark : P.skin;
   };
-  b.add(ball(2), 0, T(0, 0.0, 0.05, 0, 0, 0, 0.27, 0.21, 0.22), { paint: (c) => (c.z < -0.45 && Math.abs(c.x) < 0.6 ? P.bellyDark : P.skin) }); // hips
-  b.add(ball(2), 0, T(0, 0.25, 0.04, 0.05, 0, 0, 0.235, 0.32, 0.175), { paint: bellyPaint(-0.3, 4.5) });            // belly
-  b.add(ball(2), 0, T(0, 0.45, 0.09, -0.15, 0, 0, 0.23, 0.16, 0.16), { paint: bellyPaint(-0.25, 2.5) });           // chest
+  b.add(ball(2), 0, T(0, 0.0, 0.05, 0, 0, 0, 0.27, 0.21, 0.19), { paint: (c) => (c.z < -0.45 && Math.abs(c.x) < 0.6 ? P.bellyDark : P.skin) }); // hips
+  b.add(ball(2), 0, T(0, 0.25, 0.05, 0.05, 0, 0, 0.235, 0.32, 0.14), { paint: bellyPaint(-0.3, 4.5) });            // belly
+  b.add(ball(2), 0, T(0, 0.45, 0.09, -0.15, 0, 0, 0.23, 0.16, 0.14), { paint: bellyPaint(-0.25, 2.5) });           // chest
   if (shoulders) {
     for (const s of [-1, 1]) {
       b.add(ball(1), P.skin, T(s * 0.25, 0.5, 0.08, 0, 0, 0, 0.1, 0.09, 0.1));
@@ -283,9 +283,16 @@ export class MonsterRig {
     dt = Math.min(dt, 0.05); this.t += dt;
     const k = this.k = inp.unit * inp.stand / 1.6; // world metres per rig unit
     const root = this.root;
-    // follow the eyes; the body turns after the head, like a real turn
+    // follow the eyes on a short leash: leaning or looking down moves your head, not your feet.
+    // The body turns after the head, like a real turn.
     const prev = this.lastRoot;
-    root.position.set(inp.head.x, inp.ground, inp.head.z);
+    if (!prev) root.position.set(inp.head.x, inp.ground, inp.head.z);
+    else {
+      const dx = inp.head.x - root.position.x, dz = inp.head.z - root.position.z, d = Math.hypot(dx, dz), R = 0.14 * k;
+      if (d > 30 * k) root.position.set(inp.head.x, inp.ground, inp.head.z);
+      else if (d > R) { root.position.x += dx * (1 - R / d); root.position.z += dz * (1 - R / d); }
+      root.position.y = inp.ground;
+    }
     if (prev) {
       _v.subVectors(root.position, prev).divideScalar(Math.max(dt, 1e-3));
       if (_v.length() > 30 * k) { _v.set(0, 0, 0); this.snapFeet(); }
@@ -321,7 +328,7 @@ export class MonsterRig {
       if (f.stepping) continue;
       const err = targets[i].distanceTo(f.pos) / k + Math.abs(wrap(this.yaw - f.yaw)) * 0.15;
       const busy = o.stepping && o.t / o.dur < 0.6;
-      const thr = inp.beat === i ? 0.04 : speed > 0.2 || Math.abs(this.yawVel) > 0.5 ? 0.13 : this.idle > 0.4 ? 0.05 : 0.2;
+      const thr = inp.beat === i ? 0.04 : speed > 0.2 || Math.abs(this.yawVel) > 0.5 ? 0.13 : this.idle > 1.0 ? 0.12 : 0.24;
       if (err > 2.5) { f.pos.copy(targets[i]); f.yaw = this.yaw; continue; }
       if (busy || err < thr) continue;
       f.stepping = true; f.t = 0; f.dur = dur; f.from.copy(f.pos); f.fromYaw = f.yaw;
@@ -347,10 +354,17 @@ export class MonsterRig {
 
     // ---- pelvis: drop when crouching, dip on each landing, sway over the standing foot
     this.dipV += (-this.dip * 140 - this.dipV * 16) * dt; this.dip += this.dipV * dt;
-    const crouch = clamp((inp.stand - inp.eye) / inp.stand * 1.6, 0, 0.45);
+    // only a real crouch bends the knees; looking down or leaning doesn't
+    const crouch = clamp(((inp.stand - inp.eye) / inp.stand - 0.14) * 1.6, 0, 0.4);
     const lift = this.feet.reduce((a, f) => a + (f.stepping ? Math.sin(Math.min(1, f.t / f.dur) * Math.PI) : 0), 0);
-    const pelvisY = HIP_Y - crouch + this.dip + lift * 0.018 * this.walk + Math.sin(this.t * 1.7) * 0.004;
+    let pelvisY = HIP_Y - crouch + this.dip + lift * 0.012 * this.walk + Math.sin(this.t * 1.7) * 0.004;
     const local = this.feet.map((f) => root.worldToLocal(_v.copy(f.pos)).clone());
+    // a long stride lowers the hips a little so the leg still reaches the foot
+    const reach = (L1 + L2) * 0.985;
+    local.forEach((p, i) => {
+      const hd = Math.hypot(p.x - (i ? HIP_X : -HIP_X), p.z + ANKLE.z - PELVIS_Z - 0.05);
+      if (hd < reach) pelvisY = Math.min(pelvisY, p.y + ANKLE.y + 0.02 + Math.sqrt(reach * reach - hd * hd));
+    });
     const planted = this.feet.map((f) => !f.stepping);
     const shiftTarget = planted[0] && !planted[1] ? local[0].x : planted[1] && !planted[0] ? local[1].x : (local[0].x + local[1].x) / 2;
     this.shift += (shiftTarget * 0.28 - this.shift) * Math.min(1, dt * 7);

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Music } from './music.js?v=3';
 import { Touch } from './touch.js?v=3';
-import { makeClaw, MonsterRig, MagicMirror, ArmSwing } from './monster.js?v=1';
+import { makeClaw, MonsterRig, MagicMirror, ArmSwing } from './monster.js?v=2';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=4';
 import { createLife } from './life.js?v=3';
 import { Showcase } from './showcase.js?v=2';
