@@ -11,6 +11,7 @@ import { createLife } from './life.js?v=6';
 import { Showcase } from './showcase.js?v=2';
 import { createBoss, mechOf } from './boss.js?v=4';
 import { createFx } from './fx.js?v=2';
+import { planCity, createCityPlan } from './cityplan.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -304,12 +305,28 @@ const life = createLife({
   score: (pos, pts, word) => addScore(pts, pos, word),
   breathWord: () => breathWord(),
   event: (name, obj) => lifeEvent(name, obj), // boat sunk, blimp down, train derailed -> goals
-  sound: (name) => { if (name === 'whistle') { tone('sine', 900, 2400, 0.7, 0.04); } else if (name === 'bang') { noiseHit(0.5, 'lowpass', 1800, 200, 0.35); tone('sine', 90, 40, 0.3, 0.3); } else if (name === 'splash') { noiseHit(0.9, 'bandpass', 2500, 600, 0.35); } else if (name === 'creak') { tone('sawtooth', 140, 70, 1.0, 0.08); } else if (name === 'crash') { sfx.crash(1.6); sfx.rumble(); } else if (name === 'pop') { sfx.pop(); tone('sawtooth', 500, 120, 0.4, 0.08); } else if (name === 'clang') { tone('square', 900, 500, 0.08, 0.05); tone('triangle', 1400, 900, 0.15, 0.04); } else if (name === 'tweet') { tone('sine', 2600, 3400, 0.07, 0.04); tone('sine', 2900, 3800, 0.07, 0.04, 0.1); } },
+  sound: (name) => lifeSound(name),
 });
+
+function lifeSound(name) { if (name === 'whistle') { tone('sine', 900, 2400, 0.7, 0.04); } else if (name === 'bang') { noiseHit(0.5, 'lowpass', 1800, 200, 0.35); tone('sine', 90, 40, 0.3, 0.3); } else if (name === 'splash') { noiseHit(0.9, 'bandpass', 2500, 600, 0.35); } else if (name === 'creak') { tone('sawtooth', 140, 70, 1.0, 0.08); } else if (name === 'crash') { sfx.crash(1.6); sfx.rumble(); } else if (name === 'pop') { sfx.pop(); tone('sawtooth', 500, 120, 0.4, 0.08); } else if (name === 'clang') { tone('square', 900, 500, 0.08, 0.05); tone('triangle', 1400, 900, 0.15, 0.04); } else if (name === 'tweet') { tone('sine', 2600, 3400, 0.07, 0.04); tone('sine', 2900, 3800, 0.07, 0.04, 0.1); } }
 
 // ---------------------------------------------------------------- city: buildings made of blocks
 const city = new THREE.Group();
 scene.add(city);
+// river + bridges, diagonal avenues, highway overpass, parks, town square, power plant yards (cityplan.js)
+let cityPlan = null;
+const extras = createCityPlan({
+  group: city, night: nightUniform,
+  score: (pos, pts, word) => addScore(pts, pos, word),
+  sound: (name) => { if (name === 'zap') sfx.zap(); else if (name === 'honk') { tone('square', 440, 440, 0.12, 0.05); tone('square', 554, 554, 0.12, 0.05, 0.02); } else lifeSound(name); },
+  flash: (pos, color, size, life) => flash(pos, color, size * scale(), life),
+  streak: (...a) => streak(...a),
+  puff: (x, y, z, size, n, color) => puff(x, y, z, size, n, color),
+  debris: (x, y, z, vx, vy, vz, size, life, color) => emit(debris, x, y, z, vx, vy, vz, size, life, color, ST.plain),
+  steam: (x, y, z, vx, vy, vz, size, life) => emit(dust, x, y, z, vx, vy, vz, size, life, 0xf5f5f5),
+  plantYardDown: (b) => { if (b) { b.yardDown = true; plantCheck(b); } },
+  event: (name) => goalEvent(name),
+});
 const CS = 0.11; // block size: one floor tall, one window wide
 const PALETTE = {
   apt: ['#f4a259', '#f7d6a0', '#ffafcc', '#cdb4db', '#a8dadc', '#e9c46a', '#ffd6a5', '#caffbf', '#fdffb6', '#90be6d', '#f28482'],
@@ -321,7 +338,7 @@ const PALETTE = {
 const ROOF_COLORS = [0xc0392b, 0x2e86de, 0x6d4c41, 0x16a085, 0x8e44ad, 0x34495e];
 const ICE = new THREE.Color(0xc4f4ff);
 let buildings = [], caps = [], trees = [];
-let blockMesh = null, capMeshes = {}, treeTop, treeTrunk, plate;
+let blockMesh = null, capMeshes = {}, treeTop, treeBall, treeTrunk, plate;
 let totalCells = 1, destroyedCells = 0, citySize = 10, cityHalf = 5;
 const dirtyM = new Set(), dirtyC = new Set();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -339,8 +356,8 @@ const CAP_GEO = {
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 function clearCity() {
-  for (const o of [blockMesh, treeTop, treeTrunk, plate, ...Object.values(capMeshes)]) { if (o) { city.remove(o); o.dispose?.(); } }
-  blockMesh = null; capMeshes = {};
+  for (const o of [blockMesh, treeTop, treeBall, treeTrunk, plate, ...Object.values(capMeshes)]) { if (o) { city.remove(o); o.dispose?.(); } }
+  blockMesh = null; capMeshes = {}; treeBall = null;
   buildings = []; caps = []; trees = []; dirtyM.clear(); dirtyC.clear();
 }
 
@@ -360,6 +377,7 @@ function newBuilding(R, type, cx, cz, nx, nz, ny, opts = {}) {
     const edgeX = x === 0 || x === nx - 1, edgeZ = z === 0 || z === nz - 1;
     let keep = true;
     if (opts.round && edgeX && edgeZ) keep = false;
+    if (opts.keep && !opts.keep(x, z)) keep = false; // wedge-shaped lots beside the diagonal avenues
     if (opts.setback && nx >= 4 && nz >= 4 && y >= Math.floor(ny * 0.6) && (edgeX || edgeZ)) keep = false;
     if (opts.setback && nx >= 5 && nz >= 5 && y >= Math.floor(ny * 0.85) && (x <= 1 || x >= nx - 2 || z <= 1 || z >= nz - 2)) keep = false;
     if (opts.lshape && y >= Math.ceil(ny * 0.45) && x >= Math.ceil(nx / 2) && z >= Math.ceil(nz / 2)) keep = false;
@@ -401,6 +419,7 @@ function buildCity(level) {
     const mx = Math.floor(nx / 2), mz = Math.floor(nz / 2);
     const ti = topCell(b, mx, mz);
     const top = Math.floor(ti / (nx * nz)) + 1;
+    if (ti < 0) return b;
     if (type === 'office' && ny >= 9 && R() < 0.8) addCap('antenna', b, b.x0 + (mx + 0.5) * CS, top * CS, b.z0 + (mz + 0.5) * CS, 0.12, 0.45, 0.12, 0xcfd8dc, [ti]);
     else if ((type === 'apt' || type === 'brick') && R() < 0.45) {
       const tx = R() < 0.5 ? 0 : nx - 1, tz = R() < 0.5 ? 0 : nz - 1; const t2 = topCell(b, tx, tz);
@@ -408,29 +427,62 @@ function buildCity(level) {
     }
     return b;
   };
+  // the plan: river, avenues, highway, parks, square, plant yards and which neighbourhood each block is in
+  const plan = cityPlan = planCity(level, N, CELL, cityHalf, mulberry32(level * 7717 + 3));
+  const roofOn = (b, color) => { // a pitched roof over a whole (narrow) building
+    const sup = []; for (let z = 0; z < b.nz; z++) for (let x = 0; x < b.nx; x++) sup.push(((b.ny - 1) * b.nz + z) * b.nx + x);
+    addCap('roof', b, b.x, b.ny * CS, b.z, b.nx * CS * 1.12, CS * 1.1, b.nz * CS * 1.12, color, sup);
+  };
+  const OLD_ROOFS = [0x8d3b2f, 0x6d4c41, 0x5d4037, 0x9e4b35];
   for (let gx = 0; gx < N; gx++) for (let gz = 0; gz < N; gz++) {
-    const cx = -cityHalf + (gx + 0.5) * CELL, cz = -cityHalf + (gz + 0.5) * CELL;
-    const dist = Math.hypot(cx, cz);
-    if (dist < 1.1) continue; // spawn plaza
+    const C = plan.at(gx, gz);
+    const cx = C.x, cz = C.z, dist = C.d;
+    if (C.kind === 'plaza' || C.kind === 'river' || C.kind === 'square' || C.kind === 'yard' || C.kind === 'under') continue;
     const r = R();
     const downtown = 1 - clamp(Math.abs(dist - cityHalf * 0.45) / (cityHalf * 0.55), 0, 1);
     const hgt = (lo, bonus = 0) => clamp(Math.round(lo + Math.pow(R(), 1.1) * (maxF - lo) * (0.45 + downtown * 0.6) + bonus), 2, maxF);
     const q = LOT / 2;
-    if (r < 0.07) { // park
-      const n = 2 + ((R() * 3) | 0);
-      for (let i = 0; i < n; i++) treeSpots.push([cx + (R() - 0.5) * LOT * 0.8, cz + (R() - 0.5) * LOT * 0.8, 0.8 + R() * 0.6]);
-    } else if (r < 0.07 + 0.22 * (1 - downtown)) { // houses
-      for (let i = 0; i < 4; i++) {
-        const ox = (i % 2 ? 0.5 : -0.5) * q, oz = (i < 2 ? 0.5 : -0.5) * q;
-        if (R() < 0.82) house(cx + ox, cz + oz); else treeSpots.push([cx + ox, cz + oz, 0.8 + R() * 0.4]);
-      }
-    } else if (r < 0.36 && plants < 2 + (level > 2 ? 1 : 0) && R() < 0.45 && dist > 2) { // power plant: smash it for a health orb
+    if (C.kind === 'park') { // lawns, a pond and round trees (cityplan.js draws the rest)
+      const pk = plan.parks.find(p => p.gx === gx && p.gz === gz);
+      for (const [x, z, sc] of pk.trees) treeSpots.push([x, z, sc, true]);
+    } else if (C.kind === 'plant') { // power plant: smash it (or its yard's transformers) for a health orb
       plants++;
       const b = newBuilding(R, 'factory', cx - LOT * 0.18, cz, 3, 4, 2);
-      b.plant = true;
+      b.plant = true; C.plant.b = b;
       for (let k = 0; k < 2; k++) {
         const tz = k ? 3 : 0, t = topCell(b, 1, tz);
         addCap('cooling', b, cx + LOT * 0.2, 0, cz + (k ? 0.17 : -0.17), 0.24, 0.5, 0.24, 0xe0e4e8, [t]);
+      }
+    } else if (C.kind === 'avenue') { // two stepped wedge buildings, one each side of the diagonal
+      const [dx, dz] = C.avenue.dir, off = LOT / 2 - 2 * CS;
+      for (const sg of [1, -1]) {
+        const kx = sg * dx, kz = -sg * dz, side = Math.sign(kx * dz - kz * dx);
+        const wx = cx + kx * off, wz = cz + kz * off;
+        const keep = (x, z) => (((wx + (x - 1.5) * CS) - cx) * dz - ((wz + (z - 1.5) * CS) - cz) * dx) / Math.SQRT2 * side > 0.1;
+        tall(wx, wz, 4, 4, hgt(6, 1), C.district === 'oldtown' ? 'brick' : R() < 0.6 ? 'office' : 'apt', { keep, shop: R() < 0.5 });
+      }
+    } else if (C.district === 'suburb') { // houses with yards (hedges and lawns from cityplan.js)
+      for (let i = 0; i < 4; i++) {
+        const ox = (i % 2 ? 0.5 : -0.5) * q, oz = (i < 2 ? 0.5 : -0.5) * q;
+        if (R() < 0.88) house(cx + ox, cz + oz); else treeSpots.push([cx + ox, cz + oz, 0.8 + R() * 0.4, true]);
+      }
+    } else if (C.district === 'oldtown') { // old town: rows of narrow brick shops with pitched roofs
+      if (r < 0.6) {
+        const along = R() < 0.5;
+        for (let i = 0; i < 2; i++) {
+          const o = (i ? 0.5 : -0.5) * q;
+          const b = tall(cx + (along ? o : 0), cz + (along ? 0 : o), along ? 2 : 5, along ? 5 : 2, clamp(hgt(6), 6, 10), R() < 0.8 ? 'brick' : 'apt', { shop: true });
+          if (R() < 0.7 && !b.caps.length) roofOn(b, OLD_ROOFS[(R() * OLD_ROOFS.length) | 0]);
+        }
+      } else tall(cx, cz, ri(4, 5), ri(4, 5), clamp(hgt(6), 6, 11), 'brick', { shop: true });
+    } else if (C.district === 'downtown') { // downtown: tall glass towers
+      if (r < 0.65) tall(cx, cz, 5, 5, hgt(9, 3), 'office', { setback: R() < 0.7 });
+      else if (r < 0.85) tall(cx, cz, ri(4, 5), ri(4, 5), hgt(8, 2), 'office', { round: true });
+      else tall(cx, cz, 5, ri(4, 5), hgt(7, 1), 'apt', { lshape: R() < 0.5, shop: R() < 0.6 });
+    } else if (r < 0.12) { // a few houses on the edge of town
+      for (let i = 0; i < 4; i++) {
+        const ox = (i % 2 ? 0.5 : -0.5) * q, oz = (i < 2 ? 0.5 : -0.5) * q;
+        if (R() < 0.82) house(cx + ox, cz + oz); else treeSpots.push([cx + ox, cz + oz, 0.8 + R() * 0.4]);
       }
     } else if (r < 0.36) { // factory with smokestacks
       const nx = ri(4, 5), nz = ri(3, 4), ny = ri(2, 3);
@@ -459,8 +511,9 @@ function buildCity(level) {
 
   // facade variants, trim colours and rooftop / wall props (env.js), plus this level's sky
   decorateCity(buildings, level, { addCap, topCell, CS, ST });
-  world.setLevel(level, cityHalf);
-  life.setLevel(level, { cityHalf, CELL, buildings });
+  world.setLevel(level, cityHalf, plan);
+  life.setLevel(level, { cityHalf, CELL, buildings, layout: plan });
+  extras.build(plan);
 
   // one instanced mesh for every block in the city
   let count = 0;
@@ -500,16 +553,24 @@ function buildCity(level) {
     capMeshes[kind] = mesh; city.add(mesh);
   }
 
-  // trees
-  treeTop = new THREE.InstancedMesh(new THREE.ConeGeometry(0.07, 0.18, 6).translate(0, 0.17, 0), new THREE.MeshLambertMaterial({ color: 0x3f9b4a, flatShading: true }), Math.max(treeSpots.length, 1));
+  // trees: pointy ones, plus round ones in the parks and suburbs
+  const cones = treeSpots.filter(t => !t[3]), balls = treeSpots.filter(t => t[3]);
+  treeTop = new THREE.InstancedMesh(new THREE.ConeGeometry(0.07, 0.18, 6).translate(0, 0.17, 0), new THREE.MeshLambertMaterial({ color: 0x3f9b4a, flatShading: true }), Math.max(cones.length, 1));
+  treeBall = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.068, 1).translate(0, 0.15, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), Math.max(balls.length, 1));
   treeTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.015, 0.08, 5).translate(0, 0.04, 0), new THREE.MeshLambertMaterial({ color: 0x8d5a3b }), Math.max(treeSpots.length, 1));
-  treeSpots.forEach(([x, z, s], i) => {
-    trees.push({ x, z, s, alive: true, i });
+  const BALL_GREENS = [0x5cb85c, 0x6cc24a, 0x4caf50, 0x8bc34a, 0x7cb342];
+  let ci = 0, bi = 0;
+  treeSpots.forEach(([x, z, s, round], i) => {
+    const tr = { x, z, s, alive: true, i, round: !!round, ti: round ? bi++ : ci++ };
+    trees.push(tr);
     _m.makeScale(s, s, s).setPosition(x, 0, z);
-    treeTop.setMatrixAt(i, _m); treeTrunk.setMatrixAt(i, _m);
+    (round ? treeBall : treeTop).setMatrixAt(tr.ti, _m); treeTrunk.setMatrixAt(i, _m);
+    if (round) treeBall.setColorAt(tr.ti, _c.set(BALL_GREENS[(R() * BALL_GREENS.length) | 0]));
   });
-  if (!treeSpots.length) { treeTop.setMatrixAt(0, ZERO); treeTrunk.setMatrixAt(0, ZERO); }
-  for (const m of [treeTop, treeTrunk]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); city.add(m); }
+  if (!cones.length) treeTop.setMatrixAt(0, ZERO);
+  if (!balls.length) { treeBall.setMatrixAt(0, ZERO); treeBall.setColorAt(0, _c.set(0xffffff)); }
+  if (!treeSpots.length) treeTrunk.setMatrixAt(0, ZERO);
+  for (const m of [treeTop, treeBall, treeTrunk]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); city.add(m); }
 }
 
 function cellColor(b, i) {
@@ -1301,6 +1362,10 @@ const GOAL_POOL = {
   blimp: { need: () => 1, text: () => 'Smash down the blimp', icon: '🎈' },
   train: { need: () => 1, text: () => 'Derail the train', icon: '🚆' },
   ice: { need: (lv) => 20 + lv * 10, text: (n) => `Shatter ${n} frozen blocks`, icon: '🧊' },
+  statue: { need: () => 1, text: () => 'Knock over the statue in the town square', icon: '🎩' },
+  bridge: { need: () => 3, text: (n) => `Smash ${n} bridges over the river`, icon: '🌉' },
+  highway: { need: () => 4, text: (n) => `Wreck ${n} pieces of the highway`, icon: '🛣️' },
+  pylon: { need: () => 2, text: (n) => `Topple ${n} power pylons`, icon: '⚡' },
 };
 // Two goals per city (plus the tower), drawn fresh each level and never the same pair twice in a row.
 let lastGoals = [];
@@ -1630,7 +1695,7 @@ function checkSupport(b) {
 }
 // Power plants: knock over both cooling towers (or smash half the plant) and a health orb pops out.
 function plantCheck(b) {
-  if (!b.plant || b.plantDone || !(b.aliveCount <= b.n0 * 0.5 || b.caps.every(c => !c.alive))) return;
+  if (!b.plant || b.plantDone || !(b.aliveCount <= b.n0 * 0.5 || b.caps.every(c => !c.alive) || b.yardDown)) return;
   b.plantDone = true;
   for (const c of b.caps) if (c.alive) dropCap(c);
   popup('POWER PLANT DOWN!', v3(b.x, 0.5 * scale(), b.z), 0.55 * scale(), '#00e676', 1.5);
@@ -1638,6 +1703,7 @@ function plantCheck(b) {
   for (let i = 0; i < 16; i++) streak(b.x, 0.25, b.z, rnd(-1.5, 1.5), rnd(0.5, 2.2), rnd(-1.5, 1.5), 0.008, 0.04, rnd(0.4, 0.8), 0x80d8ff, -3, 0.4);
   sfx.zap(); spawnHealthOrb(v3(b.x + LOT * 0.1, 0, b.z));
   fx.blackout(b);
+  extras.plantDown(b);
 }
 function hitPlant(p, r) {
   for (const c of caps) {
@@ -1789,12 +1855,50 @@ function placeCar(c) {
     if (Math.hypot(x - _v.x, z - _v.z) > 0.6 * scale() && Math.hypot(x - dolly.position.x, z - dolly.position.z) > 0.6 * scale()) break;
   }
   c.speed = rnd(0.22, 0.4) * (c.bus ? 0.75 : 1);
+  c.av = null;
   c.alive = true; c.flying = false; c.frozen = false; c.bounces = 0; c.stuck = false; c.skidT = -1; c.skidYaw = 0; c.skidCD = 0;
   c.color.set(c.bus ? 0xffc107 : pick(CAR_COLORS));
   carMeshes[0].setColorAt(c.i, c.color); carMeshes[0].instanceColor.needsUpdate = true;
   carDriveUpdate(c, 0); // set its world position now; it used to stay at the old spot (or the city centre) until the next frame
 }
+// Cars on a diagonal avenue drive corner to corner, then rejoin the grid at the far end.
+function avenueNodeAt(x, z) {
+  for (const av of cityPlan?.avenues || []) {
+    if (Math.abs(av.p0[0] - x) < 0.01 && Math.abs(av.p0[1] - z) < 0.01) return [av, 0];
+    if (Math.abs(av.p1[0] - x) < 0.01 && Math.abs(av.p1[1] - z) < 0.01) return [av, 1];
+  }
+  return null;
+}
+function driveAvenue(c, dt) {
+  const av = c.av;
+  c.avS += c.avSign * c.speed * dt;
+  if (c.avS < 0 || c.avS > av.len) { // reached the far corner: back onto the grid
+    const end = c.avS > av.len ? av.p1 : av.p0, over = c.avS > av.len ? c.avS - av.len : -c.avS;
+    const N = Math.round(citySize / CELL);
+    c.av = null; c.axis = Math.random() < 0.5 ? 0 : 1;
+    c.line = c.axis === 0 ? end[1] : end[0];
+    const at = c.axis === 0 ? end[0] : end[1], k = Math.round((at + cityHalf) / CELL);
+    c.sign = k <= 0 ? 1 : k >= N ? -1 : (Math.random() < 0.5 ? 1 : -1);
+    c.pos = at + c.sign * Math.min(over, 0.05);
+    return false;
+  }
+  const ux = (av.p1[0] - av.p0[0]) / av.len, uz = (av.p1[1] - av.p0[1]) / av.len;
+  const dx = ux * c.avSign, dz = uz * c.avSign;
+  c.p.set(av.p0[0] + ux * c.avS - dz * LANE, 0.002, av.p0[1] + uz * c.avS + dx * LANE);
+  c.yaw = Math.atan2(dx, dz);
+  return true;
+}
+// Bridges lift cars over the river; a smashed bridge drops them in.
+function carOnBridge(c) {
+  const br = extras.bridgeAt(c.p.x, c.p.z);
+  if (!br) return;
+  if (!br.broken) { c.p.y = br.deckY; return; }
+  c.alive = false; c.respawn = rnd(5, 9);
+  for (let i = 0; i < 8; i++) streak(c.p.x, 0.01, c.p.z, rnd(-0.5, 0.5), rnd(0.8, 1.4), rnd(-0.5, 0.5), 0.008, 0.02, rnd(0.4, 0.7), i % 2 ? 0xffffff : 0x81d4fa, -4, 0);
+  if (state === 'play') { lifeSound('splash'); addScore(40, c.p.clone().setY(0.15), pick(['SPLASH!', 'GLUG GLUG!', 'SPLOOSH!'])); goalEvent('cars'); }
+}
 function carDriveUpdate(c, dt) {
+  if (c.av) { if (driveAvenue(c, dt)) return; dt = 0; }
   const prev = c.pos;
   c.pos += c.sign * c.speed * dt;
   const kPrev = Math.floor((prev + cityHalf) / CELL), kNow = Math.floor((c.pos + cityHalf) / CELL);
@@ -1804,6 +1908,14 @@ function carDriveUpdate(c, dt) {
     const cross = -cityHalf + k * CELL;
     const atEdge = k <= 0 || k >= N;
     const r = Math.random();
+    const node = avenueNodeAt(c.axis === 0 ? cross : c.line, c.axis === 0 ? c.line : cross);
+    if (node && r < 0.5) { // turn onto the diagonal avenue
+      const [av, end] = node;
+      c.av = av; c.avSign = end ? -1 : 1; c.avS = end ? av.len : 0;
+      c.avS += c.avSign * Math.abs(c.pos - cross);
+      driveAvenue(c, 0);
+      return;
+    }
     if (atEdge || r < 0.35) {
       const lineK = Math.round((c.line + cityHalf) / CELL);
       let sign = Math.random() < 0.5 ? 1 : -1;
@@ -1817,6 +1929,7 @@ function carDriveUpdate(c, dt) {
   if (c.axis === 0) c.p.set(c.pos, 0.002, c.line + dx * LANE);
   else c.p.set(c.line - dz * LANE, 0.002, c.pos);
   c.yaw = Math.atan2(dx, dz);
+  carOnBridge(c);
 }
 function writeCar(c) {
   if (!c.alive) { for (const m of carMeshes) m.setMatrixAt(c.i, ZERO); return; }
@@ -2026,6 +2139,7 @@ const BREATH_WORDS = { fire: ['TOASTED!', 'SIZZLE!', 'FLAMBÉ!'], laser: ['ZAPPE
 const breathWord = () => pick(BREATH_WORDS[monster.breath] || ['BLASTED!']);
 function breathHelis(p, r, vel) {
   life.breathAt(p, r, vel);
+  extras.breathAt(p, r);
   for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(p) < r) {
     knockHeli(hl, vel, breathWord());
   }
@@ -2061,6 +2175,7 @@ function updateBreath(dt, holding) {
   breathTick -= dt;
   const kind = monster.breath;
   life.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind);
+  extras.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind);
   boss.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind, dt, sup ? 1.6 : 1);
   // perpendicular axes around the breath direction, for spreading sparks around it
   _p1.crossVectors(fwd, UPV); if (_p1.lengthSq() < 1e-4) _p1.set(1, 0, 0); _p1.normalize(); _p2.crossVectors(_p1, fwd);
@@ -2472,7 +2587,7 @@ function updateMusic(dt) {
   if (boss.active) { heli += 6; shots += Math.round(boss.threat * 3); } // boss battle: the score goes all out
   Music.update(dt, { state, paused: $('pause').style.display === 'flex', combo, powers: active, helis: heli, shots, hit: splatT > 0, level });
 }
-const lifeBody = v3();
+const lifeBody = v3(), lastBodyPos = v3();
 function loop() {
   clock.update();
   const rdt = Math.min(clock.getDelta(), 0.05);
@@ -2484,6 +2599,8 @@ function loop() {
   world.update(dt, camera.getWorldPosition(_v));
   fx.update(dt, t, rdt);
   life.update(dt, t, { hands, body: camera.getWorldPosition(lifeBody), play: state === 'play', scale: scale() });
+  extras.update(dt, t, { hands, body: lifeBody, lastBody: lastBodyPos, play: state === 'play', scale: scale() });
+  lastBodyPos.copy(lifeBody);
 
   if (state === 'menu' && !xr) {
     menuT += dt * 0.12;
@@ -2769,8 +2886,9 @@ function playUpdate(dt, t, xr) {
 
 function knockTree(tr, d) {
   tr.alive = false;
-  treeTop.setMatrixAt(tr.i, ZERO); treeTrunk.setMatrixAt(tr.i, ZERO);
-  treeTop.instanceMatrix.needsUpdate = true; treeTrunk.instanceMatrix.needsUpdate = true;
+  const top = tr.round ? treeBall : treeTop;
+  top.setMatrixAt(tr.ti, ZERO); treeTrunk.setMatrixAt(tr.i, ZERO);
+  top.instanceMatrix.needsUpdate = true; treeTrunk.instanceMatrix.needsUpdate = true;
   for (let i = 0; i < 4; i++) emit(debris, tr.x, 0.12 * tr.s, tr.z, d.x * rnd(0.3, 1) + rnd(-0.4, 0.4), rnd(0.6, 1.4), d.z * rnd(0.3, 1) + rnd(-0.4, 0.4), 0.035 * tr.s, 2.5, pick([0x3f9b4a, 0x4caf50, 0x2e7d32]));
   addScore(5, v3(tr.x, 0.2, tr.z), null);
 }
@@ -2814,5 +2932,6 @@ window.__kaiju = {
   addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   fx, boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
+  extras, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
   blastAt, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };

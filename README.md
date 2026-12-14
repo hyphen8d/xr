@@ -39,6 +39,10 @@ The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and 
 
 - **Block-by-block destruction.** Every building is made of small blocks. Punch a hole, burn a slice, or freeze and shatter a corner, and anything left hanging falls down.
 - **Lots of building types.** Apartments, glass office towers with setbacks, round towers, brick buildings, L-shaped blocks with shops on the ground floor, factories and little houses, with balconies, awnings and rooftop details. Colours come from matched wall and trim pairs so the city always looks good together.
+- **Neighborhoods.** A downtown of tall glass towers in the middle, an old town of brick shops with awnings and pitched roofs, and a suburb of little houses with lawns and hedges.
+- **More than a grid.** A river winds through town into the harbor, with bridges you can smash (cars drive right into the water). Two diagonal avenues run out from the middle, and a curving highway on pillars sweeps around one corner with its own traffic. Knock out a pillar and the deck crashes down.
+- **Parks and a town square.** Parks have ponds, paths, benches and round trees. The town square has a fountain that bursts into a geyser and a bronze statue in a top hat that you can knock over.
+- **Power plants.** Each plant has a fenced yard with transformers, glowing turbines and pipes that spark and steam when you hit them. Pylons carry power lines into town and topple over with a shower of sparks. Smash all the transformers (or the cooling towers) to black out the district and get a health orb.
 - **A living city.** Cars and yellow buses drive the streets, an elevated train loops around town, boats sail in the harbor, a blimp floats overhead, and there are streetlights, traffic signals, fire hydrants (they spray water), birds, smoke and sparks. Most of it can be smashed.
 - **Helicopters fight back.** They shoot sticky goo that slows you down. Wave your claws hard, punch, or roar to shake it off.
 - **Comic pop-up words.** SMASH! CRUNCH! TOASTED! FROZEN! SPLOOSH! Combos pop up as COMBO x3 and up.
@@ -57,7 +61,7 @@ Glowing orbs float near you. Grab one for a power up:
 
 ### Goals, stars and levels
 
-- Each level has **3 rampage goals**: topple the tallest tower (marked by a big floating star) plus two more that change each level, like stomping cars, knocking down buildings, swatting helicopters, hitting a combo or grabbing power ups.
+- Each level has **3 rampage goals**: topple the tallest tower (marked by a big floating star) plus two more that change each level, like stomping cars, knocking down buildings, swatting helicopters, smashing bridges, toppling the statue or pylons, wrecking the highway, hitting a combo or grabbing power ups.
 - Each goal you finish earns a **gold star**, shown on a star panel when the level ends.
 - Smash half the city to win the level. The next city is bigger.
 - Each level has its own sky, mountains and time of day: morning, noon, golden hour, sunset and twilight (with lit windows).
