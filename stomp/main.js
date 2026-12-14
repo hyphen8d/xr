@@ -1,31 +1,42 @@
 // KAIJU STOMP: an original WebXR kaiju demolition game.
 // Built for Meta Quest (immersive VR + mixed reality), with a mouse/keyboard fallback.
+// Buildings are made of breakable blocks: they crumble where you hit them, and
+// anything left hanging with nothing holding it up comes crashing down.
 import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
-const v3 = () => new THREE.Vector3();
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = v3(), _v2 = v3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _e = new THREE.Euler(), _c = new THREE.Color();
 
 // ---------------------------------------------------------------- monsters
 const MONSTERS = [
-  { id: 'gronk', name: 'GRONK', skin: 0x5cb85c, belly: 0xd9f99d, claw: 0xfff8e1, spike: 0x2e7d32, roar: 100 },
-  { id: 'zazzra', name: 'ZAZZRA', skin: 0x9b59b6, belly: 0xf5c2ff, claw: 0xfff8e1, spike: 0x5b2c6f, roar: 140 },
-  { id: 'blizzorak', name: 'BLIZZORAK', skin: 0x4fc3f7, belly: 0xe1f5fe, claw: 0xffffff, spike: 0x0277bd, roar: 120 },
-  { id: 'lavazor', name: 'LAVAZOR', skin: 0xef5350, belly: 0xffcc80, claw: 0x3e2723, spike: 0xffa000, roar: 80 },
+  { id: 'gronk', name: 'GRONK', skin: 0x5cb85c, belly: 0xd9f99d, claw: 0xfff8e1, spike: 0x2e7d32, glow: null,
+    claws: 3, clawLen: 0.075, deco: 'spikes', breath: 'fire', breathName: 'FIRE BREATH', emoji: '🔥', roar: 'growl',
+    breathHint: 'Burns right through walls!' },
+  { id: 'zazzra', name: 'ZAZZRA', skin: 0x8e44ad, belly: 0xf5c2ff, claw: 0xf3e5f5, spike: 0xea80fc, glow: 0xd500f9,
+    claws: 2, clawLen: 0.11, deco: 'crystals', breath: 'laser', breathName: 'LASER BREATH', emoji: '🟣', roar: 'screech',
+    breathHint: 'Slices buildings in half!' },
+  { id: 'blizzorak', name: 'BLIZZORAK', skin: 0x4fc3f7, belly: 0xe1f5fe, claw: 0xffffff, spike: 0xe0f7fa, glow: 0x80deea,
+    claws: 4, clawLen: 0.065, deco: 'icicles', breath: 'ice', breathName: 'ICE BREATH', emoji: '❄️', roar: 'howl',
+    breathHint: 'Freeze it, then SHATTER it!' },
+  { id: 'lavazor', name: 'LAVAZOR', skin: 0x8a3324, belly: 0xffcc80, claw: 0x212121, spike: 0x4e342e, glow: 0xff6d00,
+    claws: 3, clawLen: 0.06, deco: 'rocks', breath: 'lava', breathName: 'LAVA SPIT', emoji: '🌋', roar: 'bellow',
+    breathHint: 'Lob exploding lava blobs!' },
 ];
 let monster = MONSTERS[0];
 try { const saved = localStorage.getItem('kaiju:monster'); const m = MONSTERS.find(x => x.id === saved); if (m) monster = m; } catch (e) {}
 
 const POWERS = {
-  fire: { name: 'FIRE BREATH', emoji: '🔥', color: 0xff7b00, dur: 14, hint: 'Hold the TRIGGER to breathe fire!', deskHint: 'Hold F to breathe fire!' },
-  grow: { name: 'MEGA GROW', emoji: '⭐', color: 0xffd600, dur: 16, hint: 'You are ENORMOUS!', deskHint: 'You are ENORMOUS!' },
-  thunder: { name: 'THUNDER FISTS', emoji: '⚡', color: 0x40c4ff, dur: 14, hint: 'One punch knocks down a whole building!', deskHint: 'One punch knocks down a whole building!' },
-  meteor: { name: 'METEOR STORM', emoji: '☄️', color: 0xff3d00, dur: 7, hint: 'Look out below!', deskHint: 'Look out below!' },
+  super: { name: 'SUPER BREATH', emoji: '💥', color: 0xff4081, dur: 14 },
+  grow: { name: 'MEGA GROW', emoji: '⭐', color: 0xffd600, dur: 16, hint: 'You are HUGE!' },
+  thunder: { name: 'THUNDER FISTS', emoji: '⚡', color: 0x40c4ff, dur: 14, hint: 'Giant smashing punches!' },
+  meteor: { name: 'METEOR STORM', emoji: '☄️', color: 0xff3d00, dur: 7, hint: 'Look out below!' },
 };
 const POWER_KEYS = Object.keys(POWERS);
+const GROW_SCALE = 1.5;
 
 // ---------------------------------------------------------------- renderer / scene
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -67,14 +78,80 @@ function canvasTex(w, h, draw) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
-const windowTex = canvasTex(64, 32, (g, w, h) => {
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#e6e6e6'; g.fillRect(0, h - 4, w, 4);
-  for (let i = 0; i < 3; i++) {
-    g.fillStyle = '#3d4b6e'; g.fillRect(6 + i * 20, 7, 13, 15);
-    g.fillStyle = '#8fb3e8'; g.fillRect(7 + i * 20, 8, 4, 6);
-  }
+// Building block atlas: 4 x 2 tiles of 64px. Style ids:
+// 0 apartment window, 1 glass office, 2 brick, 3 house siding, 4 shop front, 5 roof, 6 factory metal, 7 plain
+const ST = { apt: 0, glass: 1, brick: 2, house: 3, shop: 4, roof: 5, metal: 6, plain: 7 };
+const atlasTex = canvasTex(256, 128, (g) => {
+  const T = 64;
+  const tile = (s, fn) => { g.save(); g.translate((s % 4) * T, (1 - Math.floor(s / 4)) * T); g.beginPath(); g.rect(0, 0, T, T); g.clip(); fn(); g.restore(); };
+  tile(0, () => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
+    g.fillStyle = '#dedede'; g.fillRect(0, T - 6, T, 6);
+    g.fillStyle = '#ececec'; g.fillRect(14, 14, 36, 36);
+    g.fillStyle = '#34405e'; g.fillRect(18, 17, 28, 30);
+    g.fillStyle = '#8fb3e8'; g.fillRect(21, 20, 8, 12);
+    g.fillStyle = '#ececec'; g.fillRect(31, 17, 2, 30);
+  });
+  tile(1, () => {
+    const gr = g.createLinearGradient(0, 0, T, T); gr.addColorStop(0, '#d6ecff'); gr.addColorStop(1, '#7fa6c9');
+    g.fillStyle = gr; g.fillRect(0, 0, T, T);
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(8, T); g.lineTo(24, T); g.lineTo(56, 0); g.lineTo(40, 0); g.fill();
+    g.fillStyle = '#e8eef3'; g.fillRect(0, 0, T, 3); g.fillRect(0, T - 4, T, 4); g.fillRect(0, 0, 3, T); g.fillRect(T - 3, 0, 3, T); g.fillRect(31, 0, 2, T);
+  });
+  tile(2, () => {
+    g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, T, T);
+    g.fillStyle = '#c9c9c9';
+    for (let y = 0; y < T; y += 8) { g.fillRect(0, y, T, 2); for (let x = (y / 8) % 2 ? 0 : 8; x < T; x += 16) g.fillRect(x, y, 2, 8); }
+    g.fillStyle = '#ffffff'; g.fillRect(18, 16, 28, 32);
+    g.fillStyle = '#2f3542'; g.fillRect(21, 19, 22, 26);
+    g.fillStyle = '#ffffff'; g.fillRect(31, 19, 2, 26); g.fillRect(21, 31, 22, 2);
+  });
+  tile(3, () => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
+    g.fillStyle = '#d9d9d9'; for (let y = 4; y < T; y += 7) g.fillRect(0, y, T, 2);
+    g.fillStyle = '#6d4c41'; g.fillRect(12, 18, 8, 26); g.fillRect(44, 18, 8, 26);
+    g.fillStyle = '#ffffff'; g.fillRect(20, 18, 24, 26);
+    g.fillStyle = '#4a6fa5'; g.fillRect(23, 21, 18, 20);
+  });
+  tile(4, () => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
+    for (let x = 0; x < T; x += 16) { g.fillStyle = '#e53935'; g.fillRect(x, 0, 8, 14); g.fillStyle = '#ffffff'; g.fillRect(x + 8, 0, 8, 14); }
+    g.fillStyle = '#b0bec5'; g.fillRect(0, 14, T, 3);
+    g.fillStyle = '#263b55'; g.fillRect(6, 20, 52, 40);
+    g.fillStyle = '#ffe082'; g.fillRect(10, 26, 16, 30); g.fillRect(36, 26, 18, 30);
+    g.fillStyle = '#ffffff'; g.fillRect(30, 20, 3, 40);
+  });
+  tile(5, () => {
+    g.fillStyle = '#cfcfcf'; g.fillRect(0, 0, T, T);
+    for (let i = 0; i < 160; i++) { g.fillStyle = Math.random() < 0.5 ? '#b5b5b5' : '#e2e2e2'; g.fillRect(Math.random() * T, Math.random() * T, 2, 2); }
+    g.strokeStyle = '#a9a9a9'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, T - 3, T - 3);
+  });
+  tile(6, () => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
+    for (let x = 0; x < T; x += 8) { g.fillStyle = '#d0d0d0'; g.fillRect(x, 0, 3, T); }
+    g.fillStyle = '#9e9e9e'; g.fillRect(0, 0, T, 5); g.fillRect(0, T - 5, T, 5);
+    g.fillStyle = '#ffeb3b'; g.fillRect(0, 26, T, 6);
+  });
+  tile(7, () => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T); });
 });
+function atlasMaterial() {
+  const m = new THREE.MeshLambertMaterial({ map: atlasTex });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'attribute float aStyle;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+#ifdef USE_MAP
+  {
+    float st = aStyle;
+    if (abs(normal.y) > 0.5 && st < 6.5) st = 5.0;
+    vec2 tile = vec2(mod(st, 4.0), floor(st / 4.0 + 0.01));
+    vMapUv = (tile + 0.04 + uv * 0.92) / vec2(4.0, 2.0);
+  }
+#endif`);
+  };
+  m.customProgramCacheKey = () => 'kaiju-atlas';
+  return m;
+}
+const blockMat = atlasMaterial();
+
 const CELL = 0.8;
 const roadTex = canvasTex(256, 256, (g, w) => {
   g.fillStyle = '#4b5059'; g.fillRect(0, 0, w, w);
@@ -133,76 +210,180 @@ scene.add(scenery);
   }
 }
 
-// ---------------------------------------------------------------- city
+// ---------------------------------------------------------------- city: buildings made of blocks
 const city = new THREE.Group();
 scene.add(city);
-const COLORS = ['#f4a259', '#f7d6a0', '#8ecae6', '#bde0fe', '#ffafcc', '#cdb4db', '#a8dadc', '#e9c46a', '#f1faee', '#ffd6a5', '#caffbf', '#fdffb6', '#90be6d', '#f28482'];
-const FH = 0.11; // floor height (meters)
-let buildings = [], trees = [];
-let floorMesh, roofMesh, treeTop, treeTrunk, plate;
-let totalFloors = 1, destroyedFloors = 0, citySize = 10, cityHalf = 5;
-const dirty = new Set();
-const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-const floorMat = new THREE.MeshLambertMaterial({ map: windowTex });
-const roofMat = new THREE.MeshLambertMaterial({});
+const CS = 0.11; // block size: one floor tall, one window wide
+const PALETTE = {
+  apt: ['#f4a259', '#f7d6a0', '#ffafcc', '#cdb4db', '#a8dadc', '#e9c46a', '#ffd6a5', '#caffbf', '#fdffb6', '#90be6d', '#f28482'],
+  glass: ['#9ecbff', '#a7e3e0', '#c3c8ff', '#b8f2e6', '#d0e1f9'],
+  brick: ['#c0583c', '#b5523b', '#a0522d', '#cd7f5a', '#9c4a3a'],
+  house: ['#fff3c4', '#ffd3b6', '#dcedc1', '#a8e6cf', '#ffaaa5', '#e0bbe4', '#bde0fe'],
+  metal: ['#b0bec5', '#cfd8dc', '#bcaaa4', '#d7ccc8'],
+};
+const ROOF_COLORS = [0xc0392b, 0x2e86de, 0x6d4c41, 0x16a085, 0x8e44ad, 0x34495e];
+const ICE = new THREE.Color(0xc4f4ff);
+let buildings = [], caps = [], trees = [];
+let blockMesh = null, capMeshes = {}, treeTop, treeTrunk, plate;
+let totalCells = 1, destroyedCells = 0, citySize = 10, cityHalf = 5;
+const dirtyM = new Set(), dirtyC = new Set();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+
+const CAP_GEO = {
+  roof: new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
+  tank: new THREE.LatheGeometry([new THREE.Vector2(0.001, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0.5, 0.65), new THREE.Vector2(0.56, 0.68), new THREE.Vector2(0.001, 1.0)], 10),
+  antenna: new THREE.LatheGeometry([new THREE.Vector2(0.12, 0), new THREE.Vector2(0.05, 0.1), new THREE.Vector2(0.04, 0.92), new THREE.Vector2(0.14, 0.94), new THREE.Vector2(0.001, 1.0)], 6),
+  stack: new THREE.CylinderGeometry(0.38, 0.5, 1, 10).translate(0, 0.5, 0),
+};
 
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 function clearCity() {
-  for (const o of [floorMesh, roofMesh, treeTop, treeTrunk, plate]) { if (o) { city.remove(o); o.dispose?.(); } }
-  buildings = []; trees = []; dirty.clear();
+  for (const o of [blockMesh, treeTop, treeTrunk, plate, ...Object.values(capMeshes)]) { if (o) { city.remove(o); o.dispose?.(); } }
+  blockMesh = null; capMeshes = {};
+  buildings = []; caps = []; trees = []; dirtyM.clear(); dirtyC.clear();
+}
+
+function newBuilding(R, type, cx, cz, nx, nz, ny, opts = {}) {
+  const n = nx * ny * nz;
+  const pal = PALETTE[type === 'office' ? 'glass' : type === 'factory' ? 'metal' : type] || PALETTE.apt;
+  const style = { apt: ST.apt, office: ST.glass, brick: ST.brick, house: ST.house, factory: ST.metal }[type] ?? ST.apt;
+  const b = {
+    type, nx, ny, nz, n, style, shop: !!opts.shop,
+    x: cx, z: cz, x0: cx - nx * CS / 2, z0: cz - nz * CS / 2,
+    alive: new Uint8Array(n).fill(1), flags: new Uint8Array(n),
+    color: new THREE.Color(pal[(R() * pal.length) | 0]),
+    hitT: [0, 0], walkT: 0, down: false, caps: [],
+  };
+  const idx = (x, y, z) => (y * nz + z) * nx + x;
+  for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
+    const edgeX = x === 0 || x === nx - 1, edgeZ = z === 0 || z === nz - 1;
+    let keep = true;
+    if (opts.round && edgeX && edgeZ) keep = false;
+    if (opts.setback && nx >= 4 && nz >= 4 && y >= Math.floor(ny * 0.6) && (edgeX || edgeZ)) keep = false;
+    if (opts.setback && nx >= 5 && nz >= 5 && y >= Math.floor(ny * 0.85) && (x <= 1 || x >= nx - 2 || z <= 1 || z >= nz - 2)) keep = false;
+    if (opts.lshape && y >= Math.ceil(ny * 0.45) && x >= Math.ceil(nx / 2) && z >= Math.ceil(nz / 2)) keep = false;
+    if (!keep) b.alive[idx(x, y, z)] = 0;
+  }
+  b.n0 = b.aliveCount = b.alive.reduce((a, v) => a + v, 0);
+  buildings.push(b);
+  return b;
+}
+function topCell(b, x, z) { for (let y = b.ny - 1; y >= 0; y--) { const i = (y * b.nz + z) * b.nx + x; if (b.alive[i]) return i; } return -1; }
+function addCap(kind, b, px, py, pz, sx, sy, sz, color, support) {
+  const cap = { kind, b, alive: true, color: new THREE.Color(color), support, p: v3(px, py, pz), s: v3(sx, sy, sz) };
+  caps.push(cap); b.caps.push(cap);
+  return cap;
 }
 
 function buildCity(level) {
   clearCity();
   const R = mulberry32(level * 9973 + 17);
-  const N = Math.min(12 + level * 2, 18);
+  const N = Math.min(11 + level * 2, 17);
   citySize = N * CELL; cityHalf = citySize / 2;
-  const maxF = Math.min(8 + level * 2, 16);
+  const maxF = Math.min(9 + level * 2, 17);
   plate = new THREE.Mesh(new THREE.PlaneGeometry(citySize, citySize), new THREE.MeshLambertMaterial({ map: roadTex }));
   roadTex.repeat.set(N, N);
   plate.rotation.x = -Math.PI / 2; plate.position.y = 0.002;
   city.add(plate);
 
+  const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
   const treeSpots = [];
+  const house = (cx, cz) => {
+    const nx = 2, nz = 2, ny = ri(1, 2);
+    const b = newBuilding(R, 'house', cx, cz, nx, nz, ny);
+    const sup = []; for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) sup.push(((ny - 1) * nz + z) * nx + x);
+    addCap('roof', b, cx, ny * CS, cz, nx * CS * 1.15, CS * 1.0, nz * CS * 1.15, ROOF_COLORS[(R() * ROOF_COLORS.length) | 0], sup);
+  };
+  const tall = (cx, cz, nx, nz, ny, type, opts = {}) => {
+    const b = newBuilding(R, type, cx, cz, nx, nz, ny, opts);
+    const mx = Math.floor(nx / 2), mz = Math.floor(nz / 2);
+    const ti = topCell(b, mx, mz);
+    const top = Math.floor(ti / (nx * nz)) + 1;
+    if (type === 'office' && ny >= 9 && R() < 0.8) addCap('antenna', b, b.x0 + (mx + 0.5) * CS, top * CS, b.z0 + (mz + 0.5) * CS, 0.12, 0.45, 0.12, 0xcfd8dc, [ti]);
+    else if ((type === 'apt' || type === 'brick') && R() < 0.45) {
+      const tx = R() < 0.5 ? 0 : nx - 1, tz = R() < 0.5 ? 0 : nz - 1; const t2 = topCell(b, tx, tz);
+      if (t2 >= 0) addCap('tank', b, b.x0 + (tx + 0.5) * CS, (Math.floor(t2 / (nx * nz)) + 1) * CS, b.z0 + (tz + 0.5) * CS, 0.09, 0.12, 0.09, 0x8d6e63, [t2]);
+    }
+    return b;
+  };
   for (let gx = 0; gx < N; gx++) for (let gz = 0; gz < N; gz++) {
     const cx = -cityHalf + (gx + 0.5) * CELL, cz = -cityHalf + (gz + 0.5) * CELL;
     const dist = Math.hypot(cx, cz);
     if (dist < 1.1) continue; // spawn plaza
     const r = R();
-    const downtown = 1 - clamp(Math.abs(dist - cityHalf * 0.5) / (cityHalf * 0.6), 0, 1);
-    const floorsFor = (bonus) => clamp(Math.round(2 + Math.pow(R(), 1.4) * (maxF - 3) * (0.45 + downtown * 0.75) + bonus), 2, maxF);
-    const addB = (x, z, w, d, f) => buildings.push({ x, z, w, d, max: f, floors: f, fh: FH, color: COLORS[(R() * COLORS.length) | 0], sag: 0, sagFrom: 0, sagV: 0, hitT: [0, 0], walkT: 0, setback: f >= 9 && R() < 0.6 });
-    if (r < 0.1) {
+    const downtown = 1 - clamp(Math.abs(dist - cityHalf * 0.45) / (cityHalf * 0.55), 0, 1);
+    const hgt = (lo, bonus = 0) => clamp(Math.round(lo + Math.pow(R(), 1.3) * (maxF - lo) * (0.35 + downtown * 0.8) + bonus), 2, maxF);
+    const q = LOT / 2;
+    if (r < 0.07) { // park
       const n = 2 + ((R() * 3) | 0);
       for (let i = 0; i < n; i++) treeSpots.push([cx + (R() - 0.5) * LOT * 0.8, cz + (R() - 0.5) * LOT * 0.8, 0.8 + R() * 0.6]);
-    } else if (r < 0.5) {
-      const w = LOT * (0.7 + R() * 0.28), d = LOT * (0.7 + R() * 0.28);
-      addB(cx, cz, w, d, floorsFor(2));
-    } else {
-      const q = LOT / 2;
+    } else if (r < 0.07 + 0.22 * (1 - downtown)) { // houses
       for (let i = 0; i < 4; i++) {
         const ox = (i % 2 ? 0.5 : -0.5) * q, oz = (i < 2 ? 0.5 : -0.5) * q;
-        if (R() < 0.85) addB(cx + ox, cz + oz, q * (0.75 + R() * 0.2), q * (0.75 + R() * 0.2), floorsFor(0));
-        else treeSpots.push([cx + ox, cz + oz, 0.7 + R() * 0.5]);
+        if (R() < 0.82) house(cx + ox, cz + oz); else treeSpots.push([cx + ox, cz + oz, 0.8 + R() * 0.4]);
+      }
+    } else if (r < 0.36) { // factory with smokestacks
+      const nx = ri(4, 5), nz = ri(3, 4), ny = ri(2, 3);
+      const b = newBuilding(R, 'factory', cx, cz, nx, nz, ny);
+      const stacks = R() < 0.5 ? 1 : 2;
+      for (let s = 0; s < stacks; s++) {
+        const sx = s ? nx - 1 : 0, sz = (R() * nz) | 0; const t = topCell(b, sx, sz);
+        addCap('stack', b, b.x0 + (sx + 0.5) * CS, ny * CS, b.z0 + (sz + 0.5) * CS, 0.07, 0.35 + R() * 0.2, 0.07, R() < 0.5 ? 0xd35400 : 0x90a4ae, [t]);
+      }
+    } else if (r < 0.7) { // one big building
+      const kind = R();
+      if (kind < 0.35 + downtown * 0.3) tall(cx, cz, 5, 5, hgt(7, 2), 'office', { setback: R() < 0.6 });
+      else if (kind < 0.55) tall(cx, cz, ri(4, 5), ri(4, 5), hgt(5, 1), pick(['apt', 'office']), { round: true });
+      else if (kind < 0.8) tall(cx, cz, 5, ri(4, 5), hgt(3), 'apt', { lshape: R() < 0.5, shop: R() < 0.6 });
+      else tall(cx, cz, ri(4, 5), ri(4, 5), clamp(hgt(3), 3, 8), 'brick', { shop: R() < 0.7 });
+    } else { // two side-by-side buildings
+      const along = R() < 0.5;
+      for (let i = 0; i < 2; i++) {
+        const o = (i ? 0.5 : -0.5) * q;
+        const type = R() < 0.5 ? 'apt' : 'brick';
+        const nx = along ? 2 : 5, nz = along ? 5 : 2;
+        tall(cx + (along ? o : 0), cz + (along ? 0 : o), nx, nz, type === 'brick' ? clamp(hgt(3), 3, 7) : hgt(3), type, { shop: R() < 0.6 });
       }
     }
   }
+
+  // one instanced mesh for every block in the city
   let count = 0;
-  for (const b of buildings) { b.base = count; count += b.max; }
-  totalFloors = count; destroyedFloors = 0;
-  floorMesh = new THREE.InstancedMesh(unitBox, floorMat, count);
-  roofMesh = new THREE.InstancedMesh(unitBox, roofMat, buildings.length);
-  for (const m of [floorMesh, roofMesh]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; city.add(m); }
-  buildings.forEach((b, i) => {
-    b.i = i;
-    _c.set(b.color);
-    for (let j = 0; j < b.max; j++) { _c.set(b.color).offsetHSL(0, 0, (j % 2) * -0.025); floorMesh.setColorAt(b.base + j, _c); }
-    _c.set(b.color).multiplyScalar(0.55); roofMesh.setColorAt(i, _c);
+  for (const b of buildings) { b.base = count; count += b.n; }
+  totalCells = buildings.reduce((a, b) => a + b.n0, 0); destroyedCells = 0;
+  const geo = unitBox.clone();
+  const styleArr = new Float32Array(count);
+  blockMesh = new THREE.InstancedMesh(geo, blockMat, count);
+  blockMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  blockMesh.frustumCulled = false;
+  buildings.forEach((b, bi) => {
+    b.i = bi;
+    for (let i = 0; i < b.n; i++) {
+      const y = Math.floor(i / (b.nx * b.nz));
+      styleArr[b.base + i] = (b.shop && y === 0) ? ST.shop : b.style;
+      blockMesh.setColorAt(b.base + i, cellColor(b, i));
+    }
     writeBuilding(b);
   });
-  floorMesh.instanceColor.needsUpdate = true; roofMesh.instanceColor.needsUpdate = true;
+  geo.setAttribute('aStyle', new THREE.InstancedBufferAttribute(styleArr, 1));
+  blockMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  city.add(blockMesh);
+
+  // roofs, water tanks, antennas, smokestacks
+  for (const kind of Object.keys(CAP_GEO)) {
+    const list = caps.filter(c => c.kind === kind);
+    const mesh = new THREE.InstancedMesh(CAP_GEO[kind], new THREE.MeshLambertMaterial({ flatShading: kind === 'roof' }), Math.max(1, list.length));
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false;
+    mesh.setMatrixAt(0, ZERO); mesh.setColorAt(0, _c.set(0xffffff));
+    list.forEach((c, i) => {
+      c.mesh = mesh; c.idx = i;
+      _m.compose(c.p, _q.identity(), c.s); mesh.setMatrixAt(i, _m);
+      mesh.setColorAt(i, c.color);
+    });
+    capMeshes[kind] = mesh; city.add(mesh);
+  }
 
   // trees
   treeTop = new THREE.InstancedMesh(new THREE.ConeGeometry(0.07, 0.18, 6).translate(0, 0.17, 0), new THREE.MeshLambertMaterial({ color: 0x3f9b4a, flatShading: true }), Math.max(treeSpots.length, 1));
@@ -216,53 +397,103 @@ function buildCity(level) {
   for (const m of [treeTop, treeTrunk]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); city.add(m); }
 }
 
+function cellColor(b, i) {
+  const f = b.flags[i];
+  if (f & 1) return _c.copy(ICE);
+  _c.copy(b.color);
+  const y = Math.floor(i / (b.nx * b.nz));
+  if (y % 2) _c.offsetHSL(0, 0, -0.02);
+  if (f & 2) _c.multiplyScalar(0.3);
+  return _c;
+}
+// Only blocks with an open side are drawn; hidden inner blocks are collapsed to nothing.
 function writeBuilding(b) {
-  for (let j = 0; j < b.max; j++) {
-    if (j < b.floors) {
-      let s = 1;
-      if (b.setback) s = j >= b.max * 0.85 ? 0.62 : j >= b.max * 0.6 ? 0.82 : 1;
-      const y = j * b.fh + (j >= b.sagFrom ? b.sag : 0);
-      _m.makeScale(b.w * s, b.fh * 0.985, b.d * s).setPosition(b.x, y, b.z);
-      floorMesh.setMatrixAt(b.base + j, _m);
-    } else floorMesh.setMatrixAt(b.base + j, ZERO);
+  const { nx, ny, nz, alive } = b;
+  const layer = nx * nz;
+  for (let i = 0; i < b.n; i++) {
+    let show = false;
+    if (alive[i]) {
+      const x = i % nx, z = Math.floor(i / nx) % nz, y = Math.floor(i / layer);
+      show = x === 0 || x === nx - 1 || z === 0 || z === nz - 1 || y === ny - 1 ||
+        !alive[i - 1] || !alive[i + 1] || !alive[i - nx] || !alive[i + nx] || (y > 0 && !alive[i - layer]) || !alive[i + layer];
+      if (show) {
+        _m.makeScale(CS, CS, CS).setPosition(b.x0 + (x + 0.5) * CS, y * CS, b.z0 + (z + 0.5) * CS);
+        blockMesh.setMatrixAt(b.base + i, _m);
+      }
+    }
+    if (!show) blockMesh.setMatrixAt(b.base + i, ZERO);
   }
-  if (b.floors > 0) {
-    const top = b.floors * b.fh + (b.floors > b.sagFrom ? b.sag : 0);
-    const j = b.floors - 1;
-    const s = b.setback ? (j >= b.max * 0.85 ? 0.62 : j >= b.max * 0.6 ? 0.82 : 1) : 1;
-    _m.makeScale(b.w * s * 1.06, 0.022, b.d * s * 1.06).setPosition(b.x, top, b.z);
-  } else {
-    _m.makeScale(b.w * 1.15, 0.035, b.d * 1.15).setPosition(b.x, 0, b.z);
+}
+function flushCity() {
+  if (!blockMesh) return;
+  if (dirtyM.size) {
+    blockMesh.instanceMatrix.clearUpdateRanges();
+    for (const b of dirtyM) { writeBuilding(b); blockMesh.instanceMatrix.addUpdateRange(b.base * 16, b.n * 16); }
+    blockMesh.instanceMatrix.needsUpdate = true;
+    dirtyM.clear();
   }
-  roofMesh.setMatrixAt(b.i, _m);
+  if (dirtyC.size) {
+    blockMesh.instanceColor.clearUpdateRanges();
+    for (const b of dirtyC) blockMesh.instanceColor.addUpdateRange(b.base * 3, b.n * 3);
+    blockMesh.instanceColor.needsUpdate = true;
+    dirtyC.clear();
+  }
+}
+function cellCenter(b, i, out) {
+  const x = i % b.nx, z = Math.floor(i / b.nx) % b.nz, y = Math.floor(i / (b.nx * b.nz));
+  return out.set(b.x0 + (x + 0.5) * CS, (y + 0.5) * CS, b.z0 + (z + 0.5) * CS);
+}
+function bHeight(b) { return b.ny * CS; }
+function sphereNearBuilding(b, x, y, z, r) {
+  if (b.aliveCount <= 0) return false;
+  const dx = Math.max(b.x0 - x, 0, x - (b.x0 + b.nx * CS));
+  const dz = Math.max(b.z0 - z, 0, z - (b.z0 + b.nz * CS));
+  const dy = Math.max(-y, 0, y - bHeight(b));
+  return dx * dx + dy * dy + dz * dz < r * r;
+}
+function cellAt(b, p) {
+  const x = Math.floor((p.x - b.x0) / CS), z = Math.floor((p.z - b.z0) / CS), y = Math.floor(p.y / CS);
+  if (x < 0 || z < 0 || y < 0 || x >= b.nx || z >= b.nz || y >= b.ny) return -1;
+  const i = (y * b.nz + z) * b.nx + x;
+  return b.alive[i] ? i : -1;
+}
+function hitAt(p) { // building with a block at point p
+  for (const b of buildings) {
+    if (b.aliveCount <= 0) continue;
+    if (p.x < b.x0 || p.z < b.z0 || p.x > b.x0 + b.nx * CS || p.z > b.z0 + b.nz * CS || p.y < 0 || p.y > bHeight(b)) continue;
+    if (cellAt(b, p) >= 0) return b;
+  }
+  return null;
 }
 
-function buildingHeight(b) { return b.floors * b.fh; }
-
 // ---------------------------------------------------------------- particles
-function makePool(n, geo, mat) {
+function makePool(n, geo, mat, styled = false) {
+  if (styled) geo.setAttribute('aStyle', new THREE.InstancedBufferAttribute(new Float32Array(n).fill(ST.plain), 1));
   const mesh = new THREE.InstancedMesh(geo, mat, n);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;
   for (let i = 0; i < n; i++) { mesh.setMatrixAt(i, ZERO); mesh.setColorAt(i, _c.set(0xffffff)); }
   scene.add(mesh);
-  return { mesh, n, next: 0, p: new Float32Array(n * 3), v: new Float32Array(n * 3), r: new Float32Array(n * 3), w: new Float32Array(n * 3), s: new Float32Array(n), life: new Float32Array(n), max: new Float32Array(n), alive: 0 };
+  return { mesh, n, next: 0, p: new Float32Array(n * 3), v: new Float32Array(n * 3), r: new Float32Array(n * 3), w: new Float32Array(n * 3), s: new Float32Array(n), life: new Float32Array(n), max: new Float32Array(n), kind: new Uint8Array(n), bounced: new Uint8Array(n), styled };
 }
-const debris = makePool(900, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ map: windowTex }));
+const debris = makePool(1400, new THREE.BoxGeometry(1, 1, 1), blockMat, true);
 const dust = makePool(260, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, flatShading: true }));
-const fire = makePool(360, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+const fire = makePool(420, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
 const GRAV = -4.0; // a little floaty, so things look BIG
+let styleDirty = false;
 
-function emit(pool, x, y, z, vx, vy, vz, size, life, color) {
+function emit(pool, x, y, z, vx, vy, vz, size, life, color, style = ST.plain, kind = 0, spin = 8) {
   const i = pool.next; pool.next = (pool.next + 1) % pool.n;
   const k = i * 3;
   pool.p[k] = x; pool.p[k + 1] = y; pool.p[k + 2] = z;
   pool.v[k] = vx; pool.v[k + 1] = vy; pool.v[k + 2] = vz;
-  pool.r[k] = rnd(0, 6); pool.r[k + 1] = rnd(0, 6); pool.r[k + 2] = rnd(0, 6);
-  pool.w[k] = rnd(-8, 8); pool.w[k + 1] = rnd(-8, 8); pool.w[k + 2] = rnd(-8, 8);
-  pool.s[i] = size; pool.life[i] = life; pool.max[i] = life;
-  pool.mesh.setColorAt(i, _c.set(color));
+  pool.r[k] = spin ? rnd(0, 6) : 0; pool.r[k + 1] = spin ? rnd(0, 6) : 0; pool.r[k + 2] = spin ? rnd(0, 6) : 0;
+  pool.w[k] = rnd(-spin, spin); pool.w[k + 1] = rnd(-spin, spin); pool.w[k + 2] = rnd(-spin, spin);
+  pool.s[i] = size; pool.life[i] = life; pool.max[i] = life; pool.kind[i] = kind; pool.bounced[i] = 0;
+  pool.mesh.setColorAt(i, typeof color === 'number' ? _c.set(color) : color);
   pool.mesh.instanceColor.needsUpdate = true;
+  if (pool.styled) { pool.mesh.geometry.attributes.aStyle.array[i] = style; styleDirty = true; }
+  return i;
 }
 
 function updateDebris(dt) {
@@ -274,19 +505,29 @@ function updateDebris(dt) {
     if (P.life[i] <= 0) { P.mesh.setMatrixAt(i, ZERO); continue; }
     P.v[k + 1] += GRAV * dt;
     P.p[k] += P.v[k] * dt; P.p[k + 1] += P.v[k + 1] * dt; P.p[k + 2] += P.v[k + 2] * dt;
-    const half = P.s[i] * 0.4;
+    const half = P.s[i] * 0.45;
     if (P.p[k + 1] < half) {
       P.p[k + 1] = half;
-      if (P.v[k + 1] < -0.3) P.v[k + 1] *= -0.35; else P.v[k + 1] = 0;
+      const vy = P.v[k + 1];
+      if (vy < -0.3) {
+        P.v[k + 1] = -vy * 0.3;
+        if (!P.bounced[i]) { // a falling chunk breaks loose on impact
+          P.bounced[i] = 1;
+          const kick = Math.min(-vy, 3) * 0.35;
+          P.v[k] += rnd(-kick, kick); P.v[k + 2] += rnd(-kick, kick);
+          P.w[k] = rnd(-6, 6); P.w[k + 1] = rnd(-6, 6); P.w[k + 2] = rnd(-6, 6);
+        }
+      } else P.v[k + 1] = 0;
       P.v[k] *= 0.7; P.v[k + 2] *= 0.7; P.w[k] *= 0.6; P.w[k + 1] *= 0.6; P.w[k + 2] *= 0.6;
     }
     P.r[k] += P.w[k] * dt; P.r[k + 1] += P.w[k + 1] * dt; P.r[k + 2] += P.w[k + 2] * dt;
     const sc = P.s[i] * Math.min(1, P.life[i] / 0.5);
     _q.setFromEuler(_e.set(P.r[k], P.r[k + 1], P.r[k + 2]));
-    _m.compose(_v.set(P.p[k], P.p[k + 1], P.p[k + 2]), _q, _v2.set(sc, sc * 0.8, sc));
+    _m.compose(_v.set(P.p[k], P.p[k + 1], P.p[k + 2]), _q, _v2.set(sc, sc, sc));
     P.mesh.setMatrixAt(i, _m);
   }
   P.mesh.instanceMatrix.needsUpdate = true;
+  if (styleDirty) { P.mesh.geometry.attributes.aStyle.needsUpdate = true; styleDirty = false; }
 }
 function updateDust(dt) {
   const P = dust;
@@ -318,7 +559,7 @@ function updateFire(dt) {
     P.p[k] += P.v[k] * dt; P.p[k + 1] += P.v[k + 1] * dt; P.p[k + 2] += P.v[k + 2] * dt;
     if (P.p[k + 1] < 0.02) { P.p[k + 1] = 0.02; P.v[k + 1] = Math.abs(P.v[k + 1]) * 0.3; }
     const t = 1 - P.life[i] / P.max[i];
-    if (P.max[i] < 5) { // fire (confetti uses long lives and keeps its color)
+    if (P.kind[i] === 0) { // fire gradient; other kinds keep their color
       if (t < 0.4) _c.copy(FIRE_A).lerp(FIRE_B, t / 0.4); else _c.copy(FIRE_B).lerp(FIRE_C, (t - 0.4) / 0.6);
       P.mesh.setColorAt(i, _c); colorDirty = true;
     }
@@ -358,7 +599,7 @@ banner.renderOrder = 1000; banner.visible = false; scene.add(banner);
 const subBanner = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
 subBanner.renderOrder = 1000; subBanner.visible = false; scene.add(subBanner);
 let bannerLife = 0;
-function showBanner(text, color = '#ffd600', sub = '', subColor = '#ffffff', life = 2.6) {
+function showBanner(text, color = '#ffd600', sub = '', subColor = '#ffffff', life = 2.8) {
   const s = scale();
   camera.getWorldPosition(_v); camera.getWorldDirection(_v2); _v2.y = 0; _v2.normalize();
   banner.position.copy(_v).addScaledVector(_v2, 1.6 * s); banner.position.y = _v.y + 0.18 * s;
@@ -392,7 +633,7 @@ function updatePopups(dt) {
 }
 
 // ---------------------------------------------------------------- audio
-let actx = null, master = null, noiseBuf = null, fireGain = null;
+let actx = null, master = null, noiseBuf = null, distCurve = null;
 function initAudio() {
   if (actx) { actx.resume(); return; }
   try {
@@ -402,17 +643,14 @@ function initAudio() {
     master.connect(comp); comp.connect(actx.destination);
     noiseBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    // looping fire whoosh, silent until used
-    const src = actx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
-    const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.7;
-    fireGain = actx.createGain(); fireGain.gain.value = 0;
-    src.connect(bp); bp.connect(fireGain); fireGain.connect(master); src.start();
+    distCurve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; distCurve[i] = Math.tanh(x * 3.5); }
   } catch (e) { actx = null; }
 }
-function noiseHit(dur, type, f0, f1, gain, q = 1) {
+function noiseSrc(loop = false) { const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = loop; return s; }
+function noiseHit(dur, type, f0, f1, gain, q = 1, delay = 0) {
   if (!actx) return;
-  const t = actx.currentTime;
-  const src = actx.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = rnd(0.8, 1.2);
+  const t = actx.currentTime + delay;
+  const src = noiseSrc(); src.playbackRate.value = rnd(0.8, 1.2);
   const f = actx.createBiquadFilter(); f.type = type; f.Q.value = q;
   f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(f1, 20), t + dur);
   const g = actx.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
@@ -426,58 +664,143 @@ function tone(type, f0, f1, dur, gain, delay = 0) {
   const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
 }
+function env(g, t, a, hold, rel, peak) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(0.001, t + a + hold + rel); return t + a + hold + rel + 0.1; }
 let lastCrash = 0;
+
+// Each monster has its own roar.
+const ROARS = {
+  growl() { // GRONK: deep, rough reptile growl
+    const t = actx.currentTime, base = 95;
+    const g = actx.createGain(); const end = env(g, t, 0.12, 0.8, 0.7, 0.5);
+    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 4;
+    lp.frequency.setValueAtTime(350, t); lp.frequency.linearRampToValueAtTime(1500, t + 0.3); lp.frequency.linearRampToValueAtTime(450, end);
+    const ws = actx.createWaveShaper(); ws.curve = distCurve;
+    lp.connect(ws); ws.connect(g); g.connect(master);
+    for (const det of [0, 7, -5]) {
+      const o = actx.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(base * 1.1 + det, t); o.frequency.linearRampToValueAtTime(base * 1.4 + det, t + 0.25); o.frequency.exponentialRampToValueAtTime(base * 0.6, end);
+      const lfo = actx.createOscillator(); lfo.frequency.value = 11 + det; const lg = actx.createGain(); lg.gain.value = base * 0.08;
+      lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(end);
+      o.connect(lp); o.start(t); o.stop(end);
+    }
+    noiseHit(1.4, 'bandpass', 900, 400, 0.3);
+  },
+  screech() { // ZAZZRA: alien screech with a warbling ring-mod shimmer
+    const t = actx.currentTime;
+    const g = actx.createGain(); const end = env(g, t, 0.05, 0.7, 0.6, 0.32);
+    const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2; bp.frequency.setValueAtTime(1200, t); bp.frequency.linearRampToValueAtTime(2600, t + 0.4); bp.frequency.linearRampToValueAtTime(900, end);
+    const ring = actx.createGain(); ring.gain.value = 0;
+    const carrier = actx.createOscillator(); carrier.type = 'sawtooth';
+    carrier.frequency.setValueAtTime(420, t); carrier.frequency.linearRampToValueAtTime(980, t + 0.3); carrier.frequency.exponentialRampToValueAtTime(260, end);
+    const vib = actx.createOscillator(); vib.frequency.value = 23; const vg = actx.createGain(); vg.gain.value = 60; vib.connect(vg); vg.connect(carrier.frequency);
+    const mod = actx.createOscillator(); mod.type = 'sine'; mod.frequency.setValueAtTime(330, t); mod.frequency.linearRampToValueAtTime(140, end);
+    mod.connect(ring.gain); carrier.connect(ring); ring.connect(bp); bp.connect(g); g.connect(master);
+    const dry = actx.createGain(); dry.gain.value = 0.35; carrier.connect(dry); dry.connect(bp);
+    for (const o of [carrier, vib, mod]) { o.start(t); o.stop(end); }
+    tone('square', 1800, 300, 0.5, 0.06, 0.9);
+  },
+  howl() { // BLIZZORAK: icy wolf-like howl over a gust of wind
+    const t = actx.currentTime;
+    const g = actx.createGain(); const end = env(g, t, 0.25, 0.9, 0.8, 0.3);
+    const o = actx.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(240, t); o.frequency.exponentialRampToValueAtTime(520, t + 0.5); o.frequency.setValueAtTime(520, t + 1.0); o.frequency.exponentialRampToValueAtTime(260, end);
+    const o2 = actx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.setValueAtTime(120, t); o2.frequency.exponentialRampToValueAtTime(262, t + 0.5); o2.frequency.exponentialRampToValueAtTime(130, end);
+    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200;
+    const vib = actx.createOscillator(); vib.frequency.value = 5.5; const vg = actx.createGain(); vg.gain.value = 14; vib.connect(vg); vg.connect(o.frequency);
+    o.connect(g); o2.connect(lp); lp.connect(g); g.connect(master);
+    for (const x of [o, o2, vib]) { x.start(t); x.stop(end); }
+    noiseHit(2.0, 'highpass', 900, 4000, 0.25, 0.7);
+    [2093, 2637, 3136, 2349].forEach((f, i) => tone('sine', f, f, 0.5, 0.05, 0.4 + i * 0.18));
+  },
+  bellow() { // LAVAZOR: volcanic rumbling bellow with crackles
+    const t = actx.currentTime;
+    const g = actx.createGain(); const end = env(g, t, 0.2, 1.0, 0.9, 0.6);
+    const ws = actx.createWaveShaper(); ws.curve = distCurve;
+    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(220, t); lp.frequency.linearRampToValueAtTime(700, t + 0.4); lp.frequency.linearRampToValueAtTime(200, end);
+    for (const [type, f, det] of [['sawtooth', 58, 0], ['sawtooth', 60, 3], ['square', 29, 0]]) {
+      const o = actx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f + det, t); o.frequency.linearRampToValueAtTime(f * 1.25, t + 0.35); o.frequency.exponentialRampToValueAtTime(f * 0.7, end);
+      o.connect(ws); o.start(t); o.stop(end);
+    }
+    ws.connect(lp); lp.connect(g); g.connect(master);
+    const sub = actx.createOscillator(); sub.frequency.setValueAtTime(45, t); sub.frequency.exponentialRampToValueAtTime(30, end);
+    const sg = actx.createGain(); env(sg, t, 0.2, 1.0, 0.9, 0.5); sub.connect(sg); sg.connect(master); sub.start(t); sub.stop(end);
+    for (let i = 0; i < 14; i++) noiseHit(0.05, 'highpass', 2500, 1500, rnd(0.05, 0.15), 1, rnd(0.1, 1.9));
+  },
+};
 const sfx = {
   crash(power = 1) {
-    if (!actx || actx.currentTime - lastCrash < 0.045) return; lastCrash = actx.currentTime;
-    noiseHit(0.35 + power * 0.15, 'lowpass', 2400, 300, 0.45 * Math.min(power, 2));
-    tone('sine', 120, 40, 0.25, 0.5 * Math.min(power, 1.5));
-    if (Math.random() < 0.5) noiseHit(0.12, 'highpass', 3000, 2000, 0.12); // glassy tinkle
+    if (!actx || actx.currentTime - lastCrash < 0.05) return; lastCrash = actx.currentTime;
+    noiseHit(0.3 + power * 0.15, 'lowpass', 2400, 300, 0.4 * Math.min(power, 2));
+    tone('sine', 120, 40, 0.25, 0.45 * Math.min(power, 1.5));
+    if (Math.random() < 0.5) noiseHit(0.12, 'highpass', 3000, 2000, 0.1);
   },
+  rumble() { noiseHit(1.6, 'lowpass', 600, 60, 0.7); tone('sine', 60, 30, 1.2, 0.6); },
+  shatter() { if (!actx) return; noiseHit(0.3, 'highpass', 5000, 2500, 0.25); [2500, 3200, 4100].forEach((f, i) => tone('sine', f * rnd(0.9, 1.1), f, 0.25, 0.05, i * 0.04)); },
   boom() { noiseHit(1.3, 'lowpass', 900, 60, 0.9); tone('sine', 70, 28, 1.0, 0.9); },
   step() { tone('sine', 70, 35, 0.18, 0.5); noiseHit(0.12, 'lowpass', 400, 100, 0.2); },
   pop() { tone('sine', 500, 1300, 0.12, 0.3); },
+  blorp() { tone('sine', 180, 60, 0.25, 0.4); noiseHit(0.2, 'lowpass', 800, 200, 0.2); },
   splat() { noiseHit(0.25, 'bandpass', 1400, 400, 0.6, 2); tone('sine', 300, 90, 0.25, 0.3); },
   power() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.16, 0.25, i * 0.07)); },
   fanfare() { [523, 523, 523, 698, 880, 1047].forEach((f, i) => tone('square', f, f, i === 5 ? 0.6 : 0.14, 0.12, [0, 0.12, 0.24, 0.36, 0.56, 0.72][i])); },
   heli() { tone('sawtooth', 300, 60, 0.6, 0.15); noiseHit(0.4, 'bandpass', 2000, 300, 0.3, 3); },
   zap() { noiseHit(0.15, 'highpass', 4000, 1500, 0.25); tone('square', 1200, 200, 0.12, 0.08); },
-  roar() {
-    if (!actx) return;
-    const t = actx.currentTime, base = monster.roar;
-    const g = actx.createGain();
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.12); g.gain.setValueAtTime(0.5, t + 0.9); g.gain.exponentialRampToValueAtTime(0.001, t + 1.7);
-    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 4;
-    lp.frequency.setValueAtTime(350, t); lp.frequency.linearRampToValueAtTime(1600, t + 0.3); lp.frequency.linearRampToValueAtTime(450, t + 1.6);
-    const ws = actx.createWaveShaper(); const curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(x * 3); } ws.curve = curve;
-    lp.connect(ws); ws.connect(g); g.connect(master);
-    for (const det of [0, 7, -5]) {
-      const o = actx.createOscillator(); o.type = 'sawtooth';
-      o.frequency.setValueAtTime(base * 1.1 + det, t); o.frequency.linearRampToValueAtTime(base * 1.4 + det, t + 0.25); o.frequency.exponentialRampToValueAtTime(base * 0.6, t + 1.6);
-      const lfo = actx.createOscillator(); lfo.frequency.value = 11 + det; const lg = actx.createGain(); lg.gain.value = base * 0.08;
-      lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + 1.8);
-      o.connect(lp); o.start(t); o.stop(t + 1.8);
-    }
-    const src = actx.createBufferSource(); src.buffer = noiseBuf;
-    const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 800; bp.Q.value = 1;
-    const ng = actx.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.linearRampToValueAtTime(0.35, t + 0.1); ng.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
-    src.connect(bp); bp.connect(ng); ng.connect(master); src.start(t); src.stop(t + 1.6);
-  },
+  roar() { if (actx) ROARS[monster.roar](); },
 };
+// continuous breath sound, different per monster
+let breathSound = null;
+function breathSoundOn(on) {
+  if (!actx) return;
+  if (on && !breathSound) {
+    const g = actx.createGain(); g.gain.value = 0; g.connect(master);
+    const nodes = [];
+    const add = (n) => { nodes.push(n); n.start(); return n; };
+    const kind = monster.breath;
+    if (kind === 'fire' || kind === 'lava') {
+      const s = add(noiseSrc(true)); const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = kind === 'fire' ? 700 : 260; f.Q.value = 0.7; s.connect(f); f.connect(g);
+    } else if (kind === 'ice') {
+      const s = add(noiseSrc(true)); const f = actx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2500; s.connect(f); f.connect(g);
+      const o = add(actx.createOscillator()); o.frequency.value = 1760; const og = actx.createGain(); og.gain.value = 0.12; o.connect(og); og.connect(g);
+    } else { // laser
+      const o = add(actx.createOscillator()); o.type = 'sawtooth'; o.frequency.value = 210;
+      const o2 = add(actx.createOscillator()); o2.type = 'square'; o2.frequency.value = 316;
+      const lfo = add(actx.createOscillator()); lfo.frequency.value = 28; const lg = actx.createGain(); lg.gain.value = 40; lfo.connect(lg); lg.connect(o.frequency);
+      const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800; o.connect(f); o2.connect(f);
+      const fg = actx.createGain(); fg.gain.value = 0.35; f.connect(fg); fg.connect(g);
+    }
+    g.gain.setTargetAtTime(kind === 'laser' ? 0.25 : 0.35, actx.currentTime, 0.04);
+    breathSound = { g, nodes };
+  } else if (!on && breathSound) {
+    const b = breathSound; breathSound = null;
+    b.g.gain.setTargetAtTime(0, actx.currentTime, 0.05);
+    setTimeout(() => { for (const n of b.nodes) try { n.stop(); } catch (e) {} b.g.disconnect(); }, 400);
+  }
+}
 
 // ---------------------------------------------------------------- monster body: claws, feet, tail
-function lambert(color) { return new THREE.MeshLambertMaterial({ color, flatShading: true }); }
+function lambert(color, emissive) { const m = new THREE.MeshLambertMaterial({ color, flatShading: true }); if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.9; } return m; }
+function decoPiece(kind, size) {
+  const M = monster;
+  if (kind === 'crystals') return new THREE.Mesh(new THREE.OctahedronGeometry(size * 0.6, 0).scale(0.6, 1.6, 0.6), lambert(M.spike, M.glow));
+  if (kind === 'icicles') return new THREE.Mesh(new THREE.ConeGeometry(size * 0.35, size * 1.4, 4), new THREE.MeshLambertMaterial({ color: 0xe0f7fa, transparent: true, opacity: 0.85, flatShading: true }));
+  if (kind === 'rocks') { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.DodecahedronGeometry(size * 0.55, 0), lambert(M.spike))); const c = new THREE.Mesh(new THREE.DodecahedronGeometry(size * 0.3, 0), lambert(0xff6d00, 0xff3d00)); c.position.y = -size * 0.15; g.add(c); return g; }
+  return new THREE.Mesh(new THREE.ConeGeometry(size * 0.32, size, 4), lambert(M.spike));
+}
 function makeClaw(left) {
+  const M = monster;
   const g = new THREE.Group();
-  const skin = lambert(monster.skin), claw = lambert(monster.claw), spike = lambert(monster.spike);
+  const skin = lambert(M.skin), claw = lambert(M.claw);
   const fist = new THREE.Mesh(new THREE.IcosahedronGeometry(0.055, 1), skin); fist.scale.set(1.05, 0.85, 1.2); fist.position.z = -0.01; g.add(fist);
   const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.24, 7), skin); arm.rotation.x = Math.PI / 2; arm.position.z = 0.13; g.add(arm);
-  for (let i = 0; i < 3; i++) {
-    const c = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.075, 5), claw);
-    c.rotation.x = -Math.PI / 2 - 0.35; c.position.set((i - 1) * 0.03, -0.015, -0.075); g.add(c);
+  const n = M.claws;
+  const thick = M.deco === 'rocks' ? 0.02 : M.deco === 'crystals' ? 0.011 : 0.015;
+  for (let i = 0; i < n; i++) {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(thick, M.clawLen, 5), claw);
+    c.rotation.x = -Math.PI / 2 - 0.35; c.position.set((i - (n - 1) / 2) * (0.085 / Math.max(n - 1, 1)), -0.015, -0.06 - M.clawLen / 3); g.add(c);
   }
   const th = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.06, 5), claw); th.rotation.set(-Math.PI / 2, 0, 0.9); th.position.set(-0.055, -0.01, -0.035); g.add(th);
-  for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.045, 4), spike); s.position.set(0, 0.05 - i * 0.002, -0.005 + i * 0.065); s.rotation.x = 0.4; g.add(s); }
+  for (let i = 0; i < 4; i++) { const s = decoPiece(M.deco, 0.045); s.position.set(0, 0.05, -0.005 + i * 0.065); s.rotation.x = 0.4; g.add(s); }
+  if (M.deco === 'rocks') for (let i = 0; i < 3; i++) { const s = decoPiece('rocks', 0.035); s.position.set(i % 2 ? 0.045 : -0.045, 0.02, 0.05 + i * 0.05); g.add(s); }
   const glow = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 1), new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
   glow.visible = false; g.add(glow); g.userData.glow = glow;
   const tip = new THREE.Object3D(); tip.position.set(0, -0.005, -0.055); g.add(tip); g.userData.tip = tip;
@@ -497,10 +820,11 @@ function makeTail() {
     const r = 0.11 - i * 0.016;
     const seg = new THREE.Group();
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), lambert(monster.skin)); m.scale.set(1, 0.9, 1.6); seg.add(m);
-    const sp = new THREE.Mesh(new THREE.ConeGeometry(r * 0.4, r * 0.9, 4), lambert(monster.spike)); sp.position.y = r * 0.8; seg.add(sp);
+    const sp = decoPiece(monster.deco, r * 0.9); sp.position.y = r * 0.8; seg.add(sp);
     seg.position.set(0, i ? -0.01 : 0, i ? r * 2.1 : 0);
     parent.add(seg); segs.push(seg); parent = seg;
   }
+  if (monster.glow) { const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.03, 1), new THREE.MeshBasicMaterial({ color: monster.glow })); orb.position.z = 0.05; parent.add(orb); }
   g.userData.segs = segs;
   return g;
 }
@@ -533,13 +857,17 @@ function rebuildMonster() {
   feet[0].position.set(-0.11, 0, -0.02); feet[1].position.set(0.11, 0, -0.02);
   feet.forEach(f => body.add(f));
   tail = makeTail(); tail.position.set(0, 0.3, 0.22); body.add(tail);
+  breathSoundOn(false);
 }
 rebuildMonster();
 
 // splat overlay (camera-locked, used in VR and desktop)
 const splatTex = canvasTex(256, 256, (g) => {
   g.fillStyle = '#ff6fb5';
-  for (let i = 0; i < 18; i++) { g.beginPath(); g.arc(rnd(30, 226), rnd(30, 226), rnd(14, 46), 0, Math.PI * 2); g.fill(); }
+  for (let i = 0; i < 16; i++) { // blobs around the edges so you can still see
+    const a = rnd(0, Math.PI * 2), r = rnd(80, 125);
+    g.beginPath(); g.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, rnd(14, 36), 0, Math.PI * 2); g.fill();
+  }
   g.fillStyle = '#ffffff'; g.globalAlpha = 0.5;
   for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(rnd(40, 216), rnd(40, 216), rnd(4, 10), 0, Math.PI * 2); g.fill(); }
 });
@@ -547,100 +875,188 @@ const splat = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBa
 splat.position.z = -0.22; splat.renderOrder = 1001; splat.visible = false; camera.add(splat);
 let splatT = 0;
 
+// laser beam (Zazzra)
+const beam = new THREE.Group(); beam.visible = false; scene.add(beam);
+{
+  const geo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+  const outer = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xd500f9, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const inner = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  inner.scale.set(0.35, 0.35, 1);
+  beam.add(outer, inner);
+}
+
 // wrist HUD
 const wristCanvas = document.createElement('canvas'); wristCanvas.width = 512; wristCanvas.height = 256;
 const wristTex = new THREE.CanvasTexture(wristCanvas); wristTex.colorSpace = THREE.SRGBColorSpace;
 const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.08), new THREE.MeshBasicMaterial({ map: wristTex, transparent: true }));
-wrist.position.set(0, 0.055, 0.13); wrist.rotation.x = -1.0;
+wrist.position.set(0, 0.06, 0.13); wrist.rotation.x = -1.0;
 let wristT = 0;
 function drawWrist() {
   const g = wristCanvas.getContext('2d');
   g.clearRect(0, 0, 512, 256);
   g.fillStyle = 'rgba(20,20,30,0.85)'; g.beginPath(); g.roundRect(4, 4, 504, 248, 30); g.fill();
   g.lineWidth = 6; g.strokeStyle = '#' + new THREE.Color(monster.skin).getHexString(); g.stroke();
-  g.fillStyle = '#fff'; g.font = '900 40px system-ui, sans-serif'; g.textBaseline = 'top';
-  g.fillText(`${monster.name}  ·  LV ${level}`, 26, 20);
-  g.font = '900 54px system-ui, sans-serif'; g.fillStyle = '#ffd600'; g.fillText(score.toLocaleString(), 26, 68);
-  const pct = destroyedFloors / totalFloors;
-  g.fillStyle = '#444'; g.fillRect(26, 140, 460, 30);
-  g.fillStyle = '#ff6d00'; g.fillRect(26, 140, 460 * Math.min(1, pct / WIN_PCT), 30);
-  g.fillStyle = '#fff'; g.font = '800 24px system-ui, sans-serif'; g.fillText(`CITY SMASHED ${Math.round(Math.min(1, pct / WIN_PCT) * 100)}%`, 34, 143);
-  g.font = '800 34px system-ui, sans-serif'; let x = 26;
-  for (const k of POWER_KEYS) if (active[k] > 0) { g.fillText(`${POWERS[k].emoji}${Math.ceil(active[k])}`, x, 192); x += 120; }
+  g.fillStyle = '#fff'; g.font = '900 38px system-ui, sans-serif'; g.textBaseline = 'top';
+  g.fillText(`${monster.name}  ·  LV ${level}`, 26, 18);
+  g.font = '900 50px system-ui, sans-serif'; g.fillStyle = '#ffd600'; g.fillText(score.toLocaleString(), 26, 60);
+  const pct = Math.min(1, destroyedCells / totalCells / WIN_PCT);
+  g.fillStyle = '#444'; g.fillRect(26, 122, 460, 28);
+  g.fillStyle = '#ff6d00'; g.fillRect(26, 122, 460 * pct, 28);
+  g.fillStyle = '#fff'; g.font = '800 22px system-ui, sans-serif'; g.fillText(`CITY SMASHED ${Math.round(pct * 100)}%`, 34, 125);
+  g.fillStyle = '#444'; g.fillRect(26, 160, 460, 22);
+  g.fillStyle = active.super > 0 ? '#ff4081' : '#' + new THREE.Color(monster.glow || 0xff7b00).getHexString(); g.fillRect(26, 160, 460 * (active.super > 0 ? 1 : energy), 22);
+  g.fillStyle = '#fff'; g.font = '800 19px system-ui, sans-serif'; g.fillText(`${monster.emoji} ${monster.breathName} (TRIGGER)`, 34, 161);
+  g.font = '800 32px system-ui, sans-serif'; let x = 26;
+  for (const k of POWER_KEYS) if (active[k] > 0) { g.fillText(`${k === 'super' ? monster.emoji : POWERS[k].emoji}${Math.ceil(active[k])}`, x, 196); x += 120; }
   wristTex.needsUpdate = true;
 }
 
 // ---------------------------------------------------------------- game state
-const WIN_PCT = 0.6;
+const WIN_PCT = 0.5;
 let state = 'menu'; // menu | play | celebrate
 let mode = 'desk'; // desk | vr | ar
 let level = 1, score = 0, combo = 0, comboT = 0, lastMult = 1, popT = 0, celebrateT = 0;
-const active = { fire: 0, grow: 0, thunder: 0, meteor: 0 };
+let energy = 1;
+const active = { super: 0, grow: 0, thunder: 0, meteor: 0 };
 let targetScale = 1;
 const scale = () => dolly.scale.x;
 
 function addScore(pts, pos, word) {
   combo++; comboT = 2.0;
-  const mult = Math.min(1 + Math.floor(combo / 6), 9);
+  const mult = Math.min(1 + Math.floor(combo / 8), 9);
   score += pts * mult;
-  if (mult > lastMult) { popup(`COMBO x${mult}!`, _v.copy(pos).add(_v2.set(0, 0.25 * scale(), 0)), 0.45 * scale(), '#ffea00', 1.2); }
+  if (mult > lastMult) popup(`COMBO x${mult}!`, v3().copy(pos).add(v3(0, 0.25 * scale(), 0)), 0.45 * scale(), '#ffea00', 1.2);
   lastMult = mult;
-  if (word && popT <= 0) { popup(word, pos, 0.32 * scale(), pick(['#ffffff', '#ffea00', '#ff9100', '#80d8ff']), 0.9); popT = 0.22; }
+  if (word && popT <= 0) { popup(word, pos, 0.32 * scale(), pick(['#ffffff', '#ffea00', '#ff9100', '#80d8ff']), 0.9); popT = 0.25; }
 }
 
-// ---------------------------------------------------------------- smashing
-function smashFloors(b, k, n, dir, power) {
-  if (b.floors <= 0) return 0;
-  k = clamp(k, 0, b.floors - 1);
-  n = Math.min(n, b.floors - k);
-  if (n <= 0) return 0;
-  for (let j = 0; j < n; j++) {
-    const y = (k + j) * b.fh + b.fh * 0.5;
-    const chunks = power > 1.5 ? 4 : 3;
-    for (let c = 0; c < chunks; c++) {
-      const sz = Math.min(b.w, b.d) * rnd(0.25, 0.42);
-      emit(debris, b.x + rnd(-b.w, b.w) * 0.35, y, b.z + rnd(-b.d, b.d) * 0.35,
-        dir.x * rnd(0.4, 1.3) * power + rnd(-0.6, 0.6), rnd(0.6, 1.8) * Math.min(power, 1.8), dir.z * rnd(0.4, 1.3) * power + rnd(-0.6, 0.6),
-        sz, rnd(2.2, 3.4), _c.set(b.color).offsetHSL(0, 0, rnd(-0.08, 0.05)).getHex());
-    }
-    puff(b.x, y, b.z, Math.min(b.w, b.d) * 0.35, 1);
+// ---------------------------------------------------------------- procedural destruction
+const HIT_WORDS = ['SMASH!', 'CRASH!', 'BAM!', 'KABLAM!', 'CRUNCH!', 'POW!', 'WHAM!', 'BOOM!'];
+const tmpC = v3();
+function killCell(b, i, dir, power, chunky = true) {
+  b.alive[i] = 0; b.aliveCount--; destroyedCells++;
+  if (!chunky) return;
+  cellCenter(b, i, tmpC);
+  const frozen = b.flags[i] & 1;
+  const col = cellColor(b, i).clone();
+  const style = frozen ? ST.plain : (b.shop && Math.floor(i / (b.nx * b.nz)) === 0 ? ST.shop : b.style);
+  emit(debris, tmpC.x, tmpC.y, tmpC.z,
+    dir.x * rnd(0.3, 1.2) * power + rnd(-0.5, 0.5), rnd(0.4, 1.5) * Math.min(power, 1.6), dir.z * rnd(0.3, 1.2) * power + rnd(-0.5, 0.5),
+    CS * rnd(0.55, 0.85), rnd(2.2, 3.4), col, style);
+  if (Math.random() < 0.45) emit(debris, tmpC.x, tmpC.y, tmpC.z, rnd(-0.8, 0.8) + dir.x * power, rnd(0.3, 1.4), rnd(-0.8, 0.8) + dir.z * power, CS * rnd(0.2, 0.35), rnd(1.6, 2.6), frozen ? ICE : 0x9e9e9e);
+}
+// Remove every block of building b touched by the sphere. Frozen blocks shatter from further away.
+function carveBuilding(b, cx, cy, cz, r, dir, power, frozenBonus = 0.08) {
+  const R = r + frozenBonus;
+  const x0 = Math.max(0, Math.floor((cx - R - b.x0) / CS)), x1 = Math.min(b.nx - 1, Math.floor((cx + R - b.x0) / CS));
+  const z0 = Math.max(0, Math.floor((cz - R - b.z0) / CS)), z1 = Math.min(b.nz - 1, Math.floor((cz + R - b.z0) / CS));
+  const y0 = Math.max(0, Math.floor((cy - R) / CS)), y1 = Math.min(b.ny - 1, Math.floor((cy + R) / CS));
+  let n = 0, ice = 0;
+  for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+    const i = (y * b.nz + z) * b.nx + x;
+    if (!b.alive[i]) continue;
+    const bx = b.x0 + x * CS, by = y * CS, bz = b.z0 + z * CS;
+    const dx = Math.max(bx - cx, 0, cx - (bx + CS)), dy = Math.max(by - cy, 0, cy - (by + CS)), dz = Math.max(bz - cz, 0, cz - (bz + CS));
+    const rr = (b.flags[i] & 1) ? R : r;
+    if (dx * dx + dy * dy + dz * dz > rr * rr) continue;
+    if (b.flags[i] & 1) ice++;
+    killCell(b, i, dir, power);
+    n++;
   }
-  const above = b.floors - (k + n);
-  b.floors -= n;
-  if (above > 0) { b.sagFrom = b.sag > 0 ? Math.min(b.sagFrom, k) : k; b.sag += n * b.fh; b.sagV = 0; }
-  destroyedFloors += n;
-  dirty.add(b);
-  const pos = _v.set(b.x, (k + 0.5) * b.fh, b.z).clone();
-  addScore(10 * n, pos, pick(['SMASH!', 'CRASH!', 'BAM!', 'KABLAM!', 'CRUNCH!', 'POW!', 'WHAM!', 'BOOM!']));
-  sfx.crash(power);
-  if (b.floors === 0) {
-    puff(b.x, 0.05, b.z, Math.max(b.w, b.d) * 0.5, 7);
-    addScore(100, _v.set(b.x, 0.3, b.z).clone(), null);
-    _c.set(0x9e9384); roofMesh.setColorAt(b.i, _c); roofMesh.instanceColor.needsUpdate = true;
-  }
+  if (n) afterDamage(b, n, v3(cx, cy, cz), power, ice);
   return n;
 }
-function demolish(b, dir, power = 2.2) {
-  if (b.floors <= 0) return;
-  smashFloors(b, 0, b.floors, dir, power);
-  popup(pick(['KA-BOOM!', 'TIMBER!', 'MEGA SMASH!', 'KERRUNCH!']), _v.set(b.x, 0.5 * scale(), b.z).clone(), 0.5 * scale(), '#ff9100', 1.1);
+function carveWorld(p, r, dir, power, frozenBonus) {
+  let n = 0;
+  for (const b of buildings) if (sphereNearBuilding(b, p.x, p.y, p.z, r + 0.1)) n += carveBuilding(b, p.x, p.y, p.z, r, dir, power, frozenBonus);
+  return n;
 }
-
-function sphereHitsBuilding(x, y, z, r, b) {
-  if (b.floors <= 0) return false;
-  const hx = b.w / 2, hz = b.d / 2;
-  const dx = Math.max(b.x - hx - x, 0, x - (b.x + hx));
-  const dz = Math.max(b.z - hz - z, 0, z - (b.z + hz));
-  if (dx > r || dz > r) return false;
-  const dy = Math.max(-y, 0, y - buildingHeight(b) - (b.sag > 0 ? b.sag : 0));
-  return dx * dx + dy * dy + dz * dz < r * r;
+function afterDamage(b, n, pos, power, ice = 0) {
+  dirtyM.add(b);
+  puff(pos.x, pos.y, pos.z, CS * 0.6, Math.min(3, 1 + (n >> 2)));
+  addScore(5 * n, pos, pick(HIT_WORDS));
+  if (ice) sfx.shatter(); else sfx.crash(Math.min(2, power * (0.6 + n * 0.08)));
+  checkSupport(b);
 }
-function pointInBuilding(p) {
-  for (const b of buildings) {
-    if (b.floors <= 0) continue;
-    if (Math.abs(p.x - b.x) < b.w / 2 && Math.abs(p.z - b.z) < b.d / 2 && p.y >= 0 && p.y < buildingHeight(b)) return b;
+// Anything no longer connected to the ground falls.
+const fillStack = [];
+function checkSupport(b) {
+  const { nx, nz, n, alive } = b, layer = nx * nz;
+  const seen = new Uint8Array(n);
+  fillStack.length = 0;
+  for (let i = 0; i < layer; i++) if (alive[i]) { seen[i] = 1; fillStack.push(i); }
+  while (fillStack.length) {
+    const i = fillStack.pop();
+    const x = i % nx, z = Math.floor(i / nx) % nz;
+    const tryN = (j) => { if (j >= 0 && j < n && alive[j] && !seen[j]) { seen[j] = 1; fillStack.push(j); } };
+    if (x > 0) tryN(i - 1);
+    if (x < nx - 1) tryN(i + 1);
+    if (z > 0) tryN(i - nx);
+    if (z < nz - 1) tryN(i + nx);
+    tryN(i - layer); tryN(i + layer);
   }
-  return null;
+  let fell = 0;
+  const gvx = rnd(-0.25, 0.25), gvz = rnd(-0.25, 0.25), gw = rnd(-1, 1);
+  for (let i = 0; i < n; i++) {
+    if (!alive[i] || seen[i]) continue;
+    killCell(b, i, _v2.set(0, 0, 0), 0, false);
+    if (fell < 260 || (fell & 1)) { // the loose part falls together, then breaks apart on the ground
+      cellCenter(b, i, tmpC);
+      const k = emit(debris, tmpC.x, tmpC.y, tmpC.z, gvx, rnd(-0.05, 0.05), gvz, CS * 0.98, rnd(3.0, 4.2), cellColor(b, i).clone(), (b.shop && i < layer) ? ST.shop : b.style, 0, 0);
+      debris.w[k * 3 + 2] = gw;
+    }
+    fell++;
+  }
+  if (fell) {
+    dirtyM.add(b);
+    if (fell > 6) {
+      popup(pick(['TIMBER!', 'KERRUNCH!', 'TOPPLE!', 'MEGA SMASH!']), v3(b.x, bHeight(b) * 0.7, b.z), 0.5 * scale(), '#ff9100', 1.2);
+      sfx.rumble();
+      addScore(4 * fell, v3(b.x, 0.4, b.z), null);
+      puff(b.x, 0.05, b.z, Math.max(b.nx, b.nz) * CS * 0.5, 6);
+    }
+  }
+  for (const cap of b.caps) if (cap.alive && cap.support.some(i => !alive[i])) dropCap(cap);
+  if (!b.down && b.aliveCount <= b.n0 * 0.12) {
+    b.down = true;
+    addScore(100, v3(b.x, 0.3, b.z), null);
+    popup('BUILDING DOWN!', v3(b.x, 0.45 * scale(), b.z), 0.5 * scale(), '#69f0ae', 1.3);
+    for (let i = 0; i < b.n; i++) if (alive[i]) killCell(b, i, v3(rnd(-1, 1), 0, rnd(-1, 1)), 0.6);
+    for (const cap of b.caps) if (cap.alive) dropCap(cap);
+    dirtyM.add(b);
+  }
+}
+function dropCap(cap) {
+  cap.alive = false;
+  cap.mesh.setMatrixAt(cap.idx, ZERO); cap.mesh.instanceMatrix.needsUpdate = true;
+  const s = Math.max(cap.s.x, cap.s.z);
+  const n = cap.kind === 'roof' ? 8 : 4;
+  for (let i = 0; i < n; i++) emit(debris, cap.p.x + rnd(-s, s) * 0.4, cap.p.y + cap.s.y * rnd(0.2, 0.8), cap.p.z + rnd(-s, s) * 0.4, rnd(-0.5, 0.5), rnd(0, 0.8), rnd(-0.5, 0.5), Math.min(s * 0.45, 0.07), rnd(2.5, 3.5), cap.color, ST.plain);
+  addScore(30, cap.p.clone(), null);
+}
+function freezeAt(p, r) {
+  for (const b of buildings) {
+    if (!sphereNearBuilding(b, p.x, p.y, p.z, r + 0.1)) continue;
+    let any = false;
+    for (let i = 0; i < b.n; i++) {
+      if (!b.alive[i] || (b.flags[i] & 1)) continue;
+      cellCenter(b, i, tmpC);
+      if (tmpC.distanceToSquared(p) < r * r) { b.flags[i] |= 1; blockMesh.setColorAt(b.base + i, ICE); any = true; }
+    }
+    if (any) dirtyC.add(b);
+  }
+}
+function scorchAt(p, r) {
+  for (const b of buildings) {
+    if (!sphereNearBuilding(b, p.x, p.y, p.z, r + 0.1)) continue;
+    let any = false;
+    for (let i = 0; i < b.n; i++) {
+      if (!b.alive[i] || (b.flags[i] & 3)) continue;
+      cellCenter(b, i, tmpC);
+      if (tmpC.distanceToSquared(p) < r * r && Math.random() < 0.6) { b.flags[i] |= 2; blockMesh.setColorAt(b.base + i, cellColor(b, i)); any = true; }
+    }
+    if (any) dirtyC.add(b);
+  }
 }
 
 // ---------------------------------------------------------------- helicopters & foam balls
@@ -659,12 +1075,11 @@ function makeHeli() {
   scene.add(g);
   return { g, rotor, ang: rnd(0, Math.PI * 2), rad: rnd(1.4, 2.6), hgt: rnd(0.95, 1.35), spd: rnd(0.25, 0.45) * (Math.random() < 0.5 ? 1 : -1), shootT: rnd(3, 6), alive: true, falling: false, vel: v3(), spin: 0, stun: 0, respawn: 0, bob: rnd(0, 6) };
 }
-function resetHeli(h, far = true) {
+function resetHeli(h) {
   h.alive = true; h.falling = false; h.stun = 0; h.g.visible = true; h.g.rotation.set(0, 0, 0);
   h.ang = rnd(0, Math.PI * 2); h.rad = rnd(1.4, 2.6); h.hgt = rnd(0.95, 1.35);
   camera.getWorldPosition(_v);
-  const r = far ? 7 : h.rad;
-  h.g.position.set(_v.x + Math.cos(h.ang) * r, h.hgt * 1.5, _v.z + Math.sin(h.ang) * r);
+  h.g.position.set(_v.x + Math.cos(h.ang) * 7, h.hgt * 1.5, _v.z + Math.sin(h.ang) * 7);
   h.shootT = rnd(4, 7);
 }
 const balls = [];
@@ -691,10 +1106,10 @@ function spawnOrb() {
   g.add(shell);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.008, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   g.add(ring);
-  const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex(P.emoji), transparent: true, depthWrite: false })); icon.scale.set(0.12, 0.12, 1); g.add(icon);
+  const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex(key === 'super' ? monster.emoji : P.emoji), transparent: true, depthWrite: false })); icon.scale.set(0.12, 0.12, 1); g.add(icon);
   const s = scale();
   camera.getWorldPosition(_v); camera.getWorldDirection(_v2); _v2.y = 0; _v2.normalize();
-  const a = Math.atan2(_v2.z, _v2.x) + rnd(-1.1, 1.1), r = rnd(0.9, 1.8) * s;
+  const a = Math.atan2(_v2.z, _v2.x) + rnd(-1.1, 1.1), r = rnd(0.9, 1.7) * s;
   const eye = mode === 'desk' ? DESK_EYE : Math.max(0.9, (_v.y - dolly.position.y) / s);
   g.position.set(_v.x + Math.cos(a) * r, eye * 0.8 * s, _v.z + Math.sin(a) * r);
   g.scale.setScalar(s);
@@ -708,8 +1123,9 @@ function collectOrb(o) {
   sfx.power();
   confetti(o.position.x, o.position.y, o.position.z, 25, 0.8);
   active[key] = P.dur;
-  showBanner(P.name + '!', '#' + new THREE.Color(P.color).getHexString(), mode === 'desk' ? P.deskHint : P.hint);
-  if (key === 'grow') targetScale = 2.2;
+  if (key === 'super') showBanner('SUPER ' + monster.breathName.split(' ')[0] + '!', '#ff4081', mode === 'desk' ? 'Hold F! It never runs out!' : 'Hold the TRIGGER! It never runs out!');
+  else showBanner(P.name + '!', '#' + new THREE.Color(P.color).getHexString(), P.hint);
+  if (key === 'grow') targetScale = GROW_SCALE;
   if (key === 'meteor') meteorTimer = 0;
   for (const h of hands) buzz(h, 0.8, 120);
 }
@@ -719,29 +1135,28 @@ const meteorGlow = new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: t
 let meteorTimer = 0;
 function spawnMeteor() {
   camera.getWorldPosition(_v);
-  const near = buildings.filter(b => b.floors > 0 && Math.hypot(b.x - _v.x, b.z - _v.z) < 5 * scale() && Math.hypot(b.x - _v.x, b.z - _v.z) > 0.6);
+  const near = buildings.filter(b => b.aliveCount > 0 && Math.hypot(b.x - _v.x, b.z - _v.z) < 5 * scale() && Math.hypot(b.x - _v.x, b.z - _v.z) > 0.6);
   if (!near.length) return;
   const b = pick(near);
   const g = new THREE.Group();
   g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 0), meteorRock));
   g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 1), meteorGlow));
-  const from = new THREE.Vector3(b.x + rnd(-3, 3), 9, b.z + rnd(-3, 3));
+  const from = v3(b.x + rnd(-3, 3), 9, b.z + rnd(-3, 3));
   g.position.copy(from); scene.add(g);
-  meteors.push({ g, from, to: new THREE.Vector3(b.x, buildingHeight(b), b.z), t: 0, dur: rnd(1.0, 1.5) });
+  meteors.push({ g, from, to: v3(b.x, bHeight(b) * rnd(0.4, 0.9), b.z), t: 0, dur: rnd(1.0, 1.5) });
   tone('sawtooth', 1600, 200, 1.1, 0.05);
 }
 function meteorImpact(p) {
   sfx.boom();
-  const dir = v3();
-  for (const b of buildings) {
-    if (b.floors <= 0) continue;
-    const d = Math.hypot(b.x - p.x, b.z - p.z);
-    if (d < 0.6) { dir.set(b.x - p.x, 0, b.z - p.z).normalize(); demolish(b, dir, 2.5); }
-  }
+  carveWorld(p, 0.3, v3(0, 1, 0), 2.2, 0.05);
   for (let i = 0; i < 14; i++) emit(fire, p.x, p.y + 0.05, p.z, rnd(-1.5, 1.5), rnd(0.5, 2), rnd(-1.5, 1.5), rnd(0.04, 0.08), rnd(0.4, 0.8), 0xffffff);
   puff(p.x, 0.1, p.z, 0.25, 6, 0x8d8d8d);
   shockwave(p.x, p.z, 0.9, 0xff9100);
 }
+// lava blobs (Lavazor)
+const lavaBlobs = [];
+const lavaMat = lambert(0xff6d00, 0xff3d00);
+for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.04, 1), lavaMat); m.visible = false; scene.add(m); lavaBlobs.push({ m, vel: v3(), life: 0, big: 1 }); }
 
 // shockwave rings (ground pound, meteors, roar)
 const rings = [];
@@ -753,20 +1168,27 @@ function shockwave(x, z, radius, color = 0xffffff) {
 function groundPound() {
   const s = scale();
   const c = camera.getWorldPosition(v3());
-  const R = 1.8 * s;
+  const R = 1.7 * s;
   shockwave(c.x, c.z, R, 0xfff3c4);
   sfx.boom();
   const dir = v3();
   for (const b of buildings) {
-    if (b.floors <= 0) continue;
+    if (b.aliveCount <= 0) continue;
     const d = Math.hypot(b.x - c.x, b.z - c.z);
-    if (d < R) {
-      dir.set(b.x - c.x, 0, b.z - c.z).normalize();
-      const n = Math.ceil((1 - d / R) * 4 * (s > 1.5 ? 2 : 1));
-      smashFloors(b, 0, n, dir, 1.6);
+    if (d > R + 0.3) continue;
+    dir.set(b.x - c.x, 0, b.z - c.z).normalize();
+    // shake loose the bottom of everything nearby; closer means more
+    const layers = d < R * 0.5 ? 2 : 1;
+    let n = 0;
+    for (let i = 0; i < b.nx * b.nz * layers; i++) {
+      if (!b.alive[i]) continue;
+      cellCenter(b, i, tmpC);
+      const dd = Math.hypot(tmpC.x - c.x, tmpC.z - c.z);
+      if (dd < R && Math.random() < 1.15 - dd / R) { killCell(b, i, dir, 1.2); n++; }
     }
+    if (n) afterDamage(b, n, v3(b.x, 0.1, b.z), 1.4);
   }
-  popup('GROUND POUND!', c.clone().add(v3().set(0, -0.3 * s, 0)).addScaledVector(camDir(), 0.8 * s), 0.6 * s, '#ffea00', 1.3);
+  popup('GROUND POUND!', c.clone().add(v3(0, -0.3 * s, 0)).addScaledVector(camDir(), 0.8 * s), 0.6 * s, '#ffea00', 1.3);
   for (const h of hands) buzz(h, 1, 200);
 }
 let roarCD = 0;
@@ -775,39 +1197,151 @@ function roar() {
   sfx.roar();
   const s = scale();
   const c = camera.getWorldPosition(v3()); const fwd = camDir();
-  popup('ROOOAAARRR!', c.clone().addScaledVector(fwd, 0.9 * s), 0.6 * s, '#' + new THREE.Color(monster.skin).getHexString(), 1.4);
-  shockwave(c.x + fwd.x * 0.3, c.z + fwd.z * 0.3, 1.6 * s, monster.skin);
-  for (const h of helis) if (h.alive && !h.falling && h.g.position.distanceTo(c) < 3 * s) { h.stun = 3; }
+  popup('ROOOAAARRR!', c.clone().addScaledVector(fwd, 0.9 * s), 0.6 * s, '#' + new THREE.Color(monster.glow || monster.skin).getHexString(), 1.4);
+  shockwave(c.x + fwd.x * 0.3, c.z + fwd.z * 0.3, 1.6 * s, monster.glow || monster.skin);
+  for (const h of helis) if (h.alive && !h.falling && h.g.position.distanceTo(c) < 3 * s) h.stun = 3;
+  // the roar rattles loose the tops of buildings in front of you
   const dir = v3();
   for (const b of buildings) {
-    if (b.floors <= 0) continue;
+    if (b.aliveCount <= 0) continue;
     dir.set(b.x - c.x, 0, b.z - c.z); const d = dir.length(); dir.normalize();
-    if (d < 1.5 * s && dir.dot(fwd) > 0.5) smashFloors(b, b.floors - 1, 1, dir, 1.2);
+    if (d < 1.5 * s && dir.dot(fwd) > 0.5) {
+      const ti = topCell(b, Math.floor(b.nx / 2), Math.floor(b.nz / 2));
+      if (ti >= 0) { cellCenter(b, ti, tmpC); carveBuilding(b, tmpC.x, tmpC.y + CS * 0.5, tmpC.z, 0.09, dir, 1.2); }
+    }
   }
   for (const h of hands) buzz(h, 0.6, 400);
 }
-function camDir() { camera.getWorldDirection(_v2); _v2.y = 0; return _v2.normalize().clone(); }
+function camDir() { const d = v3(); camera.getWorldDirection(d); d.y = 0; return d.normalize(); }
 function buzz(h, intensity, ms) { try { const a = h.src?.gamepad?.hapticActuators?.[0]; if (a?.pulse) a.pulse(intensity, ms); } catch (e) {} }
 
+// ---------------------------------------------------------------- breath attacks
+let breathTick = 0;
+const PURPLE = new THREE.Color(0xea80fc), WHITE = new THREE.Color(0xffffff), CYAN = new THREE.Color(0x84ffff);
+function rayCandidates(origin, len) {
+  return buildings.filter(b => b.aliveCount > 0 && Math.hypot(b.x - origin.x, b.z - origin.z) < len + 0.5);
+}
+function firstHit(origin, dir, len, step, cands) {
+  const p = v3();
+  for (let d = 0.1; d < len; d += step) {
+    p.copy(origin).addScaledVector(dir, d);
+    if (p.y < 0) return { p, ground: true, d };
+    for (const b of cands) {
+      if (p.x < b.x0 || p.z < b.z0 || p.x > b.x0 + b.nx * CS || p.z > b.z0 + b.nz * CS || p.y > bHeight(b)) continue;
+      if (cellAt(b, p) >= 0) return { p, b, d };
+    }
+  }
+  return null;
+}
+function breathHelis(p, r, vel) { for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(p) < r) knockHeli(hl, vel); }
+function updateBreath(dt, holding) {
+  const s = scale(), sup = active.super > 0;
+  const can = holding && (sup || energy > 0.03) && state === 'play';
+  breathSoundOn(can);
+  beam.visible = false;
+  if (!can) { energy = Math.min(1, energy + dt * 0.14); return; }
+  if (!sup) energy = Math.max(0, energy - dt * 0.2);
+  const fwd = v3(); camera.getWorldDirection(fwd);
+  const origin = camera.getWorldPosition(v3()).addScaledVector(fwd, 0.12 * s); origin.y -= 0.08 * s;
+  const big = sup ? 1.7 : 1;
+  breathTick -= dt;
+  const kind = monster.breath;
+  if (kind === 'fire') {
+    for (let i = 0; i < 5; i++) emit(fire, origin.x, origin.y, origin.z, fwd.x * 3.5 * s + rnd(-0.4, 0.4) * s * big, fwd.y * 3.5 * s + rnd(-0.3, 0.4) * s, fwd.z * 3.5 * s + rnd(-0.4, 0.4) * s * big, rnd(0.03, 0.05) * s * big, rnd(0.45, 0.7), 0xffffff);
+    if (breathTick <= 0) {
+      breathTick = 0.07;
+      const len = 2.6 * s, cands = rayCandidates(origin, len);
+      const hit = firstHit(origin, fwd, len, 0.05, cands);
+      breathHelis(origin.clone().addScaledVector(fwd, hit ? hit.d * 0.5 : 1), 0.4 * s, fwd.clone().multiplyScalar(1.5));
+      if (hit && hit.b) { scorchAt(hit.p, 0.16 * big); carveBuilding(hit.b, hit.p.x, hit.p.y, hit.p.z, 0.05 * big, fwd, 0.8); }
+      else if (hit) puff(hit.p.x, 0.02, hit.p.z, 0.05, 1, 0x555555);
+    }
+  } else if (kind === 'laser') {
+    const len = 3.4 * s, cands = rayCandidates(origin, len);
+    let end = len;
+    if (fwd.y < -0.01) end = Math.min(end, origin.y / -fwd.y);
+    beam.visible = true; beam.position.copy(origin); beam.lookAt(origin.clone().add(fwd));
+    const w = 0.014 * s * big * (1 + Math.sin(performance.now() * 0.05) * 0.2);
+    beam.scale.set(w, w, end);
+    if (breathTick <= 0) {
+      breathTick = 0.05;
+      const p = v3(); let firstD = -1;
+      for (let d = 0.1; d < end; d += 0.035) {
+        p.copy(origin).addScaledVector(fwd, d);
+        for (const b of cands) {
+          if (p.x < b.x0 - 0.05 || p.z < b.z0 - 0.05 || p.x > b.x0 + b.nx * CS + 0.05 || p.z > b.z0 + b.nz * CS + 0.05 || p.y > bHeight(b) + 0.05) continue;
+          const n = carveBuilding(b, p.x, p.y, p.z, 0.035 * big, fwd, 0.5, 0.03);
+          if (n) { if (firstD < 0) firstD = d; for (let k = 0; k < 2; k++) emit(fire, p.x, p.y, p.z, rnd(-0.8, 0.8), rnd(0, 1), rnd(-0.8, 0.8), 0.012, 0.35, Math.random() < 0.5 ? PURPLE : WHITE, 0, 1); }
+        }
+        if (firstD >= 0 && d - firstD > 1.0 * s) break; // cuts about a meter deep
+      }
+      for (let d = 0.2; d < end; d += 0.15) breathHelis(p.copy(origin).addScaledVector(fwd, d), 0.1 * s, fwd.clone().multiplyScalar(1.2));
+      if (end < len) { p.copy(origin).addScaledVector(fwd, end); puff(p.x, 0.02, p.z, 0.04, 1, 0x7b1fa2); }
+    }
+  } else if (kind === 'ice') {
+    for (let i = 0; i < 5; i++) emit(fire, origin.x, origin.y, origin.z, fwd.x * 2.6 * s + rnd(-0.35, 0.35) * s * big, fwd.y * 2.6 * s + rnd(-0.3, 0.3) * s, fwd.z * 2.6 * s + rnd(-0.35, 0.35) * s * big, rnd(0.02, 0.04) * s * big, rnd(0.5, 0.8), Math.random() < 0.5 ? CYAN : WHITE, 0, 1);
+    if (breathTick <= 0) {
+      breathTick = 0.07;
+      const len = 2.4 * s, cands = rayCandidates(origin, len);
+      const hit = firstHit(origin, fwd, len, 0.05, cands);
+      breathHelis(origin.clone().addScaledVector(fwd, hit ? hit.d * 0.5 : 1), 0.4 * s, v3(0, -0.5, 0));
+      if (hit && hit.b) freezeAt(hit.p, 0.15 * big);
+    }
+  } else if (kind === 'lava') {
+    if (breathTick <= 0) {
+      breathTick = sup ? 0.12 : 0.25;
+      const blob = lavaBlobs.find(x => x.life <= 0);
+      if (blob) {
+        blob.m.position.copy(origin); blob.vel.copy(fwd).multiplyScalar(3.0 * s); blob.vel.y += 0.7 * s;
+        blob.life = 3; blob.m.visible = true; blob.big = big; blob.m.scale.setScalar(s * big);
+        sfx.blorp();
+      }
+    }
+    for (let i = 0; i < 2; i++) emit(fire, origin.x, origin.y, origin.z, fwd.x * 0.8 + rnd(-0.2, 0.2), rnd(0, 0.3), fwd.z * 0.8 + rnd(-0.2, 0.2), 0.02 * s, 0.3, 0xffffff);
+  }
+}
+function updateLava(dt) {
+  for (const L of lavaBlobs) {
+    if (L.life <= 0) continue;
+    L.life -= dt;
+    L.vel.y += GRAV * dt;
+    L.m.position.addScaledVector(L.vel, dt);
+    const p = L.m.position;
+    if (Math.random() < 0.7) emit(fire, p.x, p.y, p.z, rnd(-0.1, 0.1), rnd(0, 0.2), rnd(-0.1, 0.1), 0.03 * scale(), 0.4, 0xffffff);
+    const hb = hitAt(p);
+    if (hb || p.y <= 0.01 || L.life <= 0) {
+      L.life = 0; L.m.visible = false;
+      const r = 0.1 * L.big * scale();
+      carveWorld(p, r, L.vel.clone().normalize(), 1.4);
+      scorchAt(p, r * 1.8);
+      for (let i = 0; i < 12; i++) emit(fire, p.x, Math.max(p.y, 0.03), p.z, rnd(-1, 1), rnd(0.3, 1.5), rnd(-1, 1), rnd(0.03, 0.06), rnd(0.3, 0.6), 0xffffff);
+      breathHelis(p, 0.25 * scale(), v3(0, 1, 0));
+      sfx.crash(1.2); tone('sine', 120, 40, 0.3, 0.4);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- level flow
+let orbTimer = 4;
 function startLevel(lv) {
   level = lv;
   buildCity(level);
   for (const h of helis) scene.remove(h.g);
   helis.length = 0;
-  for (let i = 0; i < Math.min(1 + level, 6); i++) { const h = makeHeli(); helis.push(h); resetHeli(h, true); }
+  for (let i = 0; i < Math.min(1 + level, 6); i++) { const h = makeHeli(); helis.push(h); resetHeli(h); }
   for (const o of orbs) scene.remove(o); orbs.length = 0;
   for (const m of meteors) scene.remove(m.g); meteors.length = 0;
   for (const b of balls) { b.life = 0; b.m.visible = false; }
+  for (const L of lavaBlobs) { L.life = 0; L.m.visible = false; }
   dolly.position.set(0, 0, 0);
-  orbTimer = 4;
-  updateHud(true);
+  orbTimer = 4; energy = 1;
+  updateHud();
 }
-let orbTimer = 4;
 
 // ---------------------------------------------------------------- input: desktop
 const keys = {};
 let yaw = 0, pitch = -0.25, locked = false;
+let deskPound = -1, poundCD = 0;
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (state === 'menu' || mode !== 'desk') return;
@@ -830,14 +1364,13 @@ document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
   if (mode === 'desk' && state !== 'menu') $('pause').style.display = locked ? 'none' : 'flex';
 });
-let deskPound = -1, poundCD = 0;
 
 // ---------------------------------------------------------------- menu
 const monBox = $('monsters');
 for (const m of MONSTERS) {
   const d = document.createElement('div'); d.className = 'mon' + (m === monster ? ' sel' : '');
-  const hex = '#' + new THREE.Color(m.skin).getHexString(), spk = '#' + new THREE.Color(m.spike).getHexString();
-  d.innerHTML = `<div class="face" style="background:${hex}"><b style="left:10px;border-bottom-color:${spk}"></b><b style="left:25px;border-bottom-color:${spk}"></b><b style="right:10px;border-bottom-color:${spk}"></b><i></i></div>${m.name}`;
+  const hex = '#' + new THREE.Color(m.skin).getHexString(), spk = '#' + new THREE.Color(m.glow || m.spike).getHexString();
+  d.innerHTML = `<div class="face" style="background:${hex}"><b style="left:10px;border-bottom-color:${spk}"></b><b style="left:25px;border-bottom-color:${spk}"></b><b style="right:10px;border-bottom-color:${spk}"></b><i></i></div>${m.name}<small>${m.emoji} ${m.breathName}</small>`;
   d.style.background = new THREE.Color(m.belly).getStyle();
   d.onclick = () => {
     monster = m; try { localStorage.setItem('kaiju:monster', m.id); } catch (e) {}
@@ -873,14 +1406,13 @@ function beginPlay(m) {
   scenery.visible = !ar;
   scene.background = ar ? null : new THREE.Color(SKY);
   scene.fog = ar ? null : new THREE.Fog(SKY, 16, 45);
-  for (const h of hands) { if (h.side === 'left' || h.i === 1) { /* wrist attaches below */ } }
-  setTimeout(() => showBanner(`LEVEL ${level}`, '#ffd600', `Smash ${Math.round(WIN_PCT * 100)}% of the city!`), 400);
+  setTimeout(() => showBanner(`LEVEL ${level}`, '#ffd600', `${monster.breathName}: ${monster.breathHint}`), 400);
 }
 function backToMenu() {
   state = 'menu';
   $('menu').style.display = 'flex'; $('pause').style.display = 'none';
   $('hud').style.display = 'none'; $('cross').style.display = 'none'; $('keys').style.display = 'none';
-  if (fireGain) fireGain.gain.value = 0;
+  breathSoundOn(false);
   if (document.pointerLockElement) document.exitPointerLock();
 }
 async function startXR(type) {
@@ -904,20 +1436,22 @@ $('btnMenu').onclick = () => backToMenu();
 
 // ---------------------------------------------------------------- HUD (desktop)
 let hudT = 0;
-function updateHud(force) {
+function updateHud() {
   $('hudName').textContent = monster.name;
   $('hudScore').textContent = score.toLocaleString();
   $('hudLevel').textContent = level;
-  $('hudBar').style.width = Math.min(100, destroyedFloors / totalFloors / WIN_PCT * 100) + '%';
-  $('powers').textContent = POWER_KEYS.filter(k => active[k] > 0).map(k => `${POWERS[k].emoji} ${POWERS[k].name} ${Math.ceil(active[k])}`).join('   ');
+  $('hudBar').style.width = Math.min(100, destroyedCells / totalCells / WIN_PCT * 100) + '%';
+  $('hudBreath').style.width = (active.super > 0 ? 100 : energy * 100) + '%';
+  $('hudBreathName').textContent = `${monster.emoji} ${active.super > 0 ? 'SUPER ' : ''}${monster.breathName} (hold F)`;
+  $('powers').textContent = POWER_KEYS.filter(k => active[k] > 0).map(k => `${k === 'super' ? monster.emoji : POWERS[k].emoji} ${POWERS[k].name} ${Math.ceil(active[k])}`).join('   ');
 }
 
 // ---------------------------------------------------------------- main loop
 const clock = new THREE.Timer();
-let menuT = 0, stepDist = 0, stepSide = 0, lastCam = v3(), turnLatch = false, fireTick = 0;
-const camW = v3(), tmp = v3(), dir = v3();
+let menuT = 0, stepDist = 0, stepSide = 0, turnLatch = false, smokeT = 0;
+const lastCam = v3(), camW = v3(), tmp = v3(), dir = v3();
 
-function readXRInput(dt) {
+function readXRInput() {
   let move = null;
   for (const h of hands) {
     const gp = h.src?.gamepad; if (!gp) continue;
@@ -948,12 +1482,11 @@ function loop() {
   const t = clock.getElapsed();
   const xr = renderer.xr.isPresenting;
 
-  for (const c of scenery.children) if (c.userData.spin) { const a = c.userData.spin * dt; c.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP, a); }
+  for (const c of scenery.children) if (c.userData.spin) c.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP, c.userData.spin * dt);
 
   if (state === 'menu' && !xr) {
     menuT += dt * 0.12;
-    if (buildings.length === 0) startLevel(1);
-    dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0);
+    dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0); dolly.scale.setScalar(1);
     camera.position.set(Math.cos(menuT) * 6, 3.2, Math.sin(menuT) * 6);
     camera.lookAt(0, 0.3, 0);
     deskRig.visible = false; body.visible = false;
@@ -967,7 +1500,7 @@ function loop() {
   // ---- input & locomotion
   let move = null;
   const s = scale();
-  if (xr) move = readXRInput(dt);
+  if (xr) move = readXRInput();
   else {
     camera.position.set(0, DESK_EYE, 0); camera.rotation.set(pitch, yaw, 0);
     const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
@@ -981,7 +1514,6 @@ function loop() {
     const sp = 1.3 * s * dt;
     dolly.position.addScaledVector(fwd, -move[1] * sp).addScaledVector(right, move[0] * sp);
   }
-  // keep inside the city (plus a little grass)
   camera.getWorldPosition(camW);
   const lim = cityHalf + 1.2;
   if (Math.abs(camW.x) > lim) dolly.position.x -= camW.x - Math.sign(camW.x) * lim;
@@ -990,7 +1522,7 @@ function loop() {
   // ---- grow / shrink (keep the head where it is while scaling)
   if (active.grow <= 0) targetScale = 1;
   if (Math.abs(s - targetScale) > 0.001) {
-    const ns = s + clamp(targetScale - s, -dt * 1.5, dt * 1.5);
+    const ns = s + clamp(targetScale - s, -dt * 1.2, dt * 1.2);
     camera.getWorldPosition(camW);
     dolly.scale.setScalar(ns); dolly.updateMatrixWorld(true);
     camera.getWorldPosition(tmp);
@@ -1021,23 +1553,24 @@ function loop() {
     if (!h.init) { h.prevLocal.copy(h.local); h.init = true; }
     tmp.copy(h.local).sub(h.prevLocal).divideScalar(Math.max(dt, 0.001));
     h.prevLocal.copy(h.local);
-    h.speed = h.speed * 0.4 + tmp.length() * 0.6; // m/s in "body" units
+    h.speed = h.speed * 0.4 + tmp.length() * 0.6; // m/s in body units
     h.vel.copy(tmp).applyQuaternion(dolly.quaternion).multiplyScalar(S);
     const thunder = active.thunder > 0;
     claw.userData.glow.visible = thunder;
-    if (thunder) { claw.userData.glow.scale.setScalar(1 + Math.sin(t * 40 + h.i) * 0.15); if (Math.random() < 0.05) sfx.zap(); }
-    claw.scale.y = thunder ? 1.35 : 1; claw.scale.z = thunder ? 1.35 : 1; claw.scale.x = (h.side === 'left' ? -1 : 1) * (thunder ? 1.35 : 1);
+    if (thunder) { claw.userData.glow.scale.setScalar(1 + Math.sin(t * 40 + h.i) * 0.15); if (Math.random() < 0.04) sfx.zap(); }
+    const cs = thunder ? 1.35 : 1;
+    claw.scale.set((h.side === 'left' ? -1 : 1) * cs, cs, cs);
   }
   if (deskPound >= 0) { deskPound += dt; if (deskPound > 0.25) { deskPound = -1; groundPound(); } }
   poundCD -= dt; roarCD -= dt;
 
-  // wrist HUD on the left hand
   const lh = hands.find(h => h.side === 'left');
   if (lh && xr && lh.xrClaw && wrist.parent !== lh.xrClaw) { lh.xrClaw.add(wrist); wrist.scale.x = -1; }
   wrist.visible = xr;
 
   if (state === 'play') playUpdate(dt, t, xr);
   else if (state === 'celebrate') {
+    breathSoundOn(false); beam.visible = false;
     celebrateT -= dt;
     if (Math.random() < dt * 4) { camera.getWorldPosition(camW); confetti(camW.x + rnd(-3, 3), rnd(2, 3.5), camW.z + rnd(-3, 3), 40, 1.2); tone('sine', rnd(300, 900), 100, 0.4, 0.1); }
     if (celebrateT <= 0) { startLevel(level + 1); state = 'play'; showBanner(`LEVEL ${level}`, '#ffd600', 'A BIGGER city! Smash it!'); }
@@ -1046,7 +1579,7 @@ function loop() {
   updateBody(dt, t);
   updateCommon(dt, t);
   if (xr) { wristT -= dt; if (wristT <= 0) { wristT = 0.25; drawWrist(); } }
-  else { hudT -= dt; if (hudT <= 0) { hudT = 0.15; updateHud(); } }
+  else { hudT -= dt; if (hudT <= 0) { hudT = 0.12; updateHud(); } }
   renderer.render(scene, camera);
 }
 
@@ -1059,22 +1592,15 @@ function playUpdate(dt, t, xr) {
   // ---- claws vs buildings, helis, balls, orbs
   for (const h of hands) {
     if (!h.active) continue;
-    const r = (active.thunder > 0 ? 0.1 : 0.065) * s;
-    const fast = h.speed > 0.9;
-    if (fast) {
+    const thunder = active.thunder > 0;
+    if (h.speed > 0.8) {
       dir.copy(h.vel).normalize();
+      const r = (thunder ? 0.2 : 0.05 + Math.min(h.speed, 4) * 0.018) * s;
       for (const b of buildings) {
-        if (!sphereHitsBuilding(h.world.x, h.world.y, h.world.z, r, b)) continue;
-        if (t - b.hitT[h.i] < 0.18) continue;
-        b.hitT[h.i] = t;
-        const power = clamp(h.speed / 2, 0.7, 2.2);
-        if (active.thunder > 0) { demolish(b, dir, 2.4); sfx.zap(); }
-        else {
-          const n = (h.speed < 1.8 ? 1 : h.speed < 3 ? 2 : 3) * (s > 1.5 ? 2 : 1);
-          const k = Math.floor((h.world.y - (b.sag || 0)) / b.fh);
-          smashFloors(b, k, n, dir, power);
-        }
-        buzz(h, Math.min(1, 0.3 + h.speed * 0.2), 60);
+        if (!sphereNearBuilding(b, h.world.x, h.world.y, h.world.z, r + 0.08)) continue;
+        if (t - b.hitT[h.i] < 0.09) continue;
+        const n = carveBuilding(b, h.world.x, h.world.y, h.world.z, r, dir, clamp(h.speed / 2, 0.7, 2.2), 0.1 * s);
+        if (n) { b.hitT[h.i] = t; buzz(h, Math.min(1, 0.25 + n * 0.08), 50); if (thunder) sfx.zap(); }
       }
       for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(h.world) < 0.13 * s) { knockHeli(hl, h.vel); buzz(h, 1, 120); }
       for (const tr of trees) if (tr.alive && Math.hypot(tr.x - h.world.x, tr.z - h.world.z) < 0.08 * s + 0.05 && h.world.y < 0.3 * tr.s) knockTree(tr, dir);
@@ -1082,7 +1608,6 @@ function playUpdate(dt, t, xr) {
     for (const bl of balls) if (bl.life > 0 && bl.m.position.distanceTo(h.world) < 0.1 * s) { bl.life = 0; bl.m.visible = false; sfx.pop(); confetti(bl.m.position.x, bl.m.position.y, bl.m.position.z, 8, 0.6); addScore(25, bl.m.position.clone(), 'BLOCKED!'); buzz(h, 0.4, 40); }
     for (const o of [...orbs]) if (o.position.distanceTo(h.world) < 0.16 * s) collectOrb(o);
   }
-  // walk into orbs too
   for (const o of [...orbs]) if (Math.hypot(o.position.x - camW.x, o.position.z - camW.z) < 0.28 * s) collectOrb(o);
 
   // ---- ground pound (VR): both fists slammed downward low
@@ -1092,40 +1617,20 @@ function playUpdate(dt, t, xr) {
     if (poundCD <= 0 && hands.every(h => t - h.downT < 0.25)) { poundCD = 1.2; groundPound(); hands.forEach(h => h.downT = -10); }
   }
 
-  // ---- body trampling: walking through buildings and trees
-  const bodyR = 0.2 * s;
+  // ---- trampling: your legs chew through the bottom of anything you walk into
+  const bodyR = 0.16 * s;
   for (const b of buildings) {
-    if (b.floors <= 0) continue;
-    if (Math.abs(b.x - camW.x) > b.w / 2 + bodyR || Math.abs(b.z - camW.z) > b.d / 2 + bodyR) continue;
-    if (t - b.walkT < 0.14) continue;
+    if (!sphereNearBuilding(b, camW.x, CS, camW.z, bodyR)) continue;
+    if (t - b.walkT < 0.12) continue;
     b.walkT = t;
     dir.set(b.x - camW.x, 0, b.z - camW.z).normalize();
-    smashFloors(b, 0, s > 1.5 ? 3 : 1, dir, 1.1);
+    carveBuilding(b, camW.x, CS * 0.9, camW.z, bodyR, dir, 1.0, 0.05);
   }
   for (const tr of trees) if (tr.alive && Math.hypot(tr.x - camW.x, tr.z - camW.z) < bodyR + 0.05) knockTree(tr, dir.set(tr.x - camW.x, 0, tr.z - camW.z).normalize());
 
-  // ---- fire breath
-  const breathing = active.fire > 0 && hands.some(h => h.trigger);
-  if (fireGain) fireGain.gain.value = breathing ? 0.35 : 0;
-  if (breathing) {
-    const fwd = v3(); camera.getWorldDirection(fwd);
-    const origin = camW.clone().addScaledVector(fwd, 0.12 * s); origin.y -= 0.08 * s;
-    for (let i = 0; i < 5; i++) emit(fire, origin.x, origin.y, origin.z, fwd.x * 3.5 * s + rnd(-0.4, 0.4) * s, fwd.y * 3.5 * s + rnd(-0.3, 0.4) * s, fwd.z * 3.5 * s + rnd(-0.4, 0.4) * s, rnd(0.03, 0.05) * s, rnd(0.45, 0.7), 0xffffff);
-    fireTick -= dt;
-    if (fireTick <= 0) {
-      fireTick = 0.08;
-      const p = v3();
-      for (let d = 0.15 * s; d < 2.6 * s; d += 0.08) {
-        p.copy(origin).addScaledVector(fwd, d);
-        if (p.y < 0) { puff(p.x, 0.02, p.z, 0.05, 1, 0x555555); break; }
-        let hit = false;
-        for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(p) < 0.15 * s) { knockHeli(hl, fwd.clone().multiplyScalar(1.5)); hit = true; }
-        const b = pointInBuilding(p);
-        if (b) { smashFloors(b, Math.floor(p.y / b.fh), 1, fwd, 1); puff(p.x, p.y, p.z, 0.05, 1, 0x444444); hit = true; }
-        if (hit) break;
-      }
-    }
-  }
+  // ---- signature breath
+  updateBreath(dt, hands.some(h => h.trigger));
+  updateLava(dt);
 
   // ---- meteors
   if (active.meteor > 0) { meteorTimer -= dt; if (meteorTimer <= 0) { meteorTimer = 0.45; spawnMeteor(); } }
@@ -1151,7 +1656,7 @@ function playUpdate(dt, t, xr) {
 
   // ---- helicopters
   for (const h of helis) {
-    if (!h.alive) { h.respawn -= dt; if (h.respawn <= 0) resetHeli(h, true); continue; }
+    if (!h.alive) { h.respawn -= dt; if (h.respawn <= 0) resetHeli(h); continue; }
     h.rotor.rotation.y += dt * 40;
     if (h.falling) {
       h.vel.y += GRAV * 0.6 * dt; h.g.position.addScaledVector(h.vel, dt);
@@ -1171,10 +1676,8 @@ function playUpdate(dt, t, xr) {
     const p = h.g.position;
     const ox = p.x, oz = p.z;
     p.x += (tx - p.x) * Math.min(1, dt * 0.9); p.y += (ty - p.y) * Math.min(1, dt * 1.2); p.z += (tz - p.z) * Math.min(1, dt * 0.9);
-    h.g.scale.setScalar(1);
     if (h.stun > 0) { h.stun -= dt; h.g.rotation.y += dt * 12; h.g.rotation.z = Math.sin(t * 20) * 0.3; }
     else {
-      // face the monster, lean into travel
       h.g.rotation.y = Math.atan2(p.x - camW.x, p.z - camW.z);
       h.g.rotation.z = clamp((p.x - ox) * 10, -0.3, 0.3); h.g.rotation.x = clamp((p.z - oz) * 10, -0.3, 0.3) * 0.5;
       h.shootT -= dt;
@@ -1185,14 +1688,23 @@ function playUpdate(dt, t, xr) {
     if (b.life <= 0) continue;
     b.life -= dt; b.m.position.addScaledVector(b.vel, dt); b.m.rotation.x += dt * 5;
     if (b.m.position.distanceTo(camW) < 0.17 * s) {
-      b.life = 0; sfx.splat(); splatT = 1.2; combo = 0; lastMult = 1;
+      b.life = 0; sfx.splat(); splatT = 1.0; combo = 0; lastMult = 1;
       for (const h of hands) buzz(h, 0.5, 100);
     }
     if (b.life <= 0 || b.m.position.y < 0) { b.life = 0; b.m.visible = false; }
   }
 
+  // ---- smokestacks puff smoke
+  smokeT -= dt;
+  if (smokeT <= 0) {
+    smokeT = 0.35;
+    for (const c of caps) if (c.alive && c.kind === 'stack' && Math.hypot(c.p.x - camW.x, c.p.z - camW.z) < 6 * s && Math.random() < 0.6) {
+      emit(dust, c.p.x, c.p.y + c.s.y, c.p.z, rnd(-0.03, 0.03), rnd(0.12, 0.2), rnd(-0.03, 0.03), 0.035, 2.2, 0xbdbdbd);
+    }
+  }
+
   // ---- win check
-  if (destroyedFloors / totalFloors >= WIN_PCT) {
+  if (destroyedCells / totalCells >= WIN_PCT) {
     state = 'celebrate'; celebrateT = 6;
     sfx.fanfare(); sfx.roar();
     showBanner('CITY CRUSHED!', '#ff9100', `Score ${score.toLocaleString()}`, '#ffffff', 4.5);
@@ -1209,7 +1721,6 @@ function knockTree(tr, d) {
 }
 
 function updateBody(dt, t) {
-  // place feet + tail under the head, facing where you look
   const cp = camera.position; // local to dolly
   body.position.set(cp.x, 0, cp.z);
   _e.setFromQuaternion(camera.quaternion, 'YXZ');
@@ -1230,19 +1741,7 @@ function updateBody(dt, t) {
 }
 
 function updateCommon(dt, t) {
-  // sagging floors fall into place
-  for (const b of buildings) {
-    if (b.sag > 0) {
-      b.sagV += 5 * dt; b.sag -= b.sagV * dt;
-      if (b.sag <= 0) { b.sag = 0; b.sagV = 0; if (b.floors > 0) puff(b.x, 0.03, b.z, Math.min(b.w, b.d) * 0.35, 2); }
-      dirty.add(b);
-    }
-  }
-  if (dirty.size) {
-    for (const b of dirty) writeBuilding(b);
-    dirty.clear();
-    floorMesh.instanceMatrix.needsUpdate = true; roofMesh.instanceMatrix.needsUpdate = true;
-  }
+  flushCity();
   updateDebris(dt); updateDust(dt); updateFire(dt); updatePopups(dt);
   for (const r of [...rings]) {
     r.t += dt / 0.6;
@@ -1250,9 +1749,13 @@ function updateCommon(dt, t) {
     r.m.material.opacity = 0.8 * (1 - r.t);
     if (r.t >= 1) { scene.remove(r.m); rings.splice(rings.indexOf(r), 1); }
   }
-  if (splatT > 0) { splatT -= dt; splat.visible = true; splat.material.opacity = Math.min(0.9, splatT); } else splat.visible = false;
+  if (splatT > 0) { splatT -= dt; splat.visible = true; splat.material.opacity = Math.min(0.6, splatT); } else splat.visible = false;
 }
 
 startLevel(1);
 renderer.setAnimationLoop(loop);
-window.__kaiju = { hands, get state() { return state; }, get score() { return score; }, get pct() { return destroyedFloors / totalFloors; }, buildings: () => buildings, smashFloors, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly };
+window.__kaiju = {
+  hands, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
+  buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
+  setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setYaw(y) { yaw = y; },
+};

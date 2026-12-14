@@ -19,6 +19,7 @@
   .mon { border: 5px solid #222; border-radius: 20px; padding: 10px 4px 8px; cursor: pointer; background: #eee; font-weight: 900; font-size: 15px; transition: transform .1s; }
   .mon:hover { transform: translateY(-3px); }
   .mon.sel { outline: 6px solid #ffcc00; transform: scale(1.06); }
+  .mon small { display: block; font-size: 12px; font-weight: 800; margin-top: 3px; opacity: .85; }
   .face { width: 64px; height: 56px; margin: 0 auto 6px; border-radius: 30px 30px 18px 18px; border: 4px solid #222; position: relative; }
   .face::before, .face::after { content: ""; position: absolute; top: 14px; width: 12px; height: 14px; background: #fff; border: 3px solid #222; border-radius: 50%; }
   .face::before { left: 12px; } .face::after { right: 12px; }
@@ -36,6 +37,9 @@
   #hud .bar { width: 220px; height: 16px; border: 3px solid #222; border-radius: 10px; background: #fff; overflow: hidden; margin-top: 4px; }
   #hud .bar div { height: 100%; width: 0; background: linear-gradient(90deg, #ff7b00, #ff3d00); }
   #powers { margin-top: 6px; font-size: 18px; }
+  #hud .bar.breath { height: 12px; margin-bottom: 2px; }
+  #hud .bar.breath div { background: linear-gradient(90deg, #d500f9, #ff4081); }
+  #hudBreathName { font-size: 15px; margin-top: 6px; }
   #cross { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 3px solid rgba(255,255,255,.8); border-radius: 50%; pointer-events: none; display: none; }
   #keys { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); color: #fff; font-weight: 800; text-shadow: 0 2px 0 #000; font-size: 15px; pointer-events: none; display: none; white-space: nowrap; }
   #pause { display: none; background: rgba(0,0,0,.45); }
@@ -60,8 +64,9 @@
     <div class="help">
       <div><b>Swing your claws</b> into buildings to smash them. Swing harder for bigger smashes!</div>
       <div><b>Left stick</b> to stomp around. <b>Right stick</b> to turn.</div>
-      <div><b>Grab glowing orbs</b> for power ups: 🔥 Fire Breath, ⭐ Mega Grow, ⚡ Thunder Fists, ☄️ Meteor Storm.</div>
-      <div><b>A / X</b> to ROAR. <b>Trigger</b> breathes fire (with 🔥). <b>Slam both fists down</b> for a ground pound!</div>
+      <div><b>Hold the trigger</b> for your monster's special breath: fire, laser, ice or lava! Buildings crumble block by block.</div>
+      <div><b>Grab glowing orbs</b> for power ups: 💥 Super Breath, ⭐ Mega Grow, ⚡ Thunder Fists, ☄️ Meteor Storm.</div>
+      <div><b>A / X</b> to ROAR. <b>Slam both fists down</b> for a ground pound!</div>
     </div>
   </div>
 </div>
@@ -78,10 +83,12 @@
   <div id="hudName"></div>
   <div>SCORE <span id="hudScore">0</span> · LEVEL <span id="hudLevel">1</span></div>
   <div class="bar"><div id="hudBar"></div></div>
+  <div id="hudBreathName"></div>
+  <div class="bar breath"><div id="hudBreath"></div></div>
   <div id="powers"></div>
 </div>
 <div id="cross"></div>
-<div id="keys">WASD move · Mouse look · Left click / Right click punch · Space ground pound · R roar · F fire breath · Esc pause</div>
+<div id="keys">WASD move · Mouse look · Left click / Right click punch · Space ground pound · R roar · F special breath · Esc pause</div>
 <script type="module" src="./main.js"></script>
 </body>
 </html>
