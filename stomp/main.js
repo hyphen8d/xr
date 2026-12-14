@@ -6,11 +6,11 @@ import * as THREE from 'three';
 import { Music } from './music.js?v=4';
 import { Touch } from './touch.js?v=3';
 import { makeClaw, MonsterRig, ArmSwing } from './monster.js?v=3';
-import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=7';
-import { createLife } from './life.js?v=6';
+import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=8';
+import { createLife } from './life.js?v=7';
 import { Showcase } from './showcase.js?v=2';
 import { createBoss, mechOf } from './boss.js?v=4';
-import { createFx } from './fx.js?v=2';
+import { createFx } from './fx.js?v=3';
 import { planCity, createCityPlan } from './cityplan.js?v=1';
 
 const $ = (id) => document.getElementById(id);

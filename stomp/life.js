@@ -3,8 +3,8 @@
 // Things react to the monster: lights get knocked over and flicker, birds flee, the train derails,
 // boats flip, the blimp gets bopped and hydrants burst. Everything is instanced to stay cheap on Quest.
 import * as THREE from 'three';
-import { nightUniform } from './env.js?v=7';
-import { createSites } from './sites.js?v=1';
+import { nightUniform } from './env.js?v=8';
+import { createSites } from './sites.js?v=2';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _e = new THREE.Euler(), _a = new THREE.Vector3();

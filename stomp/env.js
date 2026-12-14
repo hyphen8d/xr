@@ -2,7 +2,7 @@
 // a time-of-day theme per level, and the rooftop/facade decorations that dress up buildings.
 // Everything here is cheap for Quest: one shader sphere, a few merged meshes and instanced meshes.
 import * as THREE from 'three';
-import { createCountry } from './country.js?v=2';
+import { createCountry } from './country.js?v=3';
 
 const UP = new THREE.Vector3(0, 1, 0);
 // 0 in daytime, 1 at twilight: drives lit windows (main.js atlas shader) and streetlights (life.js)
