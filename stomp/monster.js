@@ -2,8 +2,7 @@
 //  - makeClaw(M, left): the claws you see on your hands (VR controllers or the desktop rig)
 //  - MonsterRig: the body you see when you look down (belly, chunky legs, big feet, tail),
 //    with planted feet that step, weight shift, a hip dip on every stomp and idle breathing.
-//    With { head, arms } it is the full monster, used by the magic mirror.
-//  - MagicMirror: a portal at level start that shows your whole monster copying you.
+//    With { head, arms } it is the full monster (head, jaw that opens on a roar, arms).
 //  - ArmSwing: walk in VR by pumping your arms like running.
 // Every rigid part is merged into one vertex-coloured mesh to keep Quest draw calls low.
 import * as THREE from 'three';
@@ -241,7 +240,7 @@ const ease = (p) => p * p * (3 - 2 * p);
 
 // ---------------------------------------------------------------- the rig
 export class MonsterRig {
-  // parent: the scene. head/arms: also build a head and arms (the mirror monster).
+  // parent: the scene. head/arms: also build a head and arms (the full monster, not used in play right now).
   constructor(parent, { head = false, arms = false, renderOrder = 60 } = {}) {
     this.root = new THREE.Group(); parent.add(this.root);
     this.opts = { head, arms, renderOrder };
@@ -398,7 +397,7 @@ export class MonsterRig {
       s.rotation.y = Math.sin(this.t * (1.8 + this.walk * 2) - i * 0.7) * (0.06 + this.walk * 0.06) + clamp(this.yawVel * 0.06, -0.15, 0.15);
     });
 
-    // ---- head and arms (mirror monster)
+    // ---- head and arms (full-monster rig)
     if (this.head) {
       const h = this.head;
       h.position.set(0, 0, 0).applyMatrix4(_m.makeTranslation(0, 0.56, 0.0).premultiply(torso.matrix));
@@ -428,114 +427,6 @@ export class MonsterRig {
         a.up.scale.set(1, Math.max(0.05, sh.distanceTo(elbow)), 1);
       }
     }
-  }
-}
-
-// ---------------------------------------------------------------- magic mirror
-// A portal opens in front of you and your whole monster stands in it, copying every move
-// like a mirror. It hides the city inside its oval, so the monster always stands out.
-function portalTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d');
-  const gr = g.createRadialGradient(128, 128, 10, 128, 128, 128);
-  gr.addColorStop(0, '#3f51b5'); gr.addColorStop(0.7, '#1a237e'); gr.addColorStop(1, '#0d0b33');
-  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 90; i++) {
-    g.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.7})`;
-    g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, Math.random() * 1.8 + 0.4, 0, Math.PI * 2); g.fill();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function labelTexture(text) {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 200;
-  const g = c.getContext('2d');
-  g.font = '900 120px "Lilita One", "Arial Black", Impact, system-ui, sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.lineWidth = 22; g.strokeStyle = '#1a1a2e'; g.strokeText(text, 512, 104);
-  g.fillStyle = '#ffd600'; g.fillText(text, 512, 104);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
-export class MagicMirror {
-  constructor(scene) {
-    this.scene = scene;
-    this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ map: portalTexture(), depthFunc: THREE.AlwaysDepth }));
-    disc.renderOrder = 50; disc.scale.set(0.9, 1.2, 1); disc.position.y = 1.15; this.group.add(disc); this.disc = disc;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.045, 6, 48), new THREE.MeshBasicMaterial({ color: 0xffd600 }));
-    ring.scale.set(0.9, 1.2, 1); ring.position.y = 1.15; ring.renderOrder = 51; this.group.add(ring); this.ring = ring;
-    this.gems = [];
-    for (let i = 0; i < 10; i++) {
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: [0xff4081, 0x40c4ff, 0x76ff03, 0xffffff][i % 4] }));
-      gem.renderOrder = 51; this.group.add(gem); this.gems.push(gem);
-    }
-    this.labelMat = new THREE.SpriteMaterial({ map: labelTexture("THAT'S YOU!"), transparent: true, depthTest: false });
-    const label = new THREE.Sprite(this.labelMat); label.scale.set(1.3, 0.254, 1); label.position.y = 2.5; label.renderOrder = 52;
-    this.group.add(label);
-    this.rig = new MonsterRig(scene, { head: true, arms: true, renderOrder: 55 });
-    this.rig.root.visible = false;
-    this.active = false; this.t = 0; this.open01 = 0;
-    this.n = v3(); this.p0 = v3(); this.start = v3(); this.unit = 1;
-    this._M = new THREE.Matrix4(); this._S = new THREE.Matrix4().makeScale(-1, 1, 1);
-  }
-  get busy() { return this.active || this.open01 > 0; }
-  // eye: player eye (world), fwd: flat facing direction, unit: dolly scale
-  open(M, eye, fwd, ground, unit, life = 11) {
-    this.rig.build(M); this.rig.snapFeet(); this.rig.lastRoot = null;
-    const d = 1.35 * unit;
-    this.n.copy(fwd).setY(0).normalize().negate();          // mirror normal faces the player
-    this.p0.set(eye.x, ground, eye.z).addScaledVector(this.n, -d);
-    this.start.set(eye.x, ground, eye.z); this.unit = unit;
-    // the portal stands behind the mirror monster
-    this.group.position.copy(this.p0).addScaledVector(this.n, -(d + 0.8 * unit));
-    this.group.lookAt(_v.copy(this.group.position).add(this.n));
-    this.group.scale.setScalar(unit);
-    const n = this.n;
-    this._M.set(1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, 0,
-      -2 * n.y * n.x, 1 - 2 * n.y * n.y, -2 * n.y * n.z, 0,
-      -2 * n.z * n.x, -2 * n.z * n.y, 1 - 2 * n.z * n.z, 0, 0, 0, 0, 1);
-    this.active = true; this.t = life; this.ground = ground;
-  }
-  close() { this.active = false; }
-  roar() { if (this.active) this.rig.roar(); }
-  reflect(p, out) { return out.copy(p).addScaledVector(this.n, -2 * _v3.subVectors(p, this.p0).dot(this.n)); }
-  reflectQuat(q, out) { // image orientation for an x-symmetric part: M R Sx
-    _m.makeRotationFromQuaternion(q); _m.premultiply(this._M).multiply(this._S);
-    return out.setFromRotationMatrix(_m);
-  }
-  // player: { eye, quat, stand, eyeH, unit, hands: [{ pos, quat } | null for left, right] }
-  update(dt, player) {
-    if (!player) { this.active = false; this.open01 = 0; this.group.visible = false; this.rig.root.visible = false; return; }
-    if (this.active) {
-      this.t -= dt;
-      const away = Math.hypot(player.eye.x - this.start.x, player.eye.z - this.start.z) > 2.2 * this.unit;
-      if (this.t <= 0 || away) this.active = false;
-    }
-    this.open01 = clamp(this.open01 + (this.active ? dt * 2.5 : -dt * 3), 0, 1);
-    const vis = this.open01 > 0;
-    this.group.visible = vis; this.rig.root.visible = vis;
-    if (!vis) return;
-    const e = ease(this.open01);
-    const pop = this.open01 < 1 && this.active ? 1 + Math.sin(this.open01 * Math.PI) * 0.12 : 1;
-    this.disc.scale.set(0.9 * e * pop, 1.2 * e * pop, 1);
-    this.ring.scale.copy(this.disc.scale);
-    this.gems.forEach((g, i) => {
-      const a = i / this.gems.length * Math.PI * 2 + performance.now() * 0.0006;
-      g.position.set(Math.cos(a) * 0.9 * e, 1.15 + Math.sin(a) * 1.2 * e, 0.05); g.rotation.y += dt * 3;
-    });
-    this.labelMat.opacity = e;
-    const eye = this.reflect(player.eye, v3());
-    const q = this.reflectQuat(player.quat, new THREE.Quaternion());
-    const f = v3(0, 0, -1).applyQuaternion(q);
-    // the image's right hand copies your left hand, and the other way round
-    const hands = [1, 0].map((j) => {
-      const h = player.hands[j]; if (!h) return null;
-      return { pos: this.reflect(h.pos, v3()), quat: this.reflectQuat(h.quat, new THREE.Quaternion()) };
-    });
-    this.rig.update(dt, {
-      head: eye, yaw: Math.atan2(-f.x, -f.z), ground: this.ground, unit: player.unit * e,
-      stand: player.stand, eye: player.eyeH, beat: -1, headQuat: q, hands,
-    });
   }
 }
 

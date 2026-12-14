@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Music } from './music.js?v=4';
 import { Touch } from './touch.js?v=3';
-import { makeClaw, MonsterRig, MagicMirror, ArmSwing } from './monster.js?v=2';
+import { makeClaw, MonsterRig, ArmSwing } from './monster.js?v=3';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=7';
 import { createLife } from './life.js?v=6';
 import { Showcase } from './showcase.js?v=2';
@@ -999,11 +999,9 @@ function breathSoundOn(on) {
 function lambert(color, emissive) { const m = new THREE.MeshLambertMaterial({ color, flatShading: true }); if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.9; } return m; }
 // your monster's body (belly, legs, feet, tail) lives in monster.js; it walks with planted feet
 const rig = new MonsterRig(scene), body = rig.root;
-const mirror = new MagicMirror(scene);   // shows your whole monster at the start of each level
 const showcase = new Showcase();         // your monster on a pedestal next to the menu
 showcase.build(monster);
 const armSwing = new ArmSwing();         // VR: pump your arms to walk
-let mirrorT = -1;                        // seconds until the mirror opens
 rig.onStep = (p, i, strength) => {
   if (state === 'menu') return;
   sfx.step();
@@ -1031,7 +1029,6 @@ function rebuildMonster() {
     h.deskClaw.rotation.set(0.15, left ? -0.25 : 0.25, 0);
   }
   rig.build(monster);
-  if (mirror.active) mirror.rig.build(monster);
   breathSoundOn(false);
 }
 rebuildMonster();
@@ -1983,7 +1980,7 @@ function groundPound() {
 let roarCD = 0;
 function roar() {
   if (roarCD > 0) return; roarCD = 1.8;
-  sfx.roar(); shakeGoo(0.5, camera.getWorldPosition(v3())); mirror.roar();
+  sfx.roar(); shakeGoo(0.5, camera.getWorldPosition(v3()));
   const s = scale();
   const c = camera.getWorldPosition(v3()); const fwd = camDir();
   popup('ROOOAAARRR!', c.clone().addScaledVector(fwd, 0.9 * s), 0.6 * s, '#' + new THREE.Color(monster.glow || monster.skin).getHexString(), 1.4);
@@ -2222,7 +2219,7 @@ function startBoss(again) {
   for (const h of helis) { h.alive = false; h.g.visible = false; h.respawn = 1e9; }
   for (const b of balls) { b.life = 0; b.m.visible = false; }
   for (const sh of shells) { sh.life = 0; sh.m.visible = false; }
-  starPanel.visible = false; towerStar.visible = false; mirror.close(); mirrorT = -1;
+  starPanel.visible = false; towerStar.visible = false;
   state = 'play';
   if (!again) showBanner('WARNING!', '#ff1744', `${mechOf(M).name} IS COMING!`, '#ffffff', 3.2);
   boss.start(M, bossCtx(0));
@@ -2263,7 +2260,7 @@ function startLevel(lv) {
   dolly.position.set(0, 0, 0); dolly.updateMatrixWorld(true);
   buildCars(Math.min(18 + level * 6, 44));
   setupGoals(level);
-  rig.snapFeet(); mirror.close(); mirrorT = lv === 1 ? 6.3 : 1; // after the level banners
+  rig.snapFeet();
   orbTimer = 4; energy = 1;
   if (lv > 1) Music.stinger('level');
   updateHud();
@@ -2392,7 +2389,6 @@ function beginPlay(m) {
 }
 function backToMenu() {
   state = 'menu';
-  mirror.close();
   $('menu').style.display = 'flex'; $('pause').style.display = 'none';
   $('hud').style.display = 'none'; $('cross').style.display = 'none'; $('keys').style.display = 'none';
   if (SANDBOX) $('sbPanel').style.display = 'none';
@@ -2494,7 +2490,7 @@ function loop() {
     dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0); dolly.scale.setScalar(1);
     camera.position.set(Math.cos(menuT) * 6, 3.2, Math.sin(menuT) * 6);
     camera.lookAt(0, 0.3, 0);
-    deskRig.visible = false; body.visible = false; mirror.close(); mirror.update(dt, null);
+    deskRig.visible = false; body.visible = false;
     updateCommon(dt, t);
     renderer.render(scene, camera);
     const stage = $('stage'), sr = stage && stage.offsetWidth > 0 ? stage.getBoundingClientRect() : null;
@@ -2525,7 +2521,7 @@ function loop() {
   if (move && state !== 'celebrate') {
     const fwd = camDir();
     const right = tmp.set(-fwd.z, 0, fwd.x);
-    const sp = 1.5 * s * rdt * gooSlow() * (koT > 0 ? 0 : 1) * (mirror.active ? 0.6 : 1);
+    const sp = 1.5 * s * rdt * gooSlow() * (koT > 0 ? 0 : 1);
     dolly.position.addScaledVector(fwd, -move[1] * sp).addScaledVector(right, move[0] * sp);
   }
   camera.getWorldPosition(camW);
@@ -2582,10 +2578,6 @@ function loop() {
   if (lh && xr && lh.xrClaw && wrist.parent !== lh.xrClaw) { lh.xrClaw.add(wrist); wrist.scale.x = -1; }
   wrist.visible = xr;
 
-  if (state === 'play' && mirrorT > 0 && (mirrorT -= dt) <= 0) {
-    if (banner.visible) mirrorT = 0.2; // wait for the banner so it doesn't cover the mirror
-    else { camera.getWorldPosition(camW); mirror.open(monster, camW, camDir(), dolly.position.y, s); }
-  }
   if (state === 'play') playUpdate(dt, t, xr);
   else if (state === 'celebrate') {
     breathSoundOn(false); beam.visible = false; muzzle.visible = false;
@@ -2783,7 +2775,7 @@ function knockTree(tr, d) {
   addScore(5, v3(tr.x, 0.2, tr.z), null);
 }
 
-// feed the body rig (and the mirror) where your head and hands are
+// feed the body rig where your head is
 let standH = 1.5;
 const _hq = new THREE.Quaternion();
 function updateBody(dt, xr) {
@@ -2795,15 +2787,6 @@ function updateBody(dt, xr) {
   standH = clamp(Math.max(standH - dt * 0.01, eyeH), 1.0, 1.9); // remember standing height so crouching bends the knees
   const stand = xr ? standH : DESK_EYE;
   rig.update(dt, { head: tmp, yaw: _e.y, ground: dolly.position.y, unit: s, stand, eye: xr ? eyeH : DESK_EYE, beat: armSwing.speed > 0.1 ? armSwing.beat : -1 });
-  if (mirror.busy) {
-    const hp = hands.map(h => {
-      const c = xr ? h.xrClaw : h.deskClaw;
-      if (!c || !h.active) return null;
-      return { pos: c.getWorldPosition(v3()), quat: c.getWorldQuaternion(new THREE.Quaternion()) };
-    });
-    const byside = [hp[hands.findIndex(h => h.side === 'left')], hp[hands.findIndex(h => h.side === 'right')]];
-    mirror.update(dt, { eye: tmp.clone(), quat: _hq.clone(), stand, eyeH: xr ? eyeH : DESK_EYE, unit: s, hands: byside });
-  }
 }
 
 function updateCommon(dt, t) {
@@ -2826,7 +2809,7 @@ function updateCommon(dt, t) {
 startLevel(1);
 renderer.setAnimationLoop(loop);
 window.__kaiju = {
-  hands, rig, mirror, armSwing, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
+  hands, rig, armSwing, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
   breathHelis, givePower, SANDBOX, hurtPlayer, healPlayer, get health() { return healthOf(); }, get koT() { return koT; }, knockedOut, spawnHealthOrb, fireShell, shells,
   addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
