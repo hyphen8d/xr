@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Music } from './music.js?v=3';
 import { Touch } from './touch.js?v=1';
-import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor } from './env.js?v=1';
+import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor } from './env.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -138,7 +138,8 @@ const atlasTex = canvasTex(256, 256, (g) => {
   tile(8, () => { // apartment with shutters and a flower box
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
     g.fillStyle = '#e0e0e0'; g.fillRect(0, T - 5, T, 5);
-    g.fillStyle = '#5c8a4f'; g.fillRect(10, 14, 9, 32); g.fillRect(45, 14, 9, 32);
+    g.fillStyle = '#c4c4c4'; g.fillRect(10, 14, 9, 32); g.fillRect(45, 14, 9, 32); // shutters: a deeper shade of the wall colour
+    g.fillStyle = '#a8a8a8'; for (let y = 17; y < 46; y += 5) { g.fillRect(10, y, 9, 2); g.fillRect(45, y, 9, 2); }
     g.fillStyle = '#2e3b55'; g.fillRect(21, 14, 22, 32);
     g.fillStyle = '#9cc3f0'; g.fillRect(23, 16, 8, 12);
     g.fillStyle = '#8d5a3b'; g.fillRect(18, 46, 28, 6);
