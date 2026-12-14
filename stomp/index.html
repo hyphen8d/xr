@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Kaiju Stomp</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦖</text></svg>">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #9ad7ff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  canvas { display: block; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #menu { background: radial-gradient(circle at 50% 30%, rgba(255,255,255,.25), rgba(20,30,60,.55)); }
+  .panel { background: #fff8e8; border: 6px solid #222; border-radius: 28px; box-shadow: 0 10px 0 #222; padding: 22px 26px; max-width: 760px; width: 100%; text-align: center; max-height: 100%; overflow: auto; }
+  h1 { margin: 0; font-size: clamp(42px, 8vw, 72px); font-weight: 900; letter-spacing: 2px; color: #ff7b00; -webkit-text-stroke: 3px #222; text-shadow: 0 5px 0 #222; line-height: 1; }
+  .sub { margin: 8px 0 16px; font-size: 18px; font-weight: 700; color: #333; }
+  .pick { font-weight: 900; font-size: 20px; margin: 6px 0 10px; }
+  .monsters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  .mon { border: 5px solid #222; border-radius: 20px; padding: 10px 4px 8px; cursor: pointer; background: #eee; font-weight: 900; font-size: 15px; transition: transform .1s; }
+  .mon:hover { transform: translateY(-3px); }
+  .mon.sel { outline: 6px solid #ffcc00; transform: scale(1.06); }
+  .face { width: 64px; height: 56px; margin: 0 auto 6px; border-radius: 30px 30px 18px 18px; border: 4px solid #222; position: relative; }
+  .face::before, .face::after { content: ""; position: absolute; top: 14px; width: 12px; height: 14px; background: #fff; border: 3px solid #222; border-radius: 50%; }
+  .face::before { left: 12px; } .face::after { right: 12px; }
+  .face i { position: absolute; left: 14px; right: 14px; bottom: 6px; height: 10px; border-bottom: 4px solid #222; border-radius: 0 0 12px 12px; }
+  .face b { position: absolute; top: -12px; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 12px solid #222; }
+  .btns { display: flex; flex-direction: column; gap: 10px; }
+  button.big { font: inherit; font-size: 24px; font-weight: 900; padding: 16px; border: 5px solid #222; border-radius: 18px; cursor: pointer; box-shadow: 0 6px 0 #222; }
+  button.big:active { transform: translateY(4px); box-shadow: 0 2px 0 #222; }
+  button.big:disabled { opacity: .45; cursor: not-allowed; }
+  #btnVR { background: #7ee081; } #btnAR { background: #8ecae6; } #btnDesk { background: #ffd166; font-size: 19px; padding: 11px; }
+  .help { margin-top: 14px; font-size: 14px; color: #333; text-align: left; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
+  .help b { color: #000; }
+  .note { font-size: 13px; color: #a33; margin-top: 8px; min-height: 1em; }
+  #hud { position: fixed; top: 12px; left: 12px; color: #fff; font-weight: 900; text-shadow: 0 2px 0 #000, 0 0 6px #000; font-size: 20px; pointer-events: none; display: none; }
+  #hud .bar { width: 220px; height: 16px; border: 3px solid #222; border-radius: 10px; background: #fff; overflow: hidden; margin-top: 4px; }
+  #hud .bar div { height: 100%; width: 0; background: linear-gradient(90deg, #ff7b00, #ff3d00); }
+  #powers { margin-top: 6px; font-size: 18px; }
+  #cross { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 3px solid rgba(255,255,255,.8); border-radius: 50%; pointer-events: none; display: none; }
+  #keys { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); color: #fff; font-weight: 800; text-shadow: 0 2px 0 #000; font-size: 15px; pointer-events: none; display: none; white-space: nowrap; }
+  #pause { display: none; background: rgba(0,0,0,.45); }
+  #pause .panel { max-width: 420px; }
+  @media (max-width: 560px) { .monsters { grid-template-columns: repeat(2, 1fr); } .help { grid-template-columns: 1fr; } }
+</style>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
+</head>
+<body>
+<div id="menu" class="overlay">
+  <div class="panel">
+    <h1>KAIJU STOMP</h1>
+    <div class="sub">You are a GIANT MONSTER. The city is tiny. Smash it all!</div>
+    <div class="pick">Pick your monster</div>
+    <div class="monsters" id="monsters"></div>
+    <div class="btns">
+      <button class="big" id="btnVR" disabled>🥽 PLAY IN VR</button>
+      <button class="big" id="btnAR" disabled>🏠 CITY IN MY ROOM</button>
+      <button class="big" id="btnDesk">💻 Play on this computer</button>
+    </div>
+    <div class="note" id="xrnote"></div>
+    <div class="help">
+      <div><b>Swing your claws</b> into buildings to smash them. Swing harder for bigger smashes!</div>
+      <div><b>Left stick</b> to stomp around. <b>Right stick</b> to turn.</div>
+      <div><b>Grab glowing orbs</b> for power ups: 🔥 Fire Breath, ⭐ Mega Grow, ⚡ Thunder Fists, ☄️ Meteor Storm.</div>
+      <div><b>A / X</b> to ROAR. <b>Trigger</b> breathes fire (with 🔥). <b>Slam both fists down</b> for a ground pound!</div>
+    </div>
+  </div>
+</div>
+<div id="pause" class="overlay">
+  <div class="panel">
+    <h1 style="font-size:44px">PAUSED</h1>
+    <div class="btns" style="margin-top:16px">
+      <button class="big" id="btnResume" style="background:#7ee081">▶ Keep stomping</button>
+      <button class="big" id="btnMenu" style="background:#ffd166;font-size:19px">Back to menu</button>
+    </div>
+  </div>
+</div>
+<div id="hud">
+  <div id="hudName"></div>
+  <div>SCORE <span id="hudScore">0</span> · LEVEL <span id="hudLevel">1</span></div>
+  <div class="bar"><div id="hudBar"></div></div>
+  <div id="powers"></div>
+</div>
+<div id="cross"></div>
+<div id="keys">WASD move · Mouse look · Left click / Right click punch · Space ground pound · R roar · F fire breath · Esc pause</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
