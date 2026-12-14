@@ -64,6 +64,17 @@ Glowing orbs float near you. Grab one for a power up:
 - Each level has its own sky, mountains and time of day: morning, noon, golden hour, sunset and twilight (with lit windows).
 - In VR, a **wrist watch** on your left claw shows your breath meter, power ups, how much city is left and your goals. Just glance at it.
 
+### Mech boss battles
+
+Every third city, a giant robot copy of one of the other monsters (Mecha-Gronk, Mecha-Zazzra, Mecha-Blizzorak or Mecha-Lavazor) rockets down into the ruins. It has steel armour in its monster's colours, a glowing visor, an antenna, a jetpack and a chest hatch.
+
+- **Rocket fist:** its fist charges up, glows and flies at your head. Punch it back to stun the mech, or lean out of the way.
+- **Energy ring:** its eyes glow, then a ring of light spreads out at head height. Duck under it.
+- **Goo globs:** its shoulder pods spit goo. Swat them away.
+- **Chest hatch:** every couple of attacks the hatch opens and shows a glowing core. Punch it or breathe into it. A few good hits and the mech falls apart into a pile of gears.
+- There's no losing: getting hit just goos you up and slows you down for a moment. Shake it off and keep fighting.
+- Add `?boss=1` to the address to jump straight into a boss battle.
+
 ### Music and sound
 
 - An original **adaptive soundtrack**, made live in the browser (no music files). It stays calm while you explore, builds up as you smash, turns tense when helicopters attack, and plays a victory fanfare when the city falls. Power ups get their own musical stinger.
@@ -111,6 +122,7 @@ Open https://hyphen8d.github.io/xr/stomp/ and press **Play on Computer**. Click 
 | Left / right click | Punch with left / right claw |
 | F | Special breath |
 | Space | Ground pound |
+| C or Shift | Duck (boss battles) |
 | R | Roar |
 | Q or 1-4 | Switch monster |
 | M | Music on / off |
@@ -122,7 +134,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 
 - **Left thumb:** floating joystick to stomp around.
 - **Right thumb:** drag anywhere to look and turn. A quick tap smashes.
-- **Buttons:** Smash (hold to keep punching), Breath (hold, with a meter), Roar, Pound, Switch monster, and Pause.
+- **Buttons:** Smash (hold to keep punching), Breath (hold, with a meter), Roar, Pound, Switch monster, and Pause. A Duck button shows up during boss battles.
 
 ---
 
@@ -154,6 +166,7 @@ stomp/              Kaiju Stomp
   env.js            sky, clouds, mountains, harbor, time of day, building looks and colours
   life.js           trains, boats, blimp, streetlights, signals, hydrants, birds, smoke
   monster.js        monster body and claws, magic mirror, arm-swing walking
+  boss.js           mech boss battles every third city
   showcase.js       3D monster on the menu's pedestal
   music.js          adaptive procedural soundtrack
   touch.js          iPad / tablet controls
