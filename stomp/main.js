@@ -3028,7 +3028,7 @@ function loop() {
     dolly.position.addScaledVector(fwd, -move[1] * sp).addScaledVector(right, move[0] * sp);
   }
   camera.getWorldPosition(camW);
-  const lim = cityHalf + 1.2;
+  const lim = cityHalf + 0.2 - 0.07 * scale(); // the elevated railway rings the city: it's the edge of the play space
   if (Math.abs(camW.x) > lim) dolly.position.x -= camW.x - Math.sign(camW.x) * lim;
   if (Math.abs(camW.z) > lim) dolly.position.z -= camW.z - Math.sign(camW.z) * lim;
 

@@ -125,9 +125,9 @@ export function createLife(api) {
   let lights = [], signals = [], hydrants = [];
 
   // ---- elevated train
-  // The track is built from spans (a pillar plus the deck to the next pillar). The monster can't walk through it:
-  // its body, a fast claw, a blast or a breath smashes the span it touches. The deck drops, the pillar topples,
-  // and a train that reaches the gap flies off the end.
+  // The track is built from spans (a pillar plus the deck to the next pillar). It's the edge of the play space:
+  // the monster's body can't pass it, but a fast claw, a blast or a breath smashes the span it touches.
+  // The deck drops, the pillar topples, and a train that reaches the gap flies off the end.
   const SPAN_MAX = 140;
   const trackMesh = inst(new THREE.BoxGeometry(1, 1, 1), lambert(0xa1a9b0), SPAN_MAX * 2, city);
   const track = { n: 0, seg: 0.55, spans: [], moving: [], broken: 0 };
@@ -312,6 +312,12 @@ export function createLife(api) {
     if (train.wreck <= 0 && !train.gone) for (const c of train.cars) if (spanDist2(sp, c.p.x, c.p.z) < 0.04) { derail(ux * 1.2, 0.6, uz * 1.2, c.p); break; }
     return true;
   }
+  let bumpCd = 0, leaning = false;
+  function bumpTrack(p) {
+    bumpCd = 0.7;
+    api.sound?.('clang'); api.rumble?.('wobble');
+    burst(p.x, train.y, p.z, 4);
+  }
   // smash every span within r of (x, z), at most `max` of them
   function hitTrack(x, z, r, vx, vz, max = 2) {
     if (!track.n || !nearTrack(x, z, r)) return 0;
@@ -448,7 +454,12 @@ export function createLife(api) {
       }
       if (train.wreck <= 0) for (const c of train.cars) if (Math.hypot(c.p.x - H.p.x, c.p.z - H.p.z) < H.r + 0.1 && (H.body ? true : Math.abs(c.p.y + 0.04 - H.p.y) < H.r + 0.08)) { derail(H.v.x, H.v.y + 0.5, H.v.z, c.p); break; }
       // the elevated track: the monster's body or a claw at deck height or below smashes through it
-      if (H.body) hitTrack(H.p.x, H.p.z, H.r + 0.08, H.v.x, H.v.z, 2);
+      // the body can't pass it (main.js stops you at the track): leaning on it gives a clang and a shake
+      if (H.body) {
+        const lean = track.n > 0 && nearTrack(H.p.x, H.p.z, 0) && track.spans.some(sp => spanDist2(sp, H.p.x, H.p.z) < (H.r + 0.1) ** 2);
+        if (lean && !leaning && bumpCd <= 0) bumpTrack(H.p);
+        leaning = lean;
+      }
       else if (H.p.y < train.y + 0.03 + H.r) hitTrack(H.p.x, H.p.z, H.r + 0.05, H.v.x, H.v.z, 1);
       if (!H.body && blimp.position.distanceTo(H.p) < 0.42 + H.r) hitBlimp(H.v.x, H.v.z, 'claw');
       if (!H.body) for (const fl of flocks) if (fl.flee <= 0 && fl.c.distanceTo(H.p) < 0.6) { fl.flee = 5; api.sound?.('tweet'); }
@@ -503,7 +514,7 @@ export function createLife(api) {
       // runs off the end of a smashed span and dives into the gap
       if (track.broken && spanAt(train.s + 0.12)?.broken) { const y = train.cars[0].yaw; derail(Math.cos(y) * 1.3, 0.3, -Math.sin(y) * 1.3, train.cars[0].p); }
     }
-    updateTrack(dt);
+    updateTrack(dt); if (bumpCd > 0) bumpCd -= dt;
     train.cars.forEach((c, i) => {
       const fade = train.gone && train.wreck <= 0 ? 0 : train.wreck > 0 && train.wreck < 0.6 ? train.wreck / 0.6 : 1;
       _m.compose(c.p, _q.setFromEuler(c.rot), _s.setScalar(fade));
