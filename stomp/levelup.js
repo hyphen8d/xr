@@ -27,7 +27,7 @@ export const PERKS = {
   7: { id: 'power', icon: '⏱️', name: 'LONGER POWER-UPS', text: 'Power-ups last longer!' },
   8: { id: 'punch2', icon: '💪', name: 'HUGE PUNCH', text: 'Even BIGGER smashes!' },
   9: { id: 'pound', icon: '💥', name: 'GIANT GROUND POUND', text: 'Your ground pound is enormous!' },
-  10: { id: 'king', icon: '👑', name: 'KAIJU KING', text: 'Everything is stronger!' },
+  10: { id: 'king', icon: '👑', name: 'KAIJU KING', text: 'Golden claws! Everything is stronger!' },
 };
 const EXTRA = { id: 'more', icon: '⭐', name: 'STRONGER!', text: 'Punches and breath got even stronger!' };
 export const perkAt = (L) => PERKS[L] || (L > 10 ? EXTRA : null);
@@ -45,12 +45,13 @@ export function createLevelUp(scene, { onLevel } = {}) {
     const L = api.level, extra = Math.max(0, L - 10);
     mods.punch = 1 + (has(2) ? 0.2 : 0) + (has(8) ? 0.25 : 0) + (has(10) ? 0.1 : 0) + extra * 0.03; // claw hit radius
     mods.claw = Math.min(1.4, 1 + (L - 1) * 0.03); // claws look bigger every level
-    mods.drain = (has(3) ? 0.7 : 1) * Math.pow(0.97, extra); // breath used per second (x)
-    mods.regen = has(6) ? 1.6 : 1; // breath refill speed (x)
+    const K = has(10); // Kaiju King: a little of everything
+    mods.drain = (has(3) ? 0.7 : 1) * (K ? 0.9 : 1) * Math.pow(0.97, extra); // breath used per second (x)
+    mods.regen = (has(6) ? 1.6 : 1) * (K ? 1.1 : 1); // breath refill speed (x)
     mods.cooldown = has(6) ? 0.65 : 1; // out-of-breath wait (x)
-    mods.hurt = has(4) ? 0.7 : 1; // damage taken (x)
-    mods.roar = has(5) ? 1.5 : 1; // roar reach (x)
-    mods.powerDur = has(7) ? 1.35 : 1; // power-up time (x)
+    mods.hurt = (has(4) ? 0.7 : 1) * (K ? 0.9 : 1); // damage taken (x)
+    mods.roar = (has(5) ? 1.5 : 1) * (K ? 1.1 : 1); // roar reach (x)
+    mods.powerDur = (has(7) ? 1.35 : 1) * (K ? 1.1 : 1); // power-up time (x)
     mods.pound = (has(9) ? 1.4 : 1) * (has(10) ? 1.1 : 1); // ground pound reach (x)
   }
 

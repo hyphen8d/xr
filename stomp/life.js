@@ -4,6 +4,7 @@
 // boats flip, the blimp gets bopped and hydrants burst. Everything is instanced to stay cheap on Quest.
 import * as THREE from 'three';
 import { nightUniform } from './env.js?v=8';
+import { trainGeo, vehicleMaterial } from './vehicles.js?v=1';
 import { createSites } from './sites.js?v=2';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -95,8 +96,6 @@ const birdGeo = (() => {
   g.computeVertexNormals();
   return g;
 })();
-const trainCarGeo = new THREE.BoxGeometry(0.3, 0.085, 0.1).translate(0, 0.0425, 0);
-const trainWinGeo = merge([new THREE.BoxGeometry(0.26, 0.026, 0.104).translate(0, 0.058, 0), new THREE.BoxGeometry(0.31, 0.012, 0.106).translate(0, 0.012, 0)]);
 const hullGeo = (() => { // a little boat hull, pointy at +x
   const s = new THREE.Shape(); s.moveTo(-0.13, -0.045); s.lineTo(0.08, -0.045); s.lineTo(0.15, 0); s.lineTo(0.08, 0.045); s.lineTo(-0.13, 0.045); s.lineTo(-0.13, -0.045);
   const g = new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false });
@@ -131,8 +130,7 @@ export function createLife(api) {
   const SPAN_MAX = 140;
   const trackMesh = inst(new THREE.BoxGeometry(1, 1, 1), lambert(0xa1a9b0), SPAN_MAX * 2, city);
   const track = { n: 0, seg: 0.55, spans: [], moving: [], broken: 0 };
-  const carMesh = inst(trainCarGeo, lambert(0xffffff), 4, root);
-  const winMesh = inst(trainWinGeo, lambert(0x263b55), 4, root);
+  const carMesh = inst(trainGeo, vehicleMaterial(), 4, root); // vehicles.js: windows, doors, bogies and lights in one mesh
   const TRAIN_COLORS = [0xe53935, 0xfdd835, 0xfdd835, 0xfdd835];
   const train = { s: 0, speed: 0.55, wreck: 0, cars: [], H: 6, rc: 0.45, y: 0.42, gone: false };
   for (let i = 0; i < 4; i++) { train.cars.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), rot: new THREE.Euler(), spin: new THREE.Vector3(), yaw: 0 }); carMesh.setColorAt(i, _c.set(TRAIN_COLORS[i])); }
@@ -518,9 +516,9 @@ export function createLife(api) {
     train.cars.forEach((c, i) => {
       const fade = train.gone && train.wreck <= 0 ? 0 : train.wreck > 0 && train.wreck < 0.6 ? train.wreck / 0.6 : 1;
       _m.compose(c.p, _q.setFromEuler(c.rot), _s.setScalar(fade));
-      carMesh.setMatrixAt(i, _m); winMesh.setMatrixAt(i, _m);
+      carMesh.setMatrixAt(i, _m);
     });
-    carMesh.instanceMatrix.needsUpdate = true; winMesh.instanceMatrix.needsUpdate = true;
+    carMesh.instanceMatrix.needsUpdate = true;
 
     // boats
     if (harbor) {
