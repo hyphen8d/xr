@@ -7,8 +7,8 @@
 //                    topple pylons, blow up transformers and crack pipes that spark and steam.
 // main.js still builds the block buildings; it asks the plan what goes in each grid cell.
 import * as THREE from 'three';
-import { carGeo, vehicleGeo, vehicleMaterial } from './vehicles.js?v=2';
-import { benchGeo, statueGeo, pedestalGeo, basinGeo, pylonExtras } from './props.js?v=1';
+import { carGeo, vehicleGeo, vehicleMaterial } from './vehicles.js';
+import { benchGeo, statueGeo, pedestalGeo, basinGeo, pylonExtras } from './props.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _a = new THREE.Vector3();

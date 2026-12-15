@@ -14,6 +14,7 @@
 //   Music.duck(amount, secs)  dip the music briefly under a big sound effect (roar, boom)
 //   Music.setEnabled(bool), Music.toggle(), Music.enabled
 
+import { Save } from './save.js';
 const LOOK = 0.14; // seconds of notes scheduled ahead
 const VOL = 0.45; // overall music level
 const hz = (semi) => 220 * Math.pow(2, semi / 12); // semitones from A3
@@ -68,7 +69,7 @@ let ctx = null, bus = null, tone = null, duckG = null, verb = null, gated = null
 const L = {}; // layer gain nodes
 const target = {}; // last target sent per layer
 let enabled = true;
-try { enabled = localStorage.getItem('kaiju:music') !== 'off'; } catch (e) {}
+enabled = Save.str('music') !== 'off';
 
 // musical state
 let bpm = 96, bpmTarget = 96, nextT = 0, step = 0, bar = 0, prog = 'calm', jump = false, timer = null;
@@ -399,7 +400,7 @@ function duck(amount = 0.45, secs = 0.9) {
 
 function setEnabled(on) {
   enabled = !!on;
-  try { localStorage.setItem('kaiju:music', enabled ? 'on' : 'off'); } catch (e) {}
+  Save.set('music', enabled ? 'on' : 'off');
   if (!ctx) return;
   bus.gain.setTargetAtTime(enabled ? VOL : 0, ctx.currentTime, 0.3);
   if (enabled) nextT = ctx.currentTime + 0.05;

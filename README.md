@@ -176,10 +176,13 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 
 - **No build step.** Every page is plain static HTML and JavaScript modules. Edit a file and reload.
 - **Three.js is vendored** in each game's `lib/` folder (r187), so nothing loads from a CDN.
-- **Hosting:** GitHub Pages serves the `main` branch root at https://hyphen8d.github.io/xr/. Merging to `main` deploys.
+- **Hosting:** GitHub Pages at https://hyphen8d.github.io/xr/. Merging to `main` runs the Deploy to Pages action ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)), which publishes the site.
 - **Version:** lives in one place, [`version.js`](version.js). The hub and the Kaiju Stomp menu show it in the bottom-right corner. Bump it there for a new release.
-- **What's New:** kid-friendly patch notes live in [`stomp/news.js`](stomp/news.js). Add a new entry at the top of `NEWS` (new `id`, the `version` it ships in, NEW / BETTER / FIXED lines) and it pops up once on the Kaiju Stomp menu for everyone who hasn't seen it. The ✨ What's New button opens it again. Bump `news.js?v=` in `stomp/index.html` when you change it.
-- **Cache busting:** bump `main.js?v=` in `stomp/index.html` whenever the game's scripts change, so browsers load the new code.
+- **Cache busting is automatic.** Never write `?v=` numbers by hand. On deploy, [`tools/stamp.cjs`](tools/stamp.cjs) adds `?v=<commit>` to every script link, so browsers always load fresh, matching code.
+- **Checks:** every pull request runs [`tools/smoke.cjs`](tools/smoke.cjs) headless. It loads every test link, fails on errors, duplicate modules or lost saves, and keeps triangles and draw calls under a budget. Run it yourself with `node tools/smoke.cjs`.
+- **Saved progress** goes through [`stomp/save.js`](stomp/save.js) only. It has a schema number and makes a backup before migrating.
+- **For Claude threads:** see [`CLAUDE.md`](CLAUDE.md).
+- **What's New:** kid-friendly patch notes live in [`stomp/news.js`](stomp/news.js). Add a new entry at the top of `NEWS` (new `id`, the `version` it ships in, NEW / BETTER / FIXED lines) and it pops up once on the Kaiju Stomp menu for everyone who hasn't seen it. The ✨ What's New button opens it again.
 
 ### Test links
 
@@ -188,6 +191,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 - [`?lvl=5`](https://hyphen8d.github.io/xr/stomp/?lvl=5): try monster level 5 (not saved)
 - [`?news=1`](https://hyphen8d.github.io/xr/stomp/?news=1): open the What's New screen
 - [`?touch=1`](https://hyphen8d.github.io/xr/stomp/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/stomp/?touch=0): force touch controls on or off
+- [`?rumble=0.5`](https://hyphen8d.github.io/xr/stomp/?rumble=0.5): controller rumble strength, 0 (off) to 1
 
 ### Run it locally
 
@@ -215,6 +219,7 @@ stomp/              Kaiju Stomp
   fx.js             lasting damage: fire, ice, scorch lines, dust, rubble, blackouts, slow-mo topple
   monster.js        monster body and claws, arm-swing walking
   boss.js           mech boss battles every third city
+  save.js           the one door to saved progress (localStorage keys, schema, backup)
   showcase.js       3D monster on the menu's pedestal
   personality.js    monster blinks, snorts, fidgets, victory poses and happy calls
   throw.js          grab cars and buses and throw them
