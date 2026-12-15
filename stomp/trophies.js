@@ -9,8 +9,9 @@
 import * as THREE from 'three';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const load = (k, d) => { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : d; } catch (e) { return d; } };
-const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+import { Save } from './save.js';
+const load = (k, d) => Save.json(k, d);
+const store = (k, v) => Save.set(k, v);
 
 // ---------------------------------------------------------------- unlocks
 export const SKINS = {
@@ -62,7 +63,7 @@ export const Trophies = {
   // saved progress: { level, score, bossCount }
   save: load('kaiju:save', null),
   remember(p) { this.save = p; store('kaiju:save', p); },
-  forget() { this.save = null; try { localStorage.removeItem('kaiju:save'); } catch (e) {} },
+  forget() { this.save = null; Save.remove('save'); },
 };
 
 // ---------------------------------------------------------------- hats (shown on the menu monster)
