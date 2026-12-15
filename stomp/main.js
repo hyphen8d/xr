@@ -16,7 +16,7 @@ import { createFx } from './fx.js?v=4';
 import { planCity, createCityPlan } from './cityplan.js?v=1';
 import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=1';
 import { createLevelUp } from './levelup.js?v=1';
-import { createThrower } from './throw.js?v=1';
+import { createThrower } from './throw.js?v=2';
 import { createHaptics } from './haptics.js?v=2';
 import { createWobble } from './wobble.js?v=1';
 
@@ -2921,7 +2921,7 @@ function readXRInput() {
       if (Math.abs(ax[0]) < 0.3) turnLatch = false;
       if (Math.abs(ax[0]) < 0.4 && Math.hypot(ax[0], ax[1]) > 0.15 && !move) move = [0, ax[1]];
     }
-    h.squeeze = !!b[1];
+    h.squeeze = gp.buttons[1] ? Math.max(gp.buttons[1].value || 0, b[1] ? 0.5 : 0) : 0; // analog grip, throw.js holds on a light squeeze
     if (just(4)) roar();
     if (just(5)) switchMonster(1);
     h.trigger = !!b[0];
