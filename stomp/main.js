@@ -7,7 +7,6 @@ import { Music } from './music.js?v=4';
 import { Touch } from './touch.js?v=4';
 import { makeClaw, MonsterRig, ArmSwing, KING_TALON } from './monster.js?v=6';
 import { createBodyShadow } from './bodyshadow.js?v=1';
-import { createSkyline } from './skyline.js?v=1';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=9';
 import { createLife } from './life.js?v=10';
 import { createCitizens } from './citizens.js?v=2';
@@ -330,7 +329,6 @@ function emojiTex(emoji) {
 
 // ---------------------------------------------------------------- scenery (hidden in mixed reality): see env.js
 const world = createEnvironment(scene, { sun, hemi });
-const skyline = createSkyline(scene); // a low cloud bank and tiny airliners below your chin (scale cues)
 const scenery = world.group;
 // trains, boats, blimp, streetlights, signals, hydrants, birds, smoke (life.js)
 const life = createLife({
@@ -573,7 +571,6 @@ function buildCity(level) {
   // facade variants, trim colours and rooftop / wall props (env.js), plus this level's sky
   decorateCity(buildings, level, { addCap, topCell, CS, ST });
   world.setLevel(level, cityHalf, plan);
-  skyline.setCity(cityHalf, level * 7 + 3);
   life.setLevel(level, { cityHalf, CELL, buildings, layout: plan });
   citizens.setLevel({ plan, cityHalf, CELL });
   extras.build(plan);
@@ -3011,7 +3008,6 @@ function loop() {
   citizens.update(dt, t, { hands, body: lifeBody, play: state === 'play', scale: scale() });
   extras.update(dt, t, { hands, body: lifeBody, lastBody: lastBodyPos, play: state === 'play', scale: scale() });
   lastBodyPos.copy(lifeBody);
-  skyline.update(dt, lifeBody, camDir(), scale(), state === 'play');
 
   if (state === 'menu' && !xr) {
     menuT += dt * 0.12;
@@ -3352,7 +3348,7 @@ function updateCommon(dt, t) {
 startLevel(1);
 renderer.setAnimationLoop(loop);
 window.__kaiju = {
-  hands, rig, armSwing, bodyShadow, skyline, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
+  hands, rig, armSwing, bodyShadow, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
   breathHelis, givePower, SANDBOX, hurtPlayer, healPlayer, get health() { return healthOf(); }, get koT() { return koT; }, knockedOut, spawnHealthOrb, fireShell, shells,
   addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
