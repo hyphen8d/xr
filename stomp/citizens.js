@@ -161,9 +161,9 @@ export function createCitizens(parent, api = {}) {
   }
   function alloc() {
     for (let i = 0; i < MAX; i++) if (!live[i]) return i;
-    // full: recycle the runner that has been running longest (never a fan in view)
-    let best = -1, bl = 1e9;
-    for (let i = 0; i < MAX; i++) if (st[i] === FLEE && life[i] < bl) { bl = life[i]; best = i; }
+    // full: recycle the runner farthest from the monster, so nobody vanishes right in front of it
+    let best = -1, bl = -1;
+    for (let i = 0; i < MAX; i++) if (st[i] === FLEE) { const d = Math.hypot(x[i] - M.x, z[i] - M.z); if (d > bl) { bl = d; best = i; } }
     return best;
   }
   function spawn(px, pz, state, p) {
@@ -339,7 +339,8 @@ export function createCitizens(parent, api = {}) {
         if ((life[i] <= 0 || far) && die[i] === 0) {
           // safe and far enough: some stop, turn round and cheer; the rest pop indoors
           if (!far && md > 1.2 && Math.random() < 0.5 && fans() < FANS) { st[i] = FAN; t2[i] = 0; setPose(i, Math.random() < 0.5 ? P.cheer : P.wave); }
-          else die[i] = 0.001;
+          else if (far || md > 2.5) die[i] = 0.001; // only slip away once well out of the monster's way, never in front of it
+          else life[i] = rnd(1.5, 3); // still close: keep running
         }
       }
       let sc = grow[i];
