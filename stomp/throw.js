@@ -36,6 +36,7 @@ const THROW_SPEED = 1.1;    // hand speed (m/s, x scale) that counts as a throw;
 
 const CAR_WORDS = ['KA-BLAM!', 'BULLSEYE!', 'CAR CRASH!', 'STRIKE!', 'SPECIAL DELIVERY!'];
 const BUS_WORDS = ['BUS-TED!', 'MEGA BUS!', 'NEXT STOP: RUBBLE!', 'BUS BOMB!'];
+const TRUCK_WORDS = ['SPECIAL DELIVERY!', 'TRUCK SMASH!', 'PARCEL POW!', 'BIG RIG BOOM!'];
 const ICE_WORDS = ['ICE CUBE!', 'FROZEN FASTBALL!', 'BRRR-BOOM!'];
 const GRAB_WORDS = ['GOTCHA!', 'MINE!', 'GRAB!', 'YOINK!'];
 
@@ -101,7 +102,7 @@ export function createThrower(api) {
     held.set(h, { c, zip: 0, from });
     hist.set(h, []);
     api.buzz(h, 0.6, 50);
-    api.honk(c.bus);
+    api.honk(c.bus || c.truck);
     api.popup(pick(GRAB_WORDS), from.clone().setY(from.y + 0.12 * api.scale()), 0.28 * api.scale(), '#ffea00', 0.7);
   }
 
@@ -161,7 +162,7 @@ export function createThrower(api) {
       assist(c.p, vel);
     }
     c.held = false; c.thrown = true;
-    flying.push({ c, vel, drop: drop, spin: v3(rnd(-6, 6), rnd(-4, 4), rnd(-6, 6)).multiplyScalar(c.bus ? 0.5 : 1), t: 0, h, from: c.p.clone() });
+    flying.push({ c, vel, drop: drop, spin: v3(rnd(-6, 6), rnd(-4, 4), rnd(-6, 6)).multiplyScalar(c.bus || c.truck ? 0.5 : 1), t: 0, h, from: c.p.clone() });
     if (drop) { flying[flying.length - 1].spin.multiplyScalar(0.15); return; }
     const k = Math.min(1, vel.length() / (5 * s));
     api.buzz(h, 0.3 + k * 0.6, 40 + k * 60);
@@ -175,19 +176,19 @@ export function createThrower(api) {
       api.confetti(c.p.x, c.p.y + 0.03, c.p.z, 10, 0.5);
       return 0;
     }
-    const r = (c.bus ? 0.32 : 0.24) * s * (hitBuilding ? 1 : 0.7);
-    const words = c.frozen ? ICE_WORDS : c.bus ? BUS_WORDS : CAR_WORDS;
+    const r = (c.bus || c.truck ? 0.32 : 0.24) * s * (hitBuilding ? 1 : 0.7);
+    const words = c.frozen ? ICE_WORDS : c.bus ? BUS_WORDS : c.truck ? TRUCK_WORDS : CAR_WORDS;
     c.thrown = false; c.alive = false; c.respawn = rnd(5, 9);
     api.writeCar(c);
     const far = f.from.distanceTo(c.p) > 2.4 * s;
-    const n = boss ? 0 : api.blastAt(c.p.clone(), r, c.bus ? 2.2 : 1.7, {
+    const n = boss ? 0 : api.blastAt(c.p.clone(), r, c.bus || c.truck ? 2.2 : 1.7, {
       word: far && hitBuilding ? ['LONG BOMB!', 'WHAT A THROW!', 'TOUCHDOWN!'] : words, always: hitBuilding,
       color: c.frozen ? 0x80d8ff : undefined, spark: c.frozen ? 0xe1f5fe : undefined, ring: c.frozen ? 0x80d8ff : undefined,
     });
     api.confetti(c.p.x, c.p.y + 0.03, c.p.z, 8, 0.6);
     if (c.frozen) api.shatter();
     if (hitBuilding || boss) {
-      api.addScore((c.bus ? 150 : 100) + (far ? 100 : 0), c.p.clone().setY(c.p.y + 0.25 * s), null);
+      api.addScore((c.bus || c.truck ? 150 : 100) + (far ? 100 : 0), c.p.clone().setY(c.p.y + 0.25 * s), null);
       api.goalEvent('throw');
       api.buzz(f.h, 1, 120); // you feel it land, far away
     }
@@ -208,7 +209,7 @@ export function createThrower(api) {
         f.vel.y += FLY_GRAV * s * h * (f.drop ? 0.5 : 1);
         c.p.addScaledVector(f.vel, h);
         if (api.hitAt(c.p)) { land(f, true, false); done = true; }
-        else if (api.bossHit(c.p, 0.06 * s, c.bus ? 3 : 2)) { land(f, false, true); done = true; }
+        else if (api.bossHit(c.p, 0.06 * s, c.bus || c.truck ? 3 : 2)) { land(f, false, true); done = true; }
         else if (c.p.y <= 0.012) { c.p.y = 0.012; land(f, false, false); done = true; }
         else if (f.t > MAX_FLIGHT || Math.abs(c.p.x) > 40 || Math.abs(c.p.z) > 40) { c.thrown = false; c.alive = false; c.respawn = rnd(5, 9); done = true; }
         else api.hitHelis(c.p, 0.1 * s, f.vel);
@@ -226,7 +227,7 @@ export function createThrower(api) {
     const s = api.scale();
     m.visible = true;
     m.position.set(c.p.x, c.p.y + 0.006, c.p.z);
-    m.scale.setScalar((c.bus ? 1.5 : 1) * (1 + Math.sin(t * 9) * 0.12) * Math.max(1, s));
+    m.scale.setScalar((c.bus || c.truck ? 1.5 : 1) * (1 + Math.sin(t * 9) * 0.12) * Math.max(1, s));
   }
 
   return {
