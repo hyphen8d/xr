@@ -97,27 +97,115 @@ function limbGeo(len, r0, r1, bulge = 1.08) {
 // ---------------------------------------------------------------- claws (your hands)
 // Same layout as before so the game code still works: fist at the origin, arm toward +z,
 // userData.tip near the knuckles, userData.glow for Thunder Fists.
-export function makeClaw(M, left, renderOrder = 60) {
-  const P = palette(M), b = new Builder();
-  const under = (lim) => (c) => (c.y < lim ? P.belly : P.skin);
-  // fist and knuckles
-  b.add(ball(1), 0, T(0, 0, -0.01, 0, 0, 0, 0.06, 0.05, 0.068), { paint: under(-0.45) });
-  const n = M.claws;
-  for (let i = 0; i < n; i++) {
-    const x = (i - (n - 1) / 2) * (0.085 / Math.max(n - 1, 1));
-    b.add(ball(1), P.skin, T(x, 0.004, -0.058, 0, 0, 0, 0.024, 0.022, 0.026));
-    const len = M.clawLen, thick = M.deco === 'rocks' ? 0.021 : M.deco === 'crystals' ? 0.013 : 0.017;
-    b.add(new THREE.ConeGeometry(thick, len * 0.6, 6), P.claw, T(x, -0.004, -0.075 - len * 0.22, -Math.PI / 2 - 0.15));
-    b.add(new THREE.ConeGeometry(thick * 0.62, len * 0.55, 6), P.claw, T(x, -0.02 - len * 0.12, -0.08 - len * 0.48, -Math.PI / 2 - 0.75));
+// In VR you see these up close all the time (Colson: "the claws are just cones"), so each hand
+// has a plated back, knuckles, a palm pad, jointed fingers and hooked talons, per monster:
+//   Gronk: 3 thick hooked talons, dark scutes.  Zazzra: 3 long blades, a glowing gem.
+//   Blizzorak: 4 stubby icy talons, frosty plates and ice spurs.
+// It is still one mesh (one draw call): the finger poses are morph targets.
+// userData.pose(dt, grip, fist): grip 0..1 curls the fingers round a car, fist 0..1 clenches for a punch.
+
+// a hooked talon along -z, curling down (-y): tapered rings along an arc, flattened sideways
+function talonGeo(len, r, bend, sides = 6, rings = 6) {
+  const pos = [], idx = [], R = len / Math.max(bend, 1e-3);
+  for (let i = 0; i <= rings; i++) {
+    const t = i / rings, a = bend * t, rr = r * Math.pow(1 - t, 0.85) + (i === rings ? 0 : r * 0.04);
+    const cy = -R * (1 - Math.cos(a)), cz = -R * Math.sin(a);
+    const ny = Math.cos(a), nz = -Math.sin(a); // "up" across the talon, perpendicular to its direction
+    for (let k = 0; k < sides; k++) {
+      const th = (k / sides) * Math.PI * 2, x = Math.cos(th) * rr * 0.72, u = Math.sin(th) * rr;
+      pos.push(x, cy + ny * u, cz + nz * u);
+    }
   }
-  b.add(ball(1), P.skin, T(-0.058, -0.006, -0.03, 0, 0, 0, 0.022, 0.02, 0.026));
-  b.add(new THREE.ConeGeometry(0.014, 0.06, 6), P.claw, T(-0.07, -0.012, -0.06, -Math.PI / 2, 0, 0.6));
-  // chunky forearm: belly-coloured underside, cuff of deco on the outside (the watch sits on top)
-  b.add(limbGeo(0.25, 0.062, 0.05, 1.12), 0, T(0, 0, 0.02, -Math.PI / 2), { paint: (c) => (c.z < -0.025 ? P.belly : P.skin) });
-  b.add(new THREE.TorusGeometry(0.058, 0.012, 5, 10), P.dark, T(0, 0, 0.035));
-  for (let i = 0; i < 3; i++) deco(b, M, 0.042 - i * 0.004, T(0.05, 0.02, 0.07 + i * 0.065, 0, 0, -1.05));
-  deco(b, M, 0.03, T(0, 0.05, 0.215, -0.6));
+  for (let i = 0; i < rings; i++) for (let k = 0; k < sides; k++) {
+    const a = i * sides + k, b = i * sides + (k + 1) % sides, c = a + sides, d = b + sides;
+    idx.push(a, c, b, b, c, d);
+  }
+  const base = pos.length / 3; pos.push(0, 0, 0); // cap the root
+  for (let k = 0; k < sides; k++) idx.push(base, k, (k + 1) % sides);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  return g;
+}
+
+const HAND = {
+  spikes:   { n: 3, spread: 0.042, seg: 0.03, fr: 0.019, tal: 0.072, tr: 0.019, bend: 1.05, plate: 'scute' },
+  crystals: { n: 3, spread: 0.038, seg: 0.032, fr: 0.016, tal: 0.095, tr: 0.014, bend: 0.5, plate: 'gem' },
+  icicles:  { n: 4, spread: 0.024, seg: 0.026, fr: 0.016, tal: 0.06, tr: 0.016, bend: 0.8, plate: 'frost' },
+  rocks:    { n: 3, spread: 0.042, seg: 0.028, fr: 0.02, tal: 0.065, tr: 0.021, bend: 0.85, plate: 'scute' },
+};
+// finger curl (radians) per pose: [knuckle, middle joint] for open, grip and fist
+const CURL = { open: [-0.12, 0.22], grip: [0.95, 0.85], fist: [1.55, 1.45] }; // open: fingers raised, talons ready to swipe
+const _rx = (a) => new THREE.Matrix4().makeRotationX(a);
+
+function buildHand(b, M, pose) {
+  const P = palette(M), H = HAND[M.deco] || HAND.spikes, [c1, c2] = CURL[pose];
+  const plate = H.plate === 'frost' ? mix(M.spike, M.skin, 0.35) : mix(M.skin, 0x000000, 0.28);
+  const talonPaint = (len) => (c) => mix(mix(M.claw, M.skin, 0.25), M.claw, clamp(-c.z / (len * 0.6), 0, 1)); // darker at the root
+  const under = (c) => (c.y < -0.35 ? P.belly : P.skin);
+  // the hand: a broad, flat-topped mitt with a palm pad underneath
+  b.add(ball(2), 0, T(0, 0, -0.02, 0, 0, 0, 0.066, 0.044, 0.062), { paint: under });
+  b.add(ball(1), P.belly, T(0, -0.03, -0.028, 0, 0, 0, 0.048, 0.02, 0.042));
+  // armour on the back of the hand: two rows of overlapping plates (or a glowing gem)
+  for (let row = 0; row < 2; row++) for (let i = -1; i <= 1; i++) {
+    if (row === 1 && i) continue;
+    b.add(new THREE.DodecahedronGeometry(1, 0), plate, T(i * 0.032, 0.038 - row * 0.002, -0.042 + row * 0.034, -0.25, i * 0.3, 0, 0.022, 0.01, 0.026));
+  }
+  if (H.plate === 'gem') b.add(new THREE.OctahedronGeometry(1, 0), M.glow || M.spike, T(0, 0.046, -0.005, 0, 0.8, 0, 0.016, 0.02, 0.022), { glow: true });
+  // fingers: a knuckle, a thick first segment, then the hooked talon, all curling together
+  const n = H.n;
+  for (let i = 0; i < n; i++) {
+    const f = n > 1 ? i / (n - 1) - 0.5 : 0, x = f * H.spread * (n - 1), splay = -f * 0.22;
+    const knuckle = T(x, 0.006, -0.066, 0, splay).multiply(_rx(-c1));
+    b.add(ball(1), P.skin, new THREE.Matrix4().copy(knuckle).multiply(T(0, 0.002, 0, 0, 0, 0, H.fr * 1.25, H.fr * 1.1, H.fr * 1.2)));
+    b.add(new THREE.DodecahedronGeometry(1, 0), plate, new THREE.Matrix4().copy(knuckle).multiply(T(0, H.fr * 0.95, -0.004, -0.2, 0, 0, H.fr * 0.9, H.fr * 0.4, H.fr * 1.0)));
+    b.add(limbGeo(H.seg, H.fr, H.fr * 0.85, 1.05), 0, new THREE.Matrix4().copy(knuckle).multiply(T(0, 0, 0, -Math.PI / 2)), { paint: (c) => (c.z < -H.fr * 0.35 ? P.belly : P.skin) });
+    const mid = new THREE.Matrix4().copy(knuckle).multiply(T(0, 0, -H.seg)).multiply(_rx(-c2));
+    b.add(ball(1), P.skin, new THREE.Matrix4().copy(mid).multiply(T(0, 0, 0, 0, 0, 0, H.fr * 0.95)));
+    b.add(talonGeo(H.tal, H.tr, H.bend), 0, new THREE.Matrix4().copy(mid).multiply(T(0, H.tr * 0.15, -H.fr * 0.4)), { paint: talonPaint(H.tal) });
+    if (H.plate === 'frost') b.add(new THREE.ConeGeometry(0.006, 0.02, 4), 0xffffff, new THREE.Matrix4().copy(knuckle).multiply(T(0, H.fr * 1.3, 0.004, -0.5)));
+  }
+  // thumb on the inside, folding across the palm when you grip
+  const tc = pose === 'open' ? 0 : pose === 'grip' ? 0.6 : 1;
+  const thumb = T(-0.058, -0.012, -0.03, 0, 0.55 - tc * 0.6, 0.5 + tc * 0.5).multiply(_rx(-0.2 - tc * 0.5));
+  b.add(ball(1), P.skin, new THREE.Matrix4().copy(thumb).multiply(T(0, 0, 0, 0, 0, 0, 0.02, 0.019, 0.024)));
+  b.add(limbGeo(0.022, H.fr * 0.95, H.fr * 0.8, 1.05), P.skin, new THREE.Matrix4().copy(thumb).multiply(T(0, 0, 0, -Math.PI / 2)));
+  b.add(talonGeo(H.tal * 0.75, H.tr * 0.9, H.bend), 0, new THREE.Matrix4().copy(thumb).multiply(T(0, 0, -0.022).multiply(_rx(-0.2 - tc * 0.4))), { paint: talonPaint(H.tal * 0.75) });
+}
+
+export function makeClaw(M, left, renderOrder = 60) {
+  const P = palette(M);
+  // the same hand three times (open, grip, fist): identical triangles, so grip and fist become morph targets
+  const hands = ['open', 'grip', 'fist'].map((pose) => { const b = new Builder(); buildHand(b, M, pose); return b; });
+  const b = hands[0];
+  const handCount = b.p.length, glowCount = b.gp.length;
+  // chunky forearm: belly-coloured underside, plates and deco on the outside (the watch sits on top)
+  b.add(limbGeo(0.23, 0.046, 0.058, 1.12), 0, T(0, 0, 0.02, -Math.PI / 2), { paint: (c) => (c.z < -0.025 ? P.belly : P.skin) }); // narrow wrist, thick near the elbow
+  const plate = M.deco === 'icicles' ? mix(M.spike, M.skin, 0.35) : mix(M.skin, 0x000000, 0.28);
+  for (let i = 0; i < 4; i++) b.add(new THREE.DodecahedronGeometry(1, 0), plate, T(0, 0.046 + i * 0.004, 0.06 + i * 0.045, -0.15, 0, 0, 0.026 + i * 0.002, 0.011, 0.03)); // armour down the top
+  b.add(new THREE.TorusGeometry(0.052, 0.012, 5, 10), P.dark, T(0, 0, 0.03));
+  for (let i = 0; i < 3; i++) deco(b, M, 0.04 - i * 0.004, T(0.052, 0.018, 0.08 + i * 0.06, 0, 0, -1.05));
+  deco(b, M, 0.03, T(0, 0.05, 0.2, -0.6));
   const g = b.mesh(renderOrder);
+  // morph targets: the hand part of each pose, the forearm unchanged
+  const meshes = [...g.children];
+  for (const mesh of meshes) {
+    const glow = mesh.material === GLOW, base = mesh.geometry.attributes.position.array;
+    const n = glow ? glowCount : handCount;
+    if (!n) continue;
+    mesh.geometry.morphAttributes.position = hands.slice(1).map((h) => {
+      const a = Float32Array.from(base), src = glow ? h.gp : h.p;
+      for (let i = 0; i < n; i++) a[i] = src[i];
+      return new THREE.Float32BufferAttribute(a, 3);
+    });
+    mesh.updateMorphTargets();
+  }
+  let grip = 0, fist = 0;
+  g.userData.pose = (dt, gTarget, fTarget) => {
+    const k = Math.min(1, dt * 14);
+    grip += (gTarget - grip) * k; fist += (fTarget - fist) * k;
+    const fw = Math.min(fist, 1), gw = Math.min(grip, 1) * (1 - fw);
+    for (const mesh of meshes) if (mesh.morphTargetInfluences) { mesh.morphTargetInfluences[0] = gw; mesh.morphTargetInfluences[1] = fw; }
+  };
   const glow = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 1), new THREE.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
   glow.visible = false; g.add(glow); g.userData.glow = glow;
   const tip = new THREE.Object3D(); tip.position.set(0, -0.005, -0.055); g.add(tip); g.userData.tip = tip;
