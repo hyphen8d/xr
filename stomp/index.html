@@ -119,8 +119,8 @@
   .resume button.on { background: #ffd23f; opacity: 1; box-shadow: 0 5px 0 #222, 0 0 0 4px #fff; }
   .resume button:active { transform: translateY(4px); box-shadow: 0 1px 0 #222; }
   /* Trophy Room */
-  .trophy-pill { position: absolute; top: 14px; right: 14px; z-index: 2; font-family: "Lilita One", system-ui, sans-serif; font-size: 18px; letter-spacing: 1px; color: #222; cursor: pointer;
-    background: #ffd23f; border: 5px solid #222; border-radius: 999px; padding: 6px 16px; box-shadow: 0 4px 0 #222; }
+  .trophy-pill { display: block; margin: 14px auto 0; font-family: "Lilita One", system-ui, sans-serif; font-size: 22px; letter-spacing: 1px; color: #222; cursor: pointer;
+    background: #ffd23f; border: 5px solid #222; border-radius: 999px; padding: 6px 22px; box-shadow: 0 5px 0 #222; }
   .trophy-pill span { background: #fff8e8; border: 3px solid #222; border-radius: 999px; padding: 0 8px; margin-left: 4px; }
   .trophy-pill:hover { filter: brightness(1.08); }
   .trophy-pill:active { transform: translateY(4px); box-shadow: 0 1px 0 #222; }
@@ -157,9 +157,8 @@
   .tr-card svg { width: 56px; height: 56px; display: block; margin: 0 auto 2px; }
   @media (min-width: 1000px) and (min-aspect-ratio: 5/4) {
     #menu .trophy-room { flex: 0 1 auto; width: min(620px, 54vw); }
-    #menu .trophy-pill { position: fixed; top: 16px; right: 18px; font-size: 22px; padding: 8px 20px; box-shadow: 0 5px 0 #222; }
   }
-  @media (max-width: 700px) { .trophy-pill { position: static; display: inline-block; margin: 0 0 8px 6px; } .tr-grid { grid-template-columns: repeat(2, 1fr); } .tr-stars { flex-direction: column; text-align: center; } .trophy-room .back { position: static; display: inline-block; } .resume button { font-size: 16px; } }
+  @media (max-width: 700px) { .trophy-pill { font-size: 18px; } .tr-grid { grid-template-columns: repeat(2, 1fr); } .tr-stars { flex-direction: column; text-align: center; } .trophy-room .back { position: static; display: inline-block; } .resume button { font-size: 16px; } }
   #pause { display: none; background: rgba(0,0,0,.45); }
   #pause .panel { max-width: 420px; }
 </style>
@@ -256,6 +255,6 @@
 })();
 </script>
 <script src="../version.js"></script>
-<script type="module" src="./main.js?v=44"></script>
+<script type="module" src="./main.js?v=47"></script>
 </body>
 </html>

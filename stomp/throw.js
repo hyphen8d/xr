@@ -15,9 +15,9 @@ const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-const VR_REACH_XZ = 0.26;   // how close (sideways, x scale) the claw must be to a car to grab it
-const VR_REACH_Y = 0.85;    // ...and how low (x scale): no need to touch the floor, the car zips up
-const DESK_REACH = 1.6;     // desktop/touch: cars this far ahead (x scale) can be grabbed
+const VR_REACH_XZ = 0.4;    // how close (sideways, x scale) the claw must be to a car to grab it
+const VR_REACH_Y = 1.0;     // ...and how low (x scale): no need to touch the floor, the car zips up
+const DESK_REACH = 1.8;     // desktop/touch: cars this far ahead (x scale) can be grabbed
 const DESK_CONE = 0.82;     // cos of the half-angle in front of you
 const ZIP_TIME = 0.14;      // seconds for a grabbed car to fly up into the claw
 const THROW_BOOST = 2.0;    // VR hand speed -> car speed
@@ -27,6 +27,12 @@ const FLY_GRAV = -3.2;      // floatier than the world's -4, so throws carry acr
 const ASSIST_COS = Math.cos(THREE.MathUtils.degToRad(24));
 const ASSIST_RANGE = 5;     // x scale
 const MAX_FLIGHT = 4;       // seconds
+// Sticky grip (Colson's playtest: cars fell out of his hand). A firm squeeze grabs, a light one keeps holding,
+// and the grip has to stay open for a moment before the car leaves the claw.
+const GRAB_AT = 0.45;       // grip value that grabs
+const HOLD_AT = 0.12;       // grip value that still holds
+const LET_GO_TIME = 0.18;   // seconds the grip must stay open before the car leaves
+const THROW_SPEED = 1.1;    // hand speed (m/s, x scale) that counts as a throw; slower = gentle drop
 
 const CAR_WORDS = ['KA-BLAM!', 'BULLSEYE!', 'CAR CRASH!', 'STRIKE!', 'SPECIAL DELIVERY!'];
 const BUS_WORDS = ['BUS-TED!', 'MEGA BUS!', 'NEXT STOP: RUBBLE!', 'BUS BOMB!'];
@@ -140,10 +146,12 @@ export function createThrower(api) {
     if (!H) return;
     const c = H.c, s = api.scale();
     const vel = v3();
+    let drop = false;
     if (xr) {
-      handVel(h, vel).multiplyScalar(THROW_BOOST);
-      if (vel.length() < 0.6 * s) { vel.set(0, 0, 0); } // just let go: it drops
+      handVel(h, vel);
+      if (vel.length() < THROW_SPEED * s) { vel.set(0, 0, 0); drop = true; } // no real throw: set it down gently
       else {
+        vel.multiplyScalar(THROW_BOOST);
         const sp = THREE.MathUtils.clamp(vel.length(), MIN_THROW * s, MAX_THROW * s);
         vel.setLength(sp); assist(c.p, vel);
       }
@@ -153,7 +161,8 @@ export function createThrower(api) {
       assist(c.p, vel);
     }
     c.held = false; c.thrown = true;
-    flying.push({ c, vel, spin: v3(rnd(-6, 6), rnd(-4, 4), rnd(-6, 6)).multiplyScalar(c.bus ? 0.5 : 1), t: 0, h, from: c.p.clone() });
+    flying.push({ c, vel, drop: drop, spin: v3(rnd(-6, 6), rnd(-4, 4), rnd(-6, 6)).multiplyScalar(c.bus ? 0.5 : 1), t: 0, h, from: c.p.clone() });
+    if (drop) { flying[flying.length - 1].spin.multiplyScalar(0.15); return; }
     const k = Math.min(1, vel.length() / (5 * s));
     api.buzz(h, 0.3 + k * 0.6, 40 + k * 60);
     if (k > 0.1) api.whoosh(k);
@@ -161,6 +170,11 @@ export function createThrower(api) {
 
   function land(f, hitBuilding, boss) {
     const c = f.c, s = api.scale();
+    if (f.drop && !hitBuilding && !boss) { // set down gently: a bounce of confetti, no crater
+      c.thrown = false; c.alive = false; c.respawn = rnd(3, 6); api.writeCar(c);
+      api.confetti(c.p.x, c.p.y + 0.03, c.p.z, 10, 0.5);
+      return 0;
+    }
     const r = (c.bus ? 0.32 : 0.24) * s * (hitBuilding ? 1 : 0.7);
     const words = c.frozen ? ICE_WORDS : c.bus ? BUS_WORDS : CAR_WORDS;
     c.thrown = false; c.alive = false; c.respawn = rnd(5, 9);
@@ -191,7 +205,7 @@ export function createThrower(api) {
       const h = dt / steps;
       let done = false;
       for (let i = 0; i < steps && !done; i++) {
-        f.vel.y += FLY_GRAV * s * h;
+        f.vel.y += FLY_GRAV * s * h * (f.drop ? 0.5 : 1);
         c.p.addScaledVector(f.vel, h);
         if (api.hitAt(c.p)) { land(f, true, false); done = true; }
         else if (api.bossHit(c.p, 0.06 * s, c.bus ? 3 : 2)) { land(f, false, true); done = true; }
@@ -222,12 +236,14 @@ export function createThrower(api) {
       const now = performance.now() / 1000;
       for (const h of hands) {
         const i = hands.indexOf(h);
-        const down = !!squeeze(h) && h.active;
-        const before = !!was.get(h); was.set(h, down);
+        const g = +squeeze(h) || 0; // 0..1 (desktop keys and touch give 1)
         const H = held.get(h);
+        const down = g >= (H ? HOLD_AT : GRAB_AT);
+        was.set(h, down);
         if (H) {
           const claw = clawOf(h, xr);
-          if (!claw || !h.active) { release(h, xr); updateRing(i, null, t); continue; }
+          if (!claw) { release(h, xr); updateRing(i, null, t); continue; }
+          if (!h.active) { api.writeCar(H.c); updateRing(i, null, t); continue; } // tracking blip: keep it, frozen in place
           // the car zips up into the claw, then rides along with it
           holdPoint(h, xr, _p);
           H.zip = Math.min(1, H.zip + dt / ZIP_TIME);
@@ -241,7 +257,9 @@ export function createThrower(api) {
           api.writeCar(H.c);
           const L = hist.get(h); L.push({ p: h.world.clone(), t: now }); while (L.length > 2 && now - L[0].t > 0.08) L.shift();
           updateRing(i, null, t);
-          if (!down) release(h, xr);
+          H.open = down ? 0 : (H.open || 0) + dt;
+          // a fast hand opening is a throw: let go now. A slow one has to stay open a moment (ignores grip dips).
+          if (H.open > 0 && (!xr || H.open >= LET_GO_TIME || handVel(h, _s).length() >= THROW_SPEED * api.scale())) release(h, xr);
           continue;
         }
         if (!h.active) { updateRing(i, null, t); aimed.delete(h); continue; }
@@ -254,7 +272,7 @@ export function createThrower(api) {
         }
         if (c) aimed.set(h, c); else aimed.delete(h);
         updateRing(i, c, t);
-        if (down && !before && c) grab(h, c, xr);
+        if (down && c) grab(h, c, xr); // squeezing already? it grabs as soon as a car is in reach
       }
       updateFlying(dt);
     },
