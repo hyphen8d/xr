@@ -1,7 +1,7 @@
 // Kaiju Stomp tiny citizens ("Bean Peeps"): little people who run out of smashed buildings waving their arms,
 // and fans who stand on the plazas and parks cheering for the monster. Kid-friendly: nobody ever gets hurt.
 // They scatter from claws and feet, hop on hot feet (fire), get frozen in an ice cube and pop free (ice),
-// get zapped purple frizzy hair (laser) and boing into the air (ground pound).
+// get bumped into a startled hop and run (laser) and boing into the air (ground pound).
 //
 // Cheap on Quest: every citizen is one merged ~190-triangle figure in ONE InstancedMesh (one draw call).
 // Arm / leg / hop animation runs in the vertex shader from per-instance attributes, so the CPU only moves
@@ -254,7 +254,7 @@ export function createCitizens(parent, api = {}) {
       if (kind === 'ice') { st[i] = ICE; t1[i] = rnd(2.2, 3); setPose(i, P.frozen, 0); continue; }
       if (st[i] === FAN) startFleeing(i, x[i] - M.x, z[i] - M.z);
       if (kind === 'fire') { t2[i] = rnd(1.6, 2.4); setPose(i, P.hop); }
-      else if (kind === 'laser') { flags[i] = flags[i] >= 2 ? flags[i] : flags[i] + 2; aPal.array[i * 4 + 3] = PURPLE; aPal.needsUpdate = true; setPose(i, P.flail); }
+      else if (kind === 'laser') { startFleeing(i, x[i] - p.x || x[i] - M.x, z[i] - p.z || z[i] - M.z); t2[i] = 0.5; setPose(i, P.hop); } // bumped: a startled little hop, then they run
       if (yelpT <= 0) { api.sound?.(kind === 'laser' ? 'zapyelp' : 'yelp'); yelpT = 0.3; }
       if (popT <= 0 && Math.random() < 0.3) { api.popup?.(kind === 'fire' ? 'HOT HOT HOT!' : kind === 'laser' ? 'ZZZAP!' : 'BRRR!', _p.set(x[i], 0.14, z[i]), 0.16, kind === 'fire' ? '#ff7043' : kind === 'laser' ? '#ea80fc' : '#80deea', 1.0); popT = rnd(3, 5); }
     }
