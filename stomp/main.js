@@ -9,13 +9,13 @@ import { makeClaw, MonsterRig, ArmSwing } from './monster.js?v=4';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=8';
 import { createLife } from './life.js?v=7';
 import { createCitizens } from './citizens.js?v=1';
-import { Showcase } from './showcase.js?v=4';
+import { Showcase, Portraits } from './showcase.js?v=6';
 import { createPersonality } from './personality.js?v=2';
 import { createBoss, mechOf } from './boss.js?v=4';
 import { createFx } from './fx.js?v=4';
 import { planCity, createCityPlan } from './cityplan.js?v=1';
-import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=2';
-import { createLevelUp } from './levelup.js?v=1';
+import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=3';
+import { createLevelUp, MAX_LEVEL } from './levelup.js?v=1';
 import { createThrower } from './throw.js?v=3';
 import { createHaptics } from './haptics.js?v=2';
 import { createWobble } from './wobble.js?v=1';
@@ -1300,7 +1300,8 @@ function lambert(color, emissive) { const m = new THREE.MeshLambertMaterial({ co
 const rig = new MonsterRig(scene), body = rig.root;
 const showcase = new Showcase();         // your monster on a pedestal next to the menu
 // the menu monster wears your Trophy Room colours and hat
-function showcaseBuild(m, pop) { if (pop) showcase.pick(Trophies.dress(m)); else showcase.build(Trophies.dress(m)); wearHat(showcase.rig.head); }
+let menuLevelTag = null;                   // set once the menu is built: adds the level to the stage name tag
+function showcaseBuild(m, pop) { if (pop) showcase.pick(Trophies.dress(m)); else showcase.build(Trophies.dress(m)); wearHat(showcase.rig.head); menuLevelTag?.(); }
 showcaseBuild(monster);
 // personality: blinks, snorts, fidgets and a victory pose for each monster (personality.js)
 const persona = createPersonality({ scene, camera, dress: (m) => Trophies.dress(m), wearHat });
@@ -2766,20 +2767,44 @@ document.addEventListener('pointerlockchange', () => {
 
 // ---------------------------------------------------------------- menu
 const monBox = $('monsters');
+const titleCase = (t) => t.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
 for (const m of MONSTERS) {
   const d = document.createElement('div'); d.className = 'mon' + (m === monster ? ' sel' : '');
   const hex = '#' + new THREE.Color(m.skin).getHexString(), spk = '#' + new THREE.Color(m.glow || m.spike).getHexString();
-  d.innerHTML = `<div class="face" style="background:${hex}"><b style="left:10px;border-bottom-color:${spk}"></b><b style="left:25px;border-bottom-color:${spk}"></b><b style="right:10px;border-bottom-color:${spk}"></b><i></i></div>${m.name}<small>${m.emoji} ${m.breathName}</small>`;
+  // the flat face shows until the real 3D portrait is drawn (paintPortraits)
+  d.innerHTML = `<div class="face" style="background:${hex}"><b style="left:10px;border-bottom-color:${spk}"></b><b style="left:25px;border-bottom-color:${spk}"></b><b style="right:10px;border-bottom-color:${spk}"></b><i></i></div><img class="port" alt="">${m.name}<small>${m.emoji} ${titleCase(m.breathName)}</small>`;
   d.style.background = new THREE.Color(m.belly).getStyle();
   d.onclick = () => { setMonster(m); showcaseBuild(m, true); initAudio(); sfx.roar(); }; // pops in with a roar and a breath demo
   monBox.appendChild(d);
 }
+// card portraits: each monster drawn by the real rig (with its colours and hat), redrawn when the Trophy Room changes them
+const portraits = new Portraits();
+function paintPortraits() {
+  MONSTERS.forEach((m, i) => {
+    let url = null;
+    try { url = portraits.draw(renderer, Trophies.dress(m), wearHat, 120); } catch (e) { console.warn('portrait', e); }
+    const card = monBox.children[i];
+    if (url) { card.querySelector('.port').src = url; card.classList.add('has-port'); }
+  });
+}
+paintPortraits();
+// your monster's level and XP, under the cards (XP is shared by all monsters)
+const lvStrip = document.createElement('div'); lvStrip.className = 'lvstrip'; monBox.after(lvStrip);
+function drawLevel() {
+  const L = lvl.level, max = L >= MAX_LEVEL, nx = lvl.next(), pct = Math.round(lvl.frac * 100);
+  lvStrip.innerHTML = `<b>⭐ ${monster.name} · Lv ${L}</b><div class="lvbar"><div style="width:${max ? 100 : pct}%"></div></div>`
+    + `<span>${max ? 'MAX LEVEL!' : nx ? `Next: ${nx.icon} ${titleCase(nx.name)}` : `${pct}%`}</span>`;
+  menuLevelTag();
+}
+menuLevelTag = () => { const tag = $('stageBreath'); if (tag) tag.textContent = `${monster.emoji} ${titleCase(monster.breathName)} · Lv ${lvl.level}`; };
+drawLevel();
 function setMonster(m) {
   if (gameStarted && knockedOut.has(m.id) && !knockedOut.has(monster.id)) { tone('square', 200, 120, 0.15, 0.1); return; } // resting until this city is beaten
   monster = m; try { localStorage.setItem('kaiju:monster', m.id); } catch (e) {}
   [...monBox.children].forEach((c, i) => c.classList.toggle('sel', MONSTERS[i] === m));
   rebuildMonster();
   showcaseBuild(m);
+  drawLevel();
 }
 // Change monster in the middle of a game (B/Y in VR, Q or 1-3 on a computer).
 let switchCD = 0;
@@ -2802,11 +2827,11 @@ function switchMonster(step, to) {
 }
 async function checkXR() {
   const note = $('xrnote');
-  if (!navigator.xr) { note.textContent = window.isSecureContext ? 'Open this page in the Quest browser to play in VR.' : 'VR needs an https:// address.'; return; }
+  if (!navigator.xr) { note.textContent = window.isSecureContext ? 'No headset here. Open this page on the Quest to play in VR.' : 'VR needs an https:// address.'; return; }
   try {
     if (await navigator.xr.isSessionSupported('immersive-vr')) $('btnVR').disabled = false;
     if (await navigator.xr.isSessionSupported('immersive-ar')) $('btnAR').disabled = false;
-    if ($('btnVR').disabled) note.textContent = 'No VR headset found. Open this page in the Quest browser to play in VR.';
+    if ($('btnVR').disabled) note.textContent = 'No headset here. Open this page on the Quest to play in VR.';
   } catch (e) { note.textContent = 'VR is not available here.'; }
 }
 checkXR();
@@ -2824,7 +2849,7 @@ resumeRow.addEventListener('click', (e) => { const b = e.target.closest('button'
 drawResume();
 const trophyRoom = createTrophyRoom({
   monsters: MONSTERS, mechOf,
-  onChange() { rebuildMonster(); showcaseBuild(monster, true); initAudio(); sfx.roar(); },
+  onChange() { rebuildMonster(); showcaseBuild(monster, true); drawLevel(); paintPortraits(); initAudio(); sfx.roar(); },
 });
 function beginPlay(m) {
   mode = m;
@@ -2858,7 +2883,7 @@ function backToMenu() {
   state = 'menu';
   haptics.stop();
   for (const tr of trails) tr.hide();
-  drawResume(); trophyRoom.refresh();
+  drawResume(); trophyRoom.refresh(); drawLevel();
   $('menu').style.display = 'flex'; $('pause').style.display = 'none';
   $('hud').style.display = 'none'; $('cross').style.display = 'none'; $('keys').style.display = 'none';
   if (SANDBOX) $('sbPanel').style.display = 'none';

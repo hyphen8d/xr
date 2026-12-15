@@ -47,6 +47,22 @@
   #btnVR:not(:disabled) { animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 0%, 100% { box-shadow: 0 7px 0 #222, 0 0 0 0 rgba(126,224,129,.7); } 50% { box-shadow: 0 7px 0 #222, 0 0 0 12px rgba(126,224,129,0); } }
   #btnAR { background: #8ecae6; } #btnDesk { background: #ffd166; font-size: 24px; }
+  /* no headset (computer, iPad): VR stays the big top button but goes quiet, so Play on Computer stands out */
+  #btnVR:disabled, #btnAR:disabled { opacity: 1; background: #eef0ea; color: #a9aea3; border-color: #c4c8bd; box-shadow: 0 5px 0 #c4c8bd; animation: none; }
+  #btnVR:disabled { padding: 12px; font-size: 32px; }
+  .note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* card portraits: the real 3D monster, drawn by main.js (paintPortraits); the flat face shows until then */
+  .mon .port { display: none; width: 96px; height: 96px; margin: -6px auto -2px; pointer-events: none; -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+  .mon.has-port .face { display: none; }
+  .mon.has-port .port { display: block; }
+  .mon.sel .port { animation: hop .7s ease-in-out infinite alternate; }
+  .mon:hover .port { animation: wiggle .5s ease-in-out; }
+  /* your level and XP under the cards */
+  .lvstrip { display: flex; align-items: center; gap: 10px; margin: -8px 8px 16px; padding: 6px 14px; background: #2a2350; border: 5px solid #222; border-radius: 999px; color: #fff; font-size: 15px; font-weight: 800; white-space: nowrap; }
+  .lvstrip b { font-family: "Lilita One", system-ui, sans-serif; font-weight: 400; font-size: 19px; letter-spacing: 1px; color: #ffd23f; }
+  .lvstrip .lvbar { flex: 1; min-width: 60px; height: 14px; border: 3px solid #222; border-radius: 10px; background: #fff; overflow: hidden; }
+  .lvstrip .lvbar div { height: 100%; background: linear-gradient(90deg, #ffd23f, #ff9100); }
+  .lvstrip span { overflow: hidden; text-overflow: ellipsis; }
   details.help { margin-top: 16px; text-align: left; border: 5px solid #222; border-radius: 20px; background: #fff; }
   details.help summary { cursor: pointer; list-style: none; text-align: center; font-family: "Lilita One", system-ui, sans-serif; font-size: 22px; letter-spacing: 1px; padding: 8px; }
   details.help summary::-webkit-details-marker { display: none; }
@@ -55,6 +71,14 @@
   .help .rows > div { display: flex; gap: 10px; align-items: flex-start; }
   .help .rows span { font-size: 26px; line-height: 1; flex: none; }
   .help b { color: #000; }
+  details.adv { margin: 0 14px 14px; border: 4px solid #222; border-radius: 16px; background: #fff8e8; }
+  details.adv summary { font-size: 19px; padding: 6px; }
+  details.adv[open] summary { border-bottom: 4px dashed #e6dcc4; }
+  .adv .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; }
+  .adv .cards > div { background: #fff; border: 4px solid #222; border-radius: 14px; box-shadow: 0 4px 0 #222; padding: 8px 10px 10px; font-size: 14px; color: #333; line-height: 1.35; }
+  .adv .cards span { float: left; font-size: 30px; line-height: 1; margin: 2px 8px 2px 0; }
+  .adv .cards > div > b:first-of-type { display: block; font-family: "Lilita One", system-ui, sans-serif; font-weight: 400; font-size: 18px; letter-spacing: .5px; color: #222; margin-bottom: 2px; }
+  .adv .cards b.k { display: inline; font-family: inherit; font-size: inherit; font-weight: 900; }
   .note { font-size: 15px; font-weight: 700; color: #a33; margin-top: 10px; min-height: 1em; }
   .home { position: absolute; top: 14px; left: 14px; z-index: 2; font-family: "Lilita One", system-ui, sans-serif; font-size: 18px; letter-spacing: 1px; color: #222; text-decoration: none;
     background: #fff8e8; border: 5px solid #222; border-radius: 999px; padding: 6px 16px; box-shadow: 0 4px 0 #222; }
@@ -85,7 +109,9 @@
     #menu .mon small { align-self: start; margin-top: 2px; }
     #menu .mon { align-content: center; }
     #menu .mon.sel::after { top: -14px; right: -12px; width: 34px; height: 34px; line-height: 26px; }
-    #menu button.big { font-size: 24px; } #menu #btnVR { font-size: 36px; }
+    #menu button.big { font-size: 24px; } #menu #btnVR { font-size: 36px; } #menu #btnVR:disabled { font-size: 28px; }
+    #menu .mon .port { width: 78px; height: 78px; margin: 2px auto 0; }
+    #menu .lvstrip { margin: -4px 0 14px; }
     #menu .home { position: fixed; top: 16px; left: 18px; font-size: 22px; padding: 8px 20px; box-shadow: 0 5px 0 #222; }
   }
   /* cards come alive: faces wiggle on hover, the picked card pops */
@@ -94,7 +120,7 @@
   .mon.sel { animation: picked .45s cubic-bezier(.3, 1.6, .5, 1); }
   @keyframes picked { 0% { transform: scale(.9); } 100% { transform: scale(1); } }
   @media (prefers-reduced-motion: reduce) { .mon, .mon .face { animation: none !important; } }
-  @media (max-width: 700px) { .monsters { grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 18px; } .mon { font-size: 17px; padding: 10px 2px; } .mon small { font-size: 11px; } .help .rows { grid-template-columns: 1fr; } .btns { grid-template-columns: 1fr; } .home { position: static; display: inline-block; margin-bottom: 8px; } .panel { text-align: center; } }
+  @media (max-width: 700px) { .monsters { grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 18px; } .mon { font-size: 17px; padding: 10px 2px; } .mon small { font-size: 11px; } .help .rows { grid-template-columns: 1fr; } .adv .cards { grid-template-columns: 1fr; } .btns { grid-template-columns: 1fr; } .mon .port { width: 72px; height: 72px; } .note { white-space: normal; } .lvstrip { margin: -6px 0 14px; font-size: 13px; } .lvstrip span { display: none; } .home { position: static; display: inline-block; margin-bottom: 8px; } .panel { text-align: center; } }
   #hud { position: fixed; top: 12px; left: 12px; color: #fff; font-weight: 900; text-shadow: 0 2px 0 #000, 0 0 6px #000; font-size: 20px; pointer-events: none; display: none; }
   #hud .bar { width: 220px; height: 16px; border: 3px solid #222; border-radius: 10px; background: #fff; overflow: hidden; margin-top: 4px; }
   #hud .bar div { height: 100%; width: 0; background: linear-gradient(90deg, #ff7b00, #ff3d00); }
@@ -121,6 +147,7 @@
   /* Trophy Room */
   .trophy-pill { display: block; margin: 14px auto 0; font-family: "Lilita One", system-ui, sans-serif; font-size: 22px; letter-spacing: 1px; color: #222; cursor: pointer;
     background: #ffd23f; border: 5px solid #222; border-radius: 999px; padding: 6px 22px; box-shadow: 0 5px 0 #222; }
+  .trophy-pill em { display: block; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-style: normal; font-size: 13px; font-weight: 900; letter-spacing: 0; color: #5a4300; margin-top: 1px; }
   .trophy-pill span { background: #fff8e8; border: 3px solid #222; border-radius: 999px; padding: 0 8px; margin-left: 4px; }
   .trophy-pill:hover { filter: brightness(1.08); }
   .trophy-pill:active { transform: translateY(4px); box-shadow: 0 1px 0 #222; }
@@ -185,7 +212,7 @@
         <text x="282" y="160" text-anchor="middle" font-size="84" fill="#7ee081" stroke="#222" stroke-width="12" paint-order="stroke" letter-spacing="6">STOMP!</text>
       </g>
     </svg>
-    <div class="sub">You are a GIANT MONSTER. The city is tiny. Smash it all!</div>
+    <div class="sub">You're a GIANT MONSTER. Smash the city!</div>
     <div class="pick">Pick Your Monster!</div>
     <div class="monsters" id="monsters"></div>
     <div class="btns">
@@ -202,7 +229,21 @@
         <div><span>🔥</span><div><b>Hold the trigger</b> for your monster's special breath: fire, laser or ice! Buildings crumble block by block.</div></div>
         <div><span>✨</span><div><b>Grab glowing orbs</b> for power ups: 💥 Super Breath, ⭐ Mega Grow, ⚡ Thunder Fists, ☄️ Meteor Storm.</div></div>
         <div><span>🦖</span><div><b>A / X</b> to ROAR. <b>B / Y</b> to switch monster. <b>Slam both fists down</b> for a ground pound!</div></div>
+        <div><span>🚌</span><div><b>Grab cars and buses!</b> Squeeze the <b>grip</b> near one to pick it up, then swing and let go to throw it. On a computer press <b>G</b>, on an iPad hold <b>✊ GRAB</b>.</div></div>
       </div>
+      <details class="adv">
+        <summary>📖 Advanced Info</summary>
+        <div class="cards">
+          <div><span>⭐</span><b>Stars and Goals</b>Every city has 3 goals, like toppling the tallest tower. Each goal you finish earns a star.</div>
+          <div><span>🏆</span><b>Trophy Room</b>Stars unlock claw trails, hats and new monster colors. Tap one in the Trophy Room to wear it!</div>
+          <div><span>📈</span><b>Level Ups</b>Everything you smash gives XP. Each level gives a new power, like a Bigger Punch or a Mega Roar, and your claws grow!</div>
+          <div><span>🤖</span><b>Boss Fights</b>Every 3rd city a giant robot mech drops in. Block its punches, dodge its beam, then smash the glowing core in its chest!</div>
+          <div><span>✨</span><b>Power Ups</b>💥 Super Breath, ⭐ Mega Grow, ⚡ Thunder Fists and ☄️ Meteor Storm. They only last a little while, so go wild!</div>
+          <div><span>❤️</span><b>Health</b>Cannons and bosses hurt. If a monster gets knocked out, switch to another one. Smash a power plant for a health orb!</div>
+          <div><span>🔄</span><b>Switch Monsters</b><b class="k">B / Y</b> in VR, <b class="k">Q</b> or <b class="k">1-3</b> on a computer. Your level is shared, so every monster keeps it.</div>
+          <div><span>💾</span><b>Saving</b>Your city, stars and level are saved. Pick <b class="k">Continue</b> to go back where you stopped.</div>
+        </div>
+      </details>
     </details>
   </div>
 </div>
@@ -247,6 +288,8 @@
   function onToggle() { if (help.open) help.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); else fit(); }
   addEventListener('resize', fit);
   if (help) help.addEventListener('toggle', onToggle);
+  const adv = panel.querySelector('details.adv');
+  if (adv) adv.addEventListener('toggle', () => { if (adv.open) adv.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   if (document.fonts) document.fonts.ready.then(fit);
   addEventListener('load', fit);
   new MutationObserver(fit).observe(menu, { attributes: true, attributeFilter: ['style'] });
@@ -255,6 +298,6 @@
 })();
 </script>
 <script src="../version.js"></script>
-<script type="module" src="./main.js?v=48"></script>
+<script type="module" src="./main.js?v=49"></script>
 </body>
 </html>
