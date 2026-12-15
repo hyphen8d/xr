@@ -12,11 +12,12 @@ import { createCitizens } from './citizens.js?v=1';
 import { Showcase } from './showcase.js?v=3';
 import { createPersonality } from './personality.js?v=1';
 import { createBoss, mechOf } from './boss.js?v=4';
-import { createFx } from './fx.js?v=3';
+import { createFx } from './fx.js?v=4';
 import { planCity, createCityPlan } from './cityplan.js?v=1';
 import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=1';
 import { createLevelUp } from './levelup.js?v=1';
 import { createThrower } from './throw.js?v=1';
+import { createHaptics } from './haptics.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -812,6 +813,7 @@ const fx = createFx({
   shockwave: (...a) => shockwave(...a),
   noise: (...a) => { if (actx) noiseHit(...a); }, tone: (...a) => { if (actx) tone(...a); }, get sfx() { return sfx; },
   buzz: (i, ms) => { for (const h of hands) buzz(h, i, ms); },
+  rumble: (name, k) => haptics.play(name, k),
 });
 
 // ---------------------------------------------------------------- particles
@@ -1245,10 +1247,11 @@ showcase.onSnort = (m) => persona.snortSound(m);
 const armSwing = new ArmSwing();         // VR: pump your arms to walk
 rig.onStep = (p, i, strength) => {
   if (state === 'menu') return;
-  sfx.step();
+  sfx.step(); haptics.all(0.07 + strength * 0.08, 22); // a soft thud in the claws with each step
   puff(p.x, 0.02, p.z, 0.05 * scale() * (0.7 + strength * 0.6), 3);
 };
 const hands = [];
+const haptics = createHaptics(hands); // controller rumble (haptics.js)
 for (let i = 0; i < 2; i++) {
   const grip = renderer.xr.getControllerGrip(i);
   dolly.add(grip);
@@ -1283,7 +1286,8 @@ function levelUp(L, perk) {
   sfx.fanfare(); Music.stinger('level');
   healPlayer(MAX_HP); // a level up heals you all the way
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; confetti(c.x + Math.cos(a) * 0.5 * s, c.y + 0.2 * s, c.z + Math.sin(a) * 0.5 * s, 14, 0.9); }
-  for (const h of hands) { if (h.active) flash(h.world, 0xffd600, 0.35 * s, 0.5); buzz(h, 1, 350); }
+  for (const h of hands) if (h.active) flash(h.world, 0xffd600, 0.35 * s, 0.5);
+  haptics.play('levelup');
 }
 
 // goo overlay (camera-locked): sticky green goo dripping around the edges of your view, centre stays clear
@@ -1377,7 +1381,7 @@ function knockOut() {
   showBanner(`${monster.name} KNOCKED OUT!`, '#ff1744', left.length ? 'A buddy is coming to help!' : 'Everyone is tired out...', '#ffffff', 3);
   tone('triangle', 600, 150, 0.9, 0.3); tone('sine', 300, 80, 1.2, 0.3, 0.2);
   Music.duck(0.4, 2);
-  for (const h of hands) buzz(h, 1, 400);
+  haptics.play('ko');
 }
 function updateHealth(dt, t) {
   invuln -= dt; hurtFlash = Math.max(0, hurtFlash - dt * 1.4);
@@ -1786,7 +1790,7 @@ function afterDamage(b, n, pos, power, ice = 0) {
 const timers = [];
 function later(t, fn) { timers.push({ t, fn }); }
 function updateTimers(dt) { for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
-function buzzAll(intensity, ms) { for (const h of hands) buzz(h, intensity, ms); }
+function buzzAll(intensity, ms) { haptics.all(intensity, ms); }
 // BOOM: knock out a ball of blocks that fly outward from the centre, with a flash, a boom, a big word and a buzz.
 // Used by the fire build-up fireball. No camera shake (VR comfort).
 const _bd = v3(); let quietHit = false;
@@ -1868,7 +1872,7 @@ function checkSupport(b) {
     dirtyM.add(b);
     if (fell > 6) {
       popup(pick(['TIMBER!', 'KERRUNCH!', 'TOPPLE!', 'MEGA SMASH!']), v3(b.x, bHeight(b) * 0.7, b.z), 0.5 * scale(), '#ff9100', 1.2);
-      sfx.rumble();
+      sfx.rumble(); haptics.play('topple', Math.min(1, 0.45 + fell / 150));
       addScore(4 * fell, v3(b.x, 0.4, b.z), null);
       puff(b.x, 0.05, b.z, Math.max(b.nx, b.nz) * CS * 0.5, 6);
       fx.collapse(b, fell);
@@ -1895,6 +1899,7 @@ function checkSupport(b) {
     b.down = true; goalEvent('down');
     addScore(100, v3(b.x, 0.3, b.z), null);
     popup('BUILDING DOWN!', v3(b.x, 0.45 * scale(), b.z), 0.5 * scale(), '#69f0ae', 1.3);
+    haptics.play('down', 0.8);
     fx.collapse(b, b.aliveCount + 20, true);
     for (let i = 0; i < b.n; i++) if (alive[i]) killCell(b, i, v3(rnd(-1, 1), 0, rnd(-1, 1)), 0.6);
     for (const cap of b.caps) if (cap.alive) dropCap(cap);
@@ -2236,7 +2241,7 @@ function collectOrb(o) {
     healPlayer(60); sfx.power(); confetti(o.position.x, o.position.y, o.position.z, 25, 0.8);
     flash(o.position, 0x00e676, 0.6 * scale(), 0.4);
     showBanner('HEALTH UP!', '#00e676', '❤️ Feeling STRONG!', '#ffffff', 2);
-    for (const h of hands) buzz(h, 0.6, 120);
+    haptics.play('heal');
     return;
   }
   confetti(o.position.x, o.position.y, o.position.z, 25, 0.8);
@@ -2250,7 +2255,7 @@ function givePower(key) {
   else showBanner(P.name + '!', '#' + new THREE.Color(P.color).getHexString(), P.hint);
   if (key === 'grow') targetScale = BASE_SCALE * GROW_SCALE;
   if (key === 'meteor') meteorTimer = 0;
-  for (const h of hands) buzz(h, 0.8, 120);
+  haptics.play(key === 'grow' ? 'grow' : 'power');
 }
 const meteors = [];
 const meteorRock = lambert(0x5d4037);
@@ -2271,6 +2276,7 @@ function spawnMeteor() {
 }
 function meteorImpact(p) {
   sfx.boom();
+  { const c = camera.getWorldPosition(_v), d = Math.hypot(p.x - c.x, p.z - c.z) / scale(); haptics.all(Math.max(0.15, 0.7 - d * 0.12), 90); } // closer meteors rumble harder
   carveWorld(p, 0.3, v3(0, 1, 0), 2.2, 0.05);
   for (let i = 0; i < 14; i++) emit(fire, p.x, p.y + 0.05, p.z, rnd(-1.5, 1.5), rnd(0.5, 2), rnd(-1.5, 1.5), rnd(0.04, 0.08), rnd(0.4, 0.8), 0xffffff);
   puff(p.x, 0.1, p.z, 0.25, 6, 0x8d8d8d);
@@ -2310,7 +2316,7 @@ function groundPound() {
   citizens.shockwave(c.x, c.z, R, 'pound');
   for (const car of cars) if (car.alive && Math.hypot(car.p.x - c.x, car.p.z - c.z) < R) launchCar(car, v3(car.p.x - c.x, 0, car.p.z - c.z).normalize().multiplyScalar(1.5));
   popup('GROUND POUND!', c.clone().add(v3(0, -0.3 * s, 0)).addScaledVector(camDir(), 0.8 * s), 0.6 * s, '#ffea00', 1.3);
-  for (const h of hands) buzz(h, 1, 200);
+  haptics.play('pound');
 }
 let roarCD = 0;
 function roar() {
@@ -2333,10 +2339,10 @@ function roar() {
       if (ti >= 0) { cellCenter(b, ti, tmpC); carveBuilding(b, tmpC.x, tmpC.y + CS * 0.5, tmpC.z, 0.09, dir, 1.2); }
     }
   }
-  for (const h of hands) buzz(h, 0.6, 400);
+  haptics.play('roar');
 }
 function camDir() { const d = v3(); camera.getWorldDirection(d); d.y = 0; return d.normalize(); }
-function buzz(h, intensity, ms) { try { const a = h.src?.gamepad?.hapticActuators?.[0]; if (a?.pulse) a.pulse(intensity, ms); } catch (e) {} }
+function buzz(h, intensity, ms) { haptics.pulse(h, intensity, ms); }
 
 // ---------------------------------------------------------------- breath attacks
 let breathTick = 0, breathOnT = 0;
@@ -2377,7 +2383,7 @@ function updateBreath(dt, holding) {
   if (overheat > 0) { // used up: wait the full cooldown while the meter refills
     overheat = Math.max(0, overheat - dt);
     energy = 1 - overheat / (COOLDOWN * lvl.mods.cooldown);
-    if (overheat === 0) { energy = 1; tone('triangle', 660, 990, 0.15, 0.15); }
+    if (overheat === 0) { energy = 1; tone('triangle', 660, 990, 0.15, 0.15); haptics.play('breathReady'); }
   }
   const can = holding && (sup || overheat <= 0) && state === 'play';
   breathSoundOn(can);
@@ -2392,6 +2398,7 @@ function updateBreath(dt, holding) {
       const c = camera.getWorldPosition(v3()).addScaledVector(camDir(), 0.8 * s);
       popup('OUT OF BREATH!', c, 0.5 * s, '#cccccc', 1.4);
       tone('sawtooth', 300, 80, 0.5, 0.12); noiseHit(0.4, 'highpass', 3000, 800, 0.15);
+      haptics.play('outBreath');
       return;
     }
   }
@@ -2400,6 +2407,8 @@ function updateBreath(dt, holding) {
   const big = sup ? 1.7 : 1;
   breathTick -= dt;
   const kind = monster.breath;
+  // you feel your breath in both claws: fire crackles, the laser hums as it charges, ice hisses
+  haptics.hold('breath', (kind === 'laser' ? 0.2 + Math.max(0, 0.25 - breathOnT) : kind === 'ice' ? 0.14 : 0.18) * (sup ? 1.6 : 1), kind === 'fire' ? 'crackle' : kind === 'laser' ? 'hum' : 'hiss');
   life.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind);
   citizens.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind);
   extras.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind);
@@ -2703,7 +2712,7 @@ function switchMonster(step, to) {
   confetti(c.x, 0.4 * scale(), c.z, 30, 1);
   showBanner(`${m.name}!`, '#' + new THREE.Color(m.glow || m.skin).getHexString(), `${m.emoji} ${m.breathName}: ${m.breathHint}`, '#ffffff', 2.4);
   sfx.roar(); Music.stinger('power');
-  for (const h of hands) buzz(h, 0.7, 150);
+  haptics.play('switch');
 }
 async function checkXR() {
   const note = $('xrnote');
@@ -2761,6 +2770,7 @@ function beginPlay(m) {
 }
 function backToMenu() {
   state = 'menu';
+  haptics.stop();
   for (const tr of trails) tr.hide();
   drawResume(); trophyRoom.refresh();
   $('menu').style.display = 'flex'; $('pause').style.display = 'none';
@@ -2856,6 +2866,7 @@ function loop() {
   const t = clock.getElapsed();
   const xr = renderer.xr.isPresenting;
   updateMusic(rdt);
+  haptics.update();
 
   world.update(dt, camera.getWorldPosition(_v));
   fx.update(dt, t, rdt);
@@ -3002,7 +3013,7 @@ function playUpdate(dt, t, xr) {
         if (!sphereNearBuilding(b, h.world.x, h.world.y, h.world.z, r + 0.08)) continue;
         if (t - b.hitT[h.i] < 0.09) continue;
         const n = carveBuilding(b, h.world.x, h.world.y, h.world.z, r, dir, clamp(h.speed / 2, 0.7, 2.2), 0.1 * s);
-        if (n) { b.hitT[h.i] = t; buzz(h, Math.min(1, 0.25 + n * 0.08), 50); if (thunder) sfx.zap(); }
+        if (n) { b.hitT[h.i] = t; buzz(h, Math.min(1, 0.25 + n * 0.08), 40 + Math.min(n, 12) * 6); if (thunder) sfx.zap(); }
       }
       for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(h.world) < 0.13 * s) { knockHeli(hl, h.vel); buzz(h, 1, 120); }
       for (const tr of trees) if (tr.alive && Math.hypot(tr.x - h.world.x, tr.z - h.world.z) < 0.08 * s + 0.05 && h.world.y < 0.3 * tr.s) knockTree(tr, dir);
@@ -3146,6 +3157,7 @@ function playUpdate(dt, t, xr) {
     state = 'celebrate'; celebrateT = 9; Music.stinger('win');
     sfx.fanfare(); persona.victory(monster, scale(), { beside: true, dur: 8.5 });
     showBanner('CITY CRUSHED!', '#ff9100', '', '#ffffff', 8.5);
+    haptics.play('win');
     showStars();
     for (const k of POWER_KEYS) active[k] = 0;
   }
@@ -3200,7 +3212,7 @@ window.__kaiju = {
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   fx, boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
   extras, citizens, Trophies, trophyRoom, lvl, persona, showcase, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
-  thrower, blastAt, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
+  thrower, haptics, blastAt, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
 // test hooks for the pop-up / banner queue
