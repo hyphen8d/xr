@@ -8,7 +8,7 @@ import { Touch } from './touch.js?v=4';
 import { makeClaw, MonsterRig, ArmSwing } from './monster.js?v=3';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=8';
 import { createLife } from './life.js?v=7';
-import { createCitizens } from './citizens.js?v=1';
+import { createCitizens } from './citizens.js?v=2';
 import { Showcase } from './showcase.js?v=3';
 import { createPersonality } from './personality.js?v=1';
 import { createBoss, mechOf } from './boss.js?v=4';
@@ -333,6 +333,8 @@ function citizenSound(name) {
   else if (name === 'cheer') { for (let k = 0; k < 6; k++) tone('triangle', rnd(520, 900), rnd(900, 1500), rnd(0.22, 0.38), 0.018, rnd(0, 0.18)); noiseHit(0.45, 'bandpass', 1400, 2200, 0.05, 2); }
   else if (name === 'boing') { tone('sine', 220, 760, 0.22, 0.06); tone('sine', 330, 990, 0.18, 0.03, 0.05); }
   else if (name === 'pop') sfx.pop();
+  else if (name === 'whee') { const f = rnd(700, 900); tone('sine', f, f * 2.6, 0.45, 0.035); tone('triangle', f * 1.5, f * 3.2, 0.35, 0.015, 0.05); }
+  else if (name === 'poof') noiseHit(0.12, 'highpass', 2500, 4000, 0.025);
 }
 // river + bridges, diagonal avenues, highway overpass, parks, town square, power plant yards (cityplan.js)
 let cityPlan = null;
@@ -1796,7 +1798,7 @@ function buzzAll(intensity, ms) { haptics.all(intensity, ms); }
 const _bd = v3(); let quietHit = false;
 function blastAt(p, r, power, o = {}) {
   let n = 0;
-  hitCars(p, r, v3(0, power, 0)); hitPlant(p, r);
+  hitCars(p, r, v3(0, power, 0)); hitPlant(p, r); citizens.bonk(p, r);
   for (const b of buildings) {
     if (!sphereNearBuilding(b, p.x, p.y, p.z, r + 0.1)) continue;
     const x0 = Math.max(0, Math.floor((p.x - r - b.x0) / CS)), x1 = Math.min(b.nx - 1, Math.floor((p.x + r - b.x0) / CS));

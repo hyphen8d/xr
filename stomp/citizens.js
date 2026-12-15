@@ -2,6 +2,9 @@
 // and fans who stand on the plazas and parks cheering for the monster. Kid-friendly: nobody ever gets hurt.
 // They scatter from claws and feet, hop on hot feet (fire), get frozen in an ice cube and pop free (ice),
 // get zapped purple frizzy hair (laser) and boing into the air (ground pound).
+// Cartoon bounce-off: a claw swat, a close ground pound, a thrown car or a fireball sends them up with a
+// "WHEE!", a tiny parachute pops open and they float down, land, shake it off and run (or cheer "AGAIN!").
+// A claw on a frozen one pops it right out of the ice. They sidestep a claw coming down. Never any points.
 //
 // Cheap on Quest: every citizen is one merged ~190-triangle figure in ONE InstancedMesh (one draw call).
 // Arm / leg / hop animation runs in the vertex shader from per-instance attributes, so the CPU only moves
@@ -15,9 +18,13 @@ const S = 1.6;            // figure scale: ~6.5 cm tall, about half a floor (rea
 const RUN = 0.3;          // running speed, m/s (the city doesn't scale with the monster)
 
 // pose codes, mirrored in the shader
-const P = { run: 0, flail: 1, cheer: 2, wave: 3, hop: 4, shiver: 5, frozen: 6, sign: 7, boing: 8 };
+const P = { run: 0, flail: 1, cheer: 2, wave: 3, hop: 4, shiver: 5, frozen: 6, sign: 7, boing: 8, chute: 9 };
 // citizen states
-const FAN = 0, FLEE = 1, ICE = 2;
+const FAN = 0, FLEE = 1, ICE = 2, LIFT = 3;
+const CHUTES = 24;        // parachutes in the air at once (more than that just boing)
+const G = 3.2;            // cartoon gravity for a WHEE launch, m/s^2 (floaty)
+const DESCENT = 0.11;     // parachute sink speed, m/s
+const CHUTE_COLS = [0xff5252, 0xffd740, 0x40c4ff, 0x69f0ae, 0xff80ab, 0xffffff, 0xff9100];
 
 const SHIRTS = [0xff5252, 0x40c4ff, 0xffd740, 0x69f0ae, 0xe040fb, 0xff9100, 0xffffff, 0x536dfe, 0xff80ab];
 const SKINS = [0xffdbac, 0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524];
@@ -27,10 +34,12 @@ const PURPLE = HAIR.length - 1;
 const SIGNS = [0xffd600, 0xffffff, 0x69f0ae];
 const YELPS = ['EEK!', 'RUN!', 'YIKES!', 'EEP!', 'HELP!', 'WAAH!'];
 const CHEERS = ['YAAAY!', 'WOOHOO!', 'GO GO GO!', 'HOORAY!'];
+const WHEES = ['WHEE!', 'WHEEEE!', 'YIPPEE!', 'WOO-HOO!', 'BOING!'];
+const LANDS = ['AGAIN!', 'TA-DA!', 'NAILED IT!', 'DO IT AGAIN!', 'WHEW!'];
 
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const pickI = (n) => (Math.random() * n) | 0;
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
+const _m2 = new THREE.Matrix4(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------- the figure: one merged geometry, a 'part' id per vertex
 // parts: 0 body, 1 head, 2 hair, 3 arm L, 4 arm R, 5 leg L, 6 leg R, 7 eyes, 8 sign board, 9 sign stick
@@ -66,6 +75,37 @@ function figureGeometry() {
   return geo;
 }
 
+// a tiny parachute: striped canopy above the head and four strings down to the raised hands
+function chuteGeometry() {
+  const R = 0.024 * S, top = 0.078 * S;
+  const pieces = [new THREE.SphereGeometry(R, 8, 3, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 0.75, 1).translate(0, top - R * 0.75 * Math.cos(Math.PI * 0.42), 0)];
+  const rim = R * Math.sin(Math.PI * 0.42), hand = new THREE.Vector3();
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const a = new THREE.Vector3(sx * rim * 0.7, top, sz * rim * 0.7), b = hand.set(sx * 0.0115 * S, 0.043 * S, 0);
+    const d = new THREE.Vector3().subVectors(a, b), L = d.length();
+    const g = new THREE.CylinderGeometry(0.0005 * S, 0.0005 * S, L, 3);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+    g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    pieces.push(g);
+  }
+  const parts = pieces.map(g => (g.index ? g.toNonIndexed() : g));
+  const total = parts.reduce((n, g) => n + g.attributes.position.count, 0);
+  const pos = new Float32Array(total * 3), col = new Float32Array(total * 3);
+  let o = 0;
+  parts.forEach((g, k) => {
+    const a = g.attributes.position.array, n = g.attributes.position.count; pos.set(a, o * 3);
+    for (let v = 0; v < n; v++) {
+      col.fill(k === 0 ? 1 : 0.3, (o + v) * 3, (o + v) * 3 + 3); // canopy takes the instance colour, strings stay dark
+    }
+    o += n;
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(total * 3), 3)); // flat shading works it out
+  return geo;
+}
+
 const glslColors = (name, list) => `uniform vec3 ${name}[${list.length}];`;
 function citizenMaterial(uTime) {
   const mat = new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true });
@@ -96,7 +136,8 @@ vec3 rotZ(vec3 p, vec3 piv, float a) { p -= piv; float c = cos(a), s = sin(a); r
   else if (pose < 5.5) { la = -0.6; ra = -0.6; lz = 0.7; rz = -0.7; wob = sin(cTime * 60.0 + aAnim.y) * 0.08; }                 // shiver
   else if (pose < 6.5) { lz = -2.4; rz = 2.4; ll = -0.5; rl = 0.5; }                                                              // frozen
   else if (pose < 7.5) { la = -1.4; ra = -1.4; lz = -0.2; rz = 0.2; lift = max(0.0, w) * 0.004; }                                 // sign
-  else { lz = -2.7; rz = 2.7; ll = 0.6; rl = -0.6; lift = abs(sin(ph * 0.5)) * 0.05; }                                             // boing
+  else if (pose < 8.5) { lz = -2.7; rz = 2.7; ll = 0.6; rl = -0.6; lift = abs(sin(ph * 0.5)) * 0.05; }                           // boing
+  else { lz = -2.75; rz = 2.75; la = -0.15; ra = -0.15; ll = w * 0.45; rl = -w * 0.45; }                                          // chute: hold the strings, legs kick
   vec3 shL = vec3(-${SH_X * S}, ${SH_Y * S}, 0.0), shR = vec3(${SH_X * S}, ${SH_Y * S}, 0.0);
   vec3 hpL = vec3(-${HIP_X * S}, ${HIP_Y * S}, 0.0), hpR = vec3(${HIP_X * S}, ${HIP_Y * S}, 0.0);
   if (part > 2.5 && part < 3.5) transformed = rotZ(rotX(transformed, shL, la), shL, lz);
@@ -141,6 +182,10 @@ export function createCitizens(parent, api = {}) {
     new THREE.MeshLambertMaterial({ color: 0xb3e5fc, transparent: true, opacity: 0.55, depthWrite: false }), 24);
   iceMesh.frustumCulled = false; iceMesh.count = 0; iceMesh.visible = false; iceMesh.renderOrder = 2;
   parent.add(iceMesh);
+  const chuteMesh = new THREE.InstancedMesh(chuteGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), CHUTES);
+  chuteMesh.frustumCulled = false; chuteMesh.count = 0; chuteMesh.visible = false;
+  for (let k = 0; k < CHUTES; k++) chuteMesh.setColorAt(k, new THREE.Color(CHUTE_COLS[k % CHUTE_COLS.length]));
+  parent.add(chuteMesh);
 
   // per-citizen state (structure of arrays keeps it cheap)
   const live = new Uint8Array(MAX), st = new Uint8Array(MAX), pose = new Float32Array(MAX), flags = new Float32Array(MAX);
@@ -148,6 +193,8 @@ export function createCitizens(parent, api = {}) {
   const axis = new Uint8Array(MAX), dir = new Float32Array(MAX), off = new Float32Array(MAX), spd = new Float32Array(MAX);
   const t1 = new Float32Array(MAX), t2 = new Float32Array(MAX), life = new Float32Array(MAX), grow = new Float32Array(MAX), die = new Float32Array(MAX);
   const homeX = new Float32Array(MAX), homeZ = new Float32Array(MAX);
+  const vx = new Float32Array(MAX), vy = new Float32Array(MAX), vz = new Float32Array(MAX), chute = new Float32Array(MAX), dodgeT = new Float32Array(MAX);
+  let lifting = 0;
   let hi = -1, plan = null, cityHalf = 5, CELL = 0.8, yelpT = 0, popT = 0, cheerT = 0, excite = 0, animDirty = false;
   const M = new THREE.Vector3(); // monster position (feet) from the last update
   let mScale = 0.75;
@@ -169,7 +216,7 @@ export function createCitizens(parent, api = {}) {
   function spawn(px, pz, state, p) {
     const i = alloc(); if (i < 0) return -1;
     live[i] = 1; st[i] = state; x[i] = px; z[i] = pz; y[i] = 0; flags[i] = 0;
-    grow[i] = 0; die[i] = 0; t1[i] = 0; t2[i] = 0; life[i] = 0; spd[i] = RUN * rnd(0.8, 1.25); off[i] = rnd(0.035, 0.06) * (Math.random() < 0.5 ? -1 : 1);
+    grow[i] = 0; die[i] = 0; chute[i] = 0; dodgeT[i] = 0; t1[i] = 0; t2[i] = 0; life[i] = 0; spd[i] = RUN * rnd(0.8, 1.25); off[i] = rnd(0.035, 0.06) * (Math.random() < 0.5 ? -1 : 1);
     const k = i * 4;
     aAnim.array[k + 1] = rnd(0, 6.28);
     aPal.array[k] = pickI(SHIRTS.length); aPal.array[k + 1] = pickI(SKINS.length); aPal.array[k + 2] = pickI(PANTS.length); aPal.array[k + 3] = pickI(HAIR.length - 1);
@@ -188,7 +235,36 @@ export function createCitizens(parent, api = {}) {
     setPose(i, panic || Math.random() < 0.5 ? P.flail : P.run);
   }
 
-  function clear() { for (let i = 0; i <= hi; i++) if (live[i]) kill(i); hi = -1; mesh.count = 0; mesh.visible = false; iceMesh.count = 0; iceMesh.visible = false; excite = 0; }
+  // cartoon bounce-off: up they go with a WHEE!, a parachute pops open at the top and they float down.
+  // Harmless and worth nothing: no points, no XP. If too many are already in the air, they just boing.
+  function launch(i, fx, fz, power = 1) {
+    if (st[i] === LIFT) return false;
+    if (lifting >= CHUTES) { startFleeing(i, x[i] - fx, z[i] - fz); t2[i] = 0.9; setPose(i, P.boing); return false; }
+    const dx = x[i] - fx, dz = z[i] - fz, d = Math.hypot(dx, dz) || 1, h = rnd(0.22, 0.36) * power;
+    st[i] = LIFT; lifting++;
+    vy[i] = Math.sqrt(2 * G * h); const out = rnd(0.12, 0.25);
+    vx[i] = (dx / d) * out; vz[i] = (dz / d) * out;
+    chute[i] = 0; t1[i] = 0; y[i] = Math.max(y[i], 0.001);
+    setPose(i, P.flail);
+    if (yelpT <= 0) { api.sound?.('whee'); yelpT = 0.35; }
+    if (popT <= 0 && Math.random() < 0.6) { api.popup?.(WHEES[pickI(WHEES.length)], _p.set(x[i], 0.16, z[i]), 0.16, '#fff176', 1.0); popT = rnd(2, 3.5); }
+    return true;
+  }
+  // a frozen one gets tapped: the ice cube pops and out they hop
+  function popIce(i) { if (st[i] !== ICE) return; t1[i] = 0; if (popT <= 0) { api.popup?.('POP!', _p.set(x[i], 0.14, z[i]), 0.15, '#80deea', 0.8); popT = rnd(2, 3); } }
+  // a thrown car, bus or fireball lands near them (main.js blastAt)
+  function bonk(p, r) {
+    if (hi < 0 || p.y > 0.4) return;
+    const R = r + 0.08;
+    for (let i = 0; i <= hi; i++) {
+      if (!live[i] || st[i] === LIFT || Math.abs(x[i] - p.x) > R || Math.abs(z[i] - p.z) > R) continue;
+      if (Math.hypot(x[i] - p.x, z[i] - p.z) > R) continue;
+      if (st[i] === ICE) { popIce(i); continue; }
+      launch(i, p.x, p.z, 1);
+    }
+  }
+
+  function clear() { lifting = 0; for (let i = 0; i <= hi; i++) if (live[i]) kill(i); hi = -1; mesh.count = 0; mesh.visible = false; iceMesh.count = 0; iceMesh.visible = false; excite = 0; }
 
   // a new city: fans on the plazas next to the monster, in the town square and in the parks
   function setLevel(opts) {
@@ -249,7 +325,7 @@ export function createCitizens(parent, api = {}) {
   // breath reactions. kind: fire | ice | laser
   function breathAt(p, r, kind) {
     for (let i = 0; i <= hi; i++) {
-      if (!live[i] || st[i] === ICE || Math.abs(x[i] - p.x) > r || Math.abs(z[i] - p.z) > r || p.y > 0.25) continue;
+      if (!live[i] || st[i] === ICE || st[i] === LIFT || Math.abs(x[i] - p.x) > r || Math.abs(z[i] - p.z) > r || p.y > 0.25) continue;
       if (Math.hypot(x[i] - p.x, z[i] - p.z) > r) continue;
       if (kind === 'ice') { st[i] = ICE; t1[i] = rnd(2.2, 3); setPose(i, P.frozen, 0); continue; }
       if (st[i] === FAN) startFleeing(i, x[i] - M.x, z[i] - M.z);
@@ -274,12 +350,12 @@ export function createCitizens(parent, api = {}) {
   function shockwave(cx, cz, R, kind = 'pound') {
     let any = false;
     for (let i = 0; i <= hi; i++) {
-      if (!live[i] || Math.hypot(x[i] - cx, z[i] - cz) > R) continue;
+      if (!live[i] || st[i] === LIFT || Math.hypot(x[i] - cx, z[i] - cz) > R) continue;
       any = true;
       if (st[i] === ICE) { t1[i] = 0; continue; } // shakes them right out of the ice
       if (st[i] === FAN && kind === 'roar') { t2[i] = 1.2; setPose(i, P.flail); continue; } // fans love a roar
       startFleeing(i, x[i] - cx, z[i] - cz);
-      if (kind === 'pound') { t2[i] = 0.9; setPose(i, P.boing); }
+      if (kind === 'pound') { if (Math.hypot(x[i] - cx, z[i] - cz) < R * 0.5 && launch(i, cx, cz, 1.15)) continue; t2[i] = 0.9; setPose(i, P.boing); }
     }
     if (any && kind === 'pound') api.sound?.('boing');
     if (any && kind === 'roar') { cheer(1); }
@@ -305,12 +381,44 @@ export function createCitizens(parent, api = {}) {
     mScale = ctx.scale; M.set(ctx.body.x, 0, ctx.body.z);
     if (hi < 0) return;
     const play = ctx.play, footR = 0.22 * mScale;
-    let newHi = -1, ice = 0;
+    let newHi = -1, ice = 0, nChute = 0;
     for (let i = 0; i <= hi; i++) {
       if (!live[i]) continue;
       grow[i] = Math.min(1, grow[i] + dt * 6);
       const mx = x[i] - M.x, mz = z[i] - M.z, md = Math.hypot(mx, mz);
-      if (st[i] === ICE) {
+      if (dodgeT[i] > 0) dodgeT[i] -= dt;
+      // claws: a swat sends them flying (WHEE!), a claw coming down gets a quick sidestep, a tap pops the ice
+      if (play && st[i] !== LIFT) for (const h of ctx.hands) {
+        if (!h.active || h.world.y > 0.3 * mScale) continue;
+        const hx = x[i] - h.world.x, hz = z[i] - h.world.z, hd = Math.hypot(hx, hz);
+        if (hd < 0.075 * mScale && h.world.y < 0.13 * mScale) {
+          if (st[i] === ICE) popIce(i);
+          else if (dodgeT[i] > 0.25 && Math.random() < 0.5) {} // still mid-dodge: slipped past this time
+          else launch(i, h.world.x, h.world.z, 0.8 + Math.min(0.6, (h.speed || 0) * 0.25));
+          break;
+        }
+        if (hd < 0.2 * mScale && dodgeT[i] <= 0 && st[i] !== ICE) { // dodge: jump to the other side of the street and leg it
+          dodgeT[i] = 0.6; off[i] = -off[i]; startFleeing(i, hx, hz, false); t2[i] = 0.45; setPose(i, P.hop);
+          break;
+        }
+      }
+      if (st[i] === LIFT) {
+        t1[i] += dt;
+        x[i] += vx[i] * dt; z[i] += vz[i] * dt;
+        if (chute[i] === 0 && vy[i] > 0) vy[i] -= G * dt;
+        else { // parachute open: drift down with a gentle sway
+          if (chute[i] === 0) { chute[i] = 0.01; setPose(i, P.chute, 7); api.sound?.('poof'); }
+          chute[i] = Math.min(1, chute[i] + dt * 5);
+          vy[i] += (-DESCENT - vy[i]) * Math.min(1, dt * 5);
+          vx[i] *= 1 - Math.min(1, dt * 1.2); vz[i] *= 1 - Math.min(1, dt * 1.2);
+        }
+        y[i] += vy[i] * dt;
+        if (y[i] <= 0) { // touchdown: shake it off, then run (or ask to go again)
+          y[i] = 0; chute[i] = 0; lifting = Math.max(0, lifting - 1);
+          st[i] = FLEE; life[i] = rnd(4, 7); startFleeing(i, mx, mz, false); t2[i] = 0.7; setPose(i, Math.random() < 0.5 ? P.shiver : P.cheer);
+          if (popT <= 0 && Math.random() < 0.3) { api.popup?.(LANDS[pickI(LANDS.length)], _p.set(x[i], 0.14, z[i]), 0.15, '#69f0ae', 0.9); popT = rnd(3, 5); }
+        }
+      } else if (st[i] === ICE) {
         t1[i] -= dt;
         if (t1[i] <= 0) { st[i] = FLEE; life[i] = rnd(4, 7); t2[i] = 0.8; setPose(i, P.shiver); startFleeing(i, mx, mz, false); setPose(i, P.shiver); api.sound?.('pop'); }
       } else if (st[i] === FAN) {
@@ -321,8 +429,6 @@ export function createCitizens(parent, api = {}) {
       } else { // FLEE: run along the streets, away from the monster
         if (t2[i] > 0 && (t2[i] -= dt) <= 0) setPose(i, Math.random() < 0.6 ? P.flail : P.run);
         life[i] -= dt;
-        // claws or feet right on top of them: a quick dodge, never a squish
-        if (play) for (const h of ctx.hands) if (h.active && h.world.y < 0.15 * mScale && Math.hypot(h.world.x - x[i], h.world.z - z[i]) < 0.07 * mScale) { startFleeing(i, x[i] - h.world.x, z[i] - h.world.z); t2[i] = 0.5; setPose(i, P.boing); }
         const sp = spd[i] * (pose[i] === P.hop ? 1.5 : pose[i] === P.shiver || pose[i] === P.boing ? 0.4 : 1) * dt;
         const ax = axis[i];
         const lineV = nearestLine(ax === 0 ? z[i] : x[i]) + off[i];
@@ -344,8 +450,12 @@ export function createCitizens(parent, api = {}) {
       }
       let sc = grow[i];
       if (die[i] > 0) { die[i] += dt; sc = Math.max(0, 1 - die[i] / 0.25); if (sc <= 0) { kill(i); continue; } }
-      _q.setFromAxisAngle(_y, yaw[i]);
+      if (st[i] === LIFT) {
+        const sw = chute[i] * 0.22 * Math.sin(t * 2.6 + i);
+        _q.setFromEuler(_e.set(sw * 0.6, yaw[i] + (chute[i] ? 0 : t1[i] * 9), sw));
+      } else _q.setFromAxisAngle(_y, yaw[i]);
       mesh.setMatrixAt(i, _m.compose(_p.set(x[i], y[i], z[i]), _q, _s.setScalar(sc)));
+      if (chute[i] > 0 && nChute < CHUTES) { const c = chute[i]; chuteMesh.setMatrixAt(nChute++, _m2.compose(_p, _q, _s.set(c, 0.4 + 0.6 * c, c))); }
       if (st[i] === ICE && ice < iceMesh.instanceMatrix.count) iceMesh.setMatrixAt(ice++, _m);
       newHi = i;
     }
@@ -355,6 +465,8 @@ export function createCitizens(parent, api = {}) {
     if (n) { mesh.instanceMatrix.addUpdateRange(0, n * 16); mesh.instanceMatrix.needsUpdate = true; }
     if (animDirty) { aAnim.needsUpdate = true; animDirty = false; }
     iceMesh.count = ice; iceMesh.visible = ice > 0;
+    chuteMesh.count = nChute; chuteMesh.visible = nChute > 0;
+    if (nChute) chuteMesh.instanceMatrix.needsUpdate = true;
     if (ice) iceMesh.instanceMatrix.needsUpdate = true;
   }
   function fans() { let n = 0; for (let i = 0; i <= hi; i++) if (live[i] && st[i] === FAN) n++; return n; }
@@ -377,11 +489,12 @@ export function createCitizens(parent, api = {}) {
   }
 
   return {
-    mesh, iceMesh, setLevel, clear, onDamage, breathRay, breathAt, shockwave, cheer, update,
+    mesh, iceMesh, chuteMesh, setLevel, clear, onDamage, breathRay, breathAt, shockwave, cheer, update, bonk, launch,
+    get lifting() { return lifting; },
     get count() { let n = 0; for (let i = 0; i <= hi; i++) n += live[i]; return n; },
     get fans() { return fans(); },
     MAX, P,
     // test hooks
-    _state: { live, st, x, z, pose, flags, t1, t2, life },
+    _state: { live, st, x, y, z, pose, flags, t1, t2, life, chute },
   };
 }
