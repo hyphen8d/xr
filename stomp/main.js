@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 import { Music } from './music.js?v=4';
 import { Touch } from './touch.js?v=4';
-import { makeClaw, MonsterRig, ArmSwing, KING_TALON } from './monster.js?v=5';
+import { makeClaw, MonsterRig, ArmSwing, KING_TALON } from './monster.js?v=6';
+import { createBodyShadow } from './bodyshadow.js?v=1';
+import { createSkyline } from './skyline.js?v=1';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=9';
 import { createLife } from './life.js?v=10';
 import { createCitizens } from './citizens.js?v=2';
@@ -328,6 +330,7 @@ function emojiTex(emoji) {
 
 // ---------------------------------------------------------------- scenery (hidden in mixed reality): see env.js
 const world = createEnvironment(scene, { sun, hemi });
+const skyline = createSkyline(scene); // a low cloud bank and tiny airliners below your chin (scale cues)
 const scenery = world.group;
 // trains, boats, blimp, streetlights, signals, hydrants, birds, smoke (life.js)
 const life = createLife({
@@ -570,6 +573,7 @@ function buildCity(level) {
   // facade variants, trim colours and rooftop / wall props (env.js), plus this level's sky
   decorateCity(buildings, level, { addCap, topCell, CS, ST });
   world.setLevel(level, cityHalf, plan);
+  skyline.setCity(cityHalf, level * 7 + 3);
   life.setLevel(level, { cityHalf, CELL, buildings, layout: plan });
   citizens.setLevel({ plan, cityHalf, CELL });
   extras.build(plan);
@@ -1318,6 +1322,7 @@ function breathSoundOn(on) {
 function lambert(color, emissive) { const m = new THREE.MeshLambertMaterial({ color, flatShading: true }); if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.9; } return m; }
 // your monster's body (belly, legs, feet, tail) lives in monster.js; it walks with planted feet
 const rig = new MonsterRig(scene), body = rig.root;
+const bodyShadow = createBodyShadow(scene, rig);
 const showcase = new Showcase();         // your monster on a pedestal next to the menu
 // the menu monster wears your Trophy Room colours and hat
 // Monster Level Ups (levelup.js): smashing fills an XP bar; each level adds a power and bigger claws
@@ -3006,6 +3011,7 @@ function loop() {
   citizens.update(dt, t, { hands, body: lifeBody, play: state === 'play', scale: scale() });
   extras.update(dt, t, { hands, body: lifeBody, lastBody: lastBodyPos, play: state === 'play', scale: scale() });
   lastBodyPos.copy(lifeBody);
+  skyline.update(dt, lifeBody, camDir(), scale(), state === 'play');
 
   if (state === 'menu' && !xr) {
     menuT += dt * 0.12;
@@ -3323,6 +3329,7 @@ function updateBody(dt, xr) {
   standH = clamp(Math.max(standH - dt * 0.01, eyeH), 1.0, 1.9); // remember standing height so crouching bends the knees
   const stand = xr ? standH : DESK_EYE;
   rig.update(dt, { head: tmp, yaw: _e.y, ground: dolly.position.y, unit: s, stand, eye: xr ? eyeH : DESK_EYE, beat: armSwing.speed > 0.1 ? armSwing.beat : -1 });
+  bodyShadow.update(dt, state !== 'menu');
 }
 
 function updateCommon(dt, t) {
@@ -3345,7 +3352,7 @@ function updateCommon(dt, t) {
 startLevel(1);
 renderer.setAnimationLoop(loop);
 window.__kaiju = {
-  hands, rig, armSwing, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
+  hands, rig, armSwing, bodyShadow, skyline, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
   breathHelis, givePower, SANDBOX, hurtPlayer, healPlayer, get health() { return healthOf(); }, get koT() { return koT; }, knockedOut, spawnHealthOrb, fireShell, shells,
   addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),

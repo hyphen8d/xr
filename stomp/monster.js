@@ -280,8 +280,8 @@ function buildTailSeg(M, i, n) {
   }
   return b.mesh();
 }
-const TAIL_N = 6;
-const tailR = (i) => 0.13 - i * 0.017;
+const TAIL_N = 8;
+const tailR = (i) => 0.135 - i * 0.0125; // a longer tail, so it shows in your shadow
 
 function buildHead(M) {
   const P = palette(M), b = new Builder(), jaw = new Builder();
@@ -480,10 +480,10 @@ export class MonsterRig {
     }
 
     // ---- tail: swishes, lags behind turns, bounces on steps
-    const swish = Math.sin(this.t * 1.3) * 0.12;
+    const swish = Math.sin(this.t * 1.3) * 0.2; // a wider swish shows in your shadow
     this.tail.rotation.set(0.55 - this.dip * 2, -this.shift * 2.5 + swish * 0.5, 0);
     this.tailSegs.forEach((s, i) => {
-      s.rotation.x = 0.08 + i * 0.035 + this.dip * 1.5 * (i / TAIL_N);
+      s.rotation.x = 0.06 + i * 0.02 + this.dip * 1.5 * (i / TAIL_N);
       s.rotation.y = Math.sin(this.t * (1.8 + this.walk * 2) - i * 0.7) * (0.06 + this.walk * 0.06) + clamp(this.yawVel * 0.06, -0.15, 0.15);
     });
 
