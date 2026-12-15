@@ -11,7 +11,7 @@
 // main.js owns the level flow and talks to this through createBoss(scene, api) and the
 // returned object (start, update, breathRay, hitSphere, clear, active, threat).
 import * as THREE from 'three';
-import { MonsterRig } from './monster.js?v=1';
+import { MonsterRig } from './monster.js?v=4';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;

@@ -5,18 +5,18 @@
 import * as THREE from 'three';
 import { Music } from './music.js?v=4';
 import { Touch } from './touch.js?v=4';
-import { makeClaw, MonsterRig, ArmSwing } from './monster.js?v=3';
+import { makeClaw, MonsterRig, ArmSwing } from './monster.js?v=4';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=8';
 import { createLife } from './life.js?v=7';
 import { createCitizens } from './citizens.js?v=1';
-import { Showcase, Portraits } from './showcase.js?v=5';
+import { Showcase, Portraits } from './showcase.js?v=6';
 import { createPersonality } from './personality.js?v=2';
 import { createBoss, mechOf } from './boss.js?v=4';
 import { createFx } from './fx.js?v=4';
 import { planCity, createCityPlan } from './cityplan.js?v=1';
 import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=3';
 import { createLevelUp, MAX_LEVEL } from './levelup.js?v=1';
-import { createThrower } from './throw.js?v=2';
+import { createThrower } from './throw.js?v=3';
 import { createHaptics } from './haptics.js?v=2';
 import { createWobble } from './wobble.js?v=1';
 
@@ -3072,6 +3072,9 @@ function loop() {
     if (thunder) { claw.userData.glow.scale.setScalar(1 + Math.sin(t * 40 + h.i) * 0.15); if (Math.random() < 0.04) sfx.zap(); }
     const cs = (thunder ? 1.35 : 1) * lvl.mods.claw;
     claw.scale.set((h.side === 'left' ? -1 : 1) * cs, cs, cs);
+    // hand pose: talons curl round a held car (or follow the grip button), and clench into a fist on a fast swing or punch
+    const punching = xr ? h.speed > 1.0 : (h.punch >= 0 || deskPound >= 0);
+    claw.userData.pose(rdt, thrower.holds(h) ? 1 : (h.squeeze || 0), punching || thunder ? 1 : 0);
   }
   if (deskPound >= 0) { deskPound += rdt; if (deskPound > 0.25) { deskPound = -1; groundPound(); } }
   poundCD -= rdt; roarCD -= rdt; switchCD -= rdt;
