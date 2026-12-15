@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { Music } from './music.js';
 import { Touch } from './touch.js';
 import { makeClaw, MonsterRig, ArmSwing, KING_TALON } from './monster.js';
+import { createBodyShadow } from './bodyshadow.js';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js';
 import { createLife } from './life.js';
 import { createCitizens } from './citizens.js';
@@ -1319,6 +1320,7 @@ function breathSoundOn(on) {
 function lambert(color, emissive) { const m = new THREE.MeshLambertMaterial({ color, flatShading: true }); if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.9; } return m; }
 // your monster's body (belly, legs, feet, tail) lives in monster.js; it walks with planted feet
 const rig = new MonsterRig(scene), body = rig.root;
+const bodyShadow = createBodyShadow(scene, rig); // your monster's shadow on the city (bodyshadow.js)
 const showcase = new Showcase();         // your monster on a pedestal next to the menu
 // the menu monster wears your Trophy Room colours and hat
 // Monster Level Ups (levelup.js): smashing fills an XP bar; each level adds a power and bigger claws
@@ -3108,6 +3110,7 @@ function loop() {
   if (lh && xr && lh.xrClaw && wrist.parent !== lh.xrClaw) { lh.xrClaw.add(wrist); wrist.scale.x = -1; }
   wrist.visible = xr;
 
+  fx.closeup.update(rdt, dt, scale()); // knuckle crumbs ride the claws as they are now; wisps and embers (closeup.js)
   if (state === 'play') playUpdate(dt, t, xr);
   else if (state === 'celebrate') {
     breathSoundOn(false); beam.visible = false; muzzle.visible = false;
@@ -3154,6 +3157,7 @@ function playUpdate(dt, t, xr) {
         if (t - b.hitT[h.i] < 0.09) continue;
         const n = carveBuilding(b, h.world.x, h.world.y, h.world.z, r, dir, clamp(h.speed / 2, 0.7, 2.2), 0.1 * s);
         if (n) { b.hitT[h.i] = t; buzz(h, Math.min(1, 0.25 + n * 0.08), 40 + Math.min(n, 12) * 6); haptics.play('wobble', Math.min(1, 0.45 + n * 0.05), h); if (thunder) sfx.zap(); }
+        if (n) fx.closeup.smash(xr ? h.xrClaw : h.deskClaw, b, n, s); // a few crumbs of it land on your knuckles (closeup.js)
       }
       for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(h.world) < 0.13 * s) { knockHeli(hl, h.vel); buzz(h, 1, 120); }
       for (const tr of trees) if (tr.alive && Math.hypot(tr.x - h.world.x, tr.z - h.world.z) < 0.08 * s + 0.05 && h.world.y < 0.3 * tr.s) knockTree(tr, dir);
@@ -3324,6 +3328,7 @@ function updateBody(dt, xr) {
   standH = clamp(Math.max(standH - dt * 0.01, eyeH), 1.0, 1.9); // remember standing height so crouching bends the knees
   const stand = xr ? standH : DESK_EYE;
   rig.update(dt, { head: tmp, yaw: _e.y, ground: dolly.position.y, unit: s, stand, eye: xr ? eyeH : DESK_EYE, beat: armSwing.speed > 0.1 ? armSwing.beat : -1 });
+  bodyShadow.update(dt, state !== 'menu');
 }
 
 function updateCommon(dt, t) {
@@ -3354,6 +3359,7 @@ window.__kaiju = {
   extras, citizens, Trophies, trophyRoom, lvl, persona, showcase, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
   writeCar, get carMeshes() { return carMeshes; }, life, makeHeli, thrower, haptics, blastAt, wobble, checkSupport, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
+Object.assign(window.__kaiju, { bodyShadow });
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
 // test hooks for the pop-up / banner queue
 window.__kaiju.ui = { tick: updatePopups, showBanner, popup, bannerQ, popups, comboSp, banner, subBanner, get bannerLife() { return bannerLife; }, get bannerText() { return bannerText; } };

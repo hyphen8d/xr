@@ -192,6 +192,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 - [`?news=1`](https://hyphen8d.github.io/xr/stomp/?news=1): open the What's New screen
 - [`?touch=1`](https://hyphen8d.github.io/xr/stomp/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/stomp/?touch=0): force touch controls on or off
 - [`?rumble=0.5`](https://hyphen8d.github.io/xr/stomp/?rumble=0.5): controller rumble strength, 0 (off) to 1
+- [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
 
 ### Run it locally
 
@@ -217,7 +218,9 @@ stomp/              Kaiju Stomp
   citizens.js       tiny citizens: runners out of smashed buildings, cheering fans (one instanced mesh)
   sites.js          fireworks factory, construction site, rooftop pools, water towers
   fx.js             lasting damage: fire, ice, scorch lines, dust, rubble, blackouts, slow-mo topple
+  closeup.js        close-up bits: crumbs riding your knuckles, smoke wisps and embers drifting past your face
   monster.js        monster body and claws, arm-swing walking
+  bodyshadow.js     your monster's shadow on the city (shader test against body spheres, no shadow maps)
   boss.js           mech boss battles every third city
   save.js           the one door to saved progress (localStorage keys, schema, backup)
   showcase.js       3D monster on the menu's pedestal

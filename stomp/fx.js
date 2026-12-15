@@ -8,6 +8,7 @@
 //  - Toppling the tallest tower: a big impact with a brief slow-motion of the WORLD (never the camera in VR).
 // Everything is a small fixed pool of instanced meshes, no dynamic lights, so it stays cheap on Quest.
 import * as THREE from 'three';
+import { createCloseup, NO_CLOSEUP } from './closeup.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _c2 = new THREE.Color();
@@ -88,6 +89,8 @@ function clearPool(P) { // (an explicit full range: drawUpTo's ranges later this
 export function createFx(api) {
   const { CS } = api;
   const root = new THREE.Group(); api.scene.add(root);
+  // close-up crumbs on your claws, wisps and embers past your face (closeup.js); ?closeup=0 turns them off
+  const closeup = new URLSearchParams(location.search).get('closeup') === '0' ? NO_CLOSEUP : createCloseup({ scene: root, CS, eye: api.eye, cellColor: api.cellColor });
 
   // ---- pools
   const flames = makePool(root, 300, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -521,6 +524,7 @@ export function createFx(api) {
     }
     rubbleMesh.instanceColor.needsUpdate = true;
     rubbleDirty = true;
+    closeup.drift(_p.set(b.x, 0, b.z), b.color, burning.some((r) => r.b === b)); // if it fell near you: wisps and embers roll past your face
   }
   let rubbleDirty = false;
   function updateRubble(dt) {
@@ -623,11 +627,11 @@ export function createFx(api) {
     burning.length = 0; ice.length = 0; lava.length = 0; wires.length = 0; blackouts.length = 0; hot.length = 0; hotKeys.clear(); lastSeg = null;
     frost.fill(null); segs.fill(null); rubble.fill(null); rubbleNext = frostNext = segNext = 0;
     for (const m of [rubbleMesh, iceMesh, frostMesh, segMesh, lavaMesh, lavaRim, wireMesh]) { for (let i = 0; i < m.count; i++) m.setMatrixAt(i, ZERO); m.instanceMatrix.needsUpdate = true; }
-    clearPool(flames); clearPool(smoke);
+    clearPool(flames); clearPool(smoke); closeup.reset();
     slowT = -1; timeScale = 1; shake = 0;
   }
   return {
-    group: root, update, reset, ignite, extinguish, iceAt, frostAt, laserMark, lavaSplash, collapse, blackout, bigMoment,
+    group: root, closeup, update, reset, ignite, extinguish, iceAt, frostAt, laserMark, lavaSplash, collapse, blackout, bigMoment,
     get timeScale() { return timeScale; }, get shake() { return shake; },
     burning, ice, lava, wires, rubble, segs, hot, blackouts,
   };
