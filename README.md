@@ -82,6 +82,13 @@ Glowing orbs float near you. Grab one for a power up:
 - **Claw trails** glow behind your claws when you swing fast. **Colours** change your claws, legs and tail. **Hats and horns** show on your monster on the menu (you can't see your own head in VR).
 - **Mech gears.** Beating each mech boss adds its gear to the Trophy Room, with how many times you've beaten it.
 
+### Monster Level Ups
+
+- Everything you smash gives **XP**. Fill the gold bar on your wrist watch (or the top-left on a computer) to level up your monster. XP is shared by all your monsters and saved between visits.
+- Each level up shows a golden pillar of light, a banner, a fanfare, and heals you all the way. Your claws also get a little bigger every level.
+- New powers: 2 Bigger Punch 👊, 3 Longer Breath 💨, 4 Tough Hide 🛡️ (helicopters hurt less), 5 Mega Roar 📣, 6 Quick Recharge 🔋, 7 Longer Power-Ups ⏱️, 8 Huge Punch 💪, 9 Giant Ground Pound 💥, 10 Kaiju King 👑. Levels 11 to 20 each make punches and breath a bit stronger.
+- The first level up comes about a quarter of the way through city 1, then about one level per city.
+
 ### Mech boss battles
 
 Every third city, a robot copy of one of the other monsters (Mecha-Gronk, Mecha-Zazzra or Mecha-Blizzorak) rockets down into the ruins. It's exactly your size, with steel armour in its monster's colours, a glowing visor, an antenna, a jetpack and a chest hatch.
@@ -171,6 +178,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 
 - [`?sb=1`](https://hyphen8d.github.io/xr/stomp/?sb=1): sandbox mode (nothing attacks, endless breath, powers on keys 5-8)
 - [`?boss=1`](https://hyphen8d.github.io/xr/stomp/?boss=1): jump straight into a boss battle
+- [`?lvl=5`](https://hyphen8d.github.io/xr/stomp/?lvl=5): try monster level 5 (not saved)
 - [`?touch=1`](https://hyphen8d.github.io/xr/stomp/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/stomp/?touch=0): force touch controls on or off
 
 ### Run it locally
@@ -201,6 +209,7 @@ stomp/              Kaiju Stomp
   boss.js           mech boss battles every third city
   showcase.js       3D monster on the menu's pedestal
   trophies.js       Trophy Room, star unlocks, claw trails, hats, saved progress
+  levelup.js        Monster Level Ups: XP, level powers, level-up pillar of light
   music.js          adaptive procedural soundtrack
   touch.js          iPad / tablet controls
   lib/              vendored Three.js
