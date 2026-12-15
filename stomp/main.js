@@ -5,20 +5,23 @@
 import * as THREE from 'three';
 import { Music } from './music.js?v=4';
 import { Touch } from './touch.js?v=4';
-import { makeClaw, MonsterRig, ArmSwing } from './monster.js?v=3';
-import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=8';
-import { createLife } from './life.js?v=7';
-import { createCitizens } from './citizens.js?v=1';
-import { Showcase } from './showcase.js?v=3';
-import { createPersonality } from './personality.js?v=1';
-import { createBoss, mechOf } from './boss.js?v=4';
+import { makeClaw, MonsterRig, ArmSwing, KING_TALON } from './monster.js?v=5';
+import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=9';
+import { createLife } from './life.js?v=10';
+import { createCitizens } from './citizens.js?v=2';
+import { Showcase, Portraits } from './showcase.js?v=6';
+import { createPersonality } from './personality.js?v=2';
+import { createBoss, mechOf } from './boss.js?v=5';
 import { createFx } from './fx.js?v=4';
-import { planCity, createCityPlan } from './cityplan.js?v=1';
-import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=1';
-import { createLevelUp } from './levelup.js?v=1';
-import { createThrower } from './throw.js?v=2';
+import { planCity, createCityPlan } from './cityplan.js?v=3';
+import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=3';
+import { createLevelUp, MAX_LEVEL } from './levelup.js?v=2';
+import { createThrower } from './throw.js?v=4';
 import { createHaptics } from './haptics.js?v=2';
 import { createWobble } from './wobble.js?v=1';
+import { kindOf, drawPop, motion as popMotion, TINTS as POP_TINTS, fontsReady } from './popstyle.js?v=1';
+import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles.js?v=2';
+import { tankGeo, antennaGeo, stackGeo, pineGeo, ballTreeGeo, trunkGeo } from './props.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -300,6 +303,25 @@ function burstTex(text, color = '#ffea00') {
   textCache.set(key, t);
   return t;
 }
+// Styled comic pop-ups (popstyle.js): a shape, lettering and motion for each kind of hit, the
+// monster's colour on the rim, bolder for bigger hits. Kept in a small cache of their own.
+const styledCache = new Map(), STYLED_MAX = 40;
+let popFontsOk = false;
+fontsReady().then(() => { popFontsOk = true; for (const [k, t] of [...styledCache]) if (!popups.some(p => p.sp.material.map === t)) { t.dispose(); styledCache.delete(k); } });
+const popTint = () => POP_TINTS[monster.id] || '#' + new THREE.Color(monster.glow || monster.skin).getHexString();
+function styledTex(text, kind, impact, color) {
+  const tint = popTint(), imp = impact > 0.6 ? 1 : impact > 0.25 ? 0.5 : 0; // three weights keep the cache small
+  const key = text + kind + tint + imp + (kind === 'punch' ? color : '') + popFontsOk;
+  let t = styledCache.get(key);
+  if (t) { styledCache.delete(key); styledCache.set(key, t); return t; } // most recent last
+  t = canvasTex(512, 256, (g, W, H) => drawPop(g, W, H, text, kind, tint, imp, kind === 'punch' ? color : null));
+  styledCache.set(key, t);
+  if (styledCache.size > STYLED_MAX) for (const [k, old] of styledCache) { // drop the oldest one not on screen
+    if (popups.some(p => p.life > 0 && p.sp.material.map === old)) continue;
+    old.dispose(); styledCache.delete(k); break;
+  }
+  return t;
+}
 function emojiTex(emoji) {
   return canvasTex(128, 128, (g) => { g.font = '96px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, 64, 72); });
 }
@@ -314,6 +336,7 @@ const life = createLife({
   breathWord: () => breathWord(),
   event: (name, obj) => lifeEvent(name, obj), // boat sunk, blimp down, train derailed -> goals
   sound: (name) => lifeSound(name),
+  rumble: (name) => haptics.play(name), // smashing the elevated track
 });
 
 function lifeSound(name) { if (name === 'whistle') { tone('sine', 900, 2400, 0.7, 0.04); } else if (name === 'bang') { noiseHit(0.5, 'lowpass', 1800, 200, 0.35); tone('sine', 90, 40, 0.3, 0.3); } else if (name === 'splash') { noiseHit(0.9, 'bandpass', 2500, 600, 0.35); } else if (name === 'creak') { tone('sawtooth', 140, 70, 1.0, 0.08); } else if (name === 'crash') { sfx.crash(1.6); sfx.rumble(); } else if (name === 'pop') { sfx.pop(); tone('sawtooth', 500, 120, 0.4, 0.08); } else if (name === 'clang') { tone('square', 900, 500, 0.08, 0.05); tone('triangle', 1400, 900, 0.15, 0.04); } else if (name === 'tweet') { tone('sine', 2600, 3400, 0.07, 0.04); tone('sine', 2900, 3800, 0.07, 0.04, 0.1); } }
@@ -368,12 +391,13 @@ let totalCells = 1, destroyedCells = 0, citySize = 10, cityHalf = 5;
 const dirtyM = new Set(), dirtyC = new Set();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+const treeMat = vehicleMaterial();
 
 const CAP_GEO = {
   roof: new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
-  tank: new THREE.LatheGeometry([new THREE.Vector2(0.001, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0.5, 0.65), new THREE.Vector2(0.56, 0.68), new THREE.Vector2(0.001, 1.0)], 10),
-  antenna: new THREE.LatheGeometry([new THREE.Vector2(0.12, 0), new THREE.Vector2(0.05, 0.1), new THREE.Vector2(0.04, 0.92), new THREE.Vector2(0.14, 0.94), new THREE.Vector2(0.001, 1.0)], 6),
-  stack: new THREE.CylinderGeometry(0.38, 0.5, 1, 10).translate(0, 0.5, 0),
+  tank: tankGeo, // props.js: legs, hoops, roof and ladder
+  antenna: antennaGeo,
+  stack: stackGeo,
   // power plant cooling tower: a pinched hourglass shell
   cooling: new THREE.LatheGeometry([new THREE.Vector2(0.5, 0), new THREE.Vector2(0.42, 0.3), new THREE.Vector2(0.35, 0.62), new THREE.Vector2(0.37, 0.85), new THREE.Vector2(0.41, 1.0), new THREE.Vector2(0.001, 0.97)], 14),
 };
@@ -578,7 +602,9 @@ function buildCity(level) {
   for (const kind of [...Object.keys(CAP_GEO), ...Object.keys(DECO_GEO)]) {
     const list = caps.filter(c => c.kind === kind);
     const deco = !CAP_GEO[kind];
-    const mesh = new THREE.InstancedMesh(deco ? DECO_GEO[kind] : CAP_GEO[kind], wobble.wobbly(deco ? decoMaterial(kind) : new THREE.MeshLambertMaterial({ flatShading: kind === 'roof' })), Math.max(1, list.length));
+    const geo = deco ? DECO_GEO[kind] : CAP_GEO[kind];
+    const mat = deco ? decoMaterial(kind) : geo.attributes.vfx ? vehicleMaterial() : new THREE.MeshLambertMaterial({ flatShading: kind === 'roof' });
+    const mesh = new THREE.InstancedMesh(geo, wobble.wobbly(mat), Math.max(1, list.length));
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false;
     mesh.setMatrixAt(0, ZERO); mesh.setColorAt(0, _c.set(0xffffff));
     list.forEach((c, i) => {
@@ -592,9 +618,10 @@ function buildCity(level) {
 
   // trees: pointy ones, plus round ones in the parks and suburbs
   const cones = treeSpots.filter(t => !t[3]), balls = treeSpots.filter(t => t[3]);
-  treeTop = new THREE.InstancedMesh(new THREE.ConeGeometry(0.07, 0.18, 6).translate(0, 0.17, 0), new THREE.MeshLambertMaterial({ color: 0x3f9b4a, flatShading: true }), Math.max(cones.length, 1));
-  treeBall = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.068, 1).translate(0, 0.15, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), Math.max(balls.length, 1));
-  treeTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.015, 0.08, 5).translate(0, 0.04, 0), new THREE.MeshLambertMaterial({ color: 0x8d5a3b }), Math.max(treeSpots.length, 1));
+  // props.js: layered pines, clumpy round trees, trunks with a root flare
+  treeTop = new THREE.InstancedMesh(pineGeo, treeMat, Math.max(cones.length, 1));
+  treeBall = new THREE.InstancedMesh(ballTreeGeo, treeMat, Math.max(balls.length, 1));
+  treeTrunk = new THREE.InstancedMesh(trunkGeo, treeMat, Math.max(treeSpots.length, 1));
   const BALL_GREENS = [0x5cb85c, 0x6cc24a, 0x4caf50, 0x8bc34a, 0x7cb342];
   let ci = 0, bi = 0;
   treeSpots.forEach(([x, z, s, round], i) => {
@@ -794,7 +821,7 @@ const fx = createFx({
     for (let i = 0; i < b.n; i++) { st.array[b.base + i] = (st.array[b.base + i] % 16) + (on ? 16 : 0); if (b.alive[i]) blockMesh.setColorAt(b.base + i, cellColor(b, i)); }
     st.needsUpdate = true; dirtyM.add(b); // rewrites the face lists' styles too
   },
-  tintCar(c, col) { carMeshes[0].setColorAt(c.i, col); carMeshes[0].instanceColor.needsUpdate = true; },
+  tintCar,
   meltCar(c) {
     c.alive = false; c.stuck = false; c.respawn = rnd(5, 9);
     for (let i = 0; i < 6; i++) streak(c.p.x, 0.03, c.p.z, rnd(-0.8, 0.8), rnd(0.5, 1.4), rnd(-0.8, 0.8), 0.006, 0.03, rnd(0.4, 0.7), 0xff6d00, -4, 0.3);
@@ -1008,12 +1035,13 @@ const popups = [];
 for (let i = 0; i < 20; i++) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
   sp.renderOrder = 999; sp.visible = false; scene.add(sp);
-  popups.push({ sp, life: 0, max: 1, base: 1, rot: 0, spin: 0 });
+  popups.push({ sp, life: 0, max: 1, base: 1, rot: 0, spin: 0, kind: null, shards: false });
 }
 let popIdx = 0;
 const POP_CAP = 3; // at most this many comic words at once: the newest wins, the oldest fades out fast
 function popup(text, pos, size = 0.3, color = '#ffffff', life = 1.0) {
   if (/^COMBO x\d/.test(text)) { comboPop(text, color); return; }
+  const impact = Math.max(0, Math.min(1, (size / scale() - 0.3) / 0.5)); // bigger hits get bolder words
   if (MINOR_WORDS.has(text)) { size *= 0.6; life *= 0.6; } // everyday hit words stay small and quick
   for (;;) {
     let oldest = null, n = 0;
@@ -1022,7 +1050,8 @@ function popup(text, pos, size = 0.3, color = '#ffffff', life = 1.0) {
     oldest.dying = true; oldest.life = Math.min(oldest.life, 0.15);
   }
   const p = popups[popIdx]; popIdx = (popIdx + 1) % popups.length;
-  p.sp.material.map = burstTex(text, color); p.sp.material.needsUpdate = true;
+  p.kind = kindOf(text); p.shards = false; p.sp.center.set(0.5, 0.5);
+  p.sp.material.map = p.kind ? styledTex(text, p.kind, impact, color) : burstTex(text, color); p.sp.material.needsUpdate = true;
   p.sp.position.copy(pos); p.sp.visible = true; p.life = life * 1.25; p.max = p.life; p.base = size * 1.15; p.dying = false;
   p.rot = rnd(-0.28, 0.28); p.spin = rnd(14, 20);
   p.sp.scale.set(0.01, 0.01, 1);
@@ -1071,6 +1100,21 @@ function displayBanner(text, color, sub, subColor, life) {
   banner.material.opacity = 1; subBanner.material.opacity = 1;
 }
 function clearBanners() { bannerQ.length = 0; bannerLife = 0; bannerText = ''; banner.visible = false; subBanner.visible = false; comboLife = 0; comboSp.visible = false; }
+const _pm = {};
+function styledPop(p, dt, age, t) {
+  const m = popMotion(p.kind, age, t, _pm), sp = p.sp;
+  sp.position.y += dt * (age < 0.25 ? 0.05 : 0.32) * m.rise * scale();
+  let pop = 1;
+  if (m.pop) { const k = Math.min(1, age / 0.45); pop = k >= 1 ? 1 : 1 - Math.cos(k * Math.PI * 3.2) * Math.exp(-k * 5.5); }
+  sp.scale.set(p.base * pop * m.sx, p.base * pop * m.sy / 2, 1);
+  sp.center.set(0.5 - m.cx, 0.5 + m.cy);
+  sp.material.rotation = p.rot * 0.5 + m.rot;
+  sp.material.opacity = Math.min(1, p.life / 0.3) * m.op;
+  if (p.kind === 'ice' && t > 0.86 && !p.shards) { // the ice word bursts into shards
+    p.shards = true; const s = scale(), q = sp.position;
+    for (let i = 0; i < 10; i++) emit(debris, q.x + rnd(-0.12, 0.12) * p.base, q.y, q.z + rnd(-0.05, 0.05) * p.base, rnd(-0.8, 0.8) * s, rnd(0.2, 1.0) * s, rnd(-0.8, 0.8) * s, rnd(0.008, 0.016) * s, rnd(0.5, 0.9), i % 2 ? 0xe1f5fe : 0x81d4fa);
+  }
+}
 function updatePopups(dt) {
   for (const p of popups) {
     if (p.life <= 0) continue;
@@ -1078,6 +1122,8 @@ function updatePopups(dt) {
     if (p.life <= 0) { p.sp.visible = false; continue; }
     const t = 1 - p.life / p.max;
     const age = p.max - p.life;
+    if (p.kind && !p.dying) { styledPop(p, dt, age, t); continue; }
+    p.sp.center.set(0.5, 0.5);
     p.sp.position.y += dt * (age < 0.25 ? 0.05 : 0.32) * scale();
     // elastic pop-in, then a gentle squash-and-stretch wobble as it floats up
     const k = Math.min(1, age / 0.45);
@@ -1274,7 +1320,12 @@ function lambert(color, emissive) { const m = new THREE.MeshLambertMaterial({ co
 const rig = new MonsterRig(scene), body = rig.root;
 const showcase = new Showcase();         // your monster on a pedestal next to the menu
 // the menu monster wears your Trophy Room colours and hat
-function showcaseBuild(m, pop) { if (pop) showcase.pick(Trophies.dress(m)); else showcase.build(Trophies.dress(m)); wearHat(showcase.rig.head); }
+// Monster Level Ups (levelup.js): smashing fills an XP bar; each level adds a power and bigger claws
+const lvl = createLevelUp(scene, { onLevel: levelUp });
+// Kaiju King (level 10): gold armour and talons on the hands, on top of any Trophy Room colours
+const handDress = (m) => { const d = Trophies.dress(m); return lvl.level >= 10 ? { ...d, king: true, claw: KING_TALON } : d; };
+let menuLevelTag = null;                   // set once the menu is built: adds the level to the stage name tag
+function showcaseBuild(m, pop) { if (pop) showcase.pick(handDress(m)); else showcase.build(handDress(m)); wearHat(showcase.rig.head); menuLevelTag?.(); }
 showcaseBuild(monster);
 // personality: blinks, snorts, fidgets and a victory pose for each monster (personality.js)
 const persona = createPersonality({ scene, camera, dress: (m) => Trophies.dress(m), wearHat });
@@ -1302,8 +1353,8 @@ function rebuildMonster() {
     if (h.xrClaw) h.grip.remove(h.xrClaw);
     if (h.deskClaw) deskRig.remove(h.deskClaw);
     const left = h.side === 'left';
-    h.xrClaw = makeClaw(Trophies.dress(monster), left); h.grip.add(h.xrClaw);
-    h.deskClaw = makeClaw(Trophies.dress(monster), left); deskRig.add(h.deskClaw);
+    h.xrClaw = makeClaw(handDress(monster), left); h.grip.add(h.xrClaw);
+    h.deskClaw = makeClaw(handDress(monster), left); deskRig.add(h.deskClaw);
     h.deskClaw.position.set(left ? -0.2 : 0.2, -0.2, -0.38);
     h.deskClaw.rotation.set(0.15, left ? -0.25 : 0.25, 0);
   }
@@ -1312,8 +1363,6 @@ function rebuildMonster() {
 }
 rebuildMonster();
 const trails = [new ClawTrail(scene), new ClawTrail(scene)]; // Trophy Room claw trails, one per hand
-// Monster Level Ups (levelup.js): smashing fills an XP bar; each level adds a power and bigger claws
-const lvl = createLevelUp(scene, { onLevel: levelUp });
 function levelUp(L, perk) {
   const s = scale(), c = camera.getWorldPosition(v3());
   lvl.celebrate(c.x, dolly.position.y, c.z, s);
@@ -1323,6 +1372,7 @@ function levelUp(L, perk) {
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; confetti(c.x + Math.cos(a) * 0.5 * s, c.y + 0.2 * s, c.z + Math.sin(a) * 0.5 * s, 14, 0.9); }
   for (const h of hands) if (h.active) flash(h.world, 0xffd600, 0.35 * s, 0.5);
   haptics.play('levelup');
+  if (L === 10) { rebuildMonster(); showcaseBuild(monster); } // Kaiju King: the claws turn gold right now
 }
 
 // goo overlay (camera-locked): sticky green goo dripping around the edges of your view, centre stays clear
@@ -1994,7 +2044,7 @@ function dropCap(cap) {
   cap.alive = false;
   cap.mesh.setMatrixAt(cap.idx, ZERO); cap.mesh.instanceMatrix.needsUpdate = true;
   const s = Math.max(cap.s.x, cap.s.z);
-  const small = cap.kind === 'box' || cap.kind === 'balcony' || cap.kind === 'awning';
+  const small = cap.kind === 'box' || cap.kind === 'ac' || cap.kind === 'chimney' || cap.kind === 'balcony' || cap.kind === 'awning';
   const n = cap.kind === 'roof' ? 8 : small ? 2 : 4;
   for (let i = 0; i < n; i++) emit(debris, cap.p.x + rnd(-s, s) * 0.4, cap.p.y + cap.s.y * rnd(0.2, 0.8), cap.p.z + rnd(-s, s) * 0.4, rnd(-0.5, 0.5), rnd(0, 0.8), rnd(-0.5, 0.5), Math.min(s * 0.45, 0.07), rnd(2.5, 3.5), cap.color, ST.plain);
   addScore(small ? 5 : 30, cap.p.clone(), null);
@@ -2027,26 +2077,20 @@ function scorchAt(p, r) {
 
 // ---------------------------------------------------------------- helicopters & foam balls
 const helis = [];
+const heliMat = vehicleMaterial();
 function makeHeli(gun = false) {
   const g = new THREE.Group();
   const col = gun ? 0x556b2f : pick([0xff5252, 0xffd740, 0x69f0ae, 0x40c4ff, 0xe040fb, 0xff9100]);
-  const bodyM = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 1), lambert(col)); bodyM.scale.set(1, 0.9, 1.5); g.add(bodyM);
-  const glass = new THREE.Mesh(new THREE.IcosahedronGeometry(0.032, 1), lambert(0xb3e5fc)); glass.position.set(0, 0.012, -0.05); g.add(glass);
-  const boom = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.13), lambert(col)); boom.position.set(0, 0.01, 0.11); g.add(boom);
-  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.04, 0.025), lambert(0xffffff)); fin.position.set(0, 0.03, 0.17); g.add(fin);
-  const rotor = new THREE.Group(); rotor.position.y = 0.06; g.add(rotor);
-  for (let i = 0; i < 2; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.004, 0.016), lambert(0x333333)); bl.rotation.y = i * Math.PI / 2; rotor.add(bl); }
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.03), lambert(0x333333)); mast.position.y = 0.045; g.add(mast);
-  for (const sx of [-1, 1]) { const sk = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.11), lambert(0x333333)); sk.position.set(sx * 0.035, -0.055, 0); g.add(sk); }
+  const P = heliParts(col, gun); // vehicles.js: body, main rotor and tail rotor, 3 draw calls in all
+  g.add(new THREE.Mesh(P.body, heliMat));
+  const rotor = new THREE.Mesh(P.rotor, heliMat); rotor.position.y = P.rotorY; g.add(rotor);
+  const tail = new THREE.Mesh(P.tail, heliMat); tail.position.copy(P.tailAt); g.add(tail);
   let sight = null;
-  if (gun) { // attack helicopter: stub wings with cannons, a stripe, and a blinking aim light
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.008, 0.03), lambert(0x3e4a22)); wing.position.set(0, -0.01, 0.01); g.add(wing);
-    for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.07, 8), lambert(0x222222)); c.rotation.x = Math.PI / 2; c.position.set(sx * 0.07, -0.02, -0.015); g.add(c); }
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.102, 0.012, 0.04), lambert(0xffd600)); stripe.position.set(0, 0.01, 0.03); g.add(stripe);
+  if (gun) { // blinking aim light under the nose
     sight = new THREE.Sprite(glowMat(0xff1744, 0)); sight.scale.setScalar(0.12); sight.position.set(0, -0.02, -0.08); g.add(sight);
   }
   scene.add(g);
-  return { g, rotor, gun, sight, aimT: 0, ang: rnd(0, Math.PI * 2), rad: rnd(1.4, 2.6), hgt: rnd(0.95, 1.35), spd: rnd(0.25, 0.45) * (Math.random() < 0.5 ? 1 : -1), shootT: rnd(3, 6), alive: true, falling: false, vel: v3(), spin: 0, stun: 0, respawn: 0, bob: rnd(0, 6) };
+  return { g, rotor, tail, gun, sight, aimT: 0, ang: rnd(0, Math.PI * 2), rad: rnd(1.4, 2.6), hgt: rnd(0.95, 1.35), spd: rnd(0.25, 0.45) * (Math.random() < 0.5 ? 1 : -1), shootT: rnd(3, 6), alive: true, falling: false, vel: v3(), spin: 0, stun: 0, respawn: 0, bob: rnd(0, 6) };
 }
 function resetHeli(h) {
   h.alive = true; h.falling = false; h.stun = 0; h.g.visible = true; h.g.rotation.set(0, 0, 0);
@@ -2097,25 +2141,27 @@ function knockHeli(h, vel, word = 'SWAT!') {
 
 // ---------------------------------------------------------------- cars driving the streets
 const CAR_COLORS = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0xfb8c00, 0x8e24aa, 0x00acc1, 0xf06292, 0xffffff];
-const carBodyGeo = new THREE.BoxGeometry(0.036, 0.018, 0.07).translate(0, 0.017, 0);
-const carCabGeo = new THREE.BoxGeometry(0.03, 0.016, 0.034).translate(0, 0.034, 0.004);
-const carWheelGeo = new THREE.BoxGeometry(0.04, 0.014, 0.05).translate(0, 0.008, 0);
+const TRUCK_COLORS = [0xe53935, 0x1e88e5, 0x43a047, 0xfb8c00, 0x5e35b1];
+// vehicles.js: one detailed merged mesh per kind (car, school bus, box truck), each one InstancedMesh
+const CAR_KINDS = [carGeo, busGeo, truckGeo];
+const vehicleMat = vehicleMaterial();
 let cars = [], carMeshes = null;
 const LANE = 0.032;
 function buildCars(count) {
   if (carMeshes) for (const m of carMeshes) { city.remove(m); m.dispose(); }
-  carMeshes = [
-    new THREE.InstancedMesh(carBodyGeo, new THREE.MeshLambertMaterial({ flatShading: true }), count),
-    new THREE.InstancedMesh(carCabGeo, new THREE.MeshLambertMaterial({ color: 0xcfe8ff }), count),
-    new THREE.InstancedMesh(carWheelGeo, new THREE.MeshLambertMaterial({ color: 0x263238 }), count),
-  ];
+  const nBus = Math.max(1, Math.round(count * 0.12)), nTruck = Math.max(1, Math.round(count * 0.12));
+  const per = [count - nBus - nTruck, nBus, nTruck];
+  carMeshes = CAR_KINDS.map((g, k) => new THREE.InstancedMesh(g, vehicleMat, per[k]));
   for (const m of carMeshes) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; city.add(m); }
   cars = [];
+  const next = [0, 0, 0];
   for (let i = 0; i < count; i++) {
-    const c = { i, pos: 0, line: 0, axis: 0, sign: 1, speed: 0, alive: true, flying: false, frozen: false, respawn: 0, p: v3(), vel: v3(), yaw: 0, spin: v3(), rot: new THREE.Euler(), bus: Math.random() < 0.15, color: new THREE.Color() };
+    const kind = i < per[0] ? 0 : i < per[0] + per[1] ? 1 : 2;
+    const c = { i, kind, k: next[kind]++, pos: 0, line: 0, axis: 0, sign: 1, speed: 0, alive: true, flying: false, frozen: false, respawn: 0, p: v3(), vel: v3(), yaw: 0, spin: v3(), rot: new THREE.Euler(), bus: kind === 1, truck: kind === 2, color: new THREE.Color() };
     placeCar(c); cars.push(c);
   }
 }
+function tintCar(c, col) { const m = carMeshes[c.kind]; m.setColorAt(c.k, col); m.instanceColor.needsUpdate = true; }
 function placeCar(c) {
   const N = Math.round(citySize / CELL);
   c.axis = Math.random() < 0.5 ? 0 : 1; c.sign = Math.random() < 0.5 ? 1 : -1;
@@ -2127,11 +2173,11 @@ function placeCar(c) {
     const x = c.axis === 0 ? c.pos : c.line, z = c.axis === 0 ? c.line : c.pos;
     if (Math.hypot(x - _v.x, z - _v.z) > 0.6 * scale() && Math.hypot(x - dolly.position.x, z - dolly.position.z) > 0.6 * scale()) break;
   }
-  c.speed = rnd(0.22, 0.4) * (c.bus ? 0.75 : 1);
+  c.speed = rnd(0.22, 0.4) * (c.bus || c.truck ? 0.75 : 1);
   c.av = null;
   c.alive = true; c.flying = false; c.held = false; c.thrown = false; c.frozen = false; c.bounces = 0; c.stuck = false; c.skidT = -1; c.skidYaw = 0; c.skidCD = 0;
-  c.color.set(c.bus ? 0xffc107 : pick(CAR_COLORS));
-  carMeshes[0].setColorAt(c.i, c.color); carMeshes[0].instanceColor.needsUpdate = true;
+  c.color.set(c.bus ? 0xffc107 : pick(c.truck ? TRUCK_COLORS : CAR_COLORS));
+  tintCar(c, c.color);
   carDriveUpdate(c, 0); // set its world position now; it used to stay at the old spot (or the city centre) until the next frame
 }
 // Cars on a diagonal avenue drive corner to corner, then rejoin the grid at the far end.
@@ -2205,10 +2251,11 @@ function carDriveUpdate(c, dt) {
   carOnBridge(c);
 }
 function writeCar(c) {
-  if (!c.alive) { for (const m of carMeshes) m.setMatrixAt(c.i, ZERO); return; }
+  const m = carMeshes[c.kind];
+  if (!c.alive) { m.setMatrixAt(c.k, ZERO); return; }
   if (c.flying) _q.setFromEuler(c.rot); else _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, c.yaw + (c.skidYaw || 0));
-  _m.compose(c.p, _q, _v2.set(c.bus ? 1.15 : 1, c.bus ? 1.3 : 1, c.bus ? 1.9 : 1));
-  for (const m of carMeshes) m.setMatrixAt(c.i, _m);
+  _m.compose(c.p, _q, _v2.set(1, 1, 1));
+  m.setMatrixAt(c.k, _m);
 }
 function updateCars(dt) {
   if (!carMeshes) return;
@@ -2258,7 +2305,7 @@ function hitCars(p, r, vel) {
 function freezeCars(p, r) {
   if (!carMeshes) return;
   for (const c of cars) if (c.alive && !c.flying && !c.frozen && c.p.distanceTo(p) < r + 0.05) {
-    c.frozen = true; carMeshes[0].setColorAt(c.i, ICE); carMeshes[0].instanceColor.needsUpdate = true;
+    c.frozen = true; tintCar(c, ICE);
   }
 }
 
@@ -2660,7 +2707,7 @@ function startLevel(lv) {
   clearBanners();
   boss.clear();
   buildCity(level);
-  for (const h of helis) scene.remove(h.g);
+  for (const h of helis) { scene.remove(h.g); h.g.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); }
   helis.length = 0;
   if (!SANDBOX) {
     for (let i = 0; i < Math.min(1 + level, 6); i++) { const h = makeHeli(); helis.push(h); resetHeli(h); }
@@ -2740,20 +2787,44 @@ document.addEventListener('pointerlockchange', () => {
 
 // ---------------------------------------------------------------- menu
 const monBox = $('monsters');
+const titleCase = (t) => t.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
 for (const m of MONSTERS) {
   const d = document.createElement('div'); d.className = 'mon' + (m === monster ? ' sel' : '');
   const hex = '#' + new THREE.Color(m.skin).getHexString(), spk = '#' + new THREE.Color(m.glow || m.spike).getHexString();
-  d.innerHTML = `<div class="face" style="background:${hex}"><b style="left:10px;border-bottom-color:${spk}"></b><b style="left:25px;border-bottom-color:${spk}"></b><b style="right:10px;border-bottom-color:${spk}"></b><i></i></div>${m.name}<small>${m.emoji} ${m.breathName}</small>`;
+  // the flat face shows until the real 3D portrait is drawn (paintPortraits)
+  d.innerHTML = `<div class="face" style="background:${hex}"><b style="left:10px;border-bottom-color:${spk}"></b><b style="left:25px;border-bottom-color:${spk}"></b><b style="right:10px;border-bottom-color:${spk}"></b><i></i></div><img class="port" alt="">${m.name}<small>${m.emoji} ${titleCase(m.breathName)}</small>`;
   d.style.background = new THREE.Color(m.belly).getStyle();
   d.onclick = () => { setMonster(m); showcaseBuild(m, true); initAudio(); sfx.roar(); }; // pops in with a roar and a breath demo
   monBox.appendChild(d);
 }
+// card portraits: each monster drawn by the real rig (with its colours and hat), redrawn when the Trophy Room changes them
+const portraits = new Portraits();
+function paintPortraits() {
+  MONSTERS.forEach((m, i) => {
+    let url = null;
+    try { url = portraits.draw(renderer, Trophies.dress(m), wearHat, 120); } catch (e) { console.warn('portrait', e); }
+    const card = monBox.children[i];
+    if (url) { card.querySelector('.port').src = url; card.classList.add('has-port'); }
+  });
+}
+paintPortraits();
+// your monster's level and XP, under the cards (XP is shared by all monsters)
+const lvStrip = document.createElement('div'); lvStrip.className = 'lvstrip'; monBox.after(lvStrip);
+function drawLevel() {
+  const L = lvl.level, max = L >= MAX_LEVEL, nx = lvl.next(), pct = Math.round(lvl.frac * 100);
+  lvStrip.innerHTML = `<b>⭐ ${monster.name} · Lv ${L}</b><div class="lvbar"><div style="width:${max ? 100 : pct}%"></div></div>`
+    + `<span>${max ? 'MAX LEVEL!' : nx ? `Next: ${nx.icon} ${titleCase(nx.name)}` : `${pct}%`}</span>`;
+  menuLevelTag();
+}
+menuLevelTag = () => { const tag = $('stageBreath'); if (tag) tag.textContent = `${monster.emoji} ${titleCase(monster.breathName)} · Lv ${lvl.level}`; };
+drawLevel();
 function setMonster(m) {
   if (gameStarted && knockedOut.has(m.id) && !knockedOut.has(monster.id)) { tone('square', 200, 120, 0.15, 0.1); return; } // resting until this city is beaten
   monster = m; try { localStorage.setItem('kaiju:monster', m.id); } catch (e) {}
   [...monBox.children].forEach((c, i) => c.classList.toggle('sel', MONSTERS[i] === m));
   rebuildMonster();
   showcaseBuild(m);
+  drawLevel();
 }
 // Change monster in the middle of a game (B/Y in VR, Q or 1-3 on a computer).
 let switchCD = 0;
@@ -2776,11 +2847,11 @@ function switchMonster(step, to) {
 }
 async function checkXR() {
   const note = $('xrnote');
-  if (!navigator.xr) { note.textContent = window.isSecureContext ? 'Open this page in the Quest browser to play in VR.' : 'VR needs an https:// address.'; return; }
+  if (!navigator.xr) { note.textContent = window.isSecureContext ? 'No headset here. Open this page on the Quest to play in VR.' : 'VR needs an https:// address.'; return; }
   try {
     if (await navigator.xr.isSessionSupported('immersive-vr')) $('btnVR').disabled = false;
     if (await navigator.xr.isSessionSupported('immersive-ar')) $('btnAR').disabled = false;
-    if ($('btnVR').disabled) note.textContent = 'No VR headset found. Open this page in the Quest browser to play in VR.';
+    if ($('btnVR').disabled) note.textContent = 'No headset here. Open this page on the Quest to play in VR.';
   } catch (e) { note.textContent = 'VR is not available here.'; }
 }
 checkXR();
@@ -2798,7 +2869,7 @@ resumeRow.addEventListener('click', (e) => { const b = e.target.closest('button'
 drawResume();
 const trophyRoom = createTrophyRoom({
   monsters: MONSTERS, mechOf,
-  onChange() { rebuildMonster(); showcaseBuild(monster, true); initAudio(); sfx.roar(); },
+  onChange() { rebuildMonster(); showcaseBuild(monster, true); drawLevel(); paintPortraits(); initAudio(); sfx.roar(); },
 });
 function beginPlay(m) {
   mode = m;
@@ -2832,7 +2903,7 @@ function backToMenu() {
   state = 'menu';
   haptics.stop();
   for (const tr of trails) tr.hide();
-  drawResume(); trophyRoom.refresh();
+  drawResume(); trophyRoom.refresh(); drawLevel();
   $('menu').style.display = 'flex'; $('pause').style.display = 'none';
   $('hud').style.display = 'none'; $('cross').style.display = 'none'; $('keys').style.display = 'none';
   if (SANDBOX) $('sbPanel').style.display = 'none';
@@ -2976,7 +3047,7 @@ function loop() {
     dolly.position.addScaledVector(fwd, -move[1] * sp).addScaledVector(right, move[0] * sp);
   }
   camera.getWorldPosition(camW);
-  const lim = cityHalf + 1.2;
+  const lim = cityHalf + 0.2 - 0.07 * scale(); // the elevated railway rings the city: it's the edge of the play space
   if (Math.abs(camW.x) > lim) dolly.position.x -= camW.x - Math.sign(camW.x) * lim;
   if (Math.abs(camW.z) > lim) dolly.position.z -= camW.z - Math.sign(camW.z) * lim;
 
@@ -3017,10 +3088,17 @@ function loop() {
     h.speed = h.speed * 0.4 + tmp.length() * 0.6; // m/s in body units
     h.vel.copy(tmp).applyQuaternion(dolly.quaternion).multiplyScalar(S);
     const thunder = active.thunder > 0;
-    claw.userData.glow.visible = thunder;
+    const king = lvl.level >= 10 && !thunder; // Kaiju King: a soft golden shimmer around the claws
+    claw.userData.glow.visible = thunder || king;
+    claw.userData.glow.material.color.setHex(thunder ? 0x80d8ff : 0xffd54f);
+    if (king) { claw.userData.glow.material.opacity = 0.12 + 0.06 * Math.sin(t * 3 + h.i); claw.userData.glow.scale.setScalar(0.9); }
+    else if (thunder) claw.userData.glow.material.opacity = 0.22;
     if (thunder) { claw.userData.glow.scale.setScalar(1 + Math.sin(t * 40 + h.i) * 0.15); if (Math.random() < 0.04) sfx.zap(); }
     const cs = (thunder ? 1.35 : 1) * lvl.mods.claw;
     claw.scale.set((h.side === 'left' ? -1 : 1) * cs, cs, cs);
+    // hand pose: talons curl round a held car (or follow the grip button), and clench into a fist on a fast swing or punch
+    const punching = xr ? h.speed > 1.0 : (h.punch >= 0 || deskPound >= 0);
+    claw.userData.pose(rdt, thrower.holds(h) ? 1 : (h.squeeze || 0), punching || thunder ? 1 : 0);
   }
   if (deskPound >= 0) { deskPound += rdt; if (deskPound > 0.25) { deskPound = -1; groundPound(); } }
   poundCD -= rdt; roarCD -= rdt; switchCD -= rdt;
@@ -3141,7 +3219,7 @@ function playUpdate(dt, t, xr) {
   // ---- helicopters
   for (const h of helis) {
     if (!h.alive) { h.respawn -= dt; if (h.respawn <= 0) resetHeli(h); continue; }
-    h.rotor.rotation.y += dt * 40;
+    h.rotor.rotation.y += dt * 40; h.tail.rotation.x += dt * 70;
     if (h.falling) {
       h.vel.y += GRAV * 0.6 * dt; h.g.position.addScaledVector(h.vel, dt);
       h.g.rotation.y += h.spin * dt; h.g.rotation.z += dt * 3;
@@ -3273,7 +3351,7 @@ window.__kaiju = {
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   fx, boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
   extras, citizens, Trophies, trophyRoom, lvl, persona, showcase, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
-  thrower, haptics, blastAt, wobble, checkSupport, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
+  writeCar, get carMeshes() { return carMeshes; }, life, makeHeli, thrower, haptics, blastAt, wobble, checkSupport, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
 // test hooks for the pop-up / banner queue

@@ -11,7 +11,7 @@
 // main.js owns the level flow and talks to this through createBoss(scene, api) and the
 // returned object (start, update, breathRay, hitSphere, clear, active, threat).
 import * as THREE from 'three';
-import { MonsterRig } from './monster.js?v=1';
+import { MonsterRig } from './monster.js?v=5';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -130,6 +130,9 @@ function outfit(rig, M) {
   // shoulder pads and goo launcher pods
   bits.pods = [-1, 1].map((s) => {
     part(t, new THREE.BoxGeometry(0.16, 0.06, 0.18), accent, s * 0.26, 0.62, 0.08, 0, 0, s * -0.35);
+    part(t, new THREE.BoxGeometry(0.165, 0.018, 0.03), HAZARD, s * 0.26, 0.625, -0.02, 0, 0, s * -0.35);    // hazard edge
+    for (const z of [0.03, 0.13]) part(t, rivetGeo, RIVET, s * 0.25, 0.665 - 0.03, z, 0, 0, 0);
+    part(t, new THREE.BoxGeometry(0.03, 0.08, 0.03), DARK, s * 0.16, 0.6, -0.08);                          // shoulder piston
     const pod = new THREE.Group(); pod.position.set(s * 0.2, 0.7, 0.12); pod.rotation.x = -0.6; t.add(pod);
     part(pod, new THREE.CylinderGeometry(0.035, 0.04, 0.14, 8), DARK, 0, 0.05, 0);
     part(pod, new THREE.CylinderGeometry(0.026, 0.026, 0.02, 8), new THREE.MeshBasicMaterial({ color: 0x76ff03 }), 0, 0.125, 0);
@@ -138,6 +141,9 @@ function outfit(rig, M) {
   // jetpack with two nozzles and flames
   part(t, new THREE.BoxGeometry(0.3, 0.3, 0.12), DARK, 0, 0.42, 0.25, 0.1);
   part(t, new THREE.BoxGeometry(0.31, 0.04, 0.125), HAZARD, 0, 0.52, 0.255, 0.1);
+  for (let i = 0; i < 4; i++) part(t, new THREE.BoxGeometry(0.2, 0.012, 0.01), STEEL, 0, 0.32 + i * 0.04, 0.315, 0.1); // vent slats
+  for (const s of [-1, 1]) part(t, new THREE.BoxGeometry(0.02, 0.16, 0.1), accent, s * 0.16, 0.4, 0.27, 0.1, 0, s * 0.25); // side fins
+  for (const s of [-1, 1]) part(t, new THREE.CylinderGeometry(0.016, 0.016, 0.2, 6), DARK, s * 0.12, 0.66, 0.22, 0.25); // exhaust pipes
   bits.flames = [-1, 1].map((s) => {
     part(t, new THREE.CylinderGeometry(0.04, 0.06, 0.08, 8), STEEL, s * 0.08, 0.24, 0.29);
     const f = part(t, new THREE.ConeGeometry(0.05, 0.3, 8), flameMat(), s * 0.08, 0.05, 0.29, Math.PI);
@@ -150,6 +156,8 @@ function outfit(rig, M) {
     part(h, new THREE.BoxGeometry(0.25, 0.055, 0.05), glow, 0, 0.235, -0.155, -0.12);
     part(h, new THREE.BoxGeometry(0.27, 0.025, 0.06), DARK, 0, 0.272, -0.145, -0.12);
     for (const s of [-1, 1]) part(h, new THREE.CylinderGeometry(0.022, 0.022, 0.06, 8), RIVET, s * 0.17, 0.17, -0.02, 0, 0, Math.PI / 2);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) part(h, new THREE.BoxGeometry(0.01, 0.008, 0.06), DARK, s * 0.155, 0.12 + i * 0.022, -0.08); // cheek vents
+    part(h, new THREE.BoxGeometry(0.12, 0.03, 0.04), DARK, 0, 0.09, -0.16, 0.25);                          // chin guard
     part(h, new THREE.CylinderGeometry(0.006, 0.008, 0.18, 5), DARK, 0.07, 0.37, 0.02, 0, 0, -0.2);
     bits.antenna = part(h, new THREE.IcosahedronGeometry(0.022, 1), new THREE.MeshBasicMaterial({ color: 0xff1744 }), 0.088, 0.46, 0.02);
     bits.visor = glow;
@@ -157,12 +165,15 @@ function outfit(rig, M) {
   // glowing knee and wrist joints
   for (const s of rig.shins) {
     part(s, new THREE.IcosahedronGeometry(0.04, 1), glow, 0, 0, -0.09);
+    part(s, new THREE.BoxGeometry(0.09, 0.14, 0.025), DARK, 0, -0.13, -0.085, 0.08);                       // shin guard
+    part(s, rivetGeo, RIVET, 0, -0.08, -0.1);
     part(s, new THREE.TorusGeometry(0.088, 0.01, 4, 14), DARK, 0, -0.2, 0, Math.PI / 2);
     for (let a = 0; a < 4; a++) part(s, rivetGeo, RIVET, Math.sin(a * 1.57 + 0.78) * 0.09, -0.26, Math.cos(a * 1.57 + 0.78) * 0.09);
   }
   for (const th of rig.thighs) {
     part(th, new THREE.TorusGeometry(0.118, 0.012, 4, 14), DARK, 0, -0.12, 0, Math.PI / 2);
     part(th, new THREE.TorusGeometry(0.1, 0.012, 4, 14), DARK, 0, -0.3, 0, Math.PI / 2);
+    for (const s of [-1, 1]) part(th, new THREE.BoxGeometry(0.02, 0.12, 0.08), DARK, s * 0.115, -0.2, 0);   // hip plates
     for (let a = 0; a < 5; a++) part(th, rivetGeo, RIVET, Math.sin(a * 1.26) * 0.12, -0.16, Math.cos(a * 1.26) * 0.12);
   }
   // seams across the belly and back

@@ -7,7 +7,7 @@
 //    a happy grunt on each goal, and a little "you" doing its victory pose next to the star panel.
 // Sounds are made here with Web Audio (no files), into the game's master bus.
 import * as THREE from 'three';
-import { MonsterRig } from './monster.js?v=3';
+import { MonsterRig } from './monster.js?v=5';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -165,6 +165,33 @@ export function bodyPose(mode, p, t, roar = 0) {
   return out;
 }
 
+// Keep the arms their own length. The rig aims each upper arm from the shoulder to the elbow
+// and stretches it to fit, so a pose that puts a claw too far away pulls the arm like taffy.
+// This turns the body to face the pose right away (a spin can't leave the shoulders behind)
+// and slides each claw along the shoulder-to-elbow line until the upper arm is a natural length.
+// hands: world [{ pos, quat }] in left/right order; call just before rig.update.
+const ARM_MIN = 0.3, ARM_MAX = 0.42, _q2 = new THREE.Quaternion(), _l = v3(), _el = v3(), _sh = v3();
+export function fitArms(rig, hands, yaw, unit, stand) {
+  if (!rig.arms || !rig.torso) return;
+  const k = unit * stand / 1.6, cs = 1.6 / stand, root = rig.root;
+  rig.yaw = yaw; rig.yawVel = 0;
+  root.rotation.set(0, yaw, 0); root.scale.setScalar(k); root.updateMatrixWorld(true);
+  _q2.copy(root.quaternion).invert();
+  hands.forEach((h, i) => {
+    if (!h) return;
+    root.worldToLocal(_l.copy(h.pos));
+    _el.set(0, 0, 0.26 * cs).applyQuaternion(_q.copy(_q2).multiply(h.quat)).add(_l);
+    _sh.set(i ? 0.25 : -0.25, 0.5, 0.08).applyMatrix4(rig.torso.matrix);
+    const d = _el.sub(_sh), len = d.length();
+    if (len < 1e-4) return;
+    const want = clamp(len, ARM_MIN, ARM_MAX);
+    if (want === len) return;
+    _l.addScaledVector(d, want / len - 1);
+    h.pos.copy(root.localToWorld(_l));
+  });
+}
+const _q = new THREE.Quaternion();
+
 // world positions of the nostrils of a rig head (for snort puffs)
 export function nostrils(head, outL, outR) {
   head.updateWorldMatrix(true, false);
@@ -290,6 +317,7 @@ export function createPersonality({ scene, camera, dress = (m) => m, wearHat = (
       pos: v3(h.x, h.y, h.z).multiplyScalar(k).applyAxisAngle(_up, yaw).add(base),
       quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(h.rx, yaw + h.ry, 0, 'YXZ')),
     }));
+    fitArms(rig, hands, yaw, unit, STAND);
     rig.update(dt, { head: _v2.copy(base).setY(base.y + STAND * unit), yaw, ground: base.y, unit, stand: STAND, eye: STAND, beat: -1, headQuat, hands });
     face.update(dt, jaw > 0.3 ? 0.55 : 0);
     pad.position.copy(figPos); disc.position.copy(figPos); pad.position.y += 0.01; disc.position.y += 0.005;

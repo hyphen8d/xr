@@ -2,6 +2,8 @@
 // a time-of-day theme per level, and the rooftop/facade decorations that dress up buildings.
 // Everything here is cheap for Quest: one shader sphere, a few merged meshes and instanced meshes.
 import * as THREE from 'three';
+import { vehicleMaterial } from './vehicles.js?v=2';
+import { acGeo, hutGeo, chimneyGeo, gardenGeo } from './props.js?v=1';
 import { createCountry } from './country.js?v=3';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -356,8 +358,10 @@ const poolGeo = colorParts([
   [new THREE.BoxGeometry(0.12, 0.3, 0.76).translate(0.44, 0.15, 0), 0xf5f5f5], [new THREE.BoxGeometry(0.12, 0.3, 0.76).translate(-0.44, 0.15, 0), 0xf5f5f5],
   [new THREE.BoxGeometry(0.76, 0.22, 0.76).translate(0, 0.11, 0), 0x29b6f6],
 ]);
-export const DECO_GEO = { box, awning: awningGeo, balcony: balconyGeo, dish: dishGeo, rocket: rocketGeo, pool: poolGeo };
+// props.js: AC units, stair huts, chimneys and rooftop gardens (vertex-coloured, paint takes the cap colour)
+export const DECO_GEO = { box, awning: awningGeo, balcony: balconyGeo, dish: dishGeo, rocket: rocketGeo, pool: poolGeo, ac: acGeo, hut: hutGeo, chimney: chimneyGeo, garden: gardenGeo };
 export function decoMaterial(kind) {
+  if (DECO_GEO[kind]?.attributes.vfx) return vehicleMaterial();
   return new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: kind === 'rocket' || kind === 'pool' });
 }
 // hook main.js calls after filling a deco InstancedMesh (nothing needed now that signs are gone)
@@ -440,7 +444,7 @@ export function decorateCity(buildings, level, api) {
 
     if (b.type === 'house') {
       const x = R() < 0.5 ? 0 : nx - 1, z = R() < 0.5 ? 0 : nz - 1, ti = topCell(b, x, z);
-      if (ti >= 0 && R() < 0.75) addCap('box', b, cx(x) + (x ? -1 : 1) * CS * 0.15, roofY(ti), cz(z) + (z ? -1 : 1) * CS * 0.15, 0.03, 0.1, 0.03, 0xa0522d, [ti]);
+      if (ti >= 0 && R() < 0.75) addCap('chimney', b, cx(x) + (x ? -1 : 1) * CS * 0.15, roofY(ti), cz(z) + (z ? -1 : 1) * CS * 0.15, 0.03, 0.1, 0.03, 0xa0522d, [ti]);
       continue;
     }
 
@@ -451,6 +455,16 @@ export function decorateCity(buildings, level, api) {
       if (t0 >= 0 && [t1, t2, t3].every(t => t >= 0 && Math.floor(t / layer) === lv) && free(x0, z0) && free(x0 + 1, z0 + 1)) {
         const cap = addCap('pool', b, b.x0 + (x0 + 1) * CS, roofY(t0), b.z0 + (z0 + 1) * CS, CS * 1.8, CS * 0.22, CS * 1.8, 0xffffff, [t0, t1, t2, t3]);
         cap.water = 1.6;
+        used.push([x0, z0], [x0 + 1, z0 + 1]);
+      }
+    }
+    // rooftop garden on some apartment and brick roofs that didn't get a pool
+    if ((b.type === 'apt' || b.type === 'brick') && nx >= 3 && nz >= 3 && R() < 0.25) {
+      const x0 = (R() * (nx - 1)) | 0, z0 = (R() * (nz - 1)) | 0;
+      const ts = [topCell(b, x0, z0), topCell(b, x0 + 1, z0), topCell(b, x0, z0 + 1), topCell(b, x0 + 1, z0 + 1)];
+      const lv = Math.floor(ts[0] / layer);
+      if (ts.every(t => t >= 0 && Math.floor(t / layer) === lv) && free(x0, z0) && free(x0 + 1, z0 + 1)) {
+        addCap('garden', b, b.x0 + (x0 + 1) * CS, roofY(ts[0]), b.z0 + (z0 + 1) * CS, CS * 1.8, CS * 0.45, CS * 1.8, 0xffffff, ts);
         used.push([x0, z0], [x0 + 1, z0 + 1]);
       }
     }
@@ -465,8 +479,8 @@ export function decorateCity(buildings, level, api) {
       const x = (R() * nx) | 0, z = (R() * nz) | 0, ti = topCell(b, x, z);
       if (ti < 0 || !free(x, z)) continue;
       const hut = k === 0 && ny >= 4 && R() < 0.4;
-      if (hut) addCap('box', b, cx(x), roofY(ti), cz(z), CS * 0.95, CS * 0.75, CS * 0.95, b.trim.getHex(), [ti]);
-      else addCap('box', b, cx(x) + (R() - 0.5) * CS * 0.3, roofY(ti), cz(z) + (R() - 0.5) * CS * 0.3, CS * (0.45 + R() * 0.25), CS * (0.3 + R() * 0.2), CS * (0.4 + R() * 0.3), R() < 0.7 ? 0xb0bec5 : 0x90a4ae, [ti]);
+      if (hut) addCap('hut', b, cx(x), roofY(ti), cz(z), CS * 0.95, CS * 0.75, CS * 0.95, b.trim.getHex(), [ti]);
+      else addCap('ac', b, cx(x) + (R() - 0.5) * CS * 0.3, roofY(ti), cz(z) + (R() - 0.5) * CS * 0.3, CS * (0.45 + R() * 0.25), CS * (0.3 + R() * 0.2), CS * (0.4 + R() * 0.3), R() < 0.7 ? 0xb0bec5 : 0x90a4ae, [ti]);
       used.push([x, z]);
     }
     // walls: awnings over shop fronts, balconies on apartments

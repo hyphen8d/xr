@@ -177,8 +177,14 @@ export function createTrophyRoom(opts) {
   const room = document.createElement('div'); room.className = 'panel trophy-room'; room.id = 'trophyRoom'; room.style.display = 'none';
   menu.appendChild(room);
   const pill = document.createElement('button'); pill.className = 'trophy-pill'; pill.type = 'button';
-  main.appendChild(pill);
-  function refresh() { pill.innerHTML = `🏆 Trophy Room <span>⭐ ${Trophies.stars()}</span>`; }
+  const help = main.querySelector('details.help');
+  main.insertBefore(pill, help); // in the flow, under the play buttons, so it never sits on top of anything
+  function refresh() {
+    const stars = Trophies.stars(), nx = Trophies.next();
+    // a hint of what's coming, so an empty Trophy Room still looks worth earning
+    const hint = !stars ? 'Earn stars to unlock hats and trails!' : nx ? `Next: ${nx.icon} ${nx.name} at ${nx.stars} ⭐` : '';
+    pill.innerHTML = `🏆 Trophy Room <span>⭐ ${stars}</span>${hint ? `<em>${hint}</em>` : ''}`;
+  }
   function draw() {
     const stars = Trophies.stars(), nx = Trophies.next(), prev = nx ? [...UNLOCKS].reverse().find(u => u.stars <= stars) : null;
     const from = prev ? prev.stars : 0, pct = nx ? Math.round((stars - from) / (nx.stars - from) * 100) : 100;
