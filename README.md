@@ -70,25 +70,25 @@ Glowing orbs float near you. Grab one for a power up:
 | ⚡ Thunder Fists | Giant smashing punches |
 | ☄️ Meteor Storm | Meteors rain down on the city |
 
-### Goals, stars and levels
+### Goals and levels
 
 - Each level has **3 rampage goals**: topple the tallest tower (marked by a big floating star) plus two more that change each level, like stomping cars, knocking down buildings, swatting helicopters, smashing bridges, toppling the statue or pylons, wrecking the highway, sinking the boats, smashing the blimp, derailing the train, shattering ice, hitting a combo or grabbing power ups.
-- Each goal you finish earns a **gold star**, shown on a star panel when the level ends.
+- Each goal you finish gives your monster a big boost toward its next level. When the city falls, a panel ticks off the goals, shows your monster level bar and what the next level brings.
 - Smash half the city to win the level. The next city is bigger.
 - Each level has its own sky, mountains and time of day: morning, noon, golden hour, sunset and twilight (with lit windows).
-- In VR, a **wrist watch** on your left claw shows your breath meter, power ups, how much city is left and your goals. Just glance at it.
+- In VR, a **wrist watch** on your left claw shows three big bars (health, breath, how much city is left) and the one goal you're on. Finish it and the next goal slides in.
 
 ### Trophy Room and saved progress
 
-- **Saved progress.** The game remembers which city you reached. Next time, the menu shows **Continue City N** (picked) and **Start Fresh**, which goes back to city 1. Stars and trophies are never wiped.
-- **Trophy Room.** The 🏆 button on the menu shows your star total and everything you've earned. Tap an unlocked trophy to wear it; tap it again to take it off.
-- **Star unlocks**, in order: Fire Trail (3 ⭐), Party Hat (6), Midnight colours (10), Rainbow Trail (14), Big Horns (18), Golden colours (23), Sparkle Trail (28), Royal Crown (34), Toxic colours (40), Lightning Trail (46), Viking Helmet (53), Candy colours (60). A new unlock is put on right away with a "NEW TROPHY!" banner.
+- **Saved progress.** The game remembers which city you reached. Next time, the menu shows **Continue City N** (picked) and **Start Fresh**, which goes back to city 1. Monster level and trophies are never wiped.
+- **Trophy Room.** The 🏆 button on the menu shows your monster level and everything you've earned. Tap an unlocked trophy to wear it; tap it again to take it off.
+- **Level unlocks**, one per monster level: Fire Trail (Lv 2), Party Hat (3), Midnight colours (4), Rainbow Trail (5), Big Horns (6), Golden colours (7), Sparkle Trail (8), Royal Crown (9), Toxic colours (10), Lightning Trail (11), Viking Helmet (12), Candy colours (13). A new unlock is put on right away with a "NEW TROPHY!" banner. Anything earned with stars in older versions stays unlocked.
 - **Claw trails** glow behind your claws when you swing fast. **Colours** change your claws, legs and tail. **Hats and horns** show on your monster on the menu (you can't see your own head in VR).
 - **Mech gears.** Beating each mech boss adds its gear to the Trophy Room, with how many times you've beaten it.
 
 ### Monster Level Ups
 
-- Everything you smash gives **XP**. Fill the gold bar on your wrist watch (or the top-left on a computer) to level up your monster. XP is shared by all your monsters and saved between visits.
+- Everything you smash, and every goal you finish, fills your monster's **level bar** (shown at the end of each city, on the menu, and top-left on a computer). It's shared by all your monsters and saved between visits. This is the game's one kind of progress: each level brings a new power, a Trophy Room unlock, or both.
 - Each level up shows a golden pillar of light, a banner, a fanfare, and heals you all the way. Your claws also get a little bigger every level.
 - New powers: 2 Bigger Punch 👊, 3 Longer Breath 💨, 4 Tough Hide 🛡️ (helicopters hurt less), 5 Mega Roar 📣, 6 Quick Recharge 🔋, 7 Longer Power-Ups ⏱️, 8 Huge Punch 💪, 9 Giant Ground Pound 💥, 10 Kaiju King 👑. Levels 11 to 20 each make punches and breath a bit stronger.
 - The first level up comes about a quarter of the way through city 1, then about one level per city.

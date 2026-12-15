@@ -14,8 +14,8 @@ import { createPersonality } from './personality.js?v=2';
 import { createBoss, mechOf } from './boss.js?v=5';
 import { createFx } from './fx.js?v=4';
 import { planCity, createCityPlan } from './cityplan.js?v=3';
-import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=3';
-import { createLevelUp, MAX_LEVEL } from './levelup.js?v=2';
+import { Trophies, UNLOCKS, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=4';
+import { createLevelUp, MAX_LEVEL, need as xpNeed } from './levelup.js?v=3';
 import { createThrower } from './throw.js?v=4';
 import { createHaptics } from './haptics.js?v=2';
 import { createWobble } from './wobble.js?v=1';
@@ -1309,6 +1309,7 @@ const showcase = new Showcase();         // your monster on a pedestal next to t
 // the menu monster wears your Trophy Room colours and hat
 // Monster Level Ups (levelup.js): smashing fills an XP bar; each level adds a power and bigger claws
 const lvl = createLevelUp(scene, { onLevel: levelUp });
+Trophies.level = () => lvl.level; // Trophy Room unlocks come with monster levels
 // Kaiju King (level 10): gold armour and talons on the hands, on top of any Trophy Room colours
 const handDress = (m) => { const d = Trophies.dress(m); return lvl.level >= 10 ? { ...d, king: true, claw: KING_TALON } : d; };
 let menuLevelTag = null;                   // set once the menu is built: adds the level to the stage name tag
@@ -1359,7 +1360,9 @@ function levelUp(L, perk) {
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; confetti(c.x + Math.cos(a) * 0.5 * s, c.y + 0.2 * s, c.z + Math.sin(a) * 0.5 * s, 14, 0.9); }
   for (const h of hands) if (h.active) flash(h.world, 0xffd600, 0.35 * s, 0.5);
   haptics.play('levelup');
-  if (L === 10) { rebuildMonster(); showcaseBuild(monster); } // Kaiju King: the claws turn gold right now
+  const got = Trophies.gainedAt(L); // this level's Trophy Room unlock, put on right away
+  if (L === 10 || got.length) { rebuildMonster(); showcaseBuild(monster); } // Kaiju King: the claws turn gold right now
+  for (const u of got) showBanner('🏆 NEW TROPHY! 🏆', '#ffd600', `${u.icon} ${u.name}! You're wearing it now!`, '#ffffff', 3.2);
 }
 
 // goo overlay (camera-locked): sticky green goo dripping around the edges of your view, centre stays clear
@@ -1547,7 +1550,8 @@ const beamLayers = [];
   beam.add(core);
 }
 
-// wrist HUD: a chunky cartoon watch on the left wrist. Glance at it for breath, power-ups, city % and goals.
+// wrist HUD: a chunky cartoon watch on the left wrist. Kept to what matters right now:
+// three big bars (health, breath, city) and the one goal you're on. Finish it and the next one slides in.
 const wristCanvas = document.createElement('canvas'); wristCanvas.width = 512; wristCanvas.height = 510;
 const wristTex = new THREE.CanvasTexture(wristCanvas); wristTex.colorSpace = THREE.SRGBColorSpace; wristTex.anisotropy = 4;
 // Floats a little above the forearm and draws on top of it, so the chunky arm and its spikes never cut through the screen.
@@ -1557,11 +1561,11 @@ let wristT = 0;
 function wristBar(g, x, y, w, h, frac, fill, label, right) {
   g.fillStyle = '#2b2d3a'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill();
   if (frac > 0.01) { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, Math.max(h, w * Math.min(1, frac)), h, h / 2); g.fill(); }
-  g.lineWidth = 5; g.strokeStyle = '#111'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.stroke();
-  g.font = `900 ${Math.round(h * 0.62)}px ${COMIC_FONT}`; g.textBaseline = 'middle';
-  g.lineWidth = 6; g.strokeStyle = '#111'; g.fillStyle = '#fff';
-  g.strokeText(label, x + 16, y + h / 2 + 2); g.fillText(label, x + 16, y + h / 2 + 2);
-  if (right) { g.textAlign = 'right'; g.strokeText(right, x + w - 16, y + h / 2 + 2); g.fillText(right, x + w - 16, y + h / 2 + 2); g.textAlign = 'left'; }
+  g.lineWidth = 6; g.strokeStyle = '#111'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.stroke();
+  g.font = `900 ${Math.round(h * 0.58)}px ${COMIC_FONT}`; g.textBaseline = 'middle';
+  g.lineWidth = 7; g.strokeStyle = '#111'; g.fillStyle = '#fff';
+  g.strokeText(label, x + 20, y + h / 2 + 2); g.fillText(label, x + 20, y + h / 2 + 2);
+  if (right) { g.textAlign = 'right'; g.strokeText(right, x + w - 20, y + h / 2 + 2); g.fillText(right, x + w - 20, y + h / 2 + 2); g.textAlign = 'left'; }
 }
 function drawWrist() {
   const g = wristCanvas.getContext('2d');
@@ -1569,54 +1573,44 @@ function drawWrist() {
   g.clearRect(0, 0, 512, 510);
   g.fillStyle = '#151722'; g.beginPath(); g.roundRect(6, 6, 500, 498, 34); g.fill();
   g.lineWidth = 10; g.strokeStyle = skin; g.stroke();
-  g.textBaseline = 'middle'; g.font = `900 34px ${COMIC_FONT}`; g.fillStyle = '#fff';
-  g.fillText(`${monster.emoji} ${monster.name}`, 26, 38);
-  g.textAlign = 'right'; g.fillStyle = '#ffd600'; g.fillText(`${score.toLocaleString()}`, 486, 38); g.textAlign = 'left';
-  // health, plus your team (knocked-out monsters are greyed with an X)
+  // health
   const hv = healthOf();
   const hcol = hv > 60 ? '#00e676' : hv > 30 ? '#ffc400' : '#ff1744';
-  wristBar(g, 22, 62, 318, 50, hpShown / MAX_HP, koT > 0 ? '#555' : hcol, koT > 0 ? 'KNOCKED OUT' : '❤ HEALTH', koT > 0 ? '' : `${Math.ceil(hv)}`);
-  MONSTERS.forEach((m, i) => {
-    const x = 368 + i * 35, y = 87, ko = knockedOut.has(m.id);
-    g.globalAlpha = ko ? 0.3 : 1; g.font = `28px "Noto Color Emoji", "Apple Color Emoji", sans-serif`; g.textAlign = 'center';
-    g.fillText(m.emoji, x, y + 2); g.globalAlpha = 1;
-    if (m === monster) { g.strokeStyle = '#ffd600'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 18, 0, Math.PI * 2); g.stroke(); }
-    if (ko) { g.strokeStyle = '#ff1744'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 12, y - 12); g.lineTo(x + 12, y + 12); g.moveTo(x + 12, y - 12); g.lineTo(x - 12, y + 12); g.stroke(); }
-    g.textAlign = 'left';
-  });
-  // city smashed toward the win target
-  const pct = Math.min(1, destroyedCells / totalCells / WIN_PCT);
-  g.translate(0, 60);
-  wristBar(g, 22, 66, 468, 54, pct, '#ff6d00', 'CITY', `${Math.round(pct * 100)}%`);
-  // breath meter
+  wristBar(g, 24, 28, 464, 92, hpShown / MAX_HP, koT > 0 ? '#555' : hcol, koT > 0 ? 'KNOCKED OUT' : '❤ HEALTH', '');
+  // breath (pulses grey while it recharges; pink with Super Breath)
   const sup = active.super > 0, cool = overheat > 0;
   const bcol = sup ? '#ff4081' : cool ? '#6b6f80' : '#' + new THREE.Color(monster.glow || 0xff7b00).getHexString();
-  const pulse = cool ? 0.6 + 0.4 * Math.abs(Math.sin(performance.now() / 180)) : 1;
-  g.globalAlpha = pulse;
-  wristBar(g, 22, 130, 468, 46, sup ? 1 : energy, bcol, cool ? `RECHARGING ${Math.ceil(overheat)}` : sup ? 'SUPER BREATH!' : monster.breathName.toUpperCase(), cool ? '' : 'TRIGGER');
+  g.globalAlpha = cool ? 0.6 + 0.4 * Math.abs(Math.sin(performance.now() / 180)) : 1;
+  const bname = monster.breathName.split(' ')[0].toUpperCase();
+  wristBar(g, 24, 136, 464, 92, sup ? 1 : energy, bcol, cool ? `RECHARGING ${Math.ceil(overheat)}` : sup ? `SUPER ${bname}!` : `${monster.emoji} ${bname}`, '');
   g.globalAlpha = 1;
-  // power-ups as little timer chips
-  let x = 22; const on = POWER_KEYS.filter(k => active[k] > 0);
-  for (const k of on) {
-    const w = Math.floor((468 - (on.length - 1) * 8) / Math.max(on.length, 1));
-    const P = POWERS[k];
-    wristBar(g, x, 186, w, 40, active[k] / P.dur, '#00b0ff', `${k === 'super' ? monster.emoji : P.emoji} ${Math.ceil(active[k])}`, '');
-    x += w + 8;
-  }
-  if (!on.length) { g.font = `900 24px ${COMIC_FONT}`; g.fillStyle = '#6b6f80'; g.fillText('Grab glowing orbs for power-ups!', 30, 207); }
-  // goals
-  g.font = `900 28px ${COMIC_FONT}`;
-  goals.forEach((gl, i) => {
-    const y = 262 + i * 42;
-    drawStarShape(g, 44, y, 17, gl.done ? '#ffd600' : '#3b3f50');
-    g.fillStyle = gl.done ? '#ffd600' : '#fff';
-    const txt = gl.done || gl.need === 1 ? gl.text : `${gl.text}  ${gl.have}/${gl.need}`;
-    let fs = 28; while (g.measureText(txt).width > 420 && fs > 16) { fs -= 2; g.font = `900 ${fs}px ${COMIC_FONT}`; }
-    g.fillText(txt, 74, y + 2); g.font = `900 28px ${COMIC_FONT}`;
-  });
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  lvl.drawWrist(g, wristBar, 22, 448, 468, 44); // monster level + XP
+  // city smashed toward the win target
+  const pct = Math.min(1, destroyedCells / totalCells / WIN_PCT);
+  wristBar(g, 24, 244, 464, 92, pct, '#ff6d00', '🏙 CITY', `${Math.round(pct * 100)}%`);
+  // the one goal you're on
+  g.fillStyle = '#232637'; g.beginPath(); g.roundRect(24, 352, 464, 130, 28); g.fill();
+  const gl = goals.find(x => !x.done);
+  const left = goals.filter(x => !x.done).length;
+  drawStarShape(g, 78, 417, 36, gl ? '#3b3f50' : '#ffd600');
+  if (!gl) { wristGoalText(g, goals.length ? 'All goals done! Smash the city!' : 'Smash the city!', '', '#ffd600'); }
+  else wristGoalText(g, `${gl.icon} ${gl.text}`, gl.need > 1 ? `${gl.have} of ${gl.need}` : left > 1 ? `${goals.length - left + 1} of ${goals.length} goals` : 'Last goal!', '#fff');
   wristTex.needsUpdate = true;
+}
+// goal text in the box beside the star: as big as fits, on up to two lines, with a yellow count under it
+function wristGoalText(g, text, sub, col) {
+  const x = 128, w = 344, top = 360, h = 114;
+  let fs = 42, lines;
+  for (;;) {
+    g.font = `900 ${fs}px ${COMIC_FONT}`; lines = wrapText(g, text, w);
+    const total = lines.length * fs * 1.08 + (sub ? fs * 0.95 : 0);
+    if ((lines.length <= (sub ? 2 : 3) && total <= h && lines.every(l => g.measureText(l).width <= w)) || fs <= 20) break;
+    fs -= 2;
+  }
+  const lh = fs * 1.08, total = lines.length * lh + (sub ? fs * 0.95 : 0);
+  let y = top + (h - total) / 2 + lh / 2 + 2;
+  g.textBaseline = 'middle'; g.fillStyle = col;
+  for (const l of lines) { g.fillText(l, x, y); y += lh; }
+  if (sub) { g.font = `900 ${Math.round(fs * 0.85)}px ${COMIC_FONT}`; g.fillStyle = '#ffd600'; g.fillText(sub, x, y - lh / 2 + fs * 0.5); }
 }
 
 // ---------------------------------------------------------------- rampage goals & stars
@@ -1651,8 +1645,9 @@ function lifeEvent(name, obj) {
   if (name === 'boat') { sunkBoats.add(obj); goalEvent('boats', sunkBoats.size); }
   else goalEvent(name);
 }
-let goals = [], tallest = null, totalStars = 0;
-try { totalStars = +localStorage.getItem('kaiju:stars') || 0; } catch (e) {}
+let goals = [], tallest = null;
+// one kind of progress: goals feed the monster level bar (about a sixth of a level each)
+const goalBonus = () => Math.round(xpNeed(lvl.level) * 0.16 / 100) * 100;
 const towerStar = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(128, 128, (g) => {
   g.translate(64, 66); g.beginPath();
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 24 : 56; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -1676,6 +1671,7 @@ function goalEvent(id, val) {
   if (g.have >= g.need) {
     g.have = g.need; g.done = true;
     if (id === 'tower') towerStar.visible = false;
+    if (!SANDBOX) lvl.gain(goalBonus()); // a finished goal is a big boost to your monster level
     sfx.goal(); citizens.cheer(2); persona.cheer(monster, scale());
     showBanner('⭐ GOAL! ⭐', '#ffd600', g.text, '#ffffff', 2.6);
     camera.getWorldPosition(camW); confetti(camW.x, camW.y + 0.4 * scale(), camW.z, 30, 1);
@@ -1691,15 +1687,6 @@ function updateTowerStar(dt, t) {
   towerStar.scale.setScalar(0.22 * s * (1 + Math.sin(t * 6) * 0.08));
   towerStar.material.rotation = Math.sin(t * 2) * 0.25;
 }
-// new Trophy Room unlocks are put on right away, after the star panel has had its moment
-function announceUnlocks(got) {
-  if (!got.length) return;
-  setTimeout(() => {
-    rebuildMonster(); showcaseBuild(monster);
-    for (const u of got) showBanner('🏆 NEW TROPHY! 🏆', '#ffd600', `${u.icon} ${u.name}! You're wearing it now!`, '#ffffff', 3.2);
-    sfx.fanfare();
-  }, 4200);
-}
 // end-of-level star panel: stars pop in one by one
 const starCanvas = document.createElement('canvas'); starCanvas.width = 1024; starCanvas.height = 620;
 const starTex = new THREE.CanvasTexture(starCanvas); starTex.colorSpace = THREE.SRGBColorSpace;
@@ -1711,34 +1698,64 @@ function drawStarShape(g, x, y, r, fill) {
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
   g.closePath(); g.lineJoin = 'round'; g.lineWidth = Math.max(4, r * 0.12); g.strokeStyle = '#222'; g.stroke(); g.fillStyle = fill; g.fill();
 }
+function wrapText(g, txt, maxW) { // split into lines that fit maxW with the current font
+  const words = txt.split(' '), lines = []; let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (line && g.measureText(t).width > maxW) { lines.push(line); line = w; } else line = t; }
+  if (line) lines.push(line); return lines;
+}
+function panelText(g, t, x, y, size, col, align = 'left') {
+  g.font = `900 ${size}px ${COMIC_FONT}`; g.textAlign = align; g.lineWidth = 8; g.lineJoin = 'round'; g.strokeStyle = '#111';
+  g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); g.textAlign = 'left';
+}
+// end-of-city panel: the goals tick in one by one (each finished one grew your monster), then the level bar
 function drawStarPanel() {
   const g = starCanvas.getContext('2d');
   g.clearRect(0, 0, 1024, 620);
-  g.fillStyle = 'rgba(20,20,40,0.9)'; g.beginPath(); g.roundRect(10, 10, 1004, 600, 44); g.fill();
+  g.fillStyle = 'rgba(20,20,40,0.92)'; g.beginPath(); g.roundRect(10, 10, 1004, 600, 44); g.fill();
   g.lineWidth = 12; g.strokeStyle = '#222'; g.stroke();
-  g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = `900 54px ${COMIC_FONT}`; g.fillStyle = '#fff';
-  g.fillText(`SCORE ${score.toLocaleString()}`, 512, 64);
-  for (let i = 0; i < 3; i++) {
-    const lit = i < starReveal && i < levelStars;
-    drawStarShape(g, 512 + (i - 1) * 200, 200 - (i === 1 ? 18 : 0), i === 1 ? 100 : 84, lit ? '#ffd600' : '#555a66');
-  }
-  g.textAlign = 'left';
+  g.textBaseline = 'middle';
   goals.forEach((gl, i) => {
-    const y = 380 + i * 72, show = i < starReveal;
-    g.font = `900 50px ${COMIC_FONT}`;
-    g.fillStyle = !show ? '#6b6f80' : gl.done ? '#69f0ae' : '#ff8a80';
-    g.fillText(show ? (gl.done ? '✔' : '✘') : '•', 60, y);
+    const y = 62 + i * 70, show = i < starReveal;
+    panelText(g, show ? (gl.done ? '✔' : '✘') : '•', 50, y, 50, !show ? '#6b6f80' : gl.done ? '#69f0ae' : '#ff8a80');
     const txt = `${gl.text}${show && !gl.done && gl.need > 1 ? `  ${gl.have}/${gl.need}` : ''}`;
-    let fs = 50; while (g.measureText(txt).width > 860 && fs > 26) { fs -= 2; g.font = `900 ${fs}px ${COMIC_FONT}`; }
-    g.fillStyle = show ? '#fff' : '#9aa0b4'; g.fillText(txt, 120, y);
+    let fs = 46; g.font = `900 ${fs}px ${COMIC_FONT}`;
+    while (g.measureText(txt).width > 640 && fs > 24) { fs -= 2; g.font = `900 ${fs}px ${COMIC_FONT}`; }
+    panelText(g, txt, 110, y, fs, show ? (gl.done ? '#fff' : '#9aa0b4') : '#9aa0b4');
+    if (show && gl.done) panelText(g, '+ GROW', 974, y, 42, '#ffd600', 'right');
   });
+  // the one progress bar: monster level
+  const L = lvl.level, max = L >= MAX_LEVEL, f = max ? 1 : lvl.frac;
+  panelText(g, `${monster.emoji} MONSTER LEVEL ${L}`, 50, 296, 52, '#ffd600');
+  g.fillStyle = '#2b2d3a'; g.beginPath(); g.roundRect(50, 338, 924, 74, 37); g.fill();
+  if (f > 0.01) { g.fillStyle = '#ffd600'; g.beginPath(); g.roundRect(50, 338, Math.max(74, 924 * f), 74, 37); g.fill(); }
+  g.lineWidth = 6; g.strokeStyle = '#111'; g.beginPath(); g.roundRect(50, 338, 924, 74, 37); g.stroke();
+  panelText(g, max ? 'MAX!' : `${Math.floor(f * 100)}%`, 512, 377, 44, '#fff', 'center');
+  // what the next level brings: its new power and its trophy
+  const nx = nextRewards();
+  if (nx.length) {
+    panelText(g, 'NEXT:', 50, 500, 44, '#9aa0b4');
+    let x = 200;
+    for (const r of nx) {
+      g.font = `900 38px ${COMIC_FONT}`; const w = Math.min(380, g.measureText(r).width + 48);
+      g.fillStyle = '#3a2f10'; g.beginPath(); g.roundRect(x, 458, w, 84, 26); g.fill();
+      g.lineWidth = 5; g.strokeStyle = '#ffd600'; g.stroke();
+      let fs = 38; while (g.measureText(r).width > w - 30 && fs > 22) { fs -= 2; g.font = `900 ${fs}px ${COMIC_FONT}`; }
+      panelText(g, r, x + w / 2, 502, fs, '#fff', 'center');
+      x += w + 20;
+    }
+  }
   starTex.needsUpdate = true;
+}
+// the rewards of the next monster level, as short labels (a power and/or a Trophy Room item)
+function nextRewards() {
+  if (lvl.level >= MAX_LEVEL) return [];
+  const out = [], p = lvl.next(), L = lvl.level + 1;
+  if (p) out.push(`${p.icon} ${titleCase(p.name)}`);
+  for (const u of UNLOCKS) if (u.level === L && !Trophies.unlocked(u)) out.push(`${u.icon} ${u.name}`);
+  return out;
 }
 function showStars() {
   levelStars = goals.filter(g => g.done).length; starReveal = 0; starClock = 0.9;
-  const before = totalStars;
-  totalStars += levelStars; try { localStorage.setItem('kaiju:stars', totalStars); } catch (e) {}
-  announceUnlocks(Trophies.gained(before));
   towerStar.visible = false;
   drawStarPanel();
   const s = scale();
@@ -1751,7 +1768,7 @@ function updateStars(dt) {
   starClock -= dt;
   if (starClock <= 0 && starReveal < 3) {
     starReveal++; starClock = 0.7; drawStarPanel();
-    if (starReveal <= levelStars) sfx.star(starReveal); else sfx.blorp();
+    if (goals[starReveal - 1]?.done) sfx.star(Math.min(3, goals.slice(0, starReveal).filter(g => g.done).length)); else sfx.blorp();
   }
 }
 
@@ -2798,9 +2815,9 @@ paintPortraits();
 // your monster's level and XP, under the cards (XP is shared by all monsters)
 const lvStrip = document.createElement('div'); lvStrip.className = 'lvstrip'; monBox.after(lvStrip);
 function drawLevel() {
-  const L = lvl.level, max = L >= MAX_LEVEL, nx = lvl.next(), pct = Math.round(lvl.frac * 100);
+  const L = lvl.level, max = L >= MAX_LEVEL, nx = nextRewards(), pct = Math.round(lvl.frac * 100);
   lvStrip.innerHTML = `<b>⭐ ${monster.name} · Lv ${L}</b><div class="lvbar"><div style="width:${max ? 100 : pct}%"></div></div>`
-    + `<span>${max ? 'MAX LEVEL!' : nx ? `Next: ${nx.icon} ${titleCase(nx.name)}` : `${pct}%`}</span>`;
+    + `<span>${max ? 'MAX LEVEL!' : nx.length ? `Next: ${nx.join(' + ')}` : `${pct}%`}</span>`;
   menuLevelTag();
 }
 menuLevelTag = () => { const tag = $('stageBreath'); if (tag) tag.textContent = `${monster.emoji} ${titleCase(monster.breathName)} · Lv ${lvl.level}`; };
@@ -2855,7 +2872,7 @@ function drawResume() {
 resumeRow.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; startFresh = b.dataset.r === 'new'; drawResume(); });
 drawResume();
 const trophyRoom = createTrophyRoom({
-  monsters: MONSTERS, mechOf,
+  monsters: MONSTERS, mechOf, levelFrac: () => lvl.frac,
   onChange() { rebuildMonster(); showcaseBuild(monster, true); drawLevel(); paintPortraits(); initAudio(); sfx.roar(); },
 });
 function beginPlay(m) {
