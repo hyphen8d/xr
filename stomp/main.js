@@ -14,6 +14,7 @@ import { createBoss, mechOf } from './boss.js?v=4';
 import { createFx } from './fx.js?v=3';
 import { planCity, createCityPlan } from './cityplan.js?v=1';
 import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=1';
+import { createLevelUp } from './levelup.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -1267,6 +1268,17 @@ function rebuildMonster() {
 }
 rebuildMonster();
 const trails = [new ClawTrail(scene), new ClawTrail(scene)]; // Trophy Room claw trails, one per hand
+// Monster Level Ups (levelup.js): smashing fills an XP bar; each level adds a power and bigger claws
+const lvl = createLevelUp(scene, { onLevel: levelUp });
+function levelUp(L, perk) {
+  const s = scale(), c = camera.getWorldPosition(v3());
+  lvl.celebrate(c.x, dolly.position.y, c.z, s);
+  showBanner(`⬆ MONSTER LEVEL ${L}! ⬆`, '#ffd600', perk ? `${perk.icon} ${perk.name}! ${perk.text}` : '', '#ffffff', 3.6);
+  sfx.fanfare(); Music.stinger('level');
+  healPlayer(MAX_HP); // a level up heals you all the way
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; confetti(c.x + Math.cos(a) * 0.5 * s, c.y + 0.2 * s, c.z + Math.sin(a) * 0.5 * s, 14, 0.9); }
+  for (const h of hands) { if (h.active) flash(h.world, 0xffd600, 0.35 * s, 0.5); buzz(h, 1, 350); }
+}
 
 // goo overlay (camera-locked): sticky green goo dripping around the edges of your view, centre stays clear
 const splatTex = canvasTex(512, 512, (g) => {
@@ -1338,7 +1350,7 @@ function hurtPlayer(amount, pos, word) {
   if (SANDBOX || state !== 'play' || koT > 0 || amount <= 0) return;
   const big = amount >= 3;
   if (big && invuln > 0) return;
-  hp[monster.id] = Math.max(0, healthOf() - amount);
+  hp[monster.id] = Math.max(0, healthOf() - amount * lvl.mods.hurt);
   hurtFlash = Math.max(hurtFlash, big ? 0.8 : 0.35);
   if (big) {
     invuln = 0.6; combo = 0; lastMult = 1;
@@ -1454,10 +1466,10 @@ const beamLayers = [];
 }
 
 // wrist HUD: a chunky cartoon watch on the left wrist. Glance at it for breath, power-ups, city % and goals.
-const wristCanvas = document.createElement('canvas'); wristCanvas.width = 512; wristCanvas.height = 460;
+const wristCanvas = document.createElement('canvas'); wristCanvas.width = 512; wristCanvas.height = 510;
 const wristTex = new THREE.CanvasTexture(wristCanvas); wristTex.colorSpace = THREE.SRGBColorSpace; wristTex.anisotropy = 4;
 // Floats a little above the forearm and draws on top of it, so the chunky arm and its spikes never cut through the screen.
-const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.153), new THREE.MeshBasicMaterial({ map: wristTex, transparent: true, depthTest: false, depthWrite: false }));
+const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.1693), new THREE.MeshBasicMaterial({ map: wristTex, transparent: true, depthTest: false, depthWrite: false }));
 wrist.position.set(0, 0.11, 0.13); wrist.rotation.x = -1.0; wrist.renderOrder = 200;
 let wristT = 0;
 function wristBar(g, x, y, w, h, frac, fill, label, right) {
@@ -1472,8 +1484,8 @@ function wristBar(g, x, y, w, h, frac, fill, label, right) {
 function drawWrist() {
   const g = wristCanvas.getContext('2d');
   const skin = '#' + new THREE.Color(monster.skin).getHexString();
-  g.clearRect(0, 0, 512, 460);
-  g.fillStyle = '#151722'; g.beginPath(); g.roundRect(6, 6, 500, 448, 34); g.fill();
+  g.clearRect(0, 0, 512, 510);
+  g.fillStyle = '#151722'; g.beginPath(); g.roundRect(6, 6, 500, 498, 34); g.fill();
   g.lineWidth = 10; g.strokeStyle = skin; g.stroke();
   g.textBaseline = 'middle'; g.font = `900 34px ${COMIC_FONT}`; g.fillStyle = '#fff';
   g.fillText(`${monster.emoji} ${monster.name}`, 26, 38);
@@ -1521,6 +1533,7 @@ function drawWrist() {
     g.fillText(txt, 74, y + 2); g.font = `900 28px ${COMIC_FONT}`;
   });
   g.setTransform(1, 0, 0, 1, 0, 0);
+  lvl.drawWrist(g, wristBar, 22, 448, 468, 44); // monster level + XP
   wristTex.needsUpdate = true;
 }
 
@@ -1672,6 +1685,7 @@ const scale = () => dolly.scale.x;
 
 function addScore(pts, pos, word) {
   combo++; comboT = 2.0;
+  if (!SANDBOX && state === 'play') lvl.gain(pts);
   const mult = Math.min(1 + Math.floor(combo / 8), 9);
   score += pts * mult;
   if (mult > lastMult) citizens.cheer(1);
@@ -2211,7 +2225,7 @@ function collectOrb(o) {
 function givePower(key) {
   const P = POWERS[key];
   sfx.power(); Music.stinger('power', key); goalEvent('orbs');
-  active[key] = P.dur;
+  active[key] = P.dur * lvl.mods.powerDur;
   if (key === 'super') showBanner('SUPER ' + monster.breathName.split(' ')[0] + '!', '#ff4081', mode === 'desk' ? 'Hold F! It never runs out!' : 'Hold the TRIGGER! It never runs out!');
   else showBanner(P.name + '!', '#' + new THREE.Color(P.color).getHexString(), P.hint);
   if (key === 'grow') targetScale = BASE_SCALE * GROW_SCALE;
@@ -2253,7 +2267,7 @@ function shockwave(x, z, radius, color = 0xffffff) {
 function groundPound() {
   const s = scale();
   const c = camera.getWorldPosition(v3());
-  const R = 1.7 * s;
+  const R = 1.7 * s * lvl.mods.pound;
   shockwave(c.x, c.z, R, 0xfff3c4);
   sfx.boom();
   const dir = v3();
@@ -2285,15 +2299,16 @@ function roar() {
   const s = scale();
   const c = camera.getWorldPosition(v3()); const fwd = camDir();
   popup('ROOOAAARRR!', c.clone().addScaledVector(fwd, 0.9 * s), 0.6 * s, '#' + new THREE.Color(monster.glow || monster.skin).getHexString(), 1.4);
-  shockwave(c.x + fwd.x * 0.3, c.z + fwd.z * 0.3, 1.6 * s, monster.glow || monster.skin);
-  citizens.shockwave(c.x + fwd.x * 0.3, c.z + fwd.z * 0.3, 1.6 * s, 'roar');
-  for (const h of helis) if (h.alive && !h.falling && h.g.position.distanceTo(c) < 3 * s) h.stun = 3;
+  const RR = lvl.mods.roar; // Mega Roar (level 5) reaches farther
+  shockwave(c.x + fwd.x * 0.3, c.z + fwd.z * 0.3, 1.6 * s * RR, monster.glow || monster.skin);
+  citizens.shockwave(c.x + fwd.x * 0.3, c.z + fwd.z * 0.3, 1.6 * s * RR, 'roar');
+  for (const h of helis) if (h.alive && !h.falling && h.g.position.distanceTo(c) < 3 * s * RR) h.stun = 3;
   // the roar rattles loose the tops of buildings in front of you
   const dir = v3();
   for (const b of buildings) {
     if (b.aliveCount <= 0) continue;
     dir.set(b.x - c.x, 0, b.z - c.z); const d = dir.length(); dir.normalize();
-    if (d < 1.5 * s && dir.dot(fwd) > 0.5) {
+    if (d < 1.5 * s * RR && dir.dot(fwd) > 0.5) {
       const ti = topCell(b, Math.floor(b.nx / 2), Math.floor(b.nz / 2));
       if (ti >= 0) { cellCenter(b, ti, tmpC); carveBuilding(b, tmpC.x, tmpC.y + CS * 0.5, tmpC.z, 0.09, dir, 1.2); }
     }
@@ -2341,19 +2356,19 @@ function updateBreath(dt, holding) {
   const s = scale(), sup = active.super > 0;
   if (overheat > 0) { // used up: wait the full cooldown while the meter refills
     overheat = Math.max(0, overheat - dt);
-    energy = 1 - overheat / COOLDOWN;
+    energy = 1 - overheat / (COOLDOWN * lvl.mods.cooldown);
     if (overheat === 0) { energy = 1; tone('triangle', 660, 990, 0.15, 0.15); }
   }
   const can = holding && (sup || overheat <= 0) && state === 'play';
   breathSoundOn(can);
   beam.visible = false; muzzle.visible = false;
-  if (!can) { breathOnT = 0; laserPrev.set(0, 0, 0); if (overheat <= 0) energy = Math.min(1, energy + dt * 0.14); return; }
+  if (!can) { breathOnT = 0; laserPrev.set(0, 0, 0); if (overheat <= 0) energy = Math.min(1, energy + dt * 0.14 * lvl.mods.regen); return; }
   breathOnT += dt;
   if (SANDBOX) energy = 1; // sandbox: endless breath, no drain or cooldown
   else if (!sup) {
-    energy = Math.max(0, energy - dt * 0.2);
+    energy = Math.max(0, energy - dt * 0.2 * lvl.mods.drain);
     if (energy <= 0) {
-      overheat = COOLDOWN; breathSoundOn(false);
+      overheat = COOLDOWN * lvl.mods.cooldown; breathSoundOn(false);
       const c = camera.getWorldPosition(v3()).addScaledVector(camDir(), 0.8 * s);
       popup('OUT OF BREATH!', c, 0.5 * s, '#cccccc', 1.4);
       tone('sawtooth', 300, 80, 0.5, 0.12); noiseHit(0.4, 'highpass', 3000, 800, 0.15);
@@ -2756,7 +2771,7 @@ $('btnMenu').onclick = () => backToMenu();
 // ---------------------------------------------------------------- HUD (desktop)
 let hudT = 0;
 function updateHud() {
-  $('hudName').textContent = monster.name;
+  $('hudName').textContent = `${monster.name}  ⭐ MONSTER LV ${lvl.level} (${Math.floor(lvl.frac * 100)}%)`;
   $('hudScore').textContent = score.toLocaleString();
   $('hudLevel').textContent = level;
   const hv = healthOf();
@@ -2909,7 +2924,7 @@ function loop() {
     const thunder = active.thunder > 0;
     claw.userData.glow.visible = thunder;
     if (thunder) { claw.userData.glow.scale.setScalar(1 + Math.sin(t * 40 + h.i) * 0.15); if (Math.random() < 0.04) sfx.zap(); }
-    const cs = thunder ? 1.35 : 1;
+    const cs = (thunder ? 1.35 : 1) * lvl.mods.claw;
     claw.scale.set((h.side === 'left' ? -1 : 1) * cs, cs, cs);
   }
   if (deskPound >= 0) { deskPound += rdt; if (deskPound > 0.25) { deskPound = -1; groundPound(); } }
@@ -2936,6 +2951,7 @@ function loop() {
   updateBody(rdt, xr);
   camera.getWorldPosition(camW);
   for (const h of hands) trails[h.i].update(rdt, t, h.active ? Trophies.equip.trail : null, h.world, h.speed, scale(), camW);
+  lvl.update(rdt, camW);
   updateCommon(dt, t);
   if (xr) { wristT -= dt; if (wristT <= 0) { wristT = 0.25; drawWrist(); } }
   else { hudT -= dt; if (hudT <= 0) { hudT = 0.12; updateHud(); } }
@@ -2956,7 +2972,7 @@ function playUpdate(dt, t, xr) {
     if (goo > 0 && xr && h.speed > 1.6) shakeGoo(Math.min(h.speed, 5) * dt * 0.12, h.world);
     if (h.speed > 0.8 + goo * 0.6) {
       dir.copy(h.vel).normalize();
-      const r = (thunder ? 0.2 : 0.05 + Math.min(h.speed, 4) * 0.018) * s * gooWeak();
+      const r = (thunder ? 0.2 : 0.05 + Math.min(h.speed, 4) * 0.018) * s * gooWeak() * lvl.mods.punch;
       hitPlant(h.world, r);
       for (const b of buildings) {
         if (!sphereNearBuilding(b, h.world.x, h.world.y, h.world.z, r + 0.08)) continue;
@@ -3158,7 +3174,7 @@ window.__kaiju = {
   addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   fx, boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
-  extras, citizens, Trophies, trophyRoom, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
+  extras, citizens, Trophies, trophyRoom, lvl, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
   blastAt, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
