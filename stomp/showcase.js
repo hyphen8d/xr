@@ -1,8 +1,10 @@
 // Monster showcase for the menu: your picked monster stands on a glowing pedestal next to the
 // menu panel, breathing and looking around. Picking a monster pops it in with a roar.
+// It blinks, snorts little puffs and fidgets in its own way (personality.js); a pick shows off its victory pose.
 // Only used while the menu is open (not in VR).
 import * as THREE from 'three';
-import { MonsterRig } from './monster.js?v=1';
+import { MonsterRig } from './monster.js?v=3';
+import { Face, Puffs, bodyPose, personaOf, nostrils } from './personality.js?v=1';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = v3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _up = v3(0, 1, 0);
@@ -37,12 +39,17 @@ export class Showcase {
     // a soft glow in the monster's colours behind it, so it stands out from the busy city
     this.glowMat = new THREE.SpriteMaterial({ map: dotTexture(), color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false });
     this.glow = new THREE.Sprite(this.glowMat); this.glow.renderOrder = -1; this.glow.scale.set(3.6, 3.6, 1); this.group.add(this.glow);
+    this.face = new Face(); this.puffs = new Puffs(this.scene, 16, 2);
+    this.onSnort = null;                       // (M) => play the snort sound, if audio is on
+    this.act = null; this.actT = 0; this.nextAct = 7; this.nextSnort = 4;
+    this.nl = v3(); this.nr = v3();
     this.t = 0; this.angle = 0.6; this.pop = 1; this.roarT = 0; this.monster = null;
     this.pos = v3(0, 0, 0);
   }
   build(M) {
     this.monster = M;
     this.rig.build(M); this.rig.snapFeet(); this.rig.lastRoot = null;
+    this.face.attach(this.rig.head, M);
     const glow = new THREE.Color(M.glow || M.spike);
     this.ringMat.color.copy(glow); this.glowMat.color.copy(glow).lerp(new THREE.Color(0xffffff), 0.35); this.discMat.color.copy(new THREE.Color(M.skin));
     // menu: name tag under the pedestal and a colour wash in the monster's colours
@@ -56,6 +63,7 @@ export class Showcase {
   pick(M) {
     this.build(M);
     this.pop = 0; this.roarT = 1.0; this.rig.roar();
+    this.act = personaOf(M).pose; this.actT = 0; this.actDur = 2.6; this.nextAct = 9; this.nextSnort = 3.2;
   }
   hide() { this.group.visible = false; }
 
@@ -80,30 +88,42 @@ export class Showcase {
     this.group.visible = true;
     this.t += dt;
     this.pop = Math.min(1, this.pop + dt * 2.6);
-    const p = this.pop, bounce = p < 1 ? 1 - Math.cos(p * Math.PI * 2.5) * (1 - p) * 0.35 : 1;
-    const unit = (0.55 + 0.45 * ease(p)) * bounce;
+    const pp = this.pop, bounce = pp < 1 ? 1 - Math.cos(pp * Math.PI * 2.5) * (1 - pp) * 0.35 : 1;
+    const unit = (0.55 + 0.45 * ease(pp)) * bounce;
     this.roarT = Math.max(0, this.roarT - dt);
     const roar = Math.sin(clamp(this.roarT / 1.0, 0, 1) * Math.PI);
+    const M = this.monster, P = personaOf(M);
+
+    // personality: a fidget now and then, snorts, blinks
+    this.nextAct -= dt; this.nextSnort -= dt;
+    if (!this.act && this.nextAct <= 0) { this.act = P.fidget; this.actT = 0; this.actDur = P.fidget === 'shiver' ? 1.1 : 1.6; this.nextAct = 8 + Math.random() * 5; }
+    let p = 0;
+    if (this.act) { this.actT += dt; p = this.actT / this.actDur; if (p >= 1) { this.act = null; p = 0; } }
+    const pose = bodyPose(this.act || 'idle', p, this.t, this.act ? roar * 0.3 : roar);
+    this.face.update(dt, (this.act === P.pose && roar > 0.3) || this.act === 'shiver' ? 0.6 : 0);
 
     // face the camera, with a slow look around
-    const yaw = camAngle + Math.PI + Math.sin(this.t * 0.7) * 0.25;
-    const look = Math.sin(this.t * 0.9) * 0.35 * (1 - roar);
-    _e.set(-0.08 + roar * 0.3, yaw + look, Math.sin(this.t * 1.3) * 0.06);
+    const yaw = camAngle + Math.PI + Math.sin(this.t * 0.7) * 0.25 * pose.look + pose.spin;
+    const look = Math.sin(this.t * 0.9) * 0.35 * (1 - roar) * pose.look;
+    _e.set(pose.pitch, yaw + look, pose.roll);
     const headQuat = new THREE.Quaternion().setFromEuler(_e);
 
-    // claws: relaxed sway, thrown up high on a roar
+    // claws: relaxed sway, thrown up high on a roar, or the fidget's moves
     const k = unit * STAND / 1.6;
-    const toWorld = (x, y, z) => v3(x, y, z).multiplyScalar(k).applyAxisAngle(_up, yaw).add(this.pos);
-    const hands = [-1, 1].map((side) => {
-      const sway = Math.sin(this.t * 1.6 + (side > 0 ? 0 : 1.4)) * 0.04;
-      const pos = toWorld(side * (0.33 + roar * 0.2), 1.0 + sway + roar * 0.55, -0.12 - roar * 0.05);
-      const quat = new THREE.Quaternion().setFromEuler(_e.set(0.25 + roar * 0.9, yaw + side * -0.2, 0));
-      return { pos, quat };
-    });
+    const base = _v.copy(this.pos); base.y += pose.hop * k;
+    const toWorld = (x, y, z) => v3(x, y, z).multiplyScalar(k).applyAxisAngle(_up, yaw).add(base);
+    const hands = pose.hands.map((h) => ({ pos: toWorld(h.x, h.y, h.z), quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(h.rx, yaw + h.ry, 0, 'YXZ')) }));
 
     this.rig.update(dt, {
-      head: _v.copy(this.pos).setY(STAND * unit), yaw, ground: this.pos.y, unit, stand: STAND, eye: STAND, beat: -1, headQuat, hands,
+      head: v3(base.x, base.y + STAND * unit, base.z), yaw, ground: base.y, unit, stand: STAND, eye: STAND, beat: -1, headQuat, hands,
     });
+    if (this.nextSnort <= 0 && this.rig.head && !this.act) {
+      this.nextSnort = 5 + Math.random() * 4;
+      nostrils(this.rig.head, this.nl, this.nr);
+      this.puffs.snort(M, this.nl, this.nr, _v.set(-Math.sin(yaw), 0, -Math.cos(yaw)), k * 2.4, 0.8);
+      if (this.onSnort) this.onSnort(M);
+    }
+    this.puffs.update(dt);
     this.ring.rotation.z += dt * 0.8;
     this.glow.position.set(this.pos.x - Math.sin(camAngle) * 1.2, 0.9, this.pos.z - Math.cos(camAngle) * 1.2);
     this.glowMat.opacity = 0.5 + roar * 0.3;

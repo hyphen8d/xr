@@ -9,7 +9,8 @@ import { makeClaw, MonsterRig, ArmSwing } from './monster.js?v=3';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=8';
 import { createLife } from './life.js?v=7';
 import { createCitizens } from './citizens.js?v=1';
-import { Showcase } from './showcase.js?v=2';
+import { Showcase } from './showcase.js?v=3';
+import { createPersonality } from './personality.js?v=1';
 import { createBoss, mechOf } from './boss.js?v=4';
 import { createFx } from './fx.js?v=3';
 import { planCity, createCityPlan } from './cityplan.js?v=1';
@@ -1105,6 +1106,7 @@ function initAudio() {
     master = actx.createGain(); master.gain.value = 0.8;
     master.connect(comp); comp.connect(actx.destination);
     Music.init(actx, comp); // adaptive soundtrack, its own bus
+    persona.initAudio(actx, master, (a, secs) => Music.duck(a, secs)); // snorts, happy grunts, victory calls
     noiseBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     distCurve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; distCurve[i] = Math.tanh(x * 3.5); }
@@ -1237,6 +1239,9 @@ const showcase = new Showcase();         // your monster on a pedestal next to t
 // the menu monster wears your Trophy Room colours and hat
 function showcaseBuild(m, pop) { if (pop) showcase.pick(Trophies.dress(m)); else showcase.build(Trophies.dress(m)); wearHat(showcase.rig.head); }
 showcaseBuild(monster);
+// personality: blinks, snorts, fidgets and a victory pose for each monster (personality.js)
+const persona = createPersonality({ scene, camera, dress: (m) => Trophies.dress(m), wearHat });
+showcase.onSnort = (m) => persona.snortSound(m);
 const armSwing = new ArmSwing();         // VR: pump your arms to walk
 rig.onStep = (p, i, strength) => {
   if (state === 'menu') return;
@@ -1595,7 +1600,7 @@ function goalEvent(id, val) {
   if (g.have >= g.need) {
     g.have = g.need; g.done = true;
     if (id === 'tower') towerStar.visible = false;
-    sfx.goal(); citizens.cheer(2);
+    sfx.goal(); citizens.cheer(2); persona.cheer(monster, scale());
     showBanner('⭐ GOAL! ⭐', '#ffd600', g.text, '#ffffff', 2.6);
     camera.getWorldPosition(camW); confetti(camW.x, camW.y + 0.4 * scale(), camW.z, 30, 1);
   }
@@ -2538,7 +2543,7 @@ const boss = createBoss(scene, {
   duck: (a, secs) => Music.duck(a, secs),
   defeated(M) {
     bossDoneLevel = level; state = 'celebrate'; celebrateT = 7;
-    Music.stinger('win'); sfx.fanfare(); sfx.roar();
+    Music.stinger('win'); sfx.fanfare(); persona.victory(monster, scale(), { beside: false, dur: 6.5 });
     showBanner(`${mechOf(M).name} DEFEATED!`, '#ff9100', 'BIGGEST MONSTER IN TOWN!', '#ffffff', 6.5);
     if (!SANDBOX && Trophies.beatMech(M.id)) showBanner('🏆 NEW TROPHY! 🏆', '#ffd600', `⚙️ ${mechOf(M).name} GEAR for your Trophy Room!`, '#ffffff', 3.4);
     saveProgress(level + 1);
@@ -2967,6 +2972,7 @@ function loop() {
   }
 
   updateBody(rdt, xr);
+  persona.update(rdt, t, { state, M: monster, s: scale(), moving: !!move, busy: hands.some(h => h.trigger || h.speed > 1.2) });
   camera.getWorldPosition(camW);
   for (const h of hands) trails[h.i].update(rdt, t, h.active ? Trophies.equip.trail : null, h.world, h.speed, scale(), camW);
   lvl.update(rdt, camW);
@@ -3138,7 +3144,7 @@ function playUpdate(dt, t, xr) {
   // ---- win check
   if (!SANDBOX && !boss.active && destroyedCells / totalCells >= WIN_PCT) {
     state = 'celebrate'; celebrateT = 9; Music.stinger('win');
-    sfx.fanfare(); sfx.roar();
+    sfx.fanfare(); persona.victory(monster, scale(), { beside: true, dur: 8.5 });
     showBanner('CITY CRUSHED!', '#ff9100', '', '#ffffff', 8.5);
     showStars();
     for (const k of POWER_KEYS) active[k] = 0;
@@ -3193,7 +3199,7 @@ window.__kaiju = {
   addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   fx, boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
-  extras, citizens, Trophies, trophyRoom, lvl, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
+  extras, citizens, Trophies, trophyRoom, lvl, persona, showcase, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
   thrower, blastAt, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
