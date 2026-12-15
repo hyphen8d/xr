@@ -177,7 +177,8 @@ export function createTrophyRoom(opts) {
   const room = document.createElement('div'); room.className = 'panel trophy-room'; room.id = 'trophyRoom'; room.style.display = 'none';
   menu.appendChild(room);
   const pill = document.createElement('button'); pill.className = 'trophy-pill'; pill.type = 'button';
-  main.appendChild(pill);
+  const help = main.querySelector('details.help');
+  main.insertBefore(pill, help); // in the flow, under the play buttons, so it never sits on top of anything
   function refresh() { pill.innerHTML = `🏆 Trophy Room <span>⭐ ${Trophies.stars()}</span>`; }
   function draw() {
     const stars = Trophies.stars(), nx = Trophies.next(), prev = nx ? [...UNLOCKS].reverse().find(u => u.stars <= stars) : null;
