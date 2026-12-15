@@ -1,6 +1,6 @@
 # Colson's VR Games
 
-**Version: Beta 1**
+**Version: Beta 2**
 
 Original WebXR games made for Colson to play on a Meta Quest 3S. Open the hub in the Quest browser and pick a game:
 
@@ -33,7 +33,9 @@ Three monsters, each with their own look, roar and special breath. You can switc
 
 Breath runs on a meter. If you use it all up, it takes a 5 second cooldown to refill, so pick your moments.
 
-The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and roars.
+The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and does its victory pose.
+
+**Every monster has a personality.** They blink, snort little puffs from their nose and fidget when you stand still: Gronk thumps its chest, Zazzra twirls and Blizzorak shivers. When you win a city or beat a mech boss, your monster strikes its own victory pose (Gronk flexes, Zazzra points, Blizzorak howls) with a happy call, and it cheers when you finish a goal.
 
 **Health and knock-outs.** Each monster has its own health bar. Cannon shells and boss hits take some away. If a monster runs out, it's KNOCKED OUT (dizzy stars!) and a buddy takes over. A knocked-out monster can't be picked again in that city, but everyone comes back when you beat it. If all three get knocked out, the city starts over with everyone healed.
 
@@ -54,6 +56,7 @@ The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and 
 - **The harbor.** Shiny shader water with foam trails behind the boats, and every boat sails close enough to reach.
 - **Comic pop-up words.** SMASH! CRUNCH! TOASTED! FROZEN! SPLOOSH! Combos pop up as COMBO x3 and up.
 - **Ground pound.** Slam both fists down to send a shockwave through the streets.
+- **Grab and throw.** Squeeze the grip near a car or bus (a yellow ring shows which one) and it zips into your claw. Swing and let go to throw it: the faster your swing, the harder the throw, and a little aim help steers it toward the building you were aiming at. Thrown cars smash buildings, helicopters and even mech bosses. Buses make bigger booms.
 
 ### Power ups
 
@@ -138,6 +141,7 @@ Add `?sb=1` to the address to just play around: nothing attacks you, breath neve
 | A / X | Roar |
 | B / Y | Switch monster |
 | Slam both fists down | Ground pound |
+| Squeeze grip near a car | Grab it; swing and let go to throw |
 | Look at your left wrist | Watch HUD with meter, power ups and goals |
 
 ### On a computer
@@ -151,6 +155,7 @@ Open https://hyphen8d.github.io/xr/stomp/ and press **Play on Computer**. Click 
 | Left / right click | Punch with left / right claw |
 | F | Special breath |
 | Space | Ground pound |
+| Hold G | Grab the car in front of you; let go to throw |
 | R | Roar |
 | Q or 1-3 | Switch monster |
 | M | Music on / off |
@@ -162,7 +167,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 
 - **Left thumb:** floating joystick to stomp around.
 - **Right thumb:** drag anywhere to look and turn. A quick tap smashes.
-- **Buttons:** Smash (hold to keep punching), Breath (hold, with a meter), Roar, Pound, Switch monster, and Pause.
+- **Buttons:** Smash (hold to keep punching), Breath (hold, with a meter), Roar, Pound, Grab (hold to pick up a car, let go to throw), Switch monster, and Pause.
 
 ---
 
@@ -208,6 +213,8 @@ stomp/              Kaiju Stomp
   monster.js        monster body and claws, arm-swing walking
   boss.js           mech boss battles every third city
   showcase.js       3D monster on the menu's pedestal
+  personality.js    monster blinks, snorts, fidgets, victory poses and happy calls
+  throw.js          grab cars and buses and throw them
   trophies.js       Trophy Room, star unlocks, claw trails, hats, saved progress
   levelup.js        Monster Level Ups: XP, level powers, level-up pillar of light
   music.js          adaptive procedural soundtrack
@@ -219,5 +226,6 @@ To add a game, make a new folder next to `stomp/` and replace the "Mystery Game"
 
 ## Release history
 
-- **Unreleased (since Beta 1)**: three monsters (Lavazor retired), the magic mirror removed, per-monster health with knock-outs, gunship helicopters, lasting damage effects and ice chain shatter, fireballs and laser slices, the countryside, shader harbor water and autumn trees, synthwave music, new goals (boats, blimp, train, ice) and sandbox mode.
+- **Beta 2** (December 2026): smoother and calmer (about half the triangles drawn, an open space around you at the start of each city, at most 3 pop-up words at once with a combo counter, banners that wait their turn, and a new Blue Dusk twilight), the Trophy Room with star unlocks and saved progress (Continue City N), tiny citizens (runners, cheering fans, breath reactions), Monster Level Ups (XP and a new power each level), monster personality (blinks, snorts, fidgets, victory poses) and grab-and-throw cars and buses. Also everything below that landed after Beta 1.
+- **After Beta 1**: three monsters (Lavazor retired), the magic mirror removed, per-monster health with knock-outs, gunship helicopters, lasting damage effects and ice chain shatter, fireballs and laser slices, the countryside, shader harbor water and autumn trees, synthwave music, new goals (boats, blimp, train, ice) and sandbox mode.
 - **Beta 1** (December 2026): Kaiju Stomp with four monsters, block-by-block destruction, power ups, helicopters, a living city, rampage goals and stars, time of day, adaptive music, passthrough mode, arm-swing walking, the magic mirror, the 3D monster select and iPad touch controls.
