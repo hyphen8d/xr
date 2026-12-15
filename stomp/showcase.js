@@ -3,7 +3,7 @@
 // It blinks, snorts little puffs and fidgets in its own way (personality.js); a pick shows off its victory pose.
 // Only used while the menu is open (not in VR).
 import * as THREE from 'three';
-import { MonsterRig } from './monster.js?v=3';
+import { MonsterRig } from './monster.js?v=5';
 import { Face, Puffs, bodyPose, personaOf, nostrils, fitArms } from './personality.js?v=2';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -18,6 +18,50 @@ function dotTexture() {
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
+}
+
+// Card portraits for the menu: each monster drawn by the same rig as the 3D showcase, so the cards
+// always match the real monster (claws, colours, hat). Drawn once into a small image, not every frame.
+export class Portraits {
+  constructor() {
+    this.scene = new THREE.Scene();
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x7a8f5a, 1.9));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(3, 6, 5); this.scene.add(sun);
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+    this.group = new THREE.Group(); this.scene.add(this.group);
+    this.rig = new MonsterRig(this.group, { head: true, arms: true, renderOrder: 0 });
+    this.face = new Face();
+  }
+  // returns a data URL of monster M, head and shoulders, on a clear background (size: css px, square)
+  draw(renderer, M, dress = () => {}, size = 120) {
+    const pr = renderer.getPixelRatio(), px = Math.round(size * pr), canvas = renderer.domElement;
+    if (canvas.width < px || canvas.height < px) return null;
+    this.rig.build(M); this.rig.snapFeet(); this.rig.lastRoot = null;
+    this.face.attach(this.rig.head, M); dress(this.rig.head);
+    const yaw = Math.PI - 0.38, unit = 1, base = v3(0, 0, 0), k = STAND / 1.6;
+    const pose = bodyPose('idle', 0, 0, 0);
+    const headQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.05, yaw + 0.1, 0, 'YXZ'));
+    const toWorld = (x, y, z) => v3(x, y, z).multiplyScalar(k).applyAxisAngle(_up, yaw).add(base);
+    for (let i = 0; i < 20; i++) {
+      const hands = pose.hands.map((h) => ({ pos: toWorld(h.x, h.y, h.z), quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(h.rx, yaw + h.ry, 0, 'YXZ')) }));
+      fitArms(this.rig, hands, yaw, unit, STAND);
+      this.rig.update(1 / 30, { head: v3(0, STAND, 0), yaw, ground: 0, unit, stand: STAND, eye: STAND, beat: -1, headQuat, hands });
+    }
+    const cam = this.camera; cam.aspect = 1; cam.updateProjectionMatrix();
+    const a = yaw - Math.PI, d = 1.3;              // the rig faces the camera at this angle (as in the showcase)
+    cam.position.set(Math.sin(a) * d, 1.3, Math.cos(a) * d);
+    cam.lookAt(0, 1.04, 0);
+    // draw into the bottom-left corner of the game canvas, copy it out, then put the canvas back
+    const vp = renderer.getViewport(new THREE.Vector4()), sc = renderer.getScissor(new THREE.Vector4()), st = renderer.getScissorTest();
+    const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), auto = renderer.autoClear;
+    renderer.setViewport(0, 0, size, size); renderer.setScissor(0, 0, size, size); renderer.setScissorTest(true);
+    renderer.setClearColor(0x000000, 0); renderer.autoClear = true;
+    renderer.render(this.scene, cam);
+    const out = document.createElement('canvas'); out.width = out.height = px;
+    out.getContext('2d').drawImage(canvas, 0, canvas.height - px, px, px, 0, 0, px, px);
+    renderer.setViewport(vp); renderer.setScissor(sc); renderer.setScissorTest(st); renderer.setClearColor(cc, ca); renderer.autoClear = auto;
+    return out.toDataURL('image/png');
+  }
 }
 
 export class Showcase {

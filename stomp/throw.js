@@ -62,11 +62,11 @@ export function createThrower(api) {
 
   function clawOf(h, xr) { return xr ? h.xrClaw : h.deskClaw; }
   const DESK_HOLD = v3(0.12, -0.1, -0.42);
+  const VR_HOLD = v3(0, -0.04, -0.115); // claw-local
   function holdPoint(h, xr, out) { // where the car sits: just under the knuckles (flat screens: low right, in view)
     if (!xr) return api.camera.localToWorld(out.copy(DESK_HOLD));
-    clawOf(h, xr).userData.tip.getWorldPosition(out);
-    out.y -= 0.025 * api.scale();
-    return out;
+    // in the palm, just in front of the knuckles, so the curled talons wrap round it and you can see it
+    return clawOf(h, xr).localToWorld(out.copy(VR_HOLD));
   }
 
   // nearest car this hand could grab right now
@@ -232,6 +232,7 @@ export function createThrower(api) {
 
   return {
     get holding() { return held.size > 0; },
+    holds(h) { return held.has(h); }, // this hand has a car (its claw curls round it)
     // squeeze: per hand, true while the grip / G key / GRAB button is down
     update(dt, t, xr, squeeze) {
       const now = performance.now() / 1000;
