@@ -7,7 +7,7 @@
 //    a happy grunt on each goal, and a little "you" doing its victory pose next to the star panel.
 // Sounds are made here with Web Audio (no files), into the game's master bus.
 import * as THREE from 'three';
-import { MonsterRig } from './monster.js?v=6';
+import { MonsterRig } from './monster.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);

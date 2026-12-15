@@ -3,26 +3,27 @@
 // Buildings are made of breakable blocks: they crumble where you hit them, and
 // anything left hanging with nothing holding it up comes crashing down.
 import * as THREE from 'three';
-import { Music } from './music.js?v=4';
-import { Touch } from './touch.js?v=4';
-import { makeClaw, MonsterRig, ArmSwing, KING_TALON } from './monster.js?v=6';
-import { createBodyShadow } from './bodyshadow.js?v=1';
-import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=9';
-import { createLife } from './life.js?v=10';
-import { createCitizens } from './citizens.js?v=2';
-import { Showcase, Portraits } from './showcase.js?v=6';
-import { createPersonality } from './personality.js?v=2';
-import { createBoss, mechOf } from './boss.js?v=5';
-import { createFx } from './fx.js?v=5';
-import { planCity, createCityPlan } from './cityplan.js?v=3';
-import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=3';
-import { createLevelUp, MAX_LEVEL } from './levelup.js?v=2';
-import { createThrower } from './throw.js?v=4';
-import { createHaptics } from './haptics.js?v=2';
-import { createWobble } from './wobble.js?v=1';
-import { kindOf, drawPop, motion as popMotion, TINTS as POP_TINTS, fontsReady } from './popstyle.js?v=1';
-import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles.js?v=2';
-import { tankGeo, antennaGeo, stackGeo, pineGeo, ballTreeGeo, trunkGeo } from './props.js?v=1';
+import { Music } from './music.js';
+import { Touch } from './touch.js';
+import { makeClaw, MonsterRig, ArmSwing, KING_TALON } from './monster.js';
+import { createBodyShadow } from './bodyshadow.js';
+import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js';
+import { createLife } from './life.js';
+import { createCitizens } from './citizens.js';
+import { Showcase, Portraits } from './showcase.js';
+import { createPersonality } from './personality.js';
+import { createBoss, mechOf } from './boss.js';
+import { createFx } from './fx.js';
+import { planCity, createCityPlan } from './cityplan.js';
+import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js';
+import { createLevelUp, MAX_LEVEL } from './levelup.js';
+import { createThrower } from './throw.js';
+import { createHaptics } from './haptics.js';
+import { createWobble } from './wobble.js';
+import { kindOf, drawPop, motion as popMotion, TINTS as POP_TINTS, fontsReady } from './popstyle.js';
+import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles.js';
+import { tankGeo, antennaGeo, stackGeo, pineGeo, ballTreeGeo, trunkGeo } from './props.js';
+import { Save } from './save.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -44,7 +45,7 @@ const MONSTERS = [
     breathHint: 'Freeze it, then SHATTER it!' },
 ];
 let monster = MONSTERS[0];
-try { const saved = localStorage.getItem('kaiju:monster'); const m = MONSTERS.find(x => x.id === saved); if (m) monster = m; } catch (e) {}
+{ const saved = Save.str('monster'); const m = MONSTERS.find(x => x.id === saved); if (m) monster = m; }
 
 const POWERS = {
   super: { name: 'SUPER BREATH', emoji: '💥', color: 0xff4081, dur: 14 },
@@ -1319,7 +1320,7 @@ function breathSoundOn(on) {
 function lambert(color, emissive) { const m = new THREE.MeshLambertMaterial({ color, flatShading: true }); if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.9; } return m; }
 // your monster's body (belly, legs, feet, tail) lives in monster.js; it walks with planted feet
 const rig = new MonsterRig(scene), body = rig.root;
-const bodyShadow = createBodyShadow(scene, rig);
+const bodyShadow = createBodyShadow(scene, rig); // your monster's shadow on the city (bodyshadow.js)
 const showcase = new Showcase();         // your monster on a pedestal next to the menu
 // the menu monster wears your Trophy Room colours and hat
 // Monster Level Ups (levelup.js): smashing fills an XP bar; each level adds a power and bigger claws
@@ -2822,7 +2823,7 @@ menuLevelTag = () => { const tag = $('stageBreath'); if (tag) tag.textContent = 
 drawLevel();
 function setMonster(m) {
   if (gameStarted && knockedOut.has(m.id) && !knockedOut.has(monster.id)) { tone('square', 200, 120, 0.15, 0.1); return; } // resting until this city is beaten
-  monster = m; try { localStorage.setItem('kaiju:monster', m.id); } catch (e) {}
+  monster = m; Save.set('monster', m.id);
   [...monBox.children].forEach((c, i) => c.classList.toggle('sel', MONSTERS[i] === m));
   rebuildMonster();
   showcaseBuild(m);
@@ -3350,7 +3351,7 @@ function updateCommon(dt, t) {
 startLevel(1);
 renderer.setAnimationLoop(loop);
 window.__kaiju = {
-  hands, rig, armSwing, bodyShadow, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
+  hands, rig, armSwing, get state() { return state; }, get score() { return score; }, get pct() { return destroyedCells / totalCells; }, get totalCells() { return totalCells; },
   breathHelis, givePower, SANDBOX, hurtPlayer, healPlayer, get health() { return healthOf(); }, get koT() { return koT; }, knockedOut, spawnHealthOrb, fireShell, shells,
   addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
@@ -3358,6 +3359,7 @@ window.__kaiju = {
   extras, citizens, Trophies, trophyRoom, lvl, persona, showcase, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
   writeCar, get carMeshes() { return carMeshes; }, life, makeHeli, thrower, haptics, blastAt, wobble, checkSupport, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
+Object.assign(window.__kaiju, { bodyShadow });
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
 // test hooks for the pop-up / banner queue
 window.__kaiju.ui = { tick: updatePopups, showBanner, popup, bannerQ, popups, comboSp, banner, subBanner, get bannerLife() { return bannerLife; }, get bannerText() { return bannerText; } };

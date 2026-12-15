@@ -8,7 +8,7 @@
 //  - Toppling the tallest tower: a big impact with a brief slow-motion of the WORLD (never the camera in VR).
 // Everything is a small fixed pool of instanced meshes, no dynamic lights, so it stays cheap on Quest.
 import * as THREE from 'three';
-import { createCloseup, NO_CLOSEUP } from './closeup.js?v=1';
+import { createCloseup, NO_CLOSEUP } from './closeup.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _c2 = new THREE.Color();

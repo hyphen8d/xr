@@ -1,0 +1,129 @@
+// Smoke test + perf budget for the hub and Kaiju Stomp. Runs headless (no headset, no GPU) in
+// about a minute, locally or on every pull request (.github/workflows/check.yml).
+//
+//   node tools/smoke.cjs            (needs Playwright: npm i playwright && npx playwright install chromium)
+//
+// Fails when:
+//   - any page throws a JavaScript error or logs a console error
+//   - a module is loaded twice under two different URLs
+//   - a source file carries a hand-written ?v= number (tools/stamp.cjs adds those on deploy)
+//   - saved progress isn't kept, or isn't backed up before a migration
+//   - triangles or draw calls per view go over BUDGET below (the Quest 3S draws every view twice)
+// If a change needs more, raise BUDGET in the same PR and say why.
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+
+const BUDGET = {            // per view, desktop camera at the start of a level. Measured 2026-12-15: L1 232k/104, L3 365k/110
+  1: { tris: 270000, calls: 160 },
+  3: { tris: 420000, calls: 170 },
+};
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
+const fails = [];
+const fail = (msg) => { fails.push(msg); console.log('  FAIL ' + msg); };
+const ok = (msg) => console.log('  ok   ' + msg);
+
+// 1. no hand-written ?v= numbers in source
+function lintVersions() {
+  console.log('source: no hand-written ?v= numbers');
+  const bad = [];
+  (function walk(d) {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (['.git', 'node_modules', 'lib', 'tools', '.github'].includes(e.name)) continue;
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(js|html)$/.test(e.name)) fs.readFileSync(p, 'utf8').split('\n').forEach((l, i) => { if (/\.js\?v=/.test(l)) bad.push(`${path.relative(ROOT, p)}:${i + 1}`); });
+    }
+  })(ROOT);
+  if (bad.length) fail(`remove ?v= (the deploy adds it): ${bad.join(', ')}`); else ok('none');
+}
+
+function serve() {
+  const srv = http.createServer((req, res) => {
+    const u = decodeURIComponent(req.url.split('?')[0]);
+    let p = path.join(ROOT, u);
+    if (!p.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
+    if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, 'index.html');
+    if (!fs.existsSync(p)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' });
+    fs.createReadStream(p).pipe(res);
+  });
+  return new Promise(r => srv.listen(0, '127.0.0.1', () => r(srv)));
+}
+
+async function open(browser, base, url, { seed } = {}) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errs = [], seen = new Map();
+  page.on('pageerror', e => errs.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  page.on('request', r => { const [p, q = ''] = r.url().split('?'); if (!seen.has(p)) seen.set(p, new Set()); seen.get(p).add(q); });
+  if (seed) await page.addInitScript(s => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.clear(); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); } }, seed);
+  else await page.addInitScript(() => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.clear(); } });
+  await page.goto(base + url);
+  return { page, errs, dups: () => [...seen].filter(([, q]) => q.size > 1).map(([p]) => p.replace(base, '')) };
+}
+const settle = (page, ms) => page.waitForTimeout(ms);
+const stats = (page) => page.evaluate(() => { const r = window.__kaiju.renderer.info.render; return { tris: r.triangles, calls: r.calls }; });
+function check(name, t) {
+  for (const e of t.errs) fail(`${name}: ${e}`);
+  for (const d of t.dups()) fail(`${name}: ${d} loaded twice with different ?v=`);
+}
+
+(async () => {
+  lintVersions();
+  const srv = await serve();
+  const base = `http://127.0.0.1:${srv.address().port}/`;
+  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+  try {
+    console.log('hub');
+    { const t = await open(browser, base, ''); await settle(t.page, 1000); check('hub', t); if (!t.errs.length) ok('loads'); await t.page.close(); }
+
+    for (const q of ['', '?sb=1', '?boss=1', '?lvl=5', '?touch=1', '?news=1']) {
+      const name = 'stomp/' + q;
+      console.log(name);
+      const t = await open(browser, base, name);
+      try {
+        await t.page.waitForFunction(() => window.__kaiju && window.__kaiju.totalCells > 0, null, { timeout: 60000 });
+        // What's New pops up on a first visit (and always with ?news=1): check it, then close it like a player would
+        await settle(t.page, 1200);
+        const news = t.page.locator('.wn-go');
+        if (await news.isVisible()) { ok("What's New shows"); await news.click(); }
+        else if (q === '?news=1') fail(`${name}: What's New did not open`);
+        await t.page.click('#btnDesk');
+        await settle(t.page, 2500);
+        const st = await t.page.evaluate(() => window.__kaiju.state);
+        if (st !== 'play' && st !== 'celebrate') fail(`${name}: Play on Computer left state "${st}"`); else ok(`plays (state ${st})`);
+        if (q === '') {
+          for (const lv of [1, 3]) {
+            if (lv !== 1) { await t.page.evaluate(l => window.__kaiju.startLevel(l), lv); await settle(t.page, 2000); }
+            const s = await stats(t.page), b = BUDGET[lv];
+            const line = `level ${lv}: ${Math.round(s.tris / 1000)}k tris, ${s.calls} draws (budget ${b.tris / 1000}k, ${b.calls})`;
+            if (s.tris > b.tris || s.calls > b.calls) fail(line); else ok(line);
+          }
+        }
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t);
+      await t.page.close();
+    }
+
+    console.log('saved progress');
+    {
+      // an old (pre-schema) save must survive untouched and be backed up first
+      const old = { 'kaiju:save': '{"level":4,"score":12345,"bossCount":1}', 'kaiju:stars': '17', 'kaiju:xp': '900', 'kaiju:monster': 'zazzra', 'kaiju:equip': '{"trail":null,"hat":null,"skin":"classic"}' };
+      const t = await open(browser, base, 'stomp/', { seed: old });
+      await t.page.waitForFunction(() => window.__kaiju && window.__kaiju.totalCells > 0, null, { timeout: 60000 });
+      const ls = await t.page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])));
+      const kept = Object.entries(old).every(([k, v]) => ls[k] === v);
+      kept ? ok('old save kept') : fail('old save changed on load: ' + JSON.stringify(ls));
+      const bk = JSON.parse(ls['kaiju:backup'] || 'null');
+      bk && bk.data['kaiju:xp'] === '900' ? ok('backup written before migration') : fail('no kaiju:backup after migrating an old save');
+      ls['kaiju:schema'] ? ok(`schema ${ls['kaiju:schema']}`) : fail('kaiju:schema not set');
+      const txt = await t.page.evaluate(() => document.getElementById('menu').innerText);
+      /Continue/i.test(txt) ? ok('menu offers Continue') : fail('menu has no Continue for a saved city');
+      check('saved progress', t);
+      await t.page.close();
+    }
+  } finally { await browser.close(); srv.close(); }
+  console.log(fails.length ? `\n${fails.length} problem(s)` : '\nall good');
+  process.exit(fails.length ? 1 : 0);
+})();
