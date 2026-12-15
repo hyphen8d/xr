@@ -4,7 +4,7 @@
 // anything left hanging with nothing holding it up comes crashing down.
 import * as THREE from 'three';
 import { Music } from './music.js?v=4';
-import { Touch } from './touch.js?v=3';
+import { Touch } from './touch.js?v=4';
 import { makeClaw, MonsterRig, ArmSwing } from './monster.js?v=3';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=8';
 import { createLife } from './life.js?v=7';
@@ -16,6 +16,7 @@ import { createFx } from './fx.js?v=3';
 import { planCity, createCityPlan } from './cityplan.js?v=1';
 import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=1';
 import { createLevelUp } from './levelup.js?v=1';
+import { createThrower } from './throw.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -1546,6 +1547,7 @@ function drawWrist() {
 // Every level has 3 goals: topple the tallest tower (marked by a big floating star) plus two that rotate per level.
 const GOAL_POOL = {
   cars: { need: (lv) => 6 + lv * 2, text: (n) => `Stomp ${n} cars`, icon: '🚗' },
+  throw: { need: (lv) => Math.min(2 + lv, 6), text: (n) => `Throw ${n} cars into buildings`, icon: '🚌' },
   down: { need: (lv) => 6 + lv * 3, text: (n) => `Knock down ${n} buildings`, icon: '🏢' },
   helis: { need: (lv) => Math.min(1 + lv, 5), text: (n) => `Swat ${n} helicopter${n > 1 ? 's' : ''}`, icon: '🚁' },
   combo: { need: (lv) => Math.min(2 + lv, 6), text: (n) => `Hit a COMBO x${n}`, icon: '💥' },
@@ -2062,7 +2064,7 @@ function placeCar(c) {
   }
   c.speed = rnd(0.22, 0.4) * (c.bus ? 0.75 : 1);
   c.av = null;
-  c.alive = true; c.flying = false; c.frozen = false; c.bounces = 0; c.stuck = false; c.skidT = -1; c.skidYaw = 0; c.skidCD = 0;
+  c.alive = true; c.flying = false; c.held = false; c.thrown = false; c.frozen = false; c.bounces = 0; c.stuck = false; c.skidT = -1; c.skidYaw = 0; c.skidCD = 0;
   c.color.set(c.bus ? 0xffc107 : pick(CAR_COLORS));
   carMeshes[0].setColorAt(c.i, c.color); carMeshes[0].instanceColor.needsUpdate = true;
   carDriveUpdate(c, 0); // set its world position now; it used to stay at the old spot (or the city centre) until the next frame
@@ -2147,6 +2149,7 @@ function updateCars(dt) {
   if (!carMeshes) return;
   for (const c of cars) {
     if (!c.alive) { c.respawn -= dt; if (c.respawn <= 0) placeCar(c); writeCar(c); continue; }
+    if (c.held || c.thrown) continue; // throw.js moves these
     if (c.flying) {
       c.vel.y += GRAV * dt; c.p.addScaledVector(c.vel, dt);
       c.rot.x += c.spin.x * dt; c.rot.y += c.spin.y * dt; c.rot.z += c.spin.z * dt;
@@ -2193,6 +2196,18 @@ function freezeCars(p, r) {
     c.frozen = true; carMeshes[0].setColorAt(c.i, ICE); carMeshes[0].instanceColor.needsUpdate = true;
   }
 }
+
+// ---------------------------------------------------------------- grab & throw cars and buses (throw.js)
+const thrower = createThrower({
+  scene, hands, camera, CS, bHeight, hitAt, scale, blastAt, buzz, popup, addScore, goalEvent, writeCar, confetti,
+  cars: () => cars, buildings: () => buildings, touch: () => Touch.active,
+  bossHit: (p, r, power) => boss.active && boss.hitSphere(p, r, power),
+  hitHelis(p, r, vel) { for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(p) < r) { knockHeli(hl, vel, 'CAR-POW!'); buzzAll(0.8, 80); } },
+  honk(bus) { const f = bus ? 330 : 440; tone('square', f, f, 0.1, 0.05); tone('square', f * 1.26, f * 1.26, 0.1, 0.05, 0.12); },
+  whoosh(k) { noiseHit(0.35, 'bandpass', 600, 2600, 0.15 + k * 0.25, 2); },
+  shatter: () => sfx.shatter(),
+  trail(p, vel, ice) { streak(p.x, p.y, p.z, -vel.x * 0.15, -vel.y * 0.15, -vel.z * 0.15, 0.006 * scale(), 0.03, 0.35, ice ? ICE : WHITE, 0, 0.5); },
+});
 
 // ---------------------------------------------------------------- power-up orbs & meteors
 const orbs = [];
@@ -2588,6 +2603,7 @@ function startLevel(lv) {
   for (const m of meteors) scene.remove(m.g); meteors.length = 0;
   for (const b of balls) { b.life = 0; b.m.visible = false; }
   dolly.position.set(0, 0, 0); dolly.updateMatrixWorld(true);
+  thrower.reset();
   buildCars(Math.min(18 + level * 6, 44));
   setupGoals(level);
   rig.snapFeet();
@@ -2751,6 +2767,7 @@ function backToMenu() {
   $('hud').style.display = 'none'; $('cross').style.display = 'none'; $('keys').style.display = 'none';
   if (SANDBOX) $('sbPanel').style.display = 'none';
   Touch.show(false);
+  thrower.reset();
   breathSoundOn(false);
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -2808,6 +2825,7 @@ function readXRInput() {
       if (Math.abs(ax[0]) < 0.3) turnLatch = false;
       if (Math.abs(ax[0]) < 0.4 && Math.hypot(ax[0], ax[1]) > 0.15 && !move) move = [0, ax[1]];
     }
+    h.squeeze = !!b[1];
     if (just(4)) roar();
     if (just(5)) switchMonster(1);
     h.trigger = !!b[0];
@@ -2877,7 +2895,7 @@ function loop() {
     const mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
     if (mx || mz) move = [mx, mz];
     const tm = Touch.move(); if (tm) move = tm;
-    for (const h of hands) h.trigger = !!keys.KeyF || Touch.breath;
+    for (const h of hands) { h.trigger = !!keys.KeyF || Touch.breath; h.squeeze = !!keys.KeyG || Touch.grab; }
   }
   if (move && state !== 'celebrate') {
     const fwd = camDir();
@@ -3020,6 +3038,7 @@ function playUpdate(dt, t, xr) {
   // ---- signature breath
   updateBreath(dt, koT <= 0 && hands.some(h => h.trigger));
   updateTimers(dt);
+  thrower.update(dt, t, xr, (h) => h.squeeze && koT <= 0);
   updateCars(dt);
 
   // ---- meteors
@@ -3181,7 +3200,7 @@ window.__kaiju = {
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   fx, boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
   extras, citizens, Trophies, trophyRoom, lvl, persona, showcase, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
-  blastAt, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
+  thrower, blastAt, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
 // test hooks for the pop-up / banner queue

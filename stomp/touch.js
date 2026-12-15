@@ -5,7 +5,7 @@
 //   Left thumb:  floating joystick to stomp around.
 //   Right thumb: drag anywhere to look / turn. Quick tap = smash.
 //   Buttons:     SMASH (hold to keep punching), BREATH (hold, with meter),
-//                ROAR, POUND, SWITCH monster, pause.
+//                ROAR, POUND, SWITCH monster, GRAB (hold to pick up a car, let go to throw), pause.
 
 const params = new URLSearchParams(location.search);
 const forced = params.get('touch');
@@ -44,6 +44,7 @@ const CSS = `
 #touch .roar { width: 92px; height: 92px; right: 40px; bottom: 186px; background: #7ee081; font-size: 15px; }
 #touch .pound { width: 92px; height: 92px; right: 150px; bottom: 160px; background: #ffd166; font-size: 15px; }
 #touch .swap { width: 82px; height: 82px; right: 248px; bottom: 150px; background: #8ecae6; font-size: 14px; }
+#touch .grab { width: 96px; height: 96px; right: 318px; bottom: 26px; background: #ffb74d; font-size: 15px; }
 #touch .tb.pause { width: 64px; height: 64px; right: 18px; top: 16px; bottom: auto; background: #fff8e8; border-width: 5px; box-shadow: 0 5px 0 #222; }
 #touch .tb.pause span { font-size: 26px; }
 #touch .flash { position: absolute; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; border: 6px solid #fff; pointer-events: none; animation: tflash .3s ease-out forwards; }
@@ -54,6 +55,7 @@ const CSS = `
   #touch .roar { width: 76px; height: 76px; right: 30px; bottom: 148px; }
   #touch .pound { width: 76px; height: 76px; right: 122px; bottom: 130px; }
   #touch .swap { width: 68px; height: 68px; right: 206px; bottom: 120px; }
+  #touch .grab { width: 80px; height: 80px; right: 256px; bottom: 16px; }
   #touch .tb { font-size: 13px; }
 }
 `;
@@ -104,6 +106,7 @@ function build() {
   press(btn('roar', '🦖', 'ROAR'), () => hooks.roar());
   press(btn('pound', '💥', 'POUND'), () => hooks.pound());
   press(btn('swap', '🔄', 'SWITCH'), () => hooks.switchMonster());
+  press(btn('grab', '✊', 'GRAB'), () => { Touch.grab = true; }, () => { Touch.grab = false; });
   press(btn('pause', '⏸', ''), null, () => hooks.pause());
 
   root.addEventListener('pointerdown', onDown);
@@ -193,6 +196,7 @@ function tick(now) {
 export const Touch = {
   active: forced === '1' || (forced !== '0' && detected),
   breath: false,
+  grab: false,
   init(h) {
     hooks = h;
     if (!Touch.active) {
@@ -204,7 +208,7 @@ export const Touch = {
     if (on && !root) build();
     shown = !!on;
     if (root) root.style.display = shown ? 'block' : 'none';
-    if (!shown) { Touch.breath = false; smashHeld = false; joyId = null; looks.clear(); moveVec[0] = moveVec[1] = 0; if (root) idleJoy(); }
+    if (!shown) { Touch.breath = false; Touch.grab = false; smashHeld = false; joyId = null; looks.clear(); moveVec[0] = moveVec[1] = 0; if (root) idleJoy(); }
   },
   move() { return shown && (moveVec[0] || moveVec[1]) ? moveVec : null; },
 };
