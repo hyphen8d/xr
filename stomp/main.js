@@ -19,6 +19,7 @@ import { createLevelUp, MAX_LEVEL } from './levelup.js?v=2';
 import { createThrower } from './throw.js?v=4';
 import { createHaptics } from './haptics.js?v=2';
 import { createWobble } from './wobble.js?v=1';
+import { kindOf, drawPop, motion as popMotion, TINTS as POP_TINTS, fontsReady } from './popstyle.js?v=1';
 import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles.js?v=2';
 import { tankGeo, antennaGeo, stackGeo, pineGeo, ballTreeGeo, trunkGeo } from './props.js?v=1';
 
@@ -300,6 +301,25 @@ function burstTex(text, color = '#ffea00') {
     g.restore();
   });
   textCache.set(key, t);
+  return t;
+}
+// Styled comic pop-ups (popstyle.js): a shape, lettering and motion for each kind of hit, the
+// monster's colour on the rim, bolder for bigger hits. Kept in a small cache of their own.
+const styledCache = new Map(), STYLED_MAX = 40;
+let popFontsOk = false;
+fontsReady().then(() => { popFontsOk = true; for (const [k, t] of [...styledCache]) if (!popups.some(p => p.sp.material.map === t)) { t.dispose(); styledCache.delete(k); } });
+const popTint = () => POP_TINTS[monster.id] || '#' + new THREE.Color(monster.glow || monster.skin).getHexString();
+function styledTex(text, kind, impact, color) {
+  const tint = popTint(), imp = impact > 0.6 ? 1 : impact > 0.25 ? 0.5 : 0; // three weights keep the cache small
+  const key = text + kind + tint + imp + (kind === 'punch' ? color : '') + popFontsOk;
+  let t = styledCache.get(key);
+  if (t) { styledCache.delete(key); styledCache.set(key, t); return t; } // most recent last
+  t = canvasTex(512, 256, (g, W, H) => drawPop(g, W, H, text, kind, tint, imp, kind === 'punch' ? color : null));
+  styledCache.set(key, t);
+  if (styledCache.size > STYLED_MAX) for (const [k, old] of styledCache) { // drop the oldest one not on screen
+    if (popups.some(p => p.life > 0 && p.sp.material.map === old)) continue;
+    old.dispose(); styledCache.delete(k); break;
+  }
   return t;
 }
 function emojiTex(emoji) {
@@ -1015,12 +1035,13 @@ const popups = [];
 for (let i = 0; i < 20; i++) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
   sp.renderOrder = 999; sp.visible = false; scene.add(sp);
-  popups.push({ sp, life: 0, max: 1, base: 1, rot: 0, spin: 0 });
+  popups.push({ sp, life: 0, max: 1, base: 1, rot: 0, spin: 0, kind: null, shards: false });
 }
 let popIdx = 0;
 const POP_CAP = 3; // at most this many comic words at once: the newest wins, the oldest fades out fast
 function popup(text, pos, size = 0.3, color = '#ffffff', life = 1.0) {
   if (/^COMBO x\d/.test(text)) { comboPop(text, color); return; }
+  const impact = Math.max(0, Math.min(1, (size / scale() - 0.3) / 0.5)); // bigger hits get bolder words
   if (MINOR_WORDS.has(text)) { size *= 0.6; life *= 0.6; } // everyday hit words stay small and quick
   for (;;) {
     let oldest = null, n = 0;
@@ -1029,7 +1050,8 @@ function popup(text, pos, size = 0.3, color = '#ffffff', life = 1.0) {
     oldest.dying = true; oldest.life = Math.min(oldest.life, 0.15);
   }
   const p = popups[popIdx]; popIdx = (popIdx + 1) % popups.length;
-  p.sp.material.map = burstTex(text, color); p.sp.material.needsUpdate = true;
+  p.kind = kindOf(text); p.shards = false; p.sp.center.set(0.5, 0.5);
+  p.sp.material.map = p.kind ? styledTex(text, p.kind, impact, color) : burstTex(text, color); p.sp.material.needsUpdate = true;
   p.sp.position.copy(pos); p.sp.visible = true; p.life = life * 1.25; p.max = p.life; p.base = size * 1.15; p.dying = false;
   p.rot = rnd(-0.28, 0.28); p.spin = rnd(14, 20);
   p.sp.scale.set(0.01, 0.01, 1);
@@ -1078,6 +1100,21 @@ function displayBanner(text, color, sub, subColor, life) {
   banner.material.opacity = 1; subBanner.material.opacity = 1;
 }
 function clearBanners() { bannerQ.length = 0; bannerLife = 0; bannerText = ''; banner.visible = false; subBanner.visible = false; comboLife = 0; comboSp.visible = false; }
+const _pm = {};
+function styledPop(p, dt, age, t) {
+  const m = popMotion(p.kind, age, t, _pm), sp = p.sp;
+  sp.position.y += dt * (age < 0.25 ? 0.05 : 0.32) * m.rise * scale();
+  let pop = 1;
+  if (m.pop) { const k = Math.min(1, age / 0.45); pop = k >= 1 ? 1 : 1 - Math.cos(k * Math.PI * 3.2) * Math.exp(-k * 5.5); }
+  sp.scale.set(p.base * pop * m.sx, p.base * pop * m.sy / 2, 1);
+  sp.center.set(0.5 - m.cx, 0.5 + m.cy);
+  sp.material.rotation = p.rot * 0.5 + m.rot;
+  sp.material.opacity = Math.min(1, p.life / 0.3) * m.op;
+  if (p.kind === 'ice' && t > 0.86 && !p.shards) { // the ice word bursts into shards
+    p.shards = true; const s = scale(), q = sp.position;
+    for (let i = 0; i < 10; i++) emit(debris, q.x + rnd(-0.12, 0.12) * p.base, q.y, q.z + rnd(-0.05, 0.05) * p.base, rnd(-0.8, 0.8) * s, rnd(0.2, 1.0) * s, rnd(-0.8, 0.8) * s, rnd(0.008, 0.016) * s, rnd(0.5, 0.9), i % 2 ? 0xe1f5fe : 0x81d4fa);
+  }
+}
 function updatePopups(dt) {
   for (const p of popups) {
     if (p.life <= 0) continue;
@@ -1085,6 +1122,8 @@ function updatePopups(dt) {
     if (p.life <= 0) { p.sp.visible = false; continue; }
     const t = 1 - p.life / p.max;
     const age = p.max - p.life;
+    if (p.kind && !p.dying) { styledPop(p, dt, age, t); continue; }
+    p.sp.center.set(0.5, 0.5);
     p.sp.position.y += dt * (age < 0.25 ? 0.05 : 0.32) * scale();
     // elastic pop-in, then a gentle squash-and-stretch wobble as it floats up
     const k = Math.min(1, age / 0.45);
