@@ -161,7 +161,7 @@ export function createThrower(api) {
 
   function land(f, hitBuilding, boss) {
     const c = f.c, s = api.scale();
-    const r = (c.bus ? 0.28 : 0.2) * s * (hitBuilding ? 1 : 0.7);
+    const r = (c.bus ? 0.32 : 0.24) * s * (hitBuilding ? 1 : 0.7);
     const words = c.frozen ? ICE_WORDS : c.bus ? BUS_WORDS : CAR_WORDS;
     c.thrown = false; c.alive = false; c.respawn = rnd(5, 9);
     api.writeCar(c);
