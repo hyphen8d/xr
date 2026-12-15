@@ -15,6 +15,7 @@ const NEWS = [
       ['🦾', 'New Monster Hands', 'Armored claws with real fingers that grab cars and make fists.'],
       ['👑', 'Kaiju King', 'Reach level 10 and your claws turn GOLD!'],
       ['🌑', 'Monster Shadow', 'See your giant shadow over the city.'],
+      ['🧱', 'Crumbly Claws', 'Smash a building and bits stick to your knuckles. Shake them off!'],
       ['💥', 'Comic Smash Words', 'Every kind of smash has its own style.'],
     ],
     better: [
