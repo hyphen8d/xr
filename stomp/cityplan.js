@@ -7,6 +7,7 @@
 //                    topple pylons, blow up transformers and crack pipes that spark and steam.
 // main.js still builds the block buildings; it asks the plan what goes in each grid cell.
 import * as THREE from 'three';
+import { carGeo, vehicleMaterial } from './vehicles.js?v=1';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _a = new THREE.Vector3();
@@ -319,11 +320,6 @@ const pillarGeo = mergeColored([
   [new THREE.CylinderGeometry(0.022, 0.028, 1, 8).translate(0, 0.5, 0), 0xbdbdbd],
   [new THREE.BoxGeometry(0.12, 0.03, 0.05).translate(0, 0.985, 0), 0xa8a8a8],
 ]);
-const hwyCarGeo = mergeColored([
-  [new THREE.BoxGeometry(0.036, 0.018, 0.07).translate(0, 0.017, 0), 0xffffff],
-  [new THREE.BoxGeometry(0.03, 0.016, 0.034).translate(0, 0.034, 0.004), 0xcfe8ff],
-  [new THREE.BoxGeometry(0.04, 0.014, 0.05).translate(0, 0.008, 0), 0x263238],
-]);
 const BRONZE = 0xb5874f, BRONZE_D = 0x8a6338;
 const statueGeo = mergeColored([ // a bronze town founder in a top hat, pointing the way
   [new THREE.BoxGeometry(0.012, 0.05, 0.014).translate(-0.009, 0.025, 0), BRONZE_D],   // legs
@@ -553,7 +549,7 @@ export function createCityPlan(api) {
     }
     hwy.pillars = pillars;
     // a few cars on the highway, both directions
-    const hc = add(inst(hwyCarGeo, lam({ vertexColors: true }), 8));
+    const hc = add(inst(carGeo, vehicleMaterial(), 8)); // the same detailed car as the streets (vehicles.js)
     hwy.carMesh = hc;
     const COLS = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0xfb8c00, 0x8e24aa, 0x00acc1, 0xffffff];
     for (let i = 0; i < 8; i++) {

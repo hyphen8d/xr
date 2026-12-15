@@ -7,18 +7,19 @@ import { Music } from './music.js?v=4';
 import { Touch } from './touch.js?v=4';
 import { makeClaw, MonsterRig, ArmSwing, KING_TALON } from './monster.js?v=5';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=8';
-import { createLife } from './life.js?v=7';
+import { createLife } from './life.js?v=8';
 import { createCitizens } from './citizens.js?v=1';
 import { Showcase, Portraits } from './showcase.js?v=6';
 import { createPersonality } from './personality.js?v=2';
 import { createBoss, mechOf } from './boss.js?v=4';
 import { createFx } from './fx.js?v=4';
-import { planCity, createCityPlan } from './cityplan.js?v=1';
+import { planCity, createCityPlan } from './cityplan.js?v=2';
 import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=3';
 import { createLevelUp, MAX_LEVEL } from './levelup.js?v=2';
-import { createThrower } from './throw.js?v=3';
+import { createThrower } from './throw.js?v=4';
 import { createHaptics } from './haptics.js?v=2';
 import { createWobble } from './wobble.js?v=1';
+import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -794,7 +795,7 @@ const fx = createFx({
     for (let i = 0; i < b.n; i++) { st.array[b.base + i] = (st.array[b.base + i] % 16) + (on ? 16 : 0); if (b.alive[i]) blockMesh.setColorAt(b.base + i, cellColor(b, i)); }
     st.needsUpdate = true; dirtyM.add(b); // rewrites the face lists' styles too
   },
-  tintCar(c, col) { carMeshes[0].setColorAt(c.i, col); carMeshes[0].instanceColor.needsUpdate = true; },
+  tintCar,
   meltCar(c) {
     c.alive = false; c.stuck = false; c.respawn = rnd(5, 9);
     for (let i = 0; i < 6; i++) streak(c.p.x, 0.03, c.p.z, rnd(-0.8, 0.8), rnd(0.5, 1.4), rnd(-0.8, 0.8), 0.006, 0.03, rnd(0.4, 0.7), 0xff6d00, -4, 0.3);
@@ -2057,26 +2058,20 @@ function scorchAt(p, r) {
 
 // ---------------------------------------------------------------- helicopters & foam balls
 const helis = [];
+const heliMat = vehicleMaterial();
 function makeHeli(gun = false) {
   const g = new THREE.Group();
   const col = gun ? 0x556b2f : pick([0xff5252, 0xffd740, 0x69f0ae, 0x40c4ff, 0xe040fb, 0xff9100]);
-  const bodyM = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 1), lambert(col)); bodyM.scale.set(1, 0.9, 1.5); g.add(bodyM);
-  const glass = new THREE.Mesh(new THREE.IcosahedronGeometry(0.032, 1), lambert(0xb3e5fc)); glass.position.set(0, 0.012, -0.05); g.add(glass);
-  const boom = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.13), lambert(col)); boom.position.set(0, 0.01, 0.11); g.add(boom);
-  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.04, 0.025), lambert(0xffffff)); fin.position.set(0, 0.03, 0.17); g.add(fin);
-  const rotor = new THREE.Group(); rotor.position.y = 0.06; g.add(rotor);
-  for (let i = 0; i < 2; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.004, 0.016), lambert(0x333333)); bl.rotation.y = i * Math.PI / 2; rotor.add(bl); }
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.03), lambert(0x333333)); mast.position.y = 0.045; g.add(mast);
-  for (const sx of [-1, 1]) { const sk = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.11), lambert(0x333333)); sk.position.set(sx * 0.035, -0.055, 0); g.add(sk); }
+  const P = heliParts(col, gun); // vehicles.js: body, main rotor and tail rotor, 3 draw calls in all
+  g.add(new THREE.Mesh(P.body, heliMat));
+  const rotor = new THREE.Mesh(P.rotor, heliMat); rotor.position.y = P.rotorY; g.add(rotor);
+  const tail = new THREE.Mesh(P.tail, heliMat); tail.position.copy(P.tailAt); g.add(tail);
   let sight = null;
-  if (gun) { // attack helicopter: stub wings with cannons, a stripe, and a blinking aim light
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.008, 0.03), lambert(0x3e4a22)); wing.position.set(0, -0.01, 0.01); g.add(wing);
-    for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.07, 8), lambert(0x222222)); c.rotation.x = Math.PI / 2; c.position.set(sx * 0.07, -0.02, -0.015); g.add(c); }
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.102, 0.012, 0.04), lambert(0xffd600)); stripe.position.set(0, 0.01, 0.03); g.add(stripe);
+  if (gun) { // blinking aim light under the nose
     sight = new THREE.Sprite(glowMat(0xff1744, 0)); sight.scale.setScalar(0.12); sight.position.set(0, -0.02, -0.08); g.add(sight);
   }
   scene.add(g);
-  return { g, rotor, gun, sight, aimT: 0, ang: rnd(0, Math.PI * 2), rad: rnd(1.4, 2.6), hgt: rnd(0.95, 1.35), spd: rnd(0.25, 0.45) * (Math.random() < 0.5 ? 1 : -1), shootT: rnd(3, 6), alive: true, falling: false, vel: v3(), spin: 0, stun: 0, respawn: 0, bob: rnd(0, 6) };
+  return { g, rotor, tail, gun, sight, aimT: 0, ang: rnd(0, Math.PI * 2), rad: rnd(1.4, 2.6), hgt: rnd(0.95, 1.35), spd: rnd(0.25, 0.45) * (Math.random() < 0.5 ? 1 : -1), shootT: rnd(3, 6), alive: true, falling: false, vel: v3(), spin: 0, stun: 0, respawn: 0, bob: rnd(0, 6) };
 }
 function resetHeli(h) {
   h.alive = true; h.falling = false; h.stun = 0; h.g.visible = true; h.g.rotation.set(0, 0, 0);
@@ -2127,25 +2122,27 @@ function knockHeli(h, vel, word = 'SWAT!') {
 
 // ---------------------------------------------------------------- cars driving the streets
 const CAR_COLORS = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0xfb8c00, 0x8e24aa, 0x00acc1, 0xf06292, 0xffffff];
-const carBodyGeo = new THREE.BoxGeometry(0.036, 0.018, 0.07).translate(0, 0.017, 0);
-const carCabGeo = new THREE.BoxGeometry(0.03, 0.016, 0.034).translate(0, 0.034, 0.004);
-const carWheelGeo = new THREE.BoxGeometry(0.04, 0.014, 0.05).translate(0, 0.008, 0);
+const TRUCK_COLORS = [0xe53935, 0x1e88e5, 0x43a047, 0xfb8c00, 0x5e35b1];
+// vehicles.js: one detailed merged mesh per kind (car, school bus, box truck), each one InstancedMesh
+const CAR_KINDS = [carGeo, busGeo, truckGeo];
+const vehicleMat = vehicleMaterial();
 let cars = [], carMeshes = null;
 const LANE = 0.032;
 function buildCars(count) {
   if (carMeshes) for (const m of carMeshes) { city.remove(m); m.dispose(); }
-  carMeshes = [
-    new THREE.InstancedMesh(carBodyGeo, new THREE.MeshLambertMaterial({ flatShading: true }), count),
-    new THREE.InstancedMesh(carCabGeo, new THREE.MeshLambertMaterial({ color: 0xcfe8ff }), count),
-    new THREE.InstancedMesh(carWheelGeo, new THREE.MeshLambertMaterial({ color: 0x263238 }), count),
-  ];
+  const nBus = Math.max(1, Math.round(count * 0.12)), nTruck = Math.max(1, Math.round(count * 0.12));
+  const per = [count - nBus - nTruck, nBus, nTruck];
+  carMeshes = CAR_KINDS.map((g, k) => new THREE.InstancedMesh(g, vehicleMat, per[k]));
   for (const m of carMeshes) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; city.add(m); }
   cars = [];
+  const next = [0, 0, 0];
   for (let i = 0; i < count; i++) {
-    const c = { i, pos: 0, line: 0, axis: 0, sign: 1, speed: 0, alive: true, flying: false, frozen: false, respawn: 0, p: v3(), vel: v3(), yaw: 0, spin: v3(), rot: new THREE.Euler(), bus: Math.random() < 0.15, color: new THREE.Color() };
+    const kind = i < per[0] ? 0 : i < per[0] + per[1] ? 1 : 2;
+    const c = { i, kind, k: next[kind]++, pos: 0, line: 0, axis: 0, sign: 1, speed: 0, alive: true, flying: false, frozen: false, respawn: 0, p: v3(), vel: v3(), yaw: 0, spin: v3(), rot: new THREE.Euler(), bus: kind === 1, truck: kind === 2, color: new THREE.Color() };
     placeCar(c); cars.push(c);
   }
 }
+function tintCar(c, col) { const m = carMeshes[c.kind]; m.setColorAt(c.k, col); m.instanceColor.needsUpdate = true; }
 function placeCar(c) {
   const N = Math.round(citySize / CELL);
   c.axis = Math.random() < 0.5 ? 0 : 1; c.sign = Math.random() < 0.5 ? 1 : -1;
@@ -2157,11 +2154,11 @@ function placeCar(c) {
     const x = c.axis === 0 ? c.pos : c.line, z = c.axis === 0 ? c.line : c.pos;
     if (Math.hypot(x - _v.x, z - _v.z) > 0.6 * scale() && Math.hypot(x - dolly.position.x, z - dolly.position.z) > 0.6 * scale()) break;
   }
-  c.speed = rnd(0.22, 0.4) * (c.bus ? 0.75 : 1);
+  c.speed = rnd(0.22, 0.4) * (c.bus || c.truck ? 0.75 : 1);
   c.av = null;
   c.alive = true; c.flying = false; c.held = false; c.thrown = false; c.frozen = false; c.bounces = 0; c.stuck = false; c.skidT = -1; c.skidYaw = 0; c.skidCD = 0;
-  c.color.set(c.bus ? 0xffc107 : pick(CAR_COLORS));
-  carMeshes[0].setColorAt(c.i, c.color); carMeshes[0].instanceColor.needsUpdate = true;
+  c.color.set(c.bus ? 0xffc107 : pick(c.truck ? TRUCK_COLORS : CAR_COLORS));
+  tintCar(c, c.color);
   carDriveUpdate(c, 0); // set its world position now; it used to stay at the old spot (or the city centre) until the next frame
 }
 // Cars on a diagonal avenue drive corner to corner, then rejoin the grid at the far end.
@@ -2235,10 +2232,11 @@ function carDriveUpdate(c, dt) {
   carOnBridge(c);
 }
 function writeCar(c) {
-  if (!c.alive) { for (const m of carMeshes) m.setMatrixAt(c.i, ZERO); return; }
+  const m = carMeshes[c.kind];
+  if (!c.alive) { m.setMatrixAt(c.k, ZERO); return; }
   if (c.flying) _q.setFromEuler(c.rot); else _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, c.yaw + (c.skidYaw || 0));
-  _m.compose(c.p, _q, _v2.set(c.bus ? 1.15 : 1, c.bus ? 1.3 : 1, c.bus ? 1.9 : 1));
-  for (const m of carMeshes) m.setMatrixAt(c.i, _m);
+  _m.compose(c.p, _q, _v2.set(1, 1, 1));
+  m.setMatrixAt(c.k, _m);
 }
 function updateCars(dt) {
   if (!carMeshes) return;
@@ -2288,7 +2286,7 @@ function hitCars(p, r, vel) {
 function freezeCars(p, r) {
   if (!carMeshes) return;
   for (const c of cars) if (c.alive && !c.flying && !c.frozen && c.p.distanceTo(p) < r + 0.05) {
-    c.frozen = true; carMeshes[0].setColorAt(c.i, ICE); carMeshes[0].instanceColor.needsUpdate = true;
+    c.frozen = true; tintCar(c, ICE);
   }
 }
 
@@ -2690,7 +2688,7 @@ function startLevel(lv) {
   clearBanners();
   boss.clear();
   buildCity(level);
-  for (const h of helis) scene.remove(h.g);
+  for (const h of helis) { scene.remove(h.g); h.g.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); }
   helis.length = 0;
   if (!SANDBOX) {
     for (let i = 0; i < Math.min(1 + level, 6); i++) { const h = makeHeli(); helis.push(h); resetHeli(h); }
@@ -3202,7 +3200,7 @@ function playUpdate(dt, t, xr) {
   // ---- helicopters
   for (const h of helis) {
     if (!h.alive) { h.respawn -= dt; if (h.respawn <= 0) resetHeli(h); continue; }
-    h.rotor.rotation.y += dt * 40;
+    h.rotor.rotation.y += dt * 40; h.tail.rotation.x += dt * 70;
     if (h.falling) {
       h.vel.y += GRAV * 0.6 * dt; h.g.position.addScaledVector(h.vel, dt);
       h.g.rotation.y += h.spin * dt; h.g.rotation.z += dt * 3;
@@ -3334,7 +3332,7 @@ window.__kaiju = {
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   fx, boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
   extras, citizens, Trophies, trophyRoom, lvl, persona, showcase, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
-  thrower, haptics, blastAt, wobble, checkSupport, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
+  writeCar, get carMeshes() { return carMeshes; }, life, makeHeli, thrower, haptics, blastAt, wobble, checkSupport, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
 // test hooks for the pop-up / banner queue
