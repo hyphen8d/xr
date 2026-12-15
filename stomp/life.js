@@ -3,8 +3,9 @@
 // Things react to the monster: lights get knocked over and flicker, birds flee, the train derails,
 // boats flip, the blimp gets bopped and hydrants burst. Everything is instanced to stay cheap on Quest.
 import * as THREE from 'three';
-import { nightUniform } from './env.js?v=8';
-import { trainGeo, vehicleMaterial } from './vehicles.js?v=1';
+import { nightUniform } from './env.js?v=9';
+import { trainGeo, vehicleMaterial } from './vehicles.js?v=2';
+import { streetlightGeo, signalGeo } from './props.js?v=1';
 import { createSites } from './sites.js?v=2';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -74,16 +75,7 @@ function stepPool(P, dt) {
 }
 
 // ---------------------------------------------------------------- geometry
-const poleGeo = merge([
-  new THREE.CylinderGeometry(0.0045, 0.006, 0.17, 5).translate(0, 0.085, 0),
-  new THREE.BoxGeometry(0.004, 0.004, 0.045).translate(0, 0.168, 0.02),
-]);
 const bulbGeo = new THREE.BoxGeometry(0.014, 0.007, 0.018).translate(0, 0.163, 0.04);
-const signalGeo = merge([
-  new THREE.CylinderGeometry(0.004, 0.005, 0.15, 5).translate(0, 0.075, 0),
-  new THREE.BoxGeometry(0.003, 0.003, 0.06).translate(0, 0.145, 0.03),
-  new THREE.BoxGeometry(0.016, 0.04, 0.012).translate(0, 0.125, 0.058),
-]);
 const signalLampGeo = new THREE.SphereGeometry(0.005, 6, 4);
 const hydrantGeo = merge([
   new THREE.CylinderGeometry(0.008, 0.009, 0.022, 6).translate(0, 0.011, 0),
@@ -115,10 +107,11 @@ export function createLife(api) {
   const water = makePool(root, 420, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, emissive: 0x2a6fa8, emissiveIntensity: 0.4 }));
 
   // ---- street furniture
-  const poleMesh = inst(poleGeo, lambert(0x455a64), 320, city);
+  const propMat = vehicleMaterial(); // props.js: streetlights and signals with bases, arms, hoods and visors
+  const poleMesh = inst(streetlightGeo, propMat, 320, city);
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const bulbMesh = inst(bulbGeo, bulbMat, 320, city);
-  const sigMesh = inst(signalGeo, lambert(0x37474f), 80, city);
+  const sigMesh = inst(signalGeo, propMat, 80, city);
   const lampMesh = inst(signalLampGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), 80, city);
   const hydMesh = inst(hydrantGeo, lambert(0xe53935), 80, city);
   let lights = [], signals = [], hydrants = [];
@@ -215,6 +208,8 @@ export function createLife(api) {
     for (let i = signals.length; i < 80; i++) { sigMesh.setMatrixAt(i, ZERO); lampMesh.setMatrixAt(i, ZERO); }
     for (const Hd of hydrants) { _m.makeTranslation(Hd.x, 0, Hd.z); hydMesh.setMatrixAt(Hd.i, _m); }
     for (let i = hydrants.length; i < 80; i++) hydMesh.setMatrixAt(i, ZERO);
+    // only draw the ones in use (the meshes are sized for the biggest city)
+    poleMesh.count = bulbMesh.count = Math.max(1, lights.length); sigMesh.count = lampMesh.count = Math.max(1, signals.length); hydMesh.count = Math.max(1, hydrants.length);
     for (const m of [poleMesh, bulbMesh, sigMesh, lampMesh, hydMesh]) m.instanceMatrix.needsUpdate = true;
     const night = nightUniform.value;
     bulbMat.color.setRGB(1, 0.93, 0.7).lerp(_c.set(0xb0bec5), 1 - night);

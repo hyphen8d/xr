@@ -6,7 +6,7 @@
 //   y = glow:  lights, a little in daylight and bright at night (follows env.js nightUniform)
 // So setColorAt still repaints a car (ice, lava melt) without turning its tyres blue.
 import * as THREE from 'three';
-import { nightUniform } from './env.js?v=8';
+import { nightUniform } from './env.js?v=9';
 
 const _c = new THREE.Color();
 
