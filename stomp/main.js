@@ -1183,35 +1183,12 @@ function tone(type, f0, f1, dur, gain, delay = 0) {
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
 }
 function env(g, t, a, hold, rel, peak) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(0.001, t + a + hold + rel); return t + a + hold + rel + 0.1; }
-let lastCrash = 0, lastCollapse = 0, lastAlarm = 0, lastSiren = 0, alarmsOn = 0;
+let lastCrash = 0, lastCollapse = 0;
 // glass shards: little bright pings scattered over a moment, falling in pitch as they land
 function tinkle(n, spread, gain = 0.05, delay = 0) {
   if (!actx) return;
   for (let i = 0; i < n; i++) { const f = rnd(2600, 5200), d = delay + Math.pow(Math.random(), 0.7) * spread; tone('sine', f, f * rnd(0.85, 0.97), rnd(0.06, 0.16), gain * rnd(0.5, 1), d); }
   if (n > 3) noiseHit(Math.min(0.6, spread), 'highpass', 6000, 3500, gain * 1.6, 0.7, delay);
-}
-// a far-off car alarm: the classic two-tone wail, muffled by distance (at most two at a time)
-function carAlarm(delay = 0) {
-  if (!actx || alarmsOn >= 2 || actx.currentTime - lastAlarm < 0.6) return;
-  lastAlarm = actx.currentTime; alarmsOn++; setTimeout(() => alarmsOn--, (delay + 2.6) * 1000);
-  const t = actx.currentTime + delay, dur = rnd(1.8, 2.6), end = t + dur;
-  const o = actx.createOscillator(); o.type = 'square';
-  const hi = rnd(780, 980), lo = hi * 0.72, step = rnd(0.16, 0.24);
-  for (let x = 0, k = 0; x < dur; x += step, k++) o.frequency.setValueAtTime(k % 2 ? lo : hi, t + x);
-  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
-  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.035, t + 0.05); g.gain.setValueAtTime(0.035, end - 0.4); g.gain.exponentialRampToValueAtTime(0.001, end);
-  o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(end + 0.05);
-}
-// a siren in the distance, rising and falling a few times
-function siren(delay = 0) {
-  if (!actx || actx.currentTime - lastSiren < 12) return; lastSiren = actx.currentTime;
-  const t = actx.currentTime + delay, cyc = 1.1, n = 3, end = t + cyc * n;
-  const o = actx.createOscillator(); o.type = 'triangle';
-  o.frequency.setValueAtTime(620, t);
-  for (let i = 0; i < n; i++) { o.frequency.linearRampToValueAtTime(1080, t + i * cyc + cyc * 0.5); o.frequency.linearRampToValueAtTime(620, t + (i + 1) * cyc); }
-  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
-  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.03, t + 0.8); g.gain.setValueAtTime(0.03, end - 1.0); g.gain.exponentialRampToValueAtTime(0.001, end);
-  o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(end + 0.05);
 }
 
 // Each monster has its own roar.
@@ -1278,9 +1255,6 @@ const sfx = {
     const crunches = 3 + Math.round(k * 6);                             // concrete crunching apart
     for (let i = 0; i < crunches; i++) noiseHit(rnd(0.12, 0.3), 'bandpass', rnd(900, 1700), rnd(250, 500), rnd(0.18, 0.3) * (1 - i / crunches * 0.5), 2, i * rnd(0.06, 0.14));
     tinkle(5 + Math.round(k * 14), 0.5 + k * 1.1, 0.05, 0.15);          // glass raining down
-    if (size > 25) carAlarm(0.35 + rnd(0, 0.4));
-    if (size > 25 && Math.random() < 0.5 + k) carAlarm(0.9 + rnd(0, 0.6));
-    if (size > 70) siren(1.0);
   },
   creak() { // a steel tower groaning as it starts to go
     if (!actx) return;
