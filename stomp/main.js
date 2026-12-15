@@ -8,6 +8,7 @@ import { Touch } from './touch.js?v=3';
 import { makeClaw, MonsterRig, ArmSwing } from './monster.js?v=3';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=8';
 import { createLife } from './life.js?v=7';
+import { createCitizens } from './citizens.js?v=1';
 import { Showcase } from './showcase.js?v=2';
 import { createBoss, mechOf } from './boss.js?v=4';
 import { createFx } from './fx.js?v=3';
@@ -314,6 +315,21 @@ function lifeSound(name) { if (name === 'whistle') { tone('sine', 900, 2400, 0.7
 // ---------------------------------------------------------------- city: buildings made of blocks
 const city = new THREE.Group();
 scene.add(city);
+// tiny citizens: people who run out of smashed buildings, and fans who cheer you on (citizens.js)
+const citizens = createCitizens(city, {
+  popup: (text, pos, size, color, life) => { // only when there's room: never pushes a game word off screen
+    let n = 0; for (const q of popups) if (q.life > 0 && !q.dying) n++;
+    if (n < POP_CAP - 1) popup(text, pos, size * scale() / BASE_SCALE, color, life);
+  },
+  sound: (name) => citizenSound(name),
+  isWater: (x, z) => !!cityPlan?.isWater?.(x, z),
+});
+function citizenSound(name) {
+  if (name === 'yelp' || name === 'zapyelp') { const f = rnd(950, 1400); tone('sine', f, f * rnd(1.5, 1.9), 0.13, 0.035); tone('triangle', f * 1.2, f * 2, 0.1, 0.02, 0.06); if (name === 'zapyelp') tone('square', 1800, 500, 0.1, 0.015); }
+  else if (name === 'cheer') { for (let k = 0; k < 6; k++) tone('triangle', rnd(520, 900), rnd(900, 1500), rnd(0.22, 0.38), 0.018, rnd(0, 0.18)); noiseHit(0.45, 'bandpass', 1400, 2200, 0.05, 2); }
+  else if (name === 'boing') { tone('sine', 220, 760, 0.22, 0.06); tone('sine', 330, 990, 0.18, 0.03, 0.05); }
+  else if (name === 'pop') sfx.pop();
+}
 // river + bridges, diagonal avenues, highway overpass, parks, town square, power plant yards (cityplan.js)
 let cityPlan = null;
 const extras = createCityPlan({
@@ -523,6 +539,7 @@ function buildCity(level) {
   decorateCity(buildings, level, { addCap, topCell, CS, ST });
   world.setLevel(level, cityHalf, plan);
   life.setLevel(level, { cityHalf, CELL, buildings, layout: plan });
+  citizens.setLevel({ plan, cityHalf, CELL });
   extras.build(plan);
 
   // one instanced box per block in the city (never drawn: it holds each block's colour and style), drawn as face lists
@@ -1563,7 +1580,7 @@ function goalEvent(id, val) {
   if (g.have >= g.need) {
     g.have = g.need; g.done = true;
     if (id === 'tower') towerStar.visible = false;
-    sfx.goal();
+    sfx.goal(); citizens.cheer(2);
     showBanner('⭐ GOAL! ⭐', '#ffd600', g.text, '#ffffff', 2.6);
     camera.getWorldPosition(camW); confetti(camW.x, camW.y + 0.4 * scale(), camW.z, 30, 1);
   }
@@ -1657,6 +1674,7 @@ function addScore(pts, pos, word) {
   combo++; comboT = 2.0;
   const mult = Math.min(1 + Math.floor(combo / 8), 9);
   score += pts * mult;
+  if (mult > lastMult) citizens.cheer(1);
   if (mult > lastMult) { popup(`COMBO x${mult}!`, v3().copy(pos).add(v3(0, 0.28 * scale(), 0)), 0.55 * scale(), '#d500f9', 1.4); goalEvent('combo', mult); }
   lastMult = mult;
   if (word && popT <= 0) { popup(word, pos, 0.38 * scale(), pick(BURST_COLORS), 1.0); popT = 0.25; }
@@ -1741,6 +1759,7 @@ function afterDamage(b, n, pos, power, ice = 0) {
   if (ice) sfx.shatter(); else sfx.crash(Math.min(2, power * (0.6 + n * 0.08)));
   checkSupport(b);
   life.onDamage(pos, n, b);
+  citizens.onDamage(pos, n, b);
 }
 // Little delayed-call queue (landing booms etc.), ticked in the main loop.
 const timers = [];
@@ -1849,7 +1868,7 @@ function checkSupport(b) {
   plantCheck(b);
   if (b === tallest && !goalDone('tower') && (b.aliveCount <= b.n0 * 0.45 || topLayer(b) < b.ny * 0.5)) {
     goalEvent('tower'); popup('TOWER TOPPLED!', v3(b.x, 0.6 * scale(), b.z), 0.6 * scale(), '#ffea00', 1.6);
-    fx.bigMoment(b);
+    fx.bigMoment(b); citizens.cheer(2);
   }
   if (!b.down && b.aliveCount <= b.n0 * 0.12) {
     b.down = true; goalEvent('down');
@@ -2254,6 +2273,7 @@ function groundPound() {
     }
     if (n) afterDamage(b, n, v3(b.x, 0.1, b.z), 1.4);
   }
+  citizens.shockwave(c.x, c.z, R, 'pound');
   for (const car of cars) if (car.alive && Math.hypot(car.p.x - c.x, car.p.z - c.z) < R) launchCar(car, v3(car.p.x - c.x, 0, car.p.z - c.z).normalize().multiplyScalar(1.5));
   popup('GROUND POUND!', c.clone().add(v3(0, -0.3 * s, 0)).addScaledVector(camDir(), 0.8 * s), 0.6 * s, '#ffea00', 1.3);
   for (const h of hands) buzz(h, 1, 200);
@@ -2266,6 +2286,7 @@ function roar() {
   const c = camera.getWorldPosition(v3()); const fwd = camDir();
   popup('ROOOAAARRR!', c.clone().addScaledVector(fwd, 0.9 * s), 0.6 * s, '#' + new THREE.Color(monster.glow || monster.skin).getHexString(), 1.4);
   shockwave(c.x + fwd.x * 0.3, c.z + fwd.z * 0.3, 1.6 * s, monster.glow || monster.skin);
+  citizens.shockwave(c.x + fwd.x * 0.3, c.z + fwd.z * 0.3, 1.6 * s, 'roar');
   for (const h of helis) if (h.alive && !h.falling && h.g.position.distanceTo(c) < 3 * s) h.stun = 3;
   // the roar rattles loose the tops of buildings in front of you
   const dir = v3();
@@ -2345,6 +2366,7 @@ function updateBreath(dt, holding) {
   breathTick -= dt;
   const kind = monster.breath;
   life.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind);
+  citizens.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind);
   extras.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind);
   boss.breathRay(origin, fwd, (kind === 'laser' ? 3.4 : 2.5) * s, kind, dt, sup ? 1.6 : 1);
   // perpendicular axes around the breath direction, for spreading sparks around it
@@ -2800,6 +2822,7 @@ function loop() {
   world.update(dt, camera.getWorldPosition(_v));
   fx.update(dt, t, rdt);
   life.update(dt, t, { hands, body: camera.getWorldPosition(lifeBody), play: state === 'play', scale: scale() });
+  citizens.update(dt, t, { hands, body: lifeBody, play: state === 'play', scale: scale() });
   extras.update(dt, t, { hands, body: lifeBody, lastBody: lastBodyPos, play: state === 'play', scale: scale() });
   lastBodyPos.copy(lifeBody);
 
@@ -3135,7 +3158,7 @@ window.__kaiju = {
   addGoo, get goo() { return goo; }, shootBall: (a, b) => shootBall(a, b),
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   fx, boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
-  extras, Trophies, trophyRoom, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
+  extras, citizens, Trophies, trophyRoom, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
   blastAt, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
