@@ -1,0 +1,110 @@
+// What's New: kid-friendly patch notes for Kaiju Stomp.
+// Pops up once on the menu after each update, and the "What's New" pill opens it again.
+//
+// To add an update: put a new entry at the TOP of NEWS with a new id (any unique string).
+// Everyone who hasn't seen that id gets the pop-up once. `version` is the label from
+// ../version.js that the update shipped in, and is shown on the card.
+// Open it any time with ?news=1.
+const NEWS = [
+  {
+    id: '2026-12-15-claws-out',
+    version: 'Beta 2',
+    date: 'Dec 15, 2026',
+    title: 'Claws Out!',
+    new: [
+      ['🦾', 'New Monster Hands', 'Armored claws with real fingers that grab cars and make fists.'],
+      ['👑', 'Kaiju King', 'Reach level 10 and your claws turn GOLD!'],
+      ['🌑', 'Monster Shadow', 'See your giant shadow over the city.'],
+      ['💥', 'Comic Smash Words', 'Every kind of smash has its own style.'],
+    ],
+    better: [
+      ['🚗', 'Cars, Buses and Trucks', 'Tons more detail. Pick one up and look!'],
+      ['🏙️', 'The City', 'Trees, streetlights, rooftop gardens and cooler bosses.'],
+      ['⌚', 'Your Watch', 'Simpler: health, breath, city, and one goal at a time.'],
+      ['⭐', 'One Monster Level', 'Smash and finish goals to level up and unlock powers and Trophy Room gear.'],
+      ['🏠', 'New Menu', 'With your real monsters, and an Advanced Info page.'],
+    ],
+    fixed: [
+      "Cars don't slip out of your hands anymore.",
+      'The railway is now the edge of the city.',
+      "Monsters' arms don't stretch weird on the menu.",
+    ],
+    ask: "What's the coolest new thing? What's confusing? What should we make next?",
+  },
+];
+
+(function () {
+  const KEY = 'kaiju:news';
+  const latest = NEWS[0];
+  const seen = () => { try { return localStorage.getItem(KEY); } catch (e) { return latest.id; } };
+  const markSeen = () => { try { localStorage.setItem(KEY, latest.id); } catch (e) {} };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  const items = (list) => list.map(([icon, name, text]) =>
+    `<li><span class="wn-ic">${icon}</span><div><b>${esc(name)}</b>${esc(text)}</div></li>`).join('');
+  function entry(n) {
+    let h = `<div class="wn-cols"><div>`;
+    if (n.new?.length) h += `<div class="wn-sec"><span class="wn-tag new">NEW!</span></div><ul class="wn-list">${items(n.new)}</ul>`;
+    h += `</div><div>`;
+    if (n.better?.length) h += `<div class="wn-sec"><span class="wn-tag better">BETTER</span></div><ul class="wn-list">${items(n.better)}</ul>`;
+    if (n.fixed?.length) h += `<div class="wn-sec"><span class="wn-tag fixed">FIXED</span></div><ul class="wn-fix">${n.fixed.map((t) => `<li>🔧 ${esc(t)}</li>`).join('')}</ul>`;
+    h += `</div></div>`;
+    if (n.ask) h += `<div class="wn-ask"><span>🗣️</span><div><b>Tell Us!</b>${esc(n.ask)}</div></div>`;
+    return h;
+  }
+
+  const box = document.createElement('div');
+  box.id = 'news'; box.className = 'overlay'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', "What's New");
+  let h = `<div class="panel wn"><button class="wn-x" type="button" aria-label="Close">✕</button>
+    <div class="wn-head"><div class="wn-title">What's New!</div>
+    <div class="wn-name">🦖 ${esc(latest.title)}</div><div class="wn-meta">${esc(latest.version)} · ${esc(latest.date)}</div></div>
+    ${entry(latest)}`;
+  if (NEWS.length > 1) {
+    h += `<details class="wn-old"><summary>📜 Older Updates</summary>`;
+    for (const n of NEWS.slice(1)) h += `<div class="wn-oldhead">🦖 ${esc(n.title)} <small>${esc(n.version)} · ${esc(n.date)}</small></div>${entry(n)}`;
+    h += `</details>`;
+  }
+  h += `<button class="big wn-go" type="button">🦖 Let's Stomp!</button></div>`;
+  box.innerHTML = h;
+  document.body.appendChild(box);
+
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'news-pill'; btn.innerHTML = `✨ What's New`;
+  const menu = document.getElementById('menu'), panel = menu.querySelector('.panel');
+  // wide screens: bottom-right corner over the monster stage; smaller screens: in the panel's flow, under How to Play
+  const wide = matchMedia('(min-width: 1000px) and (min-aspect-ratio: 5/4)');
+  const home = panel.querySelector('.home');
+  // on wide screens, sit just right of All Games at the same size (the panel, and so All Games, is zoomed to fit short windows)
+  function align() {
+    if (!wide.matches || btn.parentNode !== menu || !home) return;
+    const z = +panel.style.zoom || 1, r = home.getBoundingClientRect();
+    btn.style.zoom = z;
+    btn.style.left = (r.right + 12 * z) / z + 'px';   // fixed positions are scaled by zoom too
+    btn.style.top = r.top / z + 'px';
+    btn.style.height = r.height / z + 'px';
+  }
+  function place() {
+    if (wide.matches) menu.appendChild(btn); else { panel.appendChild(btn); btn.style.cssText = ''; }
+    dispatchEvent(new Event('resize')); // re-run the menu fit
+    align();
+  }
+  wide.addEventListener ? wide.addEventListener('change', place) : wide.addListener(place);
+  addEventListener('resize', () => requestAnimationFrame(align));
+  new MutationObserver(align).observe(panel, { attributes: true, attributeFilter: ['style'] });
+  if (document.fonts) document.fonts.ready.then(align);
+  addEventListener('load', align);
+  place();
+
+  function open() { box.style.display = 'flex'; box.querySelector('.panel').scrollTop = 0; box.querySelector('.wn-go').focus({ preventScroll: true }); }
+  function close() { box.style.display = 'none'; markSeen(); btn.classList.remove('fresh'); }
+  btn.onclick = open;
+  box.querySelector('.wn-x').onclick = close;
+  box.querySelector('.wn-go').onclick = close;
+  box.addEventListener('click', (e) => { if (e.target === box) close(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && box.style.display === 'flex') { e.stopPropagation(); close(); } }, true);
+
+  const force = new URLSearchParams(location.search).has('news');
+  if (seen() !== latest.id) btn.classList.add('fresh');
+  if (force || seen() !== latest.id) setTimeout(() => { if (getComputedStyle(menu).display !== 'none') open(); }, 700);
+  window.KaijuNews = { open, close, list: NEWS };
+})();

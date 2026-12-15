@@ -178,6 +178,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 - **Three.js is vendored** in each game's `lib/` folder (r187), so nothing loads from a CDN.
 - **Hosting:** GitHub Pages serves the `main` branch root at https://hyphen8d.github.io/xr/. Merging to `main` deploys.
 - **Version:** lives in one place, [`version.js`](version.js). The hub and the Kaiju Stomp menu show it in the bottom-right corner. Bump it there for a new release.
+- **What's New:** kid-friendly patch notes live in [`stomp/news.js`](stomp/news.js). Add a new entry at the top of `NEWS` (new `id`, the `version` it ships in, NEW / BETTER / FIXED lines) and it pops up once on the Kaiju Stomp menu for everyone who hasn't seen it. The ✨ What's New button opens it again. Bump `news.js?v=` in `stomp/index.html` when you change it.
 - **Cache busting:** bump `main.js?v=` in `stomp/index.html` whenever the game's scripts change, so browsers load the new code.
 
 ### Test links
@@ -185,6 +186,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 - [`?sb=1`](https://hyphen8d.github.io/xr/stomp/?sb=1): sandbox mode (nothing attacks, endless breath, powers on keys 5-8)
 - [`?boss=1`](https://hyphen8d.github.io/xr/stomp/?boss=1): jump straight into a boss battle
 - [`?lvl=5`](https://hyphen8d.github.io/xr/stomp/?lvl=5): try monster level 5 (not saved)
+- [`?news=1`](https://hyphen8d.github.io/xr/stomp/?news=1): open the What's New screen
 - [`?touch=1`](https://hyphen8d.github.io/xr/stomp/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/stomp/?touch=0): force touch controls on or off
 
 ### Run it locally
@@ -220,6 +222,7 @@ stomp/              Kaiju Stomp
   levelup.js        Monster Level Ups: XP, level powers, level-up pillar of light
   music.js          adaptive procedural soundtrack
   touch.js          iPad / tablet controls
+  news.js           What's New patch notes (pops up once per update)
   lib/              vendored Three.js
 ```
 
