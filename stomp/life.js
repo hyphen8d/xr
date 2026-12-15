@@ -125,11 +125,16 @@ export function createLife(api) {
   let lights = [], signals = [], hydrants = [];
 
   // ---- elevated train
-  const trackMesh = inst(new THREE.BoxGeometry(1, 1, 1), lambert(0xa1a9b0), 200, city);
+  // The track is built from spans (a pillar plus the deck to the next pillar). The monster can't walk through it:
+  // its body, a fast claw, a blast or a breath smashes the span it touches. The deck drops, the pillar topples,
+  // and a train that reaches the gap flies off the end.
+  const SPAN_MAX = 140;
+  const trackMesh = inst(new THREE.BoxGeometry(1, 1, 1), lambert(0xa1a9b0), SPAN_MAX * 2, city);
+  const track = { n: 0, seg: 0.55, spans: [], moving: [], broken: 0 };
   const carMesh = inst(trainCarGeo, lambert(0xffffff), 4, root);
   const winMesh = inst(trainWinGeo, lambert(0x263b55), 4, root);
   const TRAIN_COLORS = [0xe53935, 0xfdd835, 0xfdd835, 0xfdd835];
-  const train = { s: 0, speed: 0.55, wreck: 0, cars: [], H: 6, rc: 0.45, y: 0.42 };
+  const train = { s: 0, speed: 0.55, wreck: 0, cars: [], H: 6, rc: 0.45, y: 0.42, gone: false };
   for (let i = 0; i < 4; i++) { train.cars.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), rot: new THREE.Euler(), spin: new THREE.Vector3(), yaw: 0 }); carMesh.setColorAt(i, _c.set(TRAIN_COLORS[i])); }
   const CAR_GAP = 0.34;
   function pathLen() { const L = 2 * train.H - 2 * train.rc; return 4 * L + 2 * Math.PI * train.rc; }
@@ -218,21 +223,7 @@ export function createLife(api) {
 
     // elevated track just outside the city edge
     train.H = cityHalf + 0.32; train.wreck = 0; train.s = 0;
-    let ti = 0;
-    const total = pathLen(), nP = Math.floor(total / 0.55);
-    for (let k = 0; k < nP && ti < 190; k++) { pathAt(k / nP * total, _p); _m.compose(_p.set(_p.x, train.y / 2 - 0.012, _p.z), _q.identity(), _s.set(0.035, train.y - 0.024, 0.035)); trackMesh.setMatrixAt(ti++, _m); }
-    const L = 2 * train.H;
-    for (let k = 0; k < 4; k++) { // the four straight beams (corners are hidden by the pillars well enough)
-      const ang = k * Math.PI / 2;
-      _p.set(Math.sin(ang) * train.H, train.y - 0.012, Math.cos(ang) * train.H);
-      _m.compose(_p, _q.setFromAxisAngle(UP, ang), _s.set(L - 0.5, 0.024, 0.12)); trackMesh.setMatrixAt(ti++, _m);
-    }
-    for (let k = 0; k < 4; k++) { // corner pads
-      const ang = k * Math.PI / 2 + Math.PI / 4, rr = (train.H - train.rc) * Math.SQRT2 + train.rc * 0.6;
-      _m.compose(_p.set(Math.sin(ang) * rr, train.y - 0.012, Math.cos(ang) * rr), _q.setFromAxisAngle(UP, ang), _s.set(0.6, 0.024, 0.6)); trackMesh.setMatrixAt(ti++, _m);
-    }
-    for (; ti < 200; ti++) trackMesh.setMatrixAt(ti, ZERO);
-    trackMesh.instanceMatrix.needsUpdate = true;
+    train.gone = false; buildTrack();
 
     // boats
     boats.forEach((b, i) => resetBoat(b, i));
@@ -268,6 +259,88 @@ export function createLife(api) {
   function burst(x, y, z, n = 6) {
     for (let i = 0; i < n; i++) emit(sparks, x, y, z, rnd(-1, 1), rnd(0.3, 1.6), rnd(-1, 1), rnd(0.25, 0.5), 0.012, 0.002, -4, Math.random() < 0.5 ? 0xffe082 : 0xffab40);
   }
+  // ---- track spans
+  const DECK_H = 0.024, DECK_W = 0.12, PIL_W = 0.035;
+  function buildTrack() {
+    const total = pathLen(), n = Math.min(SPAN_MAX, Math.floor(total / 0.55)), seg = total / n;
+    track.n = n; track.seg = seg; track.spans.length = 0; track.moving.length = 0; track.broken = 0;
+    const a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (let k = 0; k < n; k++) {
+      pathAt(k * seg, a); pathAt((k + 1) * seg, b);
+      track.spans.push({
+        k, ax: a.x, az: a.z, bx: b.x, bz: b.z, broken: false,
+        len: Math.hypot(b.x - a.x, b.z - a.z) + 0.03, yaw: Math.atan2(-(b.z - a.z), b.x - a.x),
+        deck: { p: new THREE.Vector3((a.x + b.x) / 2, train.y - 0.012, (a.z + b.z) / 2), v: new THREE.Vector3(), rot: new THREE.Euler(), spin: new THREE.Vector3(), rest: true },
+        pil: { fall: 0, ax: 0, az: 0 },
+      });
+    }
+    for (const sp of track.spans) { sp.deck.rot.set(0, sp.yaw, 0); writeSpan(sp); }
+    for (let i = n; i < SPAN_MAX; i++) { trackMesh.setMatrixAt(i, ZERO); trackMesh.setMatrixAt(SPAN_MAX + i, ZERO); }
+    trackMesh.instanceMatrix.needsUpdate = true;
+  }
+  function writeSpan(sp) {
+    const h = train.y - DECK_H, P = sp.pil;
+    if (P.fall > 0) _q.setFromAxisAngle(_a.set(P.ax, 0, P.az), Math.PI / 2 * 0.96 * Math.min(1, P.fall * P.fall));
+    else _q.identity();
+    _p.set(0, h / 2, 0).applyQuaternion(_q).add(_a.set(sp.ax, 0, sp.az));
+    _m.compose(_p, _q, _s.set(PIL_W, h, PIL_W)); trackMesh.setMatrixAt(sp.k, _m);
+    _m.compose(sp.deck.p, _q.setFromEuler(sp.deck.rot), _s.set(sp.len, DECK_H, DECK_W)); trackMesh.setMatrixAt(SPAN_MAX + sp.k, _m);
+  }
+  // squared distance in the ground plane from (x, z) to a span's deck
+  function spanDist2(sp, x, z) {
+    const dx = sp.bx - sp.ax, dz = sp.bz - sp.az, l2 = dx * dx + dz * dz || 1;
+    const u = Math.max(0, Math.min(1, ((x - sp.ax) * dx + (z - sp.az) * dz) / l2));
+    const ex = sp.ax + dx * u - x, ez = sp.az + dz * u - z;
+    return ex * ex + ez * ez;
+  }
+  // is (x, z) anywhere near the loop? (cheap test before looking at spans)
+  const nearTrack = (x, z, r) => Math.abs(Math.max(Math.abs(x), Math.abs(z)) - train.H) < r + 0.3;
+  function smashSpan(sp, vx, vz, quiet) {
+    if (sp.broken || !trackMesh.visible) return false;
+    sp.broken = true; track.broken++;
+    let l = Math.hypot(vx, vz);
+    if (l < 0.05) { vx = sp.deck.p.x; vz = sp.deck.p.z; l = Math.hypot(vx, vz) || 1; } // no push: fall away from the city
+    const ux = vx / l, uz = vz / l, D = sp.deck;
+    D.rest = false; D.v.set(ux * rnd(0.4, 0.8), rnd(0.3, 0.7), uz * rnd(0.4, 0.8)); D.spin.set(rnd(-3, 3), rnd(-1.5, 1.5), rnd(-3, 3));
+    sp.pil.fall = 0.001; sp.pil.ax = uz; sp.pil.az = -ux; // tip over away from the push
+    track.moving.push(sp);
+    const P = D.p;
+    burst(P.x, P.y, P.z, 10);
+    for (let i = 0; i < 4; i++) emit(smoke, P.x + rnd(-0.1, 0.1), P.y, P.z + rnd(-0.1, 0.1), rnd(-0.1, 0.1), rnd(0.05, 0.2), rnd(-0.1, 0.1), rnd(1, 1.8), 0.04, 0.13, 0.02, 0xb0b0b0);
+    if (!quiet) { api.sound?.('bang'); api.sound?.('clang'); api.rumble?.('topple'); api.score(P.clone(), 60, 'RAIL SMASH!'); }
+    // a train on this span comes off with it
+    if (train.wreck <= 0 && !train.gone) for (const c of train.cars) if (spanDist2(sp, c.p.x, c.p.z) < 0.04) { derail(ux * 1.2, 0.6, uz * 1.2, c.p); break; }
+    return true;
+  }
+  // smash every span within r of (x, z), at most `max` of them
+  function hitTrack(x, z, r, vx, vz, max = 2) {
+    if (!track.n || !nearTrack(x, z, r)) return 0;
+    let n = 0;
+    for (const sp of track.spans) if (!sp.broken && spanDist2(sp, x, z) < r * r && smashSpan(sp, vx, vz, n > 0) && ++n >= max) break;
+    return n;
+  }
+  function updateTrack(dt) {
+    if (!track.moving.length) return;
+    for (let i = track.moving.length - 1; i >= 0; i--) {
+      const sp = track.moving[i], D = sp.deck, P = sp.pil;
+      if (P.fall < 1) P.fall = Math.min(1, P.fall + dt * 2.4);
+      if (!D.rest) {
+        D.v.y -= 4 * dt; D.p.addScaledVector(D.v, dt);
+        D.rot.x += D.spin.x * dt; D.rot.y += D.spin.y * dt; D.rot.z += D.spin.z * dt;
+        if (D.p.y <= DECK_H / 2) { // lands flat in the rubble
+          D.p.y = DECK_H / 2; D.rest = true; D.rot.x = rnd(-0.08, 0.08); D.rot.z = rnd(-0.08, 0.08);
+          burst(D.p.x, 0.02, D.p.z, 4);
+          emit(smoke, D.p.x, 0.02, D.p.z, 0, 0.12, 0, rnd(1, 1.6), 0.05, 0.16, 0.02, 0xa0a0a0);
+        }
+      }
+      writeSpan(sp);
+      if (D.rest && P.fall >= 1) track.moving.splice(i, 1);
+    }
+    trackMesh.instanceMatrix.needsUpdate = true;
+  }
+  const spanAt = (s) => track.spans[Math.floor((((s % pathLen()) + pathLen()) % pathLen()) / track.seg) % track.n];
+  function trainFits(s) { for (let i = 0; i < 4; i++) if (spanAt(s - i * CAR_GAP)?.broken) return false; return true; }
+
   function splash(x, z, n = 18) {
     for (let i = 0; i < n; i++) emit(water, x + rnd(-0.05, 0.05), 0.01, z + rnd(-0.05, 0.05), rnd(-0.5, 0.5), rnd(0.8, 1.6), rnd(-0.5, 0.5), rnd(0.5, 0.9), 0.02, 0.008, -4, 0xbfe7ff);
   }
@@ -301,6 +374,7 @@ export function createLife(api) {
     sites.breathAt(p, r);
     if (blimp.position.distanceTo(p) < r + 0.4) hitBlimp(blimp.position.x - p.x, blimp.position.z - p.z, 'breath');
     if (train.wreck <= 0) for (const c of train.cars) if (c.p.distanceTo(p) < r + 0.12) { derail(c.p.x - p.x, 0.8, c.p.z - p.z, c.p); break; }
+    if (p.y < train.y + r + 0.05) hitTrack(p.x, p.z, r + 0.05, p.x, p.z, 3);
     if (harbor) for (const b of boats) if (!b.flip && b.p.distanceTo(p) < r + 0.2) flipBoat(b, b.x - p.x);
   }
   const _seg = new THREE.Vector3();
@@ -310,6 +384,16 @@ export function createLife(api) {
     sites.breathRay(o, d, len);
     if (distToRay(blimp.position, o, d, len) < 0.42) hitBlimp(d.x, d.z, 'breath');
     if (train.wreck <= 0) for (const c of train.cars) if (distToRay(_a.copy(c.p).setY(c.p.y + 0.045), o, d, len) < 0.12) { derail(d.x * 1.5, 1.0, d.z * 1.5, c.p); break; }
+    // a breath that sweeps across the track breaks it where it touches the deck
+    if (track.n && track.broken < track.n) {
+      const ey = o.y + d.y * len;
+      if (Math.min(o.y, ey) < train.y + 0.06) {
+        // where the ray reaches deck height (or its far end)
+        const t = Math.abs(d.y) > 1e-3 ? Math.max(0, Math.min(len, (train.y - o.y) / d.y)) : len;
+        _a.copy(o).addScaledVector(d, t);
+        if (Math.abs(_a.y - train.y) < 0.08) hitTrack(_a.x, _a.z, 0.08, d.x, d.z, 1);
+      }
+    }
     if (harbor) for (const b of boats) if (!b.flip && !b.respawn && distToRay(b.p, o, d, len) < 0.2) flipBoat(b, d.x);
   }
   function flipBoat(b, vx) {
@@ -363,6 +447,9 @@ export function createLife(api) {
         if (harbor) for (const b of boats) if (!b.flip && Math.hypot(b.x - H.p.x, b.z - H.p.z) < H.r + 0.2) flipBoat(b, H.v.x);
       }
       if (train.wreck <= 0) for (const c of train.cars) if (Math.hypot(c.p.x - H.p.x, c.p.z - H.p.z) < H.r + 0.1 && (H.body ? true : Math.abs(c.p.y + 0.04 - H.p.y) < H.r + 0.08)) { derail(H.v.x, H.v.y + 0.5, H.v.z, c.p); break; }
+      // the elevated track: the monster's body or a claw at deck height or below smashes through it
+      if (H.body) hitTrack(H.p.x, H.p.z, H.r + 0.08, H.v.x, H.v.z, 2);
+      else if (H.p.y < train.y + 0.03 + H.r) hitTrack(H.p.x, H.p.z, H.r + 0.05, H.v.x, H.v.z, 1);
       if (!H.body && blimp.position.distanceTo(H.p) < 0.42 + H.r) hitBlimp(H.v.x, H.v.z, 'claw');
       if (!H.body) for (const fl of flocks) if (fl.flee <= 0 && fl.c.distanceTo(H.p) < 0.6) { fl.flee = 5; api.sound?.('tweet'); }
     }
@@ -404,13 +491,21 @@ export function createLife(api) {
         if (c.p.y < 0) { c.p.y = 0; c.v.y *= -0.3; c.v.x *= 0.6; c.v.z *= 0.6; c.spin.multiplyScalar(0.6); }
         c.rot.x += c.spin.x * dt; c.rot.y += c.spin.y * dt; c.rot.z += c.spin.z * dt;
       }
-      if (train.wreck <= 0) { train.s = Math.random() * total; for (const c of train.cars) c.rot.set(0, 0, 0); }
-    } else {
+      if (train.wreck <= 0) { // back on an unbroken stretch; if the track is mostly rubble, the trains stop running
+        let ok = false;
+        for (let k = 0; k < 30 && !ok; k++) { train.s = Math.random() * total; ok = trainFits(train.s); }
+        train.gone = !ok || track.broken > track.n * 0.6;
+        for (const c of train.cars) c.rot.set(0, 0, 0);
+      }
+    } else if (!train.gone) {
       train.s += train.speed * dt;
       train.cars.forEach((c, i) => { c.yaw = pathAt(train.s - i * CAR_GAP, c.p); c.rot.set(0, c.yaw, 0); });
+      // runs off the end of a smashed span and dives into the gap
+      if (track.broken && spanAt(train.s + 0.12)?.broken) { const y = train.cars[0].yaw; derail(Math.cos(y) * 1.3, 0.3, -Math.sin(y) * 1.3, train.cars[0].p); }
     }
+    updateTrack(dt);
     train.cars.forEach((c, i) => {
-      const fade = train.wreck > 0 && train.wreck < 0.6 ? train.wreck / 0.6 : 1;
+      const fade = train.gone && train.wreck <= 0 ? 0 : train.wreck > 0 && train.wreck < 0.6 ? train.wreck / 0.6 : 1;
       _m.compose(c.p, _q.setFromEuler(c.rot), _s.setScalar(fade));
       carMesh.setMatrixAt(i, _m); winMesh.setMatrixAt(i, _m);
     });
@@ -513,7 +608,7 @@ export function createLife(api) {
     poleMesh.instanceMatrix.needsUpdate = true; bulbMesh.instanceMatrix.needsUpdate = true;
   }
   function setAR(on) { root.visible = true; city.visible = true; trackMesh.visible = !on; hullMesh.visible = cabMesh.visible = !on; }
-  const api2 = { group: root, setLevel, onDamage, update, setAR, setPower, breathRay, breathAt, bl, sites, onCapDrop: (cap) => sites.onCapDrop(cap), train, boats, flocks, smokers, blimp, get lights() { return lights; }, get hydrants() { return hydrants; } };
+  const api2 = { group: root, setLevel, onDamage, update, setAR, setPower, breathRay, breathAt, bl, sites, onCapDrop: (cap) => sites.onCapDrop(cap), train, track, hitTrack, boats, flocks, smokers, blimp, get lights() { return lights; }, get hydrants() { return hydrants; } };
   window.__life = api2; // for tests
   return api2;
 }
