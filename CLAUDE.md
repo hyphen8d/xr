@@ -23,9 +23,9 @@ WebXR games for Colson (a kid) to play on a Meta Quest 3S, served by GitHub Page
 4. `window.__kaiju` in the console exposes game state and helpers (`startLevel(n)`, `givePower`, `startBoss`, `renderer`, ...). Smoke tests rely on it. Add new entries as their own `Object.assign(window.__kaiju, {...})` line near your module's setup instead of growing the big literal at the bottom of `main.js`.
 
 ## Test links
-`?sb=1` sandbox · `?boss=1` boss fight · `?lvl=N` monster level N (not saved) · `?touch=1` / `?touch=0` touch controls · `?rumble=0..1` rumble strength. Add new flags to the README "Test links" list.
+`?sb=1` sandbox · `?boss=1` boss fight · `?lvl=N` monster level N (not saved) · `?touch=1` / `?touch=0` touch controls · `?rumble=0..1` rumble strength · `?news=1` What's New screen. Add new flags to the README "Test links" list.
 
 ## Shipping
 - Work on your `claude/...` branch and open a PR against `main`. Matthew merges from a card in the project thread.
 - Merging to `main` deploys automatically. Allow about a minute, then reload on the Quest.
-- Update the README when you add a feature, a module or a test link.
+- Update the README when you add a feature, a module or a test link. For a change Colson will notice, add a kid-friendly entry at the top of `NEWS` in `stomp/news.js`.

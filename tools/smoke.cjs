@@ -78,12 +78,17 @@ function check(name, t) {
     console.log('hub');
     { const t = await open(browser, base, ''); await settle(t.page, 1000); check('hub', t); if (!t.errs.length) ok('loads'); await t.page.close(); }
 
-    for (const q of ['', '?sb=1', '?boss=1', '?lvl=5', '?touch=1']) {
+    for (const q of ['', '?sb=1', '?boss=1', '?lvl=5', '?touch=1', '?news=1']) {
       const name = 'stomp/' + q;
       console.log(name);
       const t = await open(browser, base, name);
       try {
         await t.page.waitForFunction(() => window.__kaiju && window.__kaiju.totalCells > 0, null, { timeout: 60000 });
+        // What's New pops up on a first visit (and always with ?news=1): check it, then close it like a player would
+        await settle(t.page, 1200);
+        const news = t.page.locator('.wn-go');
+        if (await news.isVisible()) { ok("What's New shows"); await news.click(); }
+        else if (q === '?news=1') fail(`${name}: What's New did not open`);
         await t.page.click('#btnDesk');
         await settle(t.page, 2500);
         const st = await t.page.evaluate(() => window.__kaiju.state);

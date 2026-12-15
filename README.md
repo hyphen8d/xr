@@ -182,12 +182,14 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 - **Checks:** every pull request runs [`tools/smoke.cjs`](tools/smoke.cjs) headless. It loads every test link, fails on errors, duplicate modules or lost saves, and keeps triangles and draw calls under a budget. Run it yourself with `node tools/smoke.cjs`.
 - **Saved progress** goes through [`stomp/save.js`](stomp/save.js) only. It has a schema number and makes a backup before migrating.
 - **For Claude threads:** see [`CLAUDE.md`](CLAUDE.md).
+- **What's New:** kid-friendly patch notes live in [`stomp/news.js`](stomp/news.js). Add a new entry at the top of `NEWS` (new `id`, the `version` it ships in, NEW / BETTER / FIXED lines) and it pops up once on the Kaiju Stomp menu for everyone who hasn't seen it. The ✨ What's New button opens it again.
 
 ### Test links
 
 - [`?sb=1`](https://hyphen8d.github.io/xr/stomp/?sb=1): sandbox mode (nothing attacks, endless breath, powers on keys 5-8)
 - [`?boss=1`](https://hyphen8d.github.io/xr/stomp/?boss=1): jump straight into a boss battle
 - [`?lvl=5`](https://hyphen8d.github.io/xr/stomp/?lvl=5): try monster level 5 (not saved)
+- [`?news=1`](https://hyphen8d.github.io/xr/stomp/?news=1): open the What's New screen
 - [`?touch=1`](https://hyphen8d.github.io/xr/stomp/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/stomp/?touch=0): force touch controls on or off
 - [`?rumble=0.5`](https://hyphen8d.github.io/xr/stomp/?rumble=0.5): controller rumble strength, 0 (off) to 1
 
@@ -225,6 +227,7 @@ stomp/              Kaiju Stomp
   levelup.js        Monster Level Ups: XP, level powers, level-up pillar of light
   music.js          adaptive procedural soundtrack
   touch.js          iPad / tablet controls
+  news.js           What's New patch notes (pops up once per update)
   lib/              vendored Three.js
 ```
 

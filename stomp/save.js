@@ -15,7 +15,8 @@
 //     that converts the old value. Before any migration runs, every kaiju:* value is copied to
 //     'kaiju:backup' so a bad step can be undone by hand.
 //   - Test flags (?lvl, ?sb, ...) must not write saves.
-// The hub page (../index.html) reads 'kaiju:stars' and 'kaiju:xp' directly to show progress.
+// Classic (non-module) scripts can't import this, so two read their key directly: the hub page
+// (../index.html) reads 'kaiju:stars' and 'kaiju:xp', and news.js reads and writes 'kaiju:news'.
 
 export const KEYS = {
   save: 'kaiju:save',       // { level, score, bossCount } for Continue City N (trophies.js)
@@ -25,6 +26,7 @@ export const KEYS = {
   music: 'kaiju:music',     // 'on' | 'off'
   equip: 'kaiju:equip',     // { trail, hat, skin } worn Trophy Room items
   mechs: 'kaiju:mechs',     // { mechId: timesBeaten }
+  news: 'kaiju:news',       // id of the last What's New entry seen (news.js reads it directly: it's a classic script)
 };
 
 export const SCHEMA = 1;
