@@ -46,6 +46,8 @@ The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and 
 - **Parks and a town square.** Parks have ponds, paths, benches and round trees. The town square has a fountain that bursts into a geyser and a bronze statue in a top hat that you can knock over.
 - **Power plants.** Each plant has a fenced yard with transformers, glowing turbines and pipes that spark and steam when you hit them. Pylons carry power lines into town and topple over with a shower of sparks. Smash all the transformers (or the cooling towers) to black out the district and get a health orb.
 - **A living city.** Cars and yellow buses drive the streets, an elevated train loops around town, boats sail in the harbor, a blimp floats overhead, and there are streetlights, traffic signals, fire hydrants (they spray water), birds, smoke and sparks. Most of it can be smashed.
+
+- **Tiny citizens.** Little Bean Peeps run out of buildings when you smash them, waving their arms and yelling "EEK!", and dash off down the streets. Fans crowd the plaza and parks with signs, cheering louder as your combo grows. Fire gives them hot feet, ice freezes them in a cube until they pop free, Zazzra's laser zaps their hair purple and frizzy, and a ground pound bounces them into the air. Nobody gets hurt: they dodge your claws and feet.
 - **Helicopters fight back.** They shoot sticky goo that slows you down. Wave your claws hard, punch, or roar to shake it off. Gunship helicopters fire cannon shells instead: watch for the red aim light and beeps, then dodge or punch the shell away.
 - **Damage that sticks around.** Gronk's fire keeps burning and creeps to the building next door. Blizzorak leaves icy streets (cars skid and spin) and frost on frozen walls, and hitting any frozen block shatters every frozen block connected to it in one big chain. Zazzra's laser leaves glowing purple scorch lines. Big collapses roll dust clouds down the streets and leave rubble piles, smashed power plants black out their part of town, and the tallest tower topples in slow motion.
 - **Big booms.** Hold fire on a building and the heat bursts into a fireball. Slice a building with the laser and the top slides off and lands with a purple shockwave.
@@ -193,6 +195,7 @@ stomp/              Kaiju Stomp
   cityplan.js       city layout: districts, river and bridges, avenues, highway, parks, power plants
   country.js        countryside: hills, farms, windmill, dam and river, lake, lighthouse, volcano
   life.js           trains, boats, blimp, streetlights, signals, hydrants, birds, smoke
+  citizens.js       tiny citizens: runners out of smashed buildings, cheering fans (one instanced mesh)
   sites.js          fireworks factory, construction site, rooftop pools, water towers
   fx.js             lasting damage: fire, ice, scorch lines, dust, rubble, blackouts, slow-mo topple
   monster.js        monster body and claws, arm-swing walking
