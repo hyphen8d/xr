@@ -4,7 +4,7 @@
 // Only used while the menu is open (not in VR).
 import * as THREE from 'three';
 import { MonsterRig } from './monster.js?v=3';
-import { Face, Puffs, bodyPose, personaOf, nostrils } from './personality.js?v=1';
+import { Face, Puffs, bodyPose, personaOf, nostrils, fitArms } from './personality.js?v=2';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = v3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _up = v3(0, 1, 0);
@@ -114,6 +114,7 @@ export class Showcase {
     const toWorld = (x, y, z) => v3(x, y, z).multiplyScalar(k).applyAxisAngle(_up, yaw).add(base);
     const hands = pose.hands.map((h) => ({ pos: toWorld(h.x, h.y, h.z), quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(h.rx, yaw + h.ry, 0, 'YXZ')) }));
 
+    fitArms(this.rig, hands, yaw, unit, STAND);
     this.rig.update(dt, {
       head: v3(base.x, base.y + STAND * unit, base.z), yaw, ground: base.y, unit, stand: STAND, eye: STAND, beat: -1, headQuat, hands,
     });
