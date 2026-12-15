@@ -599,8 +599,8 @@ export function createFx(api) {
     api.sfx.boom(); setTimeout(() => api.sfx.rumble(), 250);
     api.banner('TIMBER!!!');
     // rumbling haptics instead of camera shake (VR): strong, then fading pulses
-    api.buzz(1, 300);
-    [0.25, 0.45, 0.7, 0.95].forEach((d, k) => setTimeout(() => api.buzz(0.8 - k * 0.18, 120), d * 1000));
+    if (api.rumble) api.rumble('tower'); // a long rolling rumble (haptics.js)
+    else { api.buzz(1, 300); [0.25, 0.45, 0.7, 0.95].forEach((d, k) => setTimeout(() => api.buzz(0.8 - k * 0.18, 120), d * 1000)); }
   }
   function updateSlow(rdt) {
     if (slowT < 0) { timeScale = 1; shake = Math.max(0, shake - rdt * 2); return; }
