@@ -3,7 +3,7 @@
 // It blinks, snorts little puffs and fidgets in its own way (personality.js); a pick shows off its victory pose.
 // Only used while the menu is open (not in VR).
 import * as THREE from 'three';
-import { MonsterRig } from './monster.js?v=3';
+import { MonsterRig } from './monster.js?v=4';
 import { Face, Puffs, bodyPose, personaOf, nostrils } from './personality.js?v=1';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
