@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Music } from './music.js?v=4';
 import { Touch } from './touch.js?v=4';
-import { makeClaw, MonsterRig, ArmSwing } from './monster.js?v=4';
+import { makeClaw, MonsterRig, ArmSwing, KING_TALON } from './monster.js?v=5';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=8';
 import { createLife } from './life.js?v=7';
 import { createCitizens } from './citizens.js?v=1';
@@ -15,7 +15,7 @@ import { createBoss, mechOf } from './boss.js?v=4';
 import { createFx } from './fx.js?v=4';
 import { planCity, createCityPlan } from './cityplan.js?v=1';
 import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=3';
-import { createLevelUp, MAX_LEVEL } from './levelup.js?v=1';
+import { createLevelUp, MAX_LEVEL } from './levelup.js?v=2';
 import { createThrower } from './throw.js?v=3';
 import { createHaptics } from './haptics.js?v=2';
 import { createWobble } from './wobble.js?v=1';
@@ -1300,8 +1300,12 @@ function lambert(color, emissive) { const m = new THREE.MeshLambertMaterial({ co
 const rig = new MonsterRig(scene), body = rig.root;
 const showcase = new Showcase();         // your monster on a pedestal next to the menu
 // the menu monster wears your Trophy Room colours and hat
+// Monster Level Ups (levelup.js): smashing fills an XP bar; each level adds a power and bigger claws
+const lvl = createLevelUp(scene, { onLevel: levelUp });
+// Kaiju King (level 10): gold armour and talons on the hands, on top of any Trophy Room colours
+const handDress = (m) => { const d = Trophies.dress(m); return lvl.level >= 10 ? { ...d, king: true, claw: KING_TALON } : d; };
 let menuLevelTag = null;                   // set once the menu is built: adds the level to the stage name tag
-function showcaseBuild(m, pop) { if (pop) showcase.pick(Trophies.dress(m)); else showcase.build(Trophies.dress(m)); wearHat(showcase.rig.head); menuLevelTag?.(); }
+function showcaseBuild(m, pop) { if (pop) showcase.pick(handDress(m)); else showcase.build(handDress(m)); wearHat(showcase.rig.head); menuLevelTag?.(); }
 showcaseBuild(monster);
 // personality: blinks, snorts, fidgets and a victory pose for each monster (personality.js)
 const persona = createPersonality({ scene, camera, dress: (m) => Trophies.dress(m), wearHat });
@@ -1329,8 +1333,8 @@ function rebuildMonster() {
     if (h.xrClaw) h.grip.remove(h.xrClaw);
     if (h.deskClaw) deskRig.remove(h.deskClaw);
     const left = h.side === 'left';
-    h.xrClaw = makeClaw(Trophies.dress(monster), left); h.grip.add(h.xrClaw);
-    h.deskClaw = makeClaw(Trophies.dress(monster), left); deskRig.add(h.deskClaw);
+    h.xrClaw = makeClaw(handDress(monster), left); h.grip.add(h.xrClaw);
+    h.deskClaw = makeClaw(handDress(monster), left); deskRig.add(h.deskClaw);
     h.deskClaw.position.set(left ? -0.2 : 0.2, -0.2, -0.38);
     h.deskClaw.rotation.set(0.15, left ? -0.25 : 0.25, 0);
   }
@@ -1339,8 +1343,6 @@ function rebuildMonster() {
 }
 rebuildMonster();
 const trails = [new ClawTrail(scene), new ClawTrail(scene)]; // Trophy Room claw trails, one per hand
-// Monster Level Ups (levelup.js): smashing fills an XP bar; each level adds a power and bigger claws
-const lvl = createLevelUp(scene, { onLevel: levelUp });
 function levelUp(L, perk) {
   const s = scale(), c = camera.getWorldPosition(v3());
   lvl.celebrate(c.x, dolly.position.y, c.z, s);
@@ -1350,6 +1352,7 @@ function levelUp(L, perk) {
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; confetti(c.x + Math.cos(a) * 0.5 * s, c.y + 0.2 * s, c.z + Math.sin(a) * 0.5 * s, 14, 0.9); }
   for (const h of hands) if (h.active) flash(h.world, 0xffd600, 0.35 * s, 0.5);
   haptics.play('levelup');
+  if (L === 10) { rebuildMonster(); showcaseBuild(monster); } // Kaiju King: the claws turn gold right now
 }
 
 // goo overlay (camera-locked): sticky green goo dripping around the edges of your view, centre stays clear
@@ -3068,7 +3071,11 @@ function loop() {
     h.speed = h.speed * 0.4 + tmp.length() * 0.6; // m/s in body units
     h.vel.copy(tmp).applyQuaternion(dolly.quaternion).multiplyScalar(S);
     const thunder = active.thunder > 0;
-    claw.userData.glow.visible = thunder;
+    const king = lvl.level >= 10 && !thunder; // Kaiju King: a soft golden shimmer around the claws
+    claw.userData.glow.visible = thunder || king;
+    claw.userData.glow.material.color.setHex(thunder ? 0x80d8ff : 0xffd54f);
+    if (king) { claw.userData.glow.material.opacity = 0.12 + 0.06 * Math.sin(t * 3 + h.i); claw.userData.glow.scale.setScalar(0.9); }
+    else if (thunder) claw.userData.glow.material.opacity = 0.22;
     if (thunder) { claw.userData.glow.scale.setScalar(1 + Math.sin(t * 40 + h.i) * 0.15); if (Math.random() < 0.04) sfx.zap(); }
     const cs = (thunder ? 1.35 : 1) * lvl.mods.claw;
     claw.scale.set((h.side === 'left' ? -1 : 1) * cs, cs, cs);

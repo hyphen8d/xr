@@ -127,6 +127,8 @@ function talonGeo(len, r, bend, sides = 6, rings = 6) {
   return g;
 }
 
+// Kaiju King (monster level 10): M.king makes the armour plates gold, and M.claw (the talons) is gold too
+export const KING_GOLD = 0xffb300, KING_TALON = 0xffca28;
 const HAND = {
   spikes:   { n: 3, spread: 0.042, seg: 0.03, fr: 0.019, tal: 0.072, tr: 0.019, bend: 1.05, plate: 'scute' },
   crystals: { n: 3, spread: 0.038, seg: 0.032, fr: 0.016, tal: 0.095, tr: 0.014, bend: 0.5, plate: 'gem' },
@@ -139,7 +141,7 @@ const _rx = (a) => new THREE.Matrix4().makeRotationX(a);
 
 function buildHand(b, M, pose) {
   const P = palette(M), H = HAND[M.deco] || HAND.spikes, [c1, c2] = CURL[pose];
-  const plate = H.plate === 'frost' ? mix(M.spike, M.skin, 0.35) : mix(M.skin, 0x000000, 0.28);
+  const plate = M.king ? KING_GOLD : H.plate === 'frost' ? mix(M.spike, M.skin, 0.35) : mix(M.skin, 0x000000, 0.28);
   const talonPaint = (len) => (c) => mix(mix(M.claw, M.skin, 0.25), M.claw, clamp(-c.z / (len * 0.6), 0, 1)); // darker at the root
   const under = (c) => (c.y < -0.35 ? P.belly : P.skin);
   // the hand: a broad, flat-topped mitt with a palm pad underneath
@@ -180,7 +182,7 @@ export function makeClaw(M, left, renderOrder = 60) {
   const handCount = b.p.length, glowCount = b.gp.length;
   // chunky forearm: belly-coloured underside, plates and deco on the outside (the watch sits on top)
   b.add(limbGeo(0.23, 0.046, 0.058, 1.12), 0, T(0, 0, 0.02, -Math.PI / 2), { paint: (c) => (c.z < -0.025 ? P.belly : P.skin) }); // narrow wrist, thick near the elbow
-  const plate = M.deco === 'icicles' ? mix(M.spike, M.skin, 0.35) : mix(M.skin, 0x000000, 0.28);
+  const plate = M.king ? KING_GOLD : M.deco === 'icicles' ? mix(M.spike, M.skin, 0.35) : mix(M.skin, 0x000000, 0.28);
   for (let i = 0; i < 4; i++) b.add(new THREE.DodecahedronGeometry(1, 0), plate, T(0, 0.046 + i * 0.004, 0.06 + i * 0.045, -0.15, 0, 0, 0.026 + i * 0.002, 0.011, 0.03)); // armour down the top
   b.add(new THREE.TorusGeometry(0.052, 0.012, 5, 10), P.dark, T(0, 0, 0.03));
   for (let i = 0; i < 3; i++) deco(b, M, 0.04 - i * 0.004, T(0.052, 0.018, 0.08 + i * 0.06, 0, 0, -1.05));
