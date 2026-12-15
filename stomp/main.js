@@ -13,7 +13,7 @@ import { createCitizens } from './citizens.js?v=2';
 import { Showcase, Portraits } from './showcase.js?v=6';
 import { createPersonality } from './personality.js?v=2';
 import { createBoss, mechOf } from './boss.js?v=5';
-import { createFx } from './fx.js?v=4';
+import { createFx } from './fx.js?v=5';
 import { planCity, createCityPlan } from './cityplan.js?v=3';
 import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=3';
 import { createLevelUp, MAX_LEVEL } from './levelup.js?v=2';
@@ -3109,6 +3109,7 @@ function loop() {
   if (lh && xr && lh.xrClaw && wrist.parent !== lh.xrClaw) { lh.xrClaw.add(wrist); wrist.scale.x = -1; }
   wrist.visible = xr;
 
+  fx.closeup.update(rdt, dt, scale()); // knuckle crumbs ride the claws as they are now; wisps and embers (closeup.js)
   if (state === 'play') playUpdate(dt, t, xr);
   else if (state === 'celebrate') {
     breathSoundOn(false); beam.visible = false; muzzle.visible = false;
@@ -3155,6 +3156,7 @@ function playUpdate(dt, t, xr) {
         if (t - b.hitT[h.i] < 0.09) continue;
         const n = carveBuilding(b, h.world.x, h.world.y, h.world.z, r, dir, clamp(h.speed / 2, 0.7, 2.2), 0.1 * s);
         if (n) { b.hitT[h.i] = t; buzz(h, Math.min(1, 0.25 + n * 0.08), 40 + Math.min(n, 12) * 6); haptics.play('wobble', Math.min(1, 0.45 + n * 0.05), h); if (thunder) sfx.zap(); }
+        if (n) fx.closeup.smash(xr ? h.xrClaw : h.deskClaw, b, n, s); // a few crumbs of it land on your knuckles (closeup.js)
       }
       for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(h.world) < 0.13 * s) { knockHeli(hl, h.vel); buzz(h, 1, 120); }
       for (const tr of trees) if (tr.alive && Math.hypot(tr.x - h.world.x, tr.z - h.world.z) < 0.08 * s + 0.05 && h.world.y < 0.3 * tr.s) knockTree(tr, dir);
