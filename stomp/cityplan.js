@@ -7,7 +7,8 @@
 //                    topple pylons, blow up transformers and crack pipes that spark and steam.
 // main.js still builds the block buildings; it asks the plan what goes in each grid cell.
 import * as THREE from 'three';
-import { carGeo, vehicleMaterial } from './vehicles.js?v=1';
+import { carGeo, vehicleGeo, vehicleMaterial } from './vehicles.js?v=2';
+import { benchGeo, statueGeo, pedestalGeo, basinGeo, pylonExtras } from './props.js?v=1';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _a = new THREE.Vector3();
@@ -261,12 +262,6 @@ for (const [t, r] of [[paveTex, 2], [cobbleTex, 3], [gravelTex, 2]]) { t.wrapS =
 const pathTex = canvasTex(32, 32, (g, w) => { g.fillStyle = '#e8d5a8'; g.fillRect(0, 0, w, w); for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(120,90,50,0.15)'; g.fillRect(Math.random() * w, Math.random() * w, 2, 2); } });
 
 // ---------------------------------------------------------------- props
-const benchGeo = mergeColored([
-  [new THREE.BoxGeometry(0.06, 0.006, 0.02).translate(0, 0.016, 0), 0xa1683c],
-  [new THREE.BoxGeometry(0.06, 0.016, 0.005).translate(0, 0.027, -0.009), 0xa1683c],
-  [new THREE.BoxGeometry(0.004, 0.016, 0.018).translate(-0.026, 0.008, 0), 0x37474f],
-  [new THREE.BoxGeometry(0.004, 0.016, 0.018).translate(0.026, 0.008, 0), 0x37474f],
-]);
 const transformerGeo = mergeColored([ // a chunky transformer: tank, cooling fins, three insulators
   [new THREE.BoxGeometry(0.08, 0.07, 0.05).translate(0, 0.035, 0), 0x7c9a7e],
   [new THREE.BoxGeometry(0.09, 0.05, 0.012).translate(0, 0.03, 0.03), 0x5d7a60],
@@ -306,7 +301,7 @@ const pylonGeo = (() => { // a lattice tower: four leaning legs, cross bracing a
   }
   for (const [y, w] of [[0.3, 0.07], [0.35, 0.08], [0.4, 0.06]]) parts.push([new THREE.BoxGeometry(0.005, 0.005, w).translate(0, y, 0), 0x78909c]);
   for (const [y, w] of [[0.3, 0.07], [0.35, 0.08], [0.4, 0.06]]) for (const s of [-1, 1]) parts.push([new THREE.CylinderGeometry(0.003, 0.003, 0.012, 5).translate(0, y - 0.008, s * w / 2), 0xd7ccc8]);
-  return mergeColored(parts);
+  return vehicleGeo([...parts, ...pylonExtras(H, B)]); // props.js: footings, peak, warning band, signs
 })();
 const PYLON_ARMS = [[0.3, 0.035], [0.35, 0.04], [0.4, 0.03]]; // wire attach points: height, half width
 const deckGeo = mergeColored([ // one highway deck segment (origin at its centre, length along z)
@@ -319,29 +314,6 @@ const deckGeo = mergeColored([ // one highway deck segment (origin at its centre
 const pillarGeo = mergeColored([
   [new THREE.CylinderGeometry(0.022, 0.028, 1, 8).translate(0, 0.5, 0), 0xbdbdbd],
   [new THREE.BoxGeometry(0.12, 0.03, 0.05).translate(0, 0.985, 0), 0xa8a8a8],
-]);
-const BRONZE = 0xb5874f, BRONZE_D = 0x8a6338;
-const statueGeo = mergeColored([ // a bronze town founder in a top hat, pointing the way
-  [new THREE.BoxGeometry(0.012, 0.05, 0.014).translate(-0.009, 0.025, 0), BRONZE_D],   // legs
-  [new THREE.BoxGeometry(0.012, 0.05, 0.014).translate(0.009, 0.025, 0), BRONZE_D],
-  [new THREE.BoxGeometry(0.038, 0.05, 0.024).translate(0, 0.074, 0), BRONZE],         // coat
-  [new THREE.BoxGeometry(0.04, 0.012, 0.026).translate(0, 0.052, 0.002), BRONZE_D],   // coat tails
-  [new THREE.SphereGeometry(0.015, 8, 6).translate(0, 0.112, 0), BRONZE],             // head
-  [new THREE.CylinderGeometry(0.021, 0.021, 0.003, 10).translate(0, 0.124, 0), BRONZE_D], // hat brim
-  [new THREE.CylinderGeometry(0.012, 0.013, 0.024, 10).translate(0, 0.137, 0), BRONZE_D], // top hat
-  [new THREE.BoxGeometry(0.008, 0.008, 0.045).translate(0.022, 0.09, 0.02), BRONZE],  // pointing arm
-  [new THREE.BoxGeometry(0.008, 0.035, 0.008).translate(-0.024, 0.07, 0.004), BRONZE], // other arm
-  [new THREE.CylinderGeometry(0.0025, 0.0025, 0.06, 5).translate(-0.026, 0.03, 0.006), BRONZE_D], // cane
-]);
-const pedestalGeo = mergeColored([
-  [new THREE.BoxGeometry(0.075, 0.012, 0.075).translate(0, 0.006, 0), 0xcfc6b8],
-  [new THREE.BoxGeometry(0.06, 0.05, 0.06).translate(0, 0.037, 0), 0xe6dccb],
-  [new THREE.BoxGeometry(0.07, 0.01, 0.07).translate(0, 0.067, 0), 0xcfc6b8],
-]);
-const basinGeo = mergeColored([
-  [new THREE.LatheGeometry([new THREE.Vector2(0.16, 0), new THREE.Vector2(0.17, 0.004), new THREE.Vector2(0.17, 0.03), new THREE.Vector2(0.155, 0.032), new THREE.Vector2(0.155, 0.01), new THREE.Vector2(0.001, 0.01)], 20), 0xe6dccb],
-  [new THREE.CylinderGeometry(0.018, 0.024, 0.07, 10).translate(0, 0.045, 0), 0xe6dccb],
-  [new THREE.LatheGeometry([new THREE.Vector2(0.001, 0.07), new THREE.Vector2(0.06, 0.075), new THREE.Vector2(0.065, 0.09), new THREE.Vector2(0.055, 0.088), new THREE.Vector2(0.001, 0.08)], 14), 0xd7ccc8],
 ]);
 
 // ---------------------------------------------------------------- the drawn + smashable city plan
@@ -467,6 +439,13 @@ export function createCityPlan(api) {
       for (const s of [-1, 1]) {
         const rx = b.axis === 0 ? b.x : b.x + s * W / 2, rz = b.axis === 0 ? b.z + s * W / 2 : b.z;
         parts.push(box(rx, 0.022, rz, b.axis === 0 ? L : 0.008, 0.02, b.axis === 0 ? 0.008 : L, 0xf5f5f5));
+        parts.push(box(rx, 0.0335, rz, b.axis === 0 ? L : 0.012, 0.003, b.axis === 0 ? 0.012 : L, 0xd7ccc8)); // rail cap
+        const nP = Math.max(2, Math.round(L / 0.1));
+        for (let k = 0; k <= nP; k++) { // stone posts along the rail, lamp posts at both ends
+          const t = (k / nP - 0.5) * L, px = b.axis === 0 ? b.x + t : rx, pz = b.axis === 0 ? rz : b.z + t;
+          parts.push(box(px, 0.026, pz, 0.013, 0.03, 0.013, 0xcfc6b8));
+          if (k === 0 || k === nP) { parts.push(box(px, 0.06, pz, 0.004, 0.05, 0.004, 0x37474f)); parts.push(box(px, 0.087, pz, 0.012, 0.008, 0.012, 0xfff3c4)); }
+        }
       }
       const br = { ...b, i, broken: false, W, deckY: 0.0128, parts };
       bridges.push(br);
@@ -486,7 +465,7 @@ export function createCityPlan(api) {
     const pondM = add(inst(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), pondMat, p.parks.length));
     const pondRim = add(inst(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), lam({ color: 0xc9b48c }), p.parks.length));
     const paths = add(inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), lam({ map: pathTex }), p.parks.length * 2 + 4));
-    const benchM = add(inst(benchGeo, lam({ vertexColors: true }), p.parks.length * 4 + 6));
+    const benchM = add(inst(benchGeo, vehicleMaterial(), p.parks.length * 4 + 6));
     let bi = 0, pi = 0;
     p.parks.forEach((pk, i) => {
       setInst(pondRim, i, pk.pond.x, 0.0038, pk.pond.z, 0, pk.pond.rx + 0.015, 1, pk.pond.rz + 0.015);
@@ -506,15 +485,15 @@ export function createCityPlan(api) {
     const sqDisc = add(new THREE.Mesh(new THREE.CircleGeometry(LOT * 0.47, 28).rotateX(-Math.PI / 2), lam({ color: 0xf0e2c4, map: cobbleTex })));
     sqDisc.position.set(sq.x, 0.0036, sq.z);
     const fx = sq.x, fz = sq.z + 0.1, stx = sq.x, stz = sq.z - 0.18;
-    const basin = add(new THREE.Mesh(basinGeo, lam({ vertexColors: true })));
+    const basin = add(new THREE.Mesh(basinGeo, vehicleMaterial()));
     basin.position.set(fx, 0, fz); basin.scale.setScalar(0.85);
     const fWater = add(new THREE.Mesh(new THREE.CircleGeometry(0.155 * 0.85, 20).rotateX(-Math.PI / 2), pondMat));
     fWater.position.set(fx, 0.026, fz);
     fountain = { x: fx, z: fz, broken: false, basin, water: fWater, t: 0 };
     target({ kind: 'fountain', x: fx, y: 0, z: fz, r: 0.13, h: 0.08, hit(dir) { breakFountain(dir); } });
-    const ped = add(new THREE.Mesh(pedestalGeo, lam({ vertexColors: true })));
+    const ped = add(new THREE.Mesh(pedestalGeo, vehicleMaterial()));
     ped.position.set(stx, 0, stz); ped.scale.setScalar(2);
-    const stMesh = add(new THREE.Mesh(statueGeo, lam({ vertexColors: true, flatShading: true })));
+    const stMesh = add(new THREE.Mesh(statueGeo, vehicleMaterial()));
     stMesh.scale.setScalar(2); stMesh.position.set(stx, 0.072 * 2, stz); stMesh.rotation.y = Math.atan2(-stx, -stz);
     statue = { mesh: stMesh, x: stx, z: stz, down: false, ang: 0, vel: 0, axis: new THREE.Vector3(1, 0, 0), q0: stMesh.quaternion.clone(), t: 0 };
     target({ kind: 'statue', x: stx, y: 0, z: stz, r: 0.07, h: 0.46, hit(dir) { toppleStatue(dir); } });
@@ -633,7 +612,7 @@ export function createCityPlan(api) {
     }
     // pylons and their wires
     for (const pl of p.plants) for (const py of pl.pylons) { py.i = pyl.length; py.alive = true; py.ang = 0; py.vel = 0; py.axis = new THREE.Vector3(1, 0, 0); pyl.push(py); }
-    const pylM = add(inst(pylonGeo, lam({ vertexColors: true }), pyl.length));
+    const pylM = add(inst(pylonGeo, vehicleMaterial(), pyl.length));
     pyl.forEach(py => { setInst(pylM, py.i, py.x, 0, py.z, py.yaw, 1, 1, 1); target({ kind: 'pylon', x: py.x, y: 0, z: py.z, r: 0.035, h: 0.42, py, hit(dir) { topplePylon(py, dir); } }); });
     hwy.pylM = pylM;
     // wires: from the first transformer to pylon 0, then pylon to pylon

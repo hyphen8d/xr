@@ -6,20 +6,21 @@ import * as THREE from 'three';
 import { Music } from './music.js?v=4';
 import { Touch } from './touch.js?v=4';
 import { makeClaw, MonsterRig, ArmSwing, KING_TALON } from './monster.js?v=5';
-import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=8';
-import { createLife } from './life.js?v=8';
+import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=9';
+import { createLife } from './life.js?v=9';
 import { createCitizens } from './citizens.js?v=1';
 import { Showcase, Portraits } from './showcase.js?v=6';
 import { createPersonality } from './personality.js?v=2';
-import { createBoss, mechOf } from './boss.js?v=4';
+import { createBoss, mechOf } from './boss.js?v=5';
 import { createFx } from './fx.js?v=4';
-import { planCity, createCityPlan } from './cityplan.js?v=2';
+import { planCity, createCityPlan } from './cityplan.js?v=3';
 import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=3';
 import { createLevelUp, MAX_LEVEL } from './levelup.js?v=2';
 import { createThrower } from './throw.js?v=4';
 import { createHaptics } from './haptics.js?v=2';
 import { createWobble } from './wobble.js?v=1';
-import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles.js?v=1';
+import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles.js?v=2';
+import { tankGeo, antennaGeo, stackGeo, pineGeo, ballTreeGeo, trunkGeo } from './props.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -369,12 +370,13 @@ let totalCells = 1, destroyedCells = 0, citySize = 10, cityHalf = 5;
 const dirtyM = new Set(), dirtyC = new Set();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+const treeMat = vehicleMaterial();
 
 const CAP_GEO = {
   roof: new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
-  tank: new THREE.LatheGeometry([new THREE.Vector2(0.001, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0.5, 0.65), new THREE.Vector2(0.56, 0.68), new THREE.Vector2(0.001, 1.0)], 10),
-  antenna: new THREE.LatheGeometry([new THREE.Vector2(0.12, 0), new THREE.Vector2(0.05, 0.1), new THREE.Vector2(0.04, 0.92), new THREE.Vector2(0.14, 0.94), new THREE.Vector2(0.001, 1.0)], 6),
-  stack: new THREE.CylinderGeometry(0.38, 0.5, 1, 10).translate(0, 0.5, 0),
+  tank: tankGeo, // props.js: legs, hoops, roof and ladder
+  antenna: antennaGeo,
+  stack: stackGeo,
   // power plant cooling tower: a pinched hourglass shell
   cooling: new THREE.LatheGeometry([new THREE.Vector2(0.5, 0), new THREE.Vector2(0.42, 0.3), new THREE.Vector2(0.35, 0.62), new THREE.Vector2(0.37, 0.85), new THREE.Vector2(0.41, 1.0), new THREE.Vector2(0.001, 0.97)], 14),
 };
@@ -579,7 +581,9 @@ function buildCity(level) {
   for (const kind of [...Object.keys(CAP_GEO), ...Object.keys(DECO_GEO)]) {
     const list = caps.filter(c => c.kind === kind);
     const deco = !CAP_GEO[kind];
-    const mesh = new THREE.InstancedMesh(deco ? DECO_GEO[kind] : CAP_GEO[kind], wobble.wobbly(deco ? decoMaterial(kind) : new THREE.MeshLambertMaterial({ flatShading: kind === 'roof' })), Math.max(1, list.length));
+    const geo = deco ? DECO_GEO[kind] : CAP_GEO[kind];
+    const mat = deco ? decoMaterial(kind) : geo.attributes.vfx ? vehicleMaterial() : new THREE.MeshLambertMaterial({ flatShading: kind === 'roof' });
+    const mesh = new THREE.InstancedMesh(geo, wobble.wobbly(mat), Math.max(1, list.length));
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false;
     mesh.setMatrixAt(0, ZERO); mesh.setColorAt(0, _c.set(0xffffff));
     list.forEach((c, i) => {
@@ -593,9 +597,10 @@ function buildCity(level) {
 
   // trees: pointy ones, plus round ones in the parks and suburbs
   const cones = treeSpots.filter(t => !t[3]), balls = treeSpots.filter(t => t[3]);
-  treeTop = new THREE.InstancedMesh(new THREE.ConeGeometry(0.07, 0.18, 6).translate(0, 0.17, 0), new THREE.MeshLambertMaterial({ color: 0x3f9b4a, flatShading: true }), Math.max(cones.length, 1));
-  treeBall = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.068, 1).translate(0, 0.15, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), Math.max(balls.length, 1));
-  treeTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.015, 0.08, 5).translate(0, 0.04, 0), new THREE.MeshLambertMaterial({ color: 0x8d5a3b }), Math.max(treeSpots.length, 1));
+  // props.js: layered pines, clumpy round trees, trunks with a root flare
+  treeTop = new THREE.InstancedMesh(pineGeo, treeMat, Math.max(cones.length, 1));
+  treeBall = new THREE.InstancedMesh(ballTreeGeo, treeMat, Math.max(balls.length, 1));
+  treeTrunk = new THREE.InstancedMesh(trunkGeo, treeMat, Math.max(treeSpots.length, 1));
   const BALL_GREENS = [0x5cb85c, 0x6cc24a, 0x4caf50, 0x8bc34a, 0x7cb342];
   let ci = 0, bi = 0;
   treeSpots.forEach(([x, z, s, round], i) => {
@@ -2025,7 +2030,7 @@ function dropCap(cap) {
   cap.alive = false;
   cap.mesh.setMatrixAt(cap.idx, ZERO); cap.mesh.instanceMatrix.needsUpdate = true;
   const s = Math.max(cap.s.x, cap.s.z);
-  const small = cap.kind === 'box' || cap.kind === 'balcony' || cap.kind === 'awning';
+  const small = cap.kind === 'box' || cap.kind === 'ac' || cap.kind === 'chimney' || cap.kind === 'balcony' || cap.kind === 'awning';
   const n = cap.kind === 'roof' ? 8 : small ? 2 : 4;
   for (let i = 0; i < n; i++) emit(debris, cap.p.x + rnd(-s, s) * 0.4, cap.p.y + cap.s.y * rnd(0.2, 0.8), cap.p.z + rnd(-s, s) * 0.4, rnd(-0.5, 0.5), rnd(0, 0.8), rnd(-0.5, 0.5), Math.min(s * 0.45, 0.07), rnd(2.5, 3.5), cap.color, ST.plain);
   addScore(small ? 5 : 30, cap.p.clone(), null);
