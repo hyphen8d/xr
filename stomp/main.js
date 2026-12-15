@@ -17,7 +17,8 @@ import { planCity, createCityPlan } from './cityplan.js?v=1';
 import { Trophies, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=1';
 import { createLevelUp } from './levelup.js?v=1';
 import { createThrower } from './throw.js?v=2';
-import { createHaptics } from './haptics.js?v=1';
+import { createHaptics } from './haptics.js?v=2';
+import { createWobble } from './wobble.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -194,7 +195,7 @@ const atlasTex = canvasTex(256, 256, (g) => {
     g.fillStyle = 'rgba(160,200,255,.6)'; g.fillRect(12, 6, 5, 20); g.fillRect(40, 6, 5, 20);
   });
 });
-function atlasMaterial() {
+function atlasMaterial(wob = false) {
   const m = new THREE.MeshLambertMaterial({ map: atlasTex });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'attribute float aStyle;\nattribute float aSeed;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
@@ -222,8 +223,9 @@ function atlasMaterial() {
     totalEmissiveRadiance += vec3(1.0, 0.78, 0.42) * win * vLit * uNight;
   }
 #endif`);
+    if (wob) wobble.patch(sh); // city block faces bend when hit (wobble.js)
   };
-  m.customProgramCacheKey = () => 'kaiju-atlas';
+  m.customProgramCacheKey = () => wob ? 'kaiju-atlas-wob' : 'kaiju-atlas';
   return m;
 }
 const blockMat = atlasMaterial();
@@ -349,6 +351,8 @@ const extras = createCityPlan({
   event: (name) => goalEvent(name),
 });
 const CS = 0.11; // block size: one floor tall, one window wide
+const wobble = createWobble(THREE, { CS }); // hit buildings squash, jiggle, crack; towers sway and lean (wobble.js)
+const faceMat = atlasMaterial(true); // block faces: the atlas look plus the wobble (debris keeps the plain one)
 const PALETTE = {
   apt: ['#f4a259', '#f7d6a0', '#ffafcc', '#cdb4db', '#a8dadc', '#e9c46a', '#ffd6a5', '#caffbf', '#fdffb6', '#90be6d', '#f28482'],
   glass: ['#9ecbff', '#a7e3e0', '#c3c8ff', '#b8f2e6', '#d0e1f9'],
@@ -417,7 +421,7 @@ function addCap(kind, b, px, py, pz, sx, sy, sz, color, support) {
 }
 
 function buildCity(level) {
-  clearCity(); fx.reset();
+  clearCity(); fx.reset(); wobble.reset();
   const R = mulberry32(level * 9973 + 17);
   const N = Math.min(11 + level * 2, 17);
   citySize = N * CELL; cityHalf = citySize / 2;
@@ -574,7 +578,7 @@ function buildCity(level) {
   for (const kind of [...Object.keys(CAP_GEO), ...Object.keys(DECO_GEO)]) {
     const list = caps.filter(c => c.kind === kind);
     const deco = !CAP_GEO[kind];
-    const mesh = new THREE.InstancedMesh(deco ? DECO_GEO[kind] : CAP_GEO[kind], deco ? decoMaterial(kind) : new THREE.MeshLambertMaterial({ flatShading: kind === 'roof' }), Math.max(1, list.length));
+    const mesh = new THREE.InstancedMesh(deco ? DECO_GEO[kind] : CAP_GEO[kind], wobble.wobbly(deco ? decoMaterial(kind) : new THREE.MeshLambertMaterial({ flatShading: kind === 'roof' })), Math.max(1, list.length));
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false;
     mesh.setMatrixAt(0, ZERO); mesh.setColorAt(0, _c.set(0xffffff));
     list.forEach((c, i) => {
@@ -653,7 +657,7 @@ function makeFaceBuf(f, cap) {
   const S = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage);
   const Sd = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('aStyle', S); g.setAttribute('aSeed', Sd);
-  const mesh = new THREE.InstancedMesh(g, blockMat, cap);
+  const mesh = new THREE.InstancedMesh(g, faceMat, cap);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceMatrix.array.fill(0);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false; mesh.count = 0;
@@ -1133,7 +1137,36 @@ function tone(type, f0, f1, dur, gain, delay = 0) {
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
 }
 function env(g, t, a, hold, rel, peak) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(0.001, t + a + hold + rel); return t + a + hold + rel + 0.1; }
-let lastCrash = 0;
+let lastCrash = 0, lastCollapse = 0, lastAlarm = 0, lastSiren = 0, alarmsOn = 0;
+// glass shards: little bright pings scattered over a moment, falling in pitch as they land
+function tinkle(n, spread, gain = 0.05, delay = 0) {
+  if (!actx) return;
+  for (let i = 0; i < n; i++) { const f = rnd(2600, 5200), d = delay + Math.pow(Math.random(), 0.7) * spread; tone('sine', f, f * rnd(0.85, 0.97), rnd(0.06, 0.16), gain * rnd(0.5, 1), d); }
+  if (n > 3) noiseHit(Math.min(0.6, spread), 'highpass', 6000, 3500, gain * 1.6, 0.7, delay);
+}
+// a far-off car alarm: the classic two-tone wail, muffled by distance (at most two at a time)
+function carAlarm(delay = 0) {
+  if (!actx || alarmsOn >= 2 || actx.currentTime - lastAlarm < 0.6) return;
+  lastAlarm = actx.currentTime; alarmsOn++; setTimeout(() => alarmsOn--, (delay + 2.6) * 1000);
+  const t = actx.currentTime + delay, dur = rnd(1.8, 2.6), end = t + dur;
+  const o = actx.createOscillator(); o.type = 'square';
+  const hi = rnd(780, 980), lo = hi * 0.72, step = rnd(0.16, 0.24);
+  for (let x = 0, k = 0; x < dur; x += step, k++) o.frequency.setValueAtTime(k % 2 ? lo : hi, t + x);
+  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.035, t + 0.05); g.gain.setValueAtTime(0.035, end - 0.4); g.gain.exponentialRampToValueAtTime(0.001, end);
+  o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(end + 0.05);
+}
+// a siren in the distance, rising and falling a few times
+function siren(delay = 0) {
+  if (!actx || actx.currentTime - lastSiren < 12) return; lastSiren = actx.currentTime;
+  const t = actx.currentTime + delay, cyc = 1.1, n = 3, end = t + cyc * n;
+  const o = actx.createOscillator(); o.type = 'triangle';
+  o.frequency.setValueAtTime(620, t);
+  for (let i = 0; i < n; i++) { o.frequency.linearRampToValueAtTime(1080, t + i * cyc + cyc * 0.5); o.frequency.linearRampToValueAtTime(620, t + (i + 1) * cyc); }
+  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
+  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.03, t + 0.8); g.gain.setValueAtTime(0.03, end - 1.0); g.gain.exponentialRampToValueAtTime(0.001, end);
+  o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(end + 0.05);
+}
 
 // Each monster has its own roar.
 const ROARS = {
@@ -1182,11 +1215,39 @@ const ROARS = {
   },
 };
 const sfx = {
-  crash(power = 1) {
+  crash(power = 1, glassy = false) {
     if (!actx || actx.currentTime - lastCrash < 0.05) return; lastCrash = actx.currentTime;
     noiseHit(0.3 + power * 0.15, 'lowpass', 2400, 300, 0.4 * Math.min(power, 2));
     tone('sine', 120, 40, 0.25, 0.45 * Math.min(power, 1.5));
-    if (Math.random() < 0.5) noiseHit(0.12, 'highpass', 3000, 2000, 0.1);
+    noiseHit(0.14 + power * 0.05, 'bandpass', 1300, 500, 0.12 * Math.min(power, 2), 2.5); // concrete crunch
+    if (glassy || Math.random() < 0.5) tinkle(glassy ? 3 + Math.round(power * 2) : 2, 0.35, glassy ? 0.05 : 0.03);
+  },
+  // A building section coming down: the bigger it is, the more layers. size = blocks that fell.
+  collapse(size) {
+    if (!actx || actx.currentTime - lastCollapse < 0.15) return; lastCollapse = actx.currentTime;
+    const k = Math.min(1, size / 160);
+    Music.duck(0.6, 1.2 + k);
+    tone('sine', 75, 26, 0.8 + k * 0.8, 0.5 + k * 0.4);                 // deep thud
+    noiseHit(1.2 + k * 1.4, 'lowpass', 520, 45, 0.55 + k * 0.25);        // rolling rumble
+    const crunches = 3 + Math.round(k * 6);                             // concrete crunching apart
+    for (let i = 0; i < crunches; i++) noiseHit(rnd(0.12, 0.3), 'bandpass', rnd(900, 1700), rnd(250, 500), rnd(0.18, 0.3) * (1 - i / crunches * 0.5), 2, i * rnd(0.06, 0.14));
+    tinkle(5 + Math.round(k * 14), 0.5 + k * 1.1, 0.05, 0.15);          // glass raining down
+    if (size > 25) carAlarm(0.35 + rnd(0, 0.4));
+    if (size > 25 && Math.random() < 0.5 + k) carAlarm(0.9 + rnd(0, 0.6));
+    if (size > 70) siren(1.0);
+  },
+  creak() { // a steel tower groaning as it starts to go
+    if (!actx) return;
+    const t = actx.currentTime, end = t + 0.9;
+    const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 7; bp.frequency.setValueAtTime(380, t); bp.frequency.linearRampToValueAtTime(240, end);
+    const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.32, t + 0.12); g.gain.exponentialRampToValueAtTime(0.001, end);
+    bp.connect(g); g.connect(master);
+    for (const [f0, f1] of [[118, 72], [173, 101]]) {
+      const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, end);
+      const lfo = actx.createOscillator(); lfo.frequency.value = rnd(13, 19); const lg = actx.createGain(); lg.gain.value = f0 * 0.06;
+      lfo.connect(lg); lg.connect(o.frequency); o.connect(bp); for (const x of [o, lfo]) { x.start(t); x.stop(end + 0.05); }
+    }
+    noiseHit(0.5, 'bandpass', 700, 300, 0.12, 3, 0.25); // grinding
   },
   rumble() { Music.duck(0.6, 1.2); noiseHit(1.6, 'lowpass', 600, 60, 0.7); tone('sine', 60, 30, 1.2, 0.6); },
   shatter() { if (!actx) return; noiseHit(0.3, 'highpass', 5000, 2500, 0.25); [2500, 3200, 4100].forEach((f, i) => tone('sine', f * rnd(0.9, 1.1), f, 0.25, 0.05, i * 0.04)); },
@@ -1768,7 +1829,7 @@ function carveBuilding(b, cx, cy, cz, r, dir, power, frozenBonus = 0.08) {
   }
   if (iceSeeds.length) { const k = shatterIce(b, dir, power); n += k; ice += k; }
   if (ice) goalEvent('ice', iceShattered += ice);
-  if (n) afterDamage(b, n, v3(cx, cy, cz), power, ice);
+  if (n) { (b.lastDir ||= v3()).copy(dir); b.lastDirT = performance.now(); afterDamage(b, n, v3(cx, cy, cz), power, ice); }
   return n;
 }
 function carveWorld(p, r, dir, power, frozenBonus) {
@@ -1781,7 +1842,8 @@ function afterDamage(b, n, pos, power, ice = 0) {
   dirtyM.add(b);
   puff(pos.x, pos.y, pos.z, CS * 0.6, Math.min(3, 1 + (n >> 2)));
   addScore(5 * n, pos, quietHit ? null : pick(HIT_WORDS));
-  if (ice) sfx.shatter(); else sfx.crash(Math.min(2, power * (0.6 + n * 0.08)));
+  if (ice) sfx.shatter(); else sfx.crash(Math.min(2, power * (0.6 + n * 0.08)), b.style === ST.glass);
+  wobble.hit(b, pos, n, power, performance.now() - (b.lastDirT || 0) < 200 ? b.lastDir : null);
   checkSupport(b);
   life.onDamage(pos, n, b);
   citizens.onDamage(pos, n, b);
@@ -1819,7 +1881,7 @@ function blastAt(p, r, power, o = {}) {
       }
       k++;
     }
-    if (k) { quietHit = !!o.word; afterDamage(b, k, p.clone(), power, ice); quietHit = false; if (o.flame) fx.ignite(b, p); }
+    if (k) { (b.lastDir ||= v3()).set(b.x - p.x, 0, b.z - p.z); b.lastDirT = performance.now(); quietHit = !!o.word; afterDamage(b, k, p.clone(), power, ice); quietHit = false; if (o.flame) fx.ignite(b, p); }
     n += k;
   }
   const sz = Math.min(2, 0.6 + n / 40);
@@ -1836,6 +1898,7 @@ function blastAt(p, r, power, o = {}) {
 }
 // Anything no longer connected to the ground falls.
 const fillStack = [];
+const LEAN_TIME = 0.6; // seconds a cut-loose tower top leans before it falls
 function checkSupport(b) {
   const { nx, nz, n, alive } = b, layer = nx * nz;
   const seen = new Uint8Array(n);
@@ -1851,8 +1914,29 @@ function checkSupport(b) {
     if (z < nz - 1) tryN(i + nx);
     tryN(i - layer); tryN(i + layer);
   }
+  if (b.leaning) return; // its loose top is leaning over: it falls (and this check runs) when the lean is done
+  { // a big loose top on a tall building first leans over its edge, groaning, then goes (wobble.js)
+    let loose = 0, lowL = 1e9;
+    for (let i = 0; i < n; i++) if (alive[i] && !seen[i]) { loose++; const y = (i / layer) | 0; if (y < lowL) lowL = y; }
+    if (loose >= 24 && b.ny >= 10 && b.ny - lowL >= 5 && !b.leanSlot) {
+      const push0 = b.pushT && performance.now() - b.pushT < 300 ? b.push.clone() : null;
+      const d = push0 || (performance.now() - (b.lastDirT || 0) < 300 && b.lastDir) || v3(b.x - camW.x, 0, b.z - camW.z);
+      const slot = (d.x || d.z) && wobble.lean(b, lowL * CS, d, LEAN_TIME, 0.22);
+      if (slot) {
+        b.leaning = true; sfx.creak(); haptics.play('creak');
+        later(LEAN_TIME, () => {
+          b.leaning = false;
+          if (!buildings.includes(b)) return; // a new city came along meanwhile
+          if (push0) { b.push = push0; b.pushT = performance.now(); }
+          b.leanSlot = slot; checkSupport(b); b.leanSlot = null; wobble.endLean(b);
+        });
+        return;
+      }
+    }
+  }
   let fell = 0;
   const gvx = rnd(-0.25, 0.25), gvz = rnd(-0.25, 0.25), gw = rnd(-1, 1);
+  const ls = b.leanSlot, lw = ls ? wobble.leanSpeed(ls) : 0; // carry on tipping the way the lean was going
   // a laser cut makes the loose top slide off the way the beam swept: higher blocks move faster, so it tips over
   const push = b.pushT && performance.now() - b.pushT < 300 ? b.push : null;
   let lowY = 1e9, sumX = 0, sumZ = 0;
@@ -1862,8 +1946,10 @@ function checkSupport(b) {
     if (fell < 260 || (fell & 1)) { // the loose part falls together, then breaks apart on the ground
       cellCenter(b, i, tmpC);
       const tip = push ? 0.25 + Math.max(0, tmpC.y - b.cutY) * 1.5 : 0;
-      const k = emit(debris, tmpC.x, tmpC.y, tmpC.z, gvx + (push ? push.x * tip : 0), rnd(-0.05, 0.05) + (push ? 0.15 : 0), gvz + (push ? push.z * tip : 0), CS * 0.98, rnd(3.0, 4.2), cellColor(b, i).clone(), (b.shop && i < layer) ? ST.shop : b.style, 0, 0);
+      let lv = 0; if (ls) { lv = lw * Math.max(0, tmpC.y - ls.pivot); wobble.leanPoint(ls, tmpC); }
+      const k = emit(debris, tmpC.x, tmpC.y, tmpC.z, gvx + (push ? push.x * tip : 0) + (ls ? ls.dirX * lv : 0), rnd(-0.05, 0.05) + (push ? 0.15 : 0), gvz + (push ? push.z * tip : 0) + (ls ? ls.dirZ * lv : 0), CS * 0.98, rnd(3.0, 4.2), cellColor(b, i).clone(), (b.shop && i < layer) ? ST.shop : b.style, 0, 0);
       debris.w[k * 3 + 2] = push ? -push.x * 1.5 : gw; if (push) debris.w[k * 3] = push.z * 1.5;
+      if (ls) { debris.r[k * 3] = ls.dirZ * ls.lean; debris.r[k * 3 + 2] = -ls.dirX * ls.lean; debris.w[k * 3] = ls.dirZ * (lw + 0.6); debris.w[k * 3 + 2] = -ls.dirX * (lw + 0.6); }
       if (tmpC.y < lowY) lowY = tmpC.y; sumX += tmpC.x; sumZ += tmpC.z;
     }
     fell++;
@@ -1872,7 +1958,7 @@ function checkSupport(b) {
     dirtyM.add(b);
     if (fell > 6) {
       popup(pick(['TIMBER!', 'KERRUNCH!', 'TOPPLE!', 'MEGA SMASH!']), v3(b.x, bHeight(b) * 0.7, b.z), 0.5 * scale(), '#ff9100', 1.2);
-      sfx.rumble(); haptics.play('topple', Math.min(1, 0.45 + fell / 150));
+      sfx.collapse(fell); haptics.play('topple', Math.min(1, 0.45 + fell / 150));
       addScore(4 * fell, v3(b.x, 0.4, b.z), null);
       puff(b.x, 0.05, b.z, Math.max(b.nx, b.nz) * CS * 0.5, 6);
       fx.collapse(b, fell);
@@ -2870,6 +2956,7 @@ function loop() {
 
   world.update(dt, camera.getWorldPosition(_v));
   fx.update(dt, t, rdt);
+  wobble.update(dt);
   life.update(dt, t, { hands, body: camera.getWorldPosition(lifeBody), play: state === 'play', scale: scale() });
   citizens.update(dt, t, { hands, body: lifeBody, play: state === 'play', scale: scale() });
   extras.update(dt, t, { hands, body: lifeBody, lastBody: lastBodyPos, play: state === 'play', scale: scale() });
@@ -3013,7 +3100,7 @@ function playUpdate(dt, t, xr) {
         if (!sphereNearBuilding(b, h.world.x, h.world.y, h.world.z, r + 0.08)) continue;
         if (t - b.hitT[h.i] < 0.09) continue;
         const n = carveBuilding(b, h.world.x, h.world.y, h.world.z, r, dir, clamp(h.speed / 2, 0.7, 2.2), 0.1 * s);
-        if (n) { b.hitT[h.i] = t; buzz(h, Math.min(1, 0.25 + n * 0.08), 40 + Math.min(n, 12) * 6); if (thunder) sfx.zap(); }
+        if (n) { b.hitT[h.i] = t; buzz(h, Math.min(1, 0.25 + n * 0.08), 40 + Math.min(n, 12) * 6); haptics.play('wobble', Math.min(1, 0.45 + n * 0.05), h); if (thunder) sfx.zap(); }
       }
       for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(h.world) < 0.13 * s) { knockHeli(hl, h.vel); buzz(h, 1, 120); }
       for (const tr of trees) if (tr.alive && Math.hypot(tr.x - h.world.x, tr.z - h.world.z) < 0.08 * s + 0.05 && h.world.y < 0.3 * tr.s) knockTree(tr, dir);
@@ -3212,7 +3299,7 @@ window.__kaiju = {
   goals: () => goals, tallest: () => tallest, goalEvent, forceWin: () => { destroyedCells = totalCells; }, drawWrist, wristCanvas, wrist, launchCar: (c) => launchCar(c, v3(0, 1, 0)),
   fx, boss, startBoss, buildings: () => buildings, caps: () => caps, carveWorld, groundPound, roar, collectOrb, spawnOrb, orbs, active, helis, startLevel, POWERS, renderer, scene, camera, dolly,
   extras, citizens, Trophies, trophyRoom, lvl, persona, showcase, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
-  thrower, haptics, blastAt, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
+  thrower, haptics, blastAt, wobble, checkSupport, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
 // test hooks for the pop-up / banner queue
