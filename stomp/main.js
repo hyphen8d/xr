@@ -7,7 +7,7 @@ import { Music } from './music.js?v=4';
 import { Touch } from './touch.js?v=4';
 import { makeClaw, MonsterRig, ArmSwing, KING_TALON } from './monster.js?v=5';
 import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=8';
-import { createLife } from './life.js?v=8';
+import { createLife } from './life.js?v=9';
 import { createCitizens } from './citizens.js?v=1';
 import { Showcase, Portraits } from './showcase.js?v=6';
 import { createPersonality } from './personality.js?v=2';
@@ -315,6 +315,7 @@ const life = createLife({
   breathWord: () => breathWord(),
   event: (name, obj) => lifeEvent(name, obj), // boat sunk, blimp down, train derailed -> goals
   sound: (name) => lifeSound(name),
+  rumble: (name) => haptics.play(name), // smashing the elevated track
 });
 
 function lifeSound(name) { if (name === 'whistle') { tone('sine', 900, 2400, 0.7, 0.04); } else if (name === 'bang') { noiseHit(0.5, 'lowpass', 1800, 200, 0.35); tone('sine', 90, 40, 0.3, 0.3); } else if (name === 'splash') { noiseHit(0.9, 'bandpass', 2500, 600, 0.35); } else if (name === 'creak') { tone('sawtooth', 140, 70, 1.0, 0.08); } else if (name === 'crash') { sfx.crash(1.6); sfx.rumble(); } else if (name === 'pop') { sfx.pop(); tone('sawtooth', 500, 120, 0.4, 0.08); } else if (name === 'clang') { tone('square', 900, 500, 0.08, 0.05); tone('triangle', 1400, 900, 0.15, 0.04); } else if (name === 'tweet') { tone('sine', 2600, 3400, 0.07, 0.04); tone('sine', 2900, 3800, 0.07, 0.04, 0.1); } }
@@ -3028,7 +3029,7 @@ function loop() {
     dolly.position.addScaledVector(fwd, -move[1] * sp).addScaledVector(right, move[0] * sp);
   }
   camera.getWorldPosition(camW);
-  const lim = cityHalf + 1.2;
+  const lim = cityHalf + 0.2 - 0.07 * scale(); // the elevated railway rings the city: it's the edge of the play space
   if (Math.abs(camW.x) > lim) dolly.position.x -= camW.x - Math.sign(camW.x) * lim;
   if (Math.abs(camW.z) > lim) dolly.position.z -= camW.z - Math.sign(camW.z) * lim;
 
