@@ -5,6 +5,7 @@
 //   Unlock All   everything opens (every exercise, music, place, and anything added to the
 //                progress.js lists later). Real minutes, streak and koi keep counting underneath,
 //                so turning it off shows normal progression again.
+//   Sound Layers  switch each nature sound and the music on or off, to find one that sounds off (not saved).
 //   Reset Progress  back to a fresh start (second tap confirms). The old progress is kept in
 //                pond:undo, so Undo Reset brings it back.
 // Unlike the test flags (?unlock, ?min ...), these are real settings and do save.
@@ -31,6 +32,7 @@ export function createDev(Q) {
       ];
       if (undo) items.push({ id: 'dev:undo', x: 212, y: 470, w: 600, h: 70, label: `Undo Reset (${Math.round(undo.minutes || 0)} Min, ${undo.streak || 0} Day Streak)`, state: 'off', big: 24 });
       items.push({ id: 'dev:hide', x: 212, y: 566, w: 290, h: 70, label: 'Hide Tools', state: 'off', big: 26 });
+      items.push({ id: 'dev:sound', x: 212, y: 656, w: 600, h: 70, label: 'Sound Layers', sub: 'Turn Each Sound On Or Off', state: 'off', big: 26 });
       items.push({ id: 'dev:back', x: 522, y: 566, w: 290, h: 70, label: 'Back', state: 'go', big: 30 });
       const line = `Now: ${Math.round(stats.minutes)} Minutes   ·   ${stats.sessions} Sessions   ·   ${stats.streak} Day Streak`;
       return { title: 'Test Tools', lines: [[line, 170, 26]], items };
@@ -44,6 +46,7 @@ export function createDev(Q) {
         confirm = false; Save.set('undo', { ...stats }); Object.assign(stats, blank()); Save.set('stats', stats); return 'reset';
       }
       if (v === 'undo') { const u = Save.json('undo', null); if (u) { Object.assign(stats, blank(), u); Save.set('stats', stats); Save.set('undo', null); } return 'reset'; }
+      if (v === 'sound') return 'sound';
       if (v === 'hide') { d.tools = false; d.unlockAll = false; save(); return 'back'; }
       return 'back';
     },
