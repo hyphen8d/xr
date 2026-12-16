@@ -138,6 +138,7 @@ A calm breathing game. You stand on a little wooden deck in a Japanese shrine ga
 - **Two spots:** Garden Path (looking up the path to the temple) and Pond Edge (the end of the dock, looking down at your koi). Move To in the menu fades out and back in at the other spot (no sliding, comfy in VR). The game remembers where you sat last (`spots.js`).
 - **Seated or standing:** the garden is framed for a forward view, so nothing important is behind you. The hub tile shows the streak.
 - **Test Tools:** open [`/xr/pond/?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) once and a Tools button stays on the menu on that device (`?dev=0` hides it). **Unlock All** opens every exercise, music and place (and anything added to the lists in `progress.js` later) while real minutes, streak and koi keep counting underneath, so turning it off shows normal progression again. **Sound Layers** switches each nature sound (leaves, gusts, breeze, trickle, pond, koi, basin drip, birds, crickets, chime, bells, echo) and the Koto on or off, to hunt down a sound that is off; it is not saved. **Reset Progress** (tap twice) starts fresh; **Undo Reset** brings the old progress back. These are real settings, so they save.
+- **Menu:** a pane of frosted glass floating in the garden with petals resting on it, written in Quicksand (vendored in `pond/fonts/`), with blossom pink glow for what you picked (Matthew chose this "Frosted Glass & Blossom" look from three mock-ups). Each breathing exercise has a picture, locked things show a lock and when they open, Night is a switch, and the Nature and Music levels are sliders (tap the picture side to mute). The top shows your koi and a row of 7 streak lanterns, plus a bar to the next unlock. Well Done shows the new koi glowing in a little pond. The look lives in `menuart.js`.
 - **Look:** photo textures (CC0, Poly Haven, credits in `pond/tex/README.md`) on the ground, bark, rocks, stone lanterns and temple; a two-tier temple roof with rafters and brackets; blossoms and leaves sway in a light breeze; the pond reflects the sky and the trees on its far bank with a sun glint.
 - Ideas for later (raking, singing bowl, lantern lighting, meditation spots, hand gestures) are in the Blossom Pond plan doc in the project.
 
@@ -259,6 +260,8 @@ pond/               Blossom Pond
   textures.js       canvas-painted textures (blossoms, leaves, grass, path, roof, temple wall)
   guide.js          the breathing light, its ring and words
   panel.js          the floating canvas menu panel
+  menuart.js        the menu look: frosted glass pane, buttons, icons, koi and lantern pictures
+  fonts/            Quicksand (menu font, OFL)
   audio.js          nature sounds (placed in 3D) and generated music, two-level mix
   progress.js       exercises, places, music, streaks and unlocks
   save.js           the one door to Blossom Pond's saved progress (pond:* keys)

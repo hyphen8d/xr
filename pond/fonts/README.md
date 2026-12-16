@@ -1,0 +1,1 @@
+- `quicksand.woff2`: Quicksand (variable weight 300-700, Latin subset) by Andrew Paglinawan, from Google Fonts, licensed under the SIL Open Font License 1.1 (https://openfontlicense.org). The Blossom Pond menu font (see `../menuart.js`).
