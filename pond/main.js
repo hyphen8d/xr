@@ -3,7 +3,7 @@
 // no camera motion: the garden comes to you. Streaks, koi and unlocks make it a gentle game.
 //
 // Test flags (never saved): ?min=N pretend N minutes are done, ?unlock=1 everything open,
-// ?season=winter|night start in a place (night = Spring at night), ?fast=1 one-breath sessions.
+// ?season=night start at night, ?fast=1 one-breath sessions.
 // Test tools (saved, see dev.js): ?dev=1 shows a Tools button with Unlock All and Reset Progress.
 import * as THREE from 'three';
 import { buildGarden } from './scene.js';
@@ -67,8 +67,10 @@ function menuView() {
   // breathing cards, with a picture for each exercise
   EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, kind: 'card', icon: e.icon, x: 46 + i * 236, y: 206, w: 222, h: 138, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off' }); });
   LENGTHS.forEach((m, i) => items.push({ id: 'len:' + m, x: 46 + i * 106, y: 394, w: 98, h: 72, label: m + ' Min', state: prefs.len === m ? 'on' : 'off', big: 25 }));
-  PLACES.forEach((p, i) => { const ok = prog.unlocked('place', p.id); items.push({ id: 'place:' + p.id, icon: p.id === 'winter' ? 'snow' : 'blossom', x: 370 + i * 164, y: 394, w: 156, h: 72, label: p.name, sub: ok ? '' : lockSub(p.need), state: !ok ? 'locked' : prefs.place === p.id ? 'on' : 'off', big: ok ? 25 : 21 }); });
-  { const n = EXTRAS[0], ok = prog.unlocked('extra', n.id); items.push({ id: 'night:toggle', icon: 'moon', toggle: !!prefs.night, x: 708, y: 394, w: 270, h: 72, label: 'Night', sub: ok ? '' : lockSub(n.need), state: !ok ? 'locked' : prefs.night ? 'on' : 'off', big: 25 }); }
+  // Place buttons only when there is more than one place (Matthew kept Spring only for now)
+  const many = PLACES.length > 1;
+  if (many) PLACES.forEach((p, i) => { const ok = prog.unlocked('place', p.id); items.push({ id: 'place:' + p.id, icon: p.id === 'winter' ? 'snow' : 'blossom', x: 370 + i * 164, y: 394, w: 156, h: 72, label: p.name, sub: ok ? '' : lockSub(p.need), state: !ok ? 'locked' : prefs.place === p.id ? 'on' : 'off', big: ok ? 25 : 21 }); });
+  { const n = EXTRAS[0], ok = prog.unlocked('extra', n.id); items.push({ id: 'night:toggle', icon: 'moon', toggle: !!prefs.night, x: many ? 708 : 370, y: 394, w: many ? 270 : 300, h: 72, label: 'Night', sub: ok ? '' : lockSub(n.need), state: !ok ? 'locked' : prefs.night ? 'on' : 'off', big: 25 }); }
   // sound levels: tap the picture side to mute, − and + to change. (Only Koto music for now; if more TRACKS come back, they need a picker row.)
   const track = TRACKS.find(t => t.id === prefs.track) || TRACKS[0];
   for (const [k, label, ic, x0] of [['nature', 'Nature', 'leaf', 46], ['music', `${track.name} Music`, 'music', 520]]) {
@@ -81,7 +83,7 @@ function menuView() {
   if (dev.tools) items.push({ id: 'tools', x: 846, y: 656, w: 132, h: 60, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 22 });
   return {
     header: { koi: Math.max(2, 2 + s.sessions), streak: s.streak, minutes: s.minutes, next: nx, note: dev.unlockAll ? 'Unlock All Is On' : '' },
-    dividers: [160, 622], heads: [['Breathing', 64, 188], ['Length', 64, 378], ['Place', 388, 378], ['Sound', 64, 502]], items,
+    dividers: [160, 622], heads: [['Breathing', 64, 188], ['Length', 64, 378], [many ? 'Place' : 'Time Of Day', 388, 378], ['Sound', 64, 502]], items,
   };
 }
 function endView() {
