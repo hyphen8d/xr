@@ -6,7 +6,7 @@
 // replaced, so detail costs triangles but no extra draw calls. Built with vehicles.js vehicleGeo:
 // paint=1 parts take the instance colour, glow=1 parts light up at night (vehicleMaterial).
 import * as THREE from 'three';
-import { vehicleGeo } from './vehicles.js?v=2';
+import { vehicleGeo } from './vehicles.js';
 
 const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 const cyl = (rt, rb, h, seg, x = 0, y = 0, z = 0) => new THREE.CylinderGeometry(rt, rb, h, seg).translate(x, y, z);

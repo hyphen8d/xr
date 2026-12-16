@@ -3,24 +3,27 @@
 // Buildings are made of breakable blocks: they crumble where you hit them, and
 // anything left hanging with nothing holding it up comes crashing down.
 import * as THREE from 'three';
-import { Music } from './music.js?v=4';
-import { Touch } from './touch.js?v=4';
-import { makeClaw, MonsterRig, ArmSwing, KING_TALON } from './monster.js?v=5';
-import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js?v=9';
-import { createLife } from './life.js?v=10';
-import { createCitizens } from './citizens.js?v=2';
-import { Showcase, Portraits } from './showcase.js?v=6';
-import { createPersonality } from './personality.js?v=2';
-import { createBoss, mechOf } from './boss.js?v=5';
-import { createFx } from './fx.js?v=4';
-import { planCity, createCityPlan } from './cityplan.js?v=3';
-import { Trophies, UNLOCKS, ClawTrail, wearHat, createTrophyRoom } from './trophies.js?v=4';
-import { createLevelUp, MAX_LEVEL, need as xpNeed } from './levelup.js?v=3';
-import { createThrower } from './throw.js?v=4';
-import { createHaptics } from './haptics.js?v=2';
-import { createWobble } from './wobble.js?v=1';
-import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles.js?v=2';
-import { tankGeo, antennaGeo, stackGeo, pineGeo, ballTreeGeo, trunkGeo } from './props.js?v=1';
+import { Music } from './music.js';
+import { Touch } from './touch.js';
+import { makeClaw, MonsterRig, ArmSwing, KING_TALON } from './monster.js';
+import { createBodyShadow } from './bodyshadow.js';
+import { createEnvironment, decorateCity, DECO_GEO, decoMaterial, finishDecoMesh, trimColor, nightUniform } from './env.js';
+import { createLife } from './life.js';
+import { createCitizens } from './citizens.js';
+import { Showcase, Portraits } from './showcase.js';
+import { createPersonality } from './personality.js';
+import { createBoss, mechOf } from './boss.js';
+import { createFx } from './fx.js';
+import { planCity, createCityPlan } from './cityplan.js';
+import { Trophies, UNLOCKS, ClawTrail, wearHat, createTrophyRoom } from './trophies.js';
+import { createLevelUp, MAX_LEVEL, need as xpNeed } from './levelup.js';
+import { createThrower } from './throw.js';
+import { createHaptics } from './haptics.js';
+import { createWobble } from './wobble.js';
+import { kindOf, drawPop, motion as popMotion, TINTS as POP_TINTS, fontsReady } from './popstyle.js';
+import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles.js';
+import { tankGeo, antennaGeo, stackGeo, pineGeo, ballTreeGeo, trunkGeo } from './props.js';
+import { Save } from './save.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -42,7 +45,7 @@ const MONSTERS = [
     breathHint: 'Freeze it, then SHATTER it!' },
 ];
 let monster = MONSTERS[0];
-try { const saved = localStorage.getItem('kaiju:monster'); const m = MONSTERS.find(x => x.id === saved); if (m) monster = m; } catch (e) {}
+{ const saved = Save.str('monster'); const m = MONSTERS.find(x => x.id === saved); if (m) monster = m; }
 
 const POWERS = {
   super: { name: 'SUPER BREATH', emoji: '💥', color: 0xff4081, dur: 14 },
@@ -300,6 +303,25 @@ function burstTex(text, color = '#ffea00') {
     g.restore();
   });
   textCache.set(key, t);
+  return t;
+}
+// Styled comic pop-ups (popstyle.js): a shape, lettering and motion for each kind of hit, the
+// monster's colour on the rim, bolder for bigger hits. Kept in a small cache of their own.
+const styledCache = new Map(), STYLED_MAX = 40;
+let popFontsOk = false;
+fontsReady().then(() => { popFontsOk = true; for (const [k, t] of [...styledCache]) if (!popups.some(p => p.sp.material.map === t)) { t.dispose(); styledCache.delete(k); } });
+const popTint = () => POP_TINTS[monster.id] || '#' + new THREE.Color(monster.glow || monster.skin).getHexString();
+function styledTex(text, kind, impact, color) {
+  const tint = popTint(), imp = impact > 0.6 ? 1 : impact > 0.25 ? 0.5 : 0; // three weights keep the cache small
+  const key = text + kind + tint + imp + (kind === 'punch' ? color : '') + popFontsOk;
+  let t = styledCache.get(key);
+  if (t) { styledCache.delete(key); styledCache.set(key, t); return t; } // most recent last
+  t = canvasTex(512, 256, (g, W, H) => drawPop(g, W, H, text, kind, tint, imp, kind === 'punch' ? color : null));
+  styledCache.set(key, t);
+  if (styledCache.size > STYLED_MAX) for (const [k, old] of styledCache) { // drop the oldest one not on screen
+    if (popups.some(p => p.life > 0 && p.sp.material.map === old)) continue;
+    old.dispose(); styledCache.delete(k); break;
+  }
   return t;
 }
 function emojiTex(emoji) {
@@ -1015,12 +1037,13 @@ const popups = [];
 for (let i = 0; i < 20; i++) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
   sp.renderOrder = 999; sp.visible = false; scene.add(sp);
-  popups.push({ sp, life: 0, max: 1, base: 1, rot: 0, spin: 0 });
+  popups.push({ sp, life: 0, max: 1, base: 1, rot: 0, spin: 0, kind: null, shards: false });
 }
 let popIdx = 0;
 const POP_CAP = 3; // at most this many comic words at once: the newest wins, the oldest fades out fast
 function popup(text, pos, size = 0.3, color = '#ffffff', life = 1.0) {
   if (/^COMBO x\d/.test(text)) { comboPop(text, color); return; }
+  const impact = Math.max(0, Math.min(1, (size / scale() - 0.3) / 0.5)); // bigger hits get bolder words
   if (MINOR_WORDS.has(text)) { size *= 0.6; life *= 0.6; } // everyday hit words stay small and quick
   for (;;) {
     let oldest = null, n = 0;
@@ -1029,7 +1052,8 @@ function popup(text, pos, size = 0.3, color = '#ffffff', life = 1.0) {
     oldest.dying = true; oldest.life = Math.min(oldest.life, 0.15);
   }
   const p = popups[popIdx]; popIdx = (popIdx + 1) % popups.length;
-  p.sp.material.map = burstTex(text, color); p.sp.material.needsUpdate = true;
+  p.kind = kindOf(text); p.shards = false; p.sp.center.set(0.5, 0.5);
+  p.sp.material.map = p.kind ? styledTex(text, p.kind, impact, color) : burstTex(text, color); p.sp.material.needsUpdate = true;
   p.sp.position.copy(pos); p.sp.visible = true; p.life = life * 1.25; p.max = p.life; p.base = size * 1.15; p.dying = false;
   p.rot = rnd(-0.28, 0.28); p.spin = rnd(14, 20);
   p.sp.scale.set(0.01, 0.01, 1);
@@ -1078,6 +1102,21 @@ function displayBanner(text, color, sub, subColor, life) {
   banner.material.opacity = 1; subBanner.material.opacity = 1;
 }
 function clearBanners() { bannerQ.length = 0; bannerLife = 0; bannerText = ''; banner.visible = false; subBanner.visible = false; comboLife = 0; comboSp.visible = false; }
+const _pm = {};
+function styledPop(p, dt, age, t) {
+  const m = popMotion(p.kind, age, t, _pm), sp = p.sp;
+  sp.position.y += dt * (age < 0.25 ? 0.05 : 0.32) * m.rise * scale();
+  let pop = 1;
+  if (m.pop) { const k = Math.min(1, age / 0.45); pop = k >= 1 ? 1 : 1 - Math.cos(k * Math.PI * 3.2) * Math.exp(-k * 5.5); }
+  sp.scale.set(p.base * pop * m.sx, p.base * pop * m.sy / 2, 1);
+  sp.center.set(0.5 - m.cx, 0.5 + m.cy);
+  sp.material.rotation = p.rot * 0.5 + m.rot;
+  sp.material.opacity = Math.min(1, p.life / 0.3) * m.op;
+  if (p.kind === 'ice' && t > 0.86 && !p.shards) { // the ice word bursts into shards
+    p.shards = true; const s = scale(), q = sp.position;
+    for (let i = 0; i < 10; i++) emit(debris, q.x + rnd(-0.12, 0.12) * p.base, q.y, q.z + rnd(-0.05, 0.05) * p.base, rnd(-0.8, 0.8) * s, rnd(0.2, 1.0) * s, rnd(-0.8, 0.8) * s, rnd(0.008, 0.016) * s, rnd(0.5, 0.9), i % 2 ? 0xe1f5fe : 0x81d4fa);
+  }
+}
 function updatePopups(dt) {
   for (const p of popups) {
     if (p.life <= 0) continue;
@@ -1085,6 +1124,8 @@ function updatePopups(dt) {
     if (p.life <= 0) { p.sp.visible = false; continue; }
     const t = 1 - p.life / p.max;
     const age = p.max - p.life;
+    if (p.kind && !p.dying) { styledPop(p, dt, age, t); continue; }
+    p.sp.center.set(0.5, 0.5);
     p.sp.position.y += dt * (age < 0.25 ? 0.05 : 0.32) * scale();
     // elastic pop-in, then a gentle squash-and-stretch wobble as it floats up
     const k = Math.min(1, age / 0.45);
@@ -1144,35 +1185,12 @@ function tone(type, f0, f1, dur, gain, delay = 0) {
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
 }
 function env(g, t, a, hold, rel, peak) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(0.001, t + a + hold + rel); return t + a + hold + rel + 0.1; }
-let lastCrash = 0, lastCollapse = 0, lastAlarm = 0, lastSiren = 0, alarmsOn = 0;
+let lastCrash = 0, lastCollapse = 0;
 // glass shards: little bright pings scattered over a moment, falling in pitch as they land
 function tinkle(n, spread, gain = 0.05, delay = 0) {
   if (!actx) return;
   for (let i = 0; i < n; i++) { const f = rnd(2600, 5200), d = delay + Math.pow(Math.random(), 0.7) * spread; tone('sine', f, f * rnd(0.85, 0.97), rnd(0.06, 0.16), gain * rnd(0.5, 1), d); }
   if (n > 3) noiseHit(Math.min(0.6, spread), 'highpass', 6000, 3500, gain * 1.6, 0.7, delay);
-}
-// a far-off car alarm: the classic two-tone wail, muffled by distance (at most two at a time)
-function carAlarm(delay = 0) {
-  if (!actx || alarmsOn >= 2 || actx.currentTime - lastAlarm < 0.6) return;
-  lastAlarm = actx.currentTime; alarmsOn++; setTimeout(() => alarmsOn--, (delay + 2.6) * 1000);
-  const t = actx.currentTime + delay, dur = rnd(1.8, 2.6), end = t + dur;
-  const o = actx.createOscillator(); o.type = 'square';
-  const hi = rnd(780, 980), lo = hi * 0.72, step = rnd(0.16, 0.24);
-  for (let x = 0, k = 0; x < dur; x += step, k++) o.frequency.setValueAtTime(k % 2 ? lo : hi, t + x);
-  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
-  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.035, t + 0.05); g.gain.setValueAtTime(0.035, end - 0.4); g.gain.exponentialRampToValueAtTime(0.001, end);
-  o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(end + 0.05);
-}
-// a siren in the distance, rising and falling a few times
-function siren(delay = 0) {
-  if (!actx || actx.currentTime - lastSiren < 12) return; lastSiren = actx.currentTime;
-  const t = actx.currentTime + delay, cyc = 1.1, n = 3, end = t + cyc * n;
-  const o = actx.createOscillator(); o.type = 'triangle';
-  o.frequency.setValueAtTime(620, t);
-  for (let i = 0; i < n; i++) { o.frequency.linearRampToValueAtTime(1080, t + i * cyc + cyc * 0.5); o.frequency.linearRampToValueAtTime(620, t + (i + 1) * cyc); }
-  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
-  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.03, t + 0.8); g.gain.setValueAtTime(0.03, end - 1.0); g.gain.exponentialRampToValueAtTime(0.001, end);
-  o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(end + 0.05);
 }
 
 // Each monster has its own roar.
@@ -1239,9 +1257,6 @@ const sfx = {
     const crunches = 3 + Math.round(k * 6);                             // concrete crunching apart
     for (let i = 0; i < crunches; i++) noiseHit(rnd(0.12, 0.3), 'bandpass', rnd(900, 1700), rnd(250, 500), rnd(0.18, 0.3) * (1 - i / crunches * 0.5), 2, i * rnd(0.06, 0.14));
     tinkle(5 + Math.round(k * 14), 0.5 + k * 1.1, 0.05, 0.15);          // glass raining down
-    if (size > 25) carAlarm(0.35 + rnd(0, 0.4));
-    if (size > 25 && Math.random() < 0.5 + k) carAlarm(0.9 + rnd(0, 0.6));
-    if (size > 70) siren(1.0);
   },
   creak() { // a steel tower groaning as it starts to go
     if (!actx) return;
@@ -1305,6 +1320,7 @@ function breathSoundOn(on) {
 function lambert(color, emissive) { const m = new THREE.MeshLambertMaterial({ color, flatShading: true }); if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.9; } return m; }
 // your monster's body (belly, legs, feet, tail) lives in monster.js; it walks with planted feet
 const rig = new MonsterRig(scene), body = rig.root;
+const bodyShadow = createBodyShadow(scene, rig); // your monster's shadow on the city (bodyshadow.js)
 const showcase = new Showcase();         // your monster on a pedestal next to the menu
 // the menu monster wears your Trophy Room colours and hat
 // Monster Level Ups (levelup.js): smashing fills an XP bar; each level adds a power and bigger claws
@@ -2824,7 +2840,7 @@ menuLevelTag = () => { const tag = $('stageBreath'); if (tag) tag.textContent = 
 drawLevel();
 function setMonster(m) {
   if (gameStarted && knockedOut.has(m.id) && !knockedOut.has(monster.id)) { tone('square', 200, 120, 0.15, 0.1); return; } // resting until this city is beaten
-  monster = m; try { localStorage.setItem('kaiju:monster', m.id); } catch (e) {}
+  monster = m; Save.set('monster', m.id);
   [...monBox.children].forEach((c, i) => c.classList.toggle('sel', MONSTERS[i] === m));
   rebuildMonster();
   showcaseBuild(m);
@@ -3111,6 +3127,7 @@ function loop() {
   if (lh && xr && lh.xrClaw && wrist.parent !== lh.xrClaw) { lh.xrClaw.add(wrist); wrist.scale.x = -1; }
   wrist.visible = xr;
 
+  fx.closeup.update(rdt, dt, scale()); // knuckle crumbs ride the claws as they are now; wisps and embers (closeup.js)
   if (state === 'play') playUpdate(dt, t, xr);
   else if (state === 'celebrate') {
     breathSoundOn(false); beam.visible = false; muzzle.visible = false;
@@ -3157,6 +3174,7 @@ function playUpdate(dt, t, xr) {
         if (t - b.hitT[h.i] < 0.09) continue;
         const n = carveBuilding(b, h.world.x, h.world.y, h.world.z, r, dir, clamp(h.speed / 2, 0.7, 2.2), 0.1 * s);
         if (n) { b.hitT[h.i] = t; buzz(h, Math.min(1, 0.25 + n * 0.08), 40 + Math.min(n, 12) * 6); haptics.play('wobble', Math.min(1, 0.45 + n * 0.05), h); if (thunder) sfx.zap(); }
+        if (n) fx.closeup.smash(xr ? h.xrClaw : h.deskClaw, b, n, s); // a few crumbs of it land on your knuckles (closeup.js)
       }
       for (const hl of helis) if (hl.alive && !hl.falling && hl.g.position.distanceTo(h.world) < 0.13 * s) { knockHeli(hl, h.vel); buzz(h, 1, 120); }
       for (const tr of trees) if (tr.alive && Math.hypot(tr.x - h.world.x, tr.z - h.world.z) < 0.08 * s + 0.05 && h.world.y < 0.3 * tr.s) knockTree(tr, dir);
@@ -3327,6 +3345,7 @@ function updateBody(dt, xr) {
   standH = clamp(Math.max(standH - dt * 0.01, eyeH), 1.0, 1.9); // remember standing height so crouching bends the knees
   const stand = xr ? standH : DESK_EYE;
   rig.update(dt, { head: tmp, yaw: _e.y, ground: dolly.position.y, unit: s, stand, eye: xr ? eyeH : DESK_EYE, beat: armSwing.speed > 0.1 ? armSwing.beat : -1 });
+  bodyShadow.update(dt, state !== 'menu');
 }
 
 function updateCommon(dt, t) {
@@ -3357,6 +3376,7 @@ window.__kaiju = {
   extras, citizens, Trophies, trophyRoom, lvl, persona, showcase, trails, get level() { return level; }, get cityPlan() { return cityPlan; }, trees: () => trees, plantCheck, loop,
   writeCar, get carMeshes() { return carMeshes; }, life, makeHeli, thrower, haptics, blastAt, wobble, checkSupport, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
+Object.assign(window.__kaiju, { bodyShadow });
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
 // test hooks for the pop-up / banner queue
 window.__kaiju.ui = { tick: updatePopups, showBanner, popup, bannerQ, popups, comboSp, banner, subBanner, get bannerLife() { return bannerLife; }, get bannerText() { return bannerText; } };

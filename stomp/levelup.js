@@ -7,6 +7,7 @@
 // main.js reads the boosts from `lvl.mods` and calls lvl.gain(pts) from addScore.
 // ?lvl=N in the URL starts at level N (for testing; it is not saved).
 import * as THREE from 'three';
+import { Save } from './save.js';
 
 const KEY = 'kaiju:xp';
 export const MAX_LEVEL = 20;
@@ -32,7 +33,7 @@ export const PERKS = {
 const EXTRA = { id: 'more', icon: '⭐', name: 'STRONGER!', text: 'Punches and breath got even stronger!' };
 export const perkAt = (L) => PERKS[L] || (L > 10 ? EXTRA : null);
 
-const load = () => { try { return Math.max(0, +localStorage.getItem(KEY) || 0); } catch (e) { return 0; } };
+const load = () => Math.max(0, Save.num(KEY, 0));
 
 export function createLevelUp(scene, { onLevel } = {}) {
   const forced = +new URLSearchParams(location.search).get('lvl') || 0;
@@ -88,7 +89,7 @@ export function createLevelUp(scene, { onLevel } = {}) {
         onLevel?.(this.level, perkAt(this.level));
       }
     },
-    save() { dirty = false; if (forced) return; try { localStorage.setItem(KEY, String(Math.round(xp))); } catch (e) {} },
+    save() { dirty = false; if (forced) return; Save.set(KEY, String(Math.round(xp))); },
     // the pillar of light at your feet (x, z, ground y, body scale)
     celebrate(x, y, z, s) {
       fxT = 0; fxS = s;

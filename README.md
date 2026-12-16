@@ -42,7 +42,7 @@ The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and 
 ### Smash the city
 
 - **Block-by-block destruction.** Every building is made of small blocks. Punch a hole, burn a slice, or freeze and shatter a corner, and anything left hanging falls down.
-- **Wobble and crunch.** A punched building squashes, bulges and jiggles like jelly, with cracks spreading from your claw. Tall towers sway, and a big top you cut loose leans over its edge with a groan before it crashes down. Bigger collapses sound bigger: a deep thud, crunching concrete, raining glass, car alarms and a far-off siren, with the controllers buzzing in time.
+- **Wobble and crunch.** A punched building squashes, bulges and jiggles like jelly, with cracks spreading from your claw. Tall towers sway, and a big top you cut loose leans over its edge with a groan before it crashes down. Bigger collapses sound bigger: a deep thud, crunching concrete and raining glass, with the controllers buzzing in time.
 - **Lots of building types.** Apartments, glass office towers with setbacks, round towers, brick buildings, L-shaped blocks with shops on the ground floor, factories and little houses, with balconies, awnings and rooftop details. Colours come from matched wall and trim pairs so the city always looks good together.
 - **Neighborhoods.** A downtown of tall glass towers in the middle, an old town of brick shops with awnings and pitched roofs, and a suburb of little houses with lawns and hedges.
 - **More than a grid.** A river winds through town into the harbor, with bridges you can smash (cars drive right into the water). Two diagonal avenues run out from the middle, and a curving highway on pillars sweeps around one corner with its own traffic. Knock out a pillar and the deck crashes down.
@@ -176,16 +176,23 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 
 - **No build step.** Every page is plain static HTML and JavaScript modules. Edit a file and reload.
 - **Three.js is vendored** in each game's `lib/` folder (r187), so nothing loads from a CDN.
-- **Hosting:** GitHub Pages serves the `main` branch root at https://hyphen8d.github.io/xr/. Merging to `main` deploys.
+- **Hosting:** GitHub Pages at https://hyphen8d.github.io/xr/. Merging to `main` runs the Deploy to Pages action ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)), which publishes the site.
 - **Version:** lives in one place, [`version.js`](version.js). The hub and the Kaiju Stomp menu show it in the bottom-right corner. Bump it there for a new release.
-- **Cache busting:** bump `main.js?v=` in `stomp/index.html` whenever the game's scripts change, so browsers load the new code.
+- **Cache busting is automatic.** Never write `?v=` numbers by hand. On deploy, [`tools/stamp.cjs`](tools/stamp.cjs) adds `?v=<commit>` to every script link, so browsers always load fresh, matching code.
+- **Checks:** every pull request runs [`tools/smoke.cjs`](tools/smoke.cjs) headless. It loads every test link, fails on errors, duplicate modules or lost saves, and keeps triangles and draw calls under a budget. Run it yourself with `node tools/smoke.cjs`.
+- **Saved progress** goes through [`stomp/save.js`](stomp/save.js) only. It has a schema number and makes a backup before migrating.
+- **For Claude threads:** see [`CLAUDE.md`](CLAUDE.md).
+- **What's New:** kid-friendly patch notes live in [`stomp/news.js`](stomp/news.js). Add a new entry at the top of `NEWS` (new `id`, the `version` it ships in, NEW / BETTER / FIXED lines) and it pops up once on the Kaiju Stomp menu for everyone who hasn't seen it. The ✨ What's New button opens it again.
 
 ### Test links
 
 - [`?sb=1`](https://hyphen8d.github.io/xr/stomp/?sb=1): sandbox mode (nothing attacks, endless breath, powers on keys 5-8)
 - [`?boss=1`](https://hyphen8d.github.io/xr/stomp/?boss=1): jump straight into a boss battle
 - [`?lvl=5`](https://hyphen8d.github.io/xr/stomp/?lvl=5): try monster level 5 (not saved)
+- [`?news=1`](https://hyphen8d.github.io/xr/stomp/?news=1): open the What's New screen
 - [`?touch=1`](https://hyphen8d.github.io/xr/stomp/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/stomp/?touch=0): force touch controls on or off
+- [`?rumble=0.5`](https://hyphen8d.github.io/xr/stomp/?rumble=0.5): controller rumble strength, 0 (off) to 1
+- [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
 
 ### Run it locally
 
@@ -211,8 +218,11 @@ stomp/              Kaiju Stomp
   citizens.js       tiny citizens: runners out of smashed buildings, cheering fans (one instanced mesh)
   sites.js          fireworks factory, construction site, rooftop pools, water towers
   fx.js             lasting damage: fire, ice, scorch lines, dust, rubble, blackouts, slow-mo topple
+  closeup.js        close-up bits: crumbs riding your knuckles, smoke wisps and embers drifting past your face
   monster.js        monster body and claws, arm-swing walking
+  bodyshadow.js     your monster's shadow on the city (shader test against body spheres, no shadow maps)
   boss.js           mech boss battles every third city
+  save.js           the one door to saved progress (localStorage keys, schema, backup)
   showcase.js       3D monster on the menu's pedestal
   personality.js    monster blinks, snorts, fidgets, victory poses and happy calls
   throw.js          grab cars and buses and throw them
@@ -220,6 +230,7 @@ stomp/              Kaiju Stomp
   levelup.js        Monster Level Ups: XP, level powers, level-up pillar of light
   music.js          adaptive procedural soundtrack
   touch.js          iPad / tablet controls
+  news.js           What's New patch notes (pops up once per update)
   lib/              vendored Three.js
 ```
 
