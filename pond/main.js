@@ -4,12 +4,14 @@
 //
 // Test flags (never saved): ?min=N pretend N minutes are done, ?unlock=1 everything open,
 // ?season=night start in a place, ?fast=1 one-breath sessions.
+// Grown-up tools (saved, see dev.js): ?dev=1 shows a Tools button with Unlock All and Reset Progress.
 import * as THREE from 'three';
 import { buildGarden } from './scene.js';
 import { createGuide } from './guide.js';
 import { createPanel } from './panel.js';
 import { createAudio } from './audio.js';
 import { Save } from './save.js';
+import { createDev } from './dev.js';
 import { EXERCISES, PLACES, TRACKS, LENGTHS, loadProgress, loadPrefs, savePrefs } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,7 +39,8 @@ const aimCamera = () => camera.rotation.set(pitch, yaw, 0, 'YXZ');
 aimCamera();
 
 const prefs = loadPrefs();
-const prog = loadProgress({ minutes: Q.has('min') ? +Q.get('min') : null, unlockAll: Q.has('unlock') });
+const dev = createDev(Q);
+const prog = loadProgress({ minutes: Q.has('min') ? +Q.get('min') : null, unlockAll: Q.has('unlock') || dev.unlockAll });
 if (Q.has('season') && PLACES.some(p => p.id === Q.get('season'))) prefs.place = Q.get('season');
 if (!prog.unlocked('ex', prefs.ex)) prefs.ex = 'calm';
 if (!prog.unlocked('place', prefs.place)) prefs.place = 'spring';
@@ -65,7 +68,8 @@ function menuView() {
     items.push({ id: k + ':+', x: x0 + 304, y: 566, w: 70, h: 62, label: '+', state: 'off', big: 40 });
   }
   items.push({ id: 'begin', x: 312, y: 652, w: 400, h: 84, label: 'Begin', state: 'go' });
-  const line = `${s.streak} Day Streak   ·   ${Math.max(2, 2 + s.sessions)} Koi   ·   ${Math.round(s.minutes)} Minutes` + (nx ? `   ·   Next: ${nx.name} At ${nx.need} Min` : '');
+  if (dev.tools) items.push({ id: 'tools', x: 860, y: 664, w: 130, h: 60, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 24 });
+  const line = (dev.unlockAll ? 'Unlock All Is On   ·   ' : '') + `${s.streak} Day Streak   ·   ${Math.max(2, 2 + s.sessions)} Koi   ·   ${Math.round(s.minutes)} Minutes` + (nx ? `   ·   Next: ${nx.name} At ${nx.need} Min` : '');
   return { title: 'Blossom Pond', lines: [[line, 130, 24]], heads: [['Breathing', 44, 182], ['Length', 44, 322], ['Music', 544, 322], ['Place', 44, 434], ['Sound Mix', 44, 548]], items };
 }
 function endView() {
@@ -124,8 +128,18 @@ function choose(id) {
     else if (k === 'place' && prog.unlocked('place', v)) { prefs.place = v; garden.setSeason(v); }
     else if ((k === 'nature' || k === 'music') && v !== 'info') { prefs[k] = Math.round(Math.max(0, Math.min(1, prefs[k] + (v === '+' ? 0.1 : -0.1))) * 10) / 10; snd.start(); snd.setMix(prefs.nature, prefs.music); }
     else if (k === 'begin') return begin();
+    else if (k === 'tools') { state = 'tools'; return panel.draw(dev.view(prog.stats)); }
     else return;
     snd.start(); savePrefs(prefs); panel.draw(menuView());
+  } else if (state === 'tools') {
+    const r = dev.act(v, prog.stats);
+    prog.setUnlockAll(Q.has('unlock') || dev.unlockAll);
+    if (r === 'reset') { garden.setKoi(2 + prog.stats.sessions, golden()); garden.setLanterns(Math.min(7, prog.stats.streak)); }
+    if (!prog.unlocked('ex', prefs.ex)) prefs.ex = 'calm';
+    if (!prog.unlocked('track', prefs.track)) { prefs.track = 'koto'; snd.setTrack('koto'); }
+    if (!prog.unlocked('place', prefs.place)) { prefs.place = 'spring'; garden.setSeason('spring'); }
+    if (r === 'back' || !dev.tools) return showMenu();
+    panel.draw(dev.view(prog.stats));
   } else if (state === 'end') { if (k === 'again') begin(); else if (k === 'menu') showMenu(); }
   else if (state === 'pause') { if (k === 'resume') { state = 'breathe'; panel.show(false); } else if (k === 'stop') finish(true); }
 }
@@ -234,4 +248,4 @@ if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play 
 { const s = prog.stats; $('startStats').textContent = s.sessions ? `${s.streak} Day Streak · ${2 + s.sessions} Koi · ${Math.round(s.minutes)} Minutes` : 'A calm place to breathe'; }
 showMenu();
 
-window.__pond = { renderer, scene, garden, guide, prog, prefs, choose, begin, finish, get state() { return state; } };
+window.__pond = { renderer, scene, garden, guide, prog, prefs, dev, choose, begin, finish, get state() { return state; } };

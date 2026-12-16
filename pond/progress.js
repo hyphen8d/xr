@@ -38,6 +38,7 @@ export function loadProgress({ minutes: forceMin = null, unlockAll = false } = {
   if (stats.lastDay !== day() && stats.lastDay !== yesterday()) stats.streak = 0;
   if (forceMin != null) stats.minutes = forceMin;
   const total = () => (unlockAll ? 1e9 : stats.minutes);
+  const setUnlockAll = (b) => { unlockAll = !!b; };
   const unlocked = (kind, id) => { const it = LISTS[kind].find(x => x.id === id); return !!it && total() >= it.need; };
   const nextUnlock = () => {
     const all = Object.values(LISTS).flat().filter(x => x.need > total()).sort((a, b) => a.need - b.need);
@@ -57,7 +58,7 @@ export function loadProgress({ minutes: forceMin = null, unlockAll = false } = {
     const newUnlocks = Object.values(LISTS).flat().filter(x => total() >= x.need && !before.includes(x.id)).map(x => x.name);
     return { koi, streak: stats.streak, newUnlocks };
   }
-  return { stats, unlocked, finish, nextUnlock };
+  return { stats, unlocked, finish, nextUnlock, setUnlockAll };
 }
 
 export function loadPrefs() {
