@@ -1,9 +1,9 @@
-// Blossom Pond: a calm breathing garden. You stand on a little wooden deck in a Japanese shrine
+// Blossom Pond: a calm breathing garden. You sit or stand on a little wooden deck in a Japanese shrine
 // garden and a soft light leads you through the breathing exercise you pick. No moving around and
 // no camera motion: the garden comes to you. Streaks, koi and unlocks make it a gentle game.
 //
 // Test flags (never saved): ?min=N pretend N minutes are done, ?unlock=1 everything open,
-// ?season=night start in a place, ?fast=1 one-breath sessions.
+// ?season=winter|night start in a place (night = Spring at night), ?fast=1 one-breath sessions.
 // Test tools (saved, see dev.js): ?dev=1 shows a Tools button with Unlock All and Reset Progress.
 import * as THREE from 'three';
 import { buildGarden } from './scene.js';
@@ -12,7 +12,7 @@ import { createPanel } from './panel.js';
 import { createAudio } from './audio.js';
 import { Save } from './save.js';
 import { createDev } from './dev.js';
-import { EXERCISES, PLACES, TRACKS, LENGTHS, loadProgress, loadPrefs, savePrefs } from './progress.js';
+import { EXERCISES, PLACES, EXTRAS, TRACKS, LENGTHS, loadProgress, loadPrefs, savePrefs } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -41,18 +41,20 @@ aimCamera();
 const prefs = loadPrefs();
 const dev = createDev(Q);
 const prog = loadProgress({ minutes: Q.has('min') ? +Q.get('min') : null, unlockAll: Q.has('unlock') || dev.unlockAll });
-if (Q.has('season') && PLACES.some(p => p.id === Q.get('season'))) prefs.place = Q.get('season');
+if (Q.get('season') === 'night') prefs.night = true;
+else if (Q.has('season') && PLACES.some(p => p.id === Q.get('season'))) prefs.place = Q.get('season');
 if (!prog.unlocked('ex', prefs.ex)) prefs.ex = 'calm';
 if (!prog.unlocked('place', prefs.place)) prefs.place = 'spring';
+if (!prog.unlocked('extra', 'night')) prefs.night = false;
 if (!prog.unlocked('track', prefs.track)) prefs.track = 'koto';
 
-const garden = buildGarden(scene, { season: prefs.place });
+const garden = buildGarden(scene, { season: prefs.place, night: prefs.night });
 const golden = () => prog.stats.streak >= 3;
 garden.setKoi(2 + prog.stats.sessions, golden()); garden.setLanterns(Math.min(7, prog.stats.streak));
 const guide = createGuide(scene); guide.place(0.15, 1.35, -3.2);
 const panel = createPanel(scene);
-const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); snd.setTrack(prefs.track); snd.setSeason(prefs.place);
-{ const gs = garden.setSeason; garden.setSeason = (v) => { gs(v); snd.setSeason(v); }; } // the sound follows the place
+const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); snd.setTrack(prefs.track); snd.setSeason(prefs.night ? 'night' : prefs.place);
+{ const gs = garden.setSeason; garden.setSeason = (v, night) => { gs(v, night); snd.setSeason(night ? 'night' : v); }; } // the sound follows the place
 // tapping the Nature or Music level mutes it, and a second tap brings back the level it had
 const unmuteTo = { nature: 0.8, music: 0.6 };
 function toggleMute(k) { if (prefs[k] > 0) { unmuteTo[k] = prefs[k]; prefs[k] = 0; } else prefs[k] = unmuteTo[k]; snd.start(); snd.setMix(prefs.nature, prefs.music); savePrefs(prefs); panel.draw(menuView()); }
@@ -65,7 +67,8 @@ function menuView() {
   EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, x: 40 + i * 240, y: 200, w: 224, h: 88, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off', big: 25 }); });
   LENGTHS.forEach((m, i) => items.push({ id: 'len:' + m, x: 40 + i * 160, y: 340, w: 144, h: 62, label: m + ' Min', state: prefs.len === m ? 'on' : 'off' }));
   TRACKS.forEach((t, i) => { const ok = prog.unlocked('track', t.id); items.push({ id: 'track:' + t.id, x: 540 + i * 152, y: 340, w: 140, h: 62, label: t.name, sub: ok ? '' : lockSub(t.need), state: !ok ? 'locked' : prefs.track === t.id ? 'on' : 'off', big: ok ? 26 : 22 }); });
-  PLACES.forEach((p, i) => { const ok = prog.unlocked('place', p.id); items.push({ id: 'place:' + p.id, x: 40 + i * 190, y: 452, w: 176, h: 62, label: p.name, sub: ok ? '' : lockSub(p.need), state: !ok ? 'locked' : prefs.place === p.id ? 'on' : 'off', big: ok ? 26 : 22 }); });
+  PLACES.forEach((p, i) => { const ok = prog.unlocked('place', p.id); items.push({ id: 'place:' + p.id, x: 40 + i * 220, y: 452, w: 204, h: 62, label: p.name, sub: ok ? '' : lockSub(p.need), state: !ok ? 'locked' : prefs.place === p.id ? 'on' : 'off', big: ok ? 26 : 22 }); });
+  { const n = EXTRAS[0], ok = prog.unlocked('extra', n.id); items.push({ id: 'night:toggle', x: 520, y: 452, w: 240, h: 62, label: ok ? `Night: ${prefs.night ? 'On' : 'Off'}` : 'Night', sub: ok ? '' : lockSub(n.need), state: !ok ? 'locked' : prefs.night ? 'on' : 'off', big: ok ? 26 : 22 }); }
   for (const [k, label, x0] of [['nature', 'Nature', 40], ['music', 'Music', 530]]) {
     items.push({ id: k + ':-', x: x0, y: 566, w: 70, h: 62, label: '−', state: 'off', big: 40 });
     items.push({ id: k + ':info', x: x0 + 80, y: 566, w: 214, h: 62, label: `${label} ${Math.round(prefs[k] * 10)}`, state: 'small', bar: prefs[k], big: 24 });
@@ -80,8 +83,8 @@ function endView() {
   const r = result, lines = [];
   const m = Math.round(r.minutes);
   lines.push([m < 1 ? 'A Little Moment Of Calm' : `${m} ${m === 1 ? 'Minute' : 'Minutes'} Of Calm`, 210, 34, '#4a2c3a']);
-  if (r.koi) lines.push(['A New Koi Joined The Pond', 280, 30]);
-  if (r.streak) lines.push([`${r.streak} Day Streak${r.streak >= 3 ? '   ·   The Golden Koi Is Here' : ''}`, 340, 30]);
+  if (r.koi) lines.push([`A New Koi Joined Your Pond!   ·   ${Math.max(2, 2 + prog.stats.sessions)} Koi`, 270, 30], ['Look For The Glowing One By The Dock', 312, 24, '#8a6a78']);
+  if (r.streak) lines.push([`${r.streak} Day Streak${r.streak >= 3 ? '   ·   The Golden Koi Is Here' : ''}`, 362, 30]);
   if (r.newUnlocks.length) lines.push([`Unlocked: ${r.newUnlocks.join(', ')}`, 410, 32, '#b0405e']);
   return { title: 'Well Done', titleSize: 72, lines, top: 60, bottom: 640, items: [
     { id: 'again', x: 220, y: 480, w: 270, h: 84, label: 'Again', state: 'go' },
@@ -116,7 +119,7 @@ function finish(early) {
   const minutes = (f.elapsed || 0) / 60;
   result = prog.finish(early ? minutes : Math.max(minutes, Q.has('fast') ? 0 : prefs.len), !early);
   result.minutes = minutes;
-  if (result.koi) garden.setKoi(2 + prog.stats.sessions, golden());
+  if (result.koi) garden.setKoi(2 + prog.stats.sessions, golden(), true);
   garden.setLanterns(Math.min(7, prog.stats.streak));
   snd.bell(); guide.show(false);
   state = 'end'; panel.draw(endView()); panel.show(true); placePanel(); $('hud').style.display = 'none';
@@ -130,7 +133,8 @@ function choose(id) {
     if (k === 'ex' && prog.unlocked('ex', v)) prefs.ex = v;
     else if (k === 'len') prefs.len = +v;
     else if (k === 'track' && prog.unlocked('track', v)) { prefs.track = v; snd.setTrack(v); }
-    else if (k === 'place' && prog.unlocked('place', v)) { prefs.place = v; garden.setSeason(v); }
+    else if (k === 'place' && prog.unlocked('place', v)) { prefs.place = v; garden.setSeason(v, prefs.night); }
+    else if (k === 'night' && prog.unlocked('extra', 'night')) { prefs.night = !prefs.night; garden.setSeason(prefs.place, prefs.night); }
     else if ((k === 'nature' || k === 'music') && v !== 'info') { prefs[k] = Math.round(Math.max(0, Math.min(1, prefs[k] + (v === '+' ? 0.1 : -0.1))) * 10) / 10; snd.start(); snd.setMix(prefs.nature, prefs.music); }
     else if (k === 'begin') return begin();
     else if (k === 'tools') { state = 'tools'; return panel.draw(dev.view(prog.stats)); }
@@ -142,7 +146,7 @@ function choose(id) {
     if (r === 'reset') { garden.setKoi(2 + prog.stats.sessions, golden()); garden.setLanterns(Math.min(7, prog.stats.streak)); }
     if (!prog.unlocked('ex', prefs.ex)) prefs.ex = 'calm';
     if (!prog.unlocked('track', prefs.track)) { prefs.track = 'koto'; snd.setTrack('koto'); }
-    if (!prog.unlocked('place', prefs.place)) { prefs.place = 'spring'; garden.setSeason('spring'); }
+    if (!prog.unlocked('place', prefs.place) || (prefs.night && !prog.unlocked('extra', 'night'))) { if (!prog.unlocked('place', prefs.place)) prefs.place = 'spring'; prefs.night = prefs.night && prog.unlocked('extra', 'night'); garden.setSeason(prefs.place, prefs.night); }
     if (r === 'back' || !dev.tools) return showMenu();
     panel.draw(dev.view(prog.stats));
   } else if (state === 'end') { if (k === 'again') begin(); else if (k === 'menu') showMenu(); }

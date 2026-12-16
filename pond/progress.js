@@ -13,12 +13,13 @@ export const EXERCISES = [
   { id: 'box', name: 'Box Breathing', note: '4 in, hold, out, hold', need: 5, steps: [['Breathe In', 4, 1], ['Hold', 4, 1], ['Breathe Out', 4, 0], ['Hold', 4, 0]] },
   { id: '478', name: '4-7-8', note: '4 in, hold 7, out 8', need: 15, steps: [['Breathe In', 4, 1], ['Hold', 7, 1], ['Breathe Out', 8, 0]] },
 ];
+// Matthew kept just the two seasons that show the cherry blossoms best, plus Night as a toggle on either
 export const PLACES = [
   { id: 'spring', name: 'Spring', need: 0 },
-  { id: 'summer', name: 'Summer', need: 10 },
-  { id: 'autumn', name: 'Autumn', need: 20 },
-  { id: 'night', name: 'Night', need: 30 },
-  { id: 'winter', name: 'Winter', need: 45 },
+  { id: 'winter', name: 'Winter', need: 20 },
+];
+export const EXTRAS = [
+  { id: 'night', name: 'Night', need: 10 },
 ];
 export const TRACKS = [
   { id: 'koto', name: 'Koto', need: 0 },
@@ -27,7 +28,7 @@ export const TRACKS = [
   // { id: 'bells', name: 'Bells', need: 25 },
 ];
 export const LENGTHS = [1, 3, 5];
-const LISTS = { ex: EXERCISES, place: PLACES, track: TRACKS };
+const LISTS = { ex: EXERCISES, place: PLACES, track: TRACKS, extra: EXTRAS };
 
 const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return day(d); };
@@ -63,6 +64,6 @@ export function loadProgress({ minutes: forceMin = null, unlockAll = false } = {
 }
 
 export function loadPrefs() {
-  return Object.assign({ ex: 'calm', len: 3, place: 'spring', track: 'koto', nature: 0.8, music: 0.6 }, Save.json('prefs', {}));
+  return Object.assign({ ex: 'calm', len: 3, place: 'spring', night: false, track: 'koto', nature: 0.8, music: 0.6 }, Save.json('prefs', {}));
 }
 export const savePrefs = (p) => Save.set('prefs', p);

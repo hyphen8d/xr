@@ -5,7 +5,7 @@
 // cards merged into a few meshes, so the whole garden is a handful of draw calls.
 //
 //   const g = buildGarden(scene, { season });   g.update(dt)
-//   g.setSeason('spring' | 'summer' | 'autumn' | 'night' | 'winter')
+//   g.setSeason('spring' | 'winter', night)   night is a toggle that works with either
 //   g.setKoi(n, golden)   how many koi swim in the pond (progress)
 //   g.setLanterns(n)      floating lanterns on the pond (the daily streak)
 //   g.ripple(x, z)        a ring on the water
@@ -45,10 +45,14 @@ function sway(mat, amount = 1) {
 
 export const SEASONS = {
   spring: { top: 0x3f86d6, hor: 0xcfe4f2, fog: 0xc6dceb, sun: 0xfff4dc, grass: 0xffffff, bloom: 0xffffff, bloomMap: 'blossom', petal: 0xffffff, fall: 1, light: 1, water: 0x3f9aa0, clouds: 1, night: 0 },
-  summer: { top: 0x2f7fd8, hor: 0xd9ecf2, fog: 0xc9e0e6, sun: 0xffffee, grass: 0xf0ffe6, bloom: 0x9fd07a, bloomMap: 'leaf', petal: 0xd6f0a8, fall: 0.12, light: 1.05, water: 0x37908f, clouds: 0.7, night: 0 },
-  autumn: { top: 0x5a8ccc, hor: 0xf2dcc0, fog: 0xe7d3bb, sun: 0xffe4b8, grass: 0xffe9b0, bloom: 0xff9a50, bloomMap: 'leaf', petal: 0xf08a48, fall: 0.8, light: 0.95, water: 0x4a8a8c, clouds: 1, night: 0 },
   winter: { top: 0x7f9fcc, hor: 0xe8edf3, fog: 0xdfe5ec, sun: 0xffffff, grass: 0xffffff, bloom: 0xf4f7fb, bloomMap: 'blossom', petal: 0xffffff, fall: 1.4, light: 0.95, water: 0x6f8fa0, clouds: 1.2, night: 0, snow: 1 },
   night:  { top: 0x0e1430, hor: 0x2f3a66, fog: 0x232c52, sun: 0xcfd8ff, grass: 0x8fa0c0, bloom: 0xc8b8e0, bloomMap: 'blossom', petal: 0xd8c8f0, fall: 0.6, light: 0.38, water: 0x1d3350, clouds: 0.25, night: 1 },
+};
+// the Night toggle: the sky, light and water of night laid over Spring or Winter
+const NIGHT = { top: 0x0e1430, hor: 0x2f3a66, fog: 0x232c52, sun: 0xcfd8ff, light: 0.38, water: 0x1d3350, clouds: 0.25, night: 1, fall: 0.6 };
+const SEASON_NIGHT = {
+  spring: { ...SEASONS.night },
+  winter: { ...SEASONS.winter, ...NIGHT, bloom: 0xdde4f0, petal: 0xe8eef8, water: 0x2a3a52 },
 };
 
 // ---------------------------------------------------------------- layout (metres)
@@ -224,8 +228,9 @@ export function buildGarden(scene, opts = {}) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const pm = lam('path', 1, 1, { color: 0xd8ccc4 });
     root.add(new THREE.Mesh(g, pm));
-    const petalsOver = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.pathTex(), transparent: true, alphaTest: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-    petalsOver.renderOrder = 1; root.add(petalsOver);
+    // drawn with the solid objects (alpha test, not blending) so it never paints over the breathing light's words
+    const petalsOver = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.pathTex(), alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    root.add(petalsOver);
   }
 
   // ---------------- the deck you stand on, and a dock out over the pond
@@ -419,21 +424,29 @@ export function buildGarden(scene, opts = {}) {
   buildTemple(root, TEMPLE.x, TEMPLE.z, addShadow, 1.35);
 
   // ---------------- koi and floating streak lanterns
-  const koiGeo = new THREE.SphereGeometry(1, 12, 8); koiGeo.scale(0.07, 0.035, 0.2);
-  const finGeo = new THREE.ConeGeometry(0.06, 0.13, 6); finGeo.rotateX(-Math.PI / 2); finGeo.translate(0, 0, 0.25);
+  // koi are progress (one per finished session), so they are big, bright and swim close to the dock
+  const koiGeo = new THREE.SphereGeometry(1, 14, 8); koiGeo.scale(0.12, 0.06, 0.34);
+  const finGeo = merge([[new THREE.ConeGeometry(0.11, 0.24, 6).rotateX(-Math.PI / 2).translate(0, 0, 0.43), new THREE.Matrix4(), white],
+    [new THREE.PlaneGeometry(0.1, 0.08).rotateX(-Math.PI / 2).translate(0.14, 0, -0.08), new THREE.Matrix4(), white],
+    [new THREE.PlaneGeometry(0.1, 0.08).rotateX(-Math.PI / 2).translate(-0.14, 0, -0.08), new THREE.Matrix4(), white]]);
+  const KOI_C = V(POND.x - 1.0, 0, POND.z + 1.0); // orbit centre, nudged toward you
   const KOI_COLS = [0xf07a2a, 0xffffff, 0xe85a20, 0xffb020, 0xf4f0e8, 0xd84020, 0x303030, 0xff9050];
-  const MAXKOI = 26, koiMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const MAXKOI = 26, koiMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide, emissive: 0x302018 });
   const koiBody = new THREE.InstancedMesh(koiGeo, koiMat, MAXKOI), koiTail = new THREE.InstancedMesh(finGeo, koiMat, MAXKOI);
   koiBody.frustumCulled = koiTail.frustumCulled = false; root.add(koiBody, koiTail);
   const koi = [];
   for (let i = 0; i < MAXKOI; i++) {
     const gold = i === MAXKOI - 1, C = new THREE.Color(gold ? 0xffd040 : KOI_COLS[i % KOI_COLS.length]);
     koiBody.setColorAt(i, C); koiTail.setColorAt(i, C);
-    koi.push({ gold, on: false, a: R(0, 6.28), r: R(0.3, 0.8), sp: R(0.06, 0.12) * (rand() < 0.5 ? -1 : 1), wob: R(0, 6) });
+    koi.push({ gold, on: false, a: R(0, 6.28), r: R(0.2, 0.6), sp: R(0.08, 0.15) * (rand() < 0.5 ? -1 : 1), wob: R(0, 6) });
   }
-  function setKoi(n, golden = false) {
+  // a glow that follows a newly arrived koi for a while, so you can see which one is new
+  const newGlow = glowSprite(0xfff0c0, 1.4, 0); root.add(newGlow);
+  let newKoi = -1, newT = 0;
+  function setKoi(n, golden = false, celebrate = false) {
     n = Math.max(2, Math.min(MAXKOI - 1, n));
     koi.forEach((k, i) => { k.on = k.gold ? golden : i < n; });
+    if (celebrate) { newKoi = n - 1; newT = 12; koi[newKoi].a = Math.atan2(-2.4 - KOI_C.z, 3.6 - KOI_C.x) / 1; koi[newKoi].r = 0.35; }
   }
   const floatLanterns = [];
   for (let i = 0; i < 7; i++) {
@@ -465,12 +478,14 @@ export function buildGarden(scene, opts = {}) {
     koi.forEach((k, i) => {
       if (!k.on) { KM.compose(KP, KQ, K0); koiBody.setMatrixAt(i, KM); koiTail.setMatrixAt(i, KM); return; }
       k.a += k.sp * dt; const rr = k.r + Math.sin(t * 0.3 + k.wob) * 0.08, sg = Math.sign(k.sp);
-      KP.set(POND.x + Math.cos(k.a) * POND.rx * rr, -0.03, POND.z + Math.sin(k.a) * POND.rz * rr);
+      KP.set(KOI_C.x + Math.cos(k.a) * POND.rx * rr, -0.02, KOI_C.z + Math.sin(k.a) * POND.rz * rr);
+      if (i === newKoi && newT > 0) { newGlow.position.set(KP.x, 0.12, KP.z); newGlow.material.opacity = Math.min(1, newT / 3) * (0.6 + Math.sin(t * 3) * 0.25); }
       const ry = Math.atan2(-Math.sin(k.a) * POND.rx * sg, Math.cos(k.a) * POND.rz * sg) + Math.PI;
       KQ.setFromEuler(KE.set(0, ry, 0)); KM.compose(KP, KQ, K1); koiBody.setMatrixAt(i, KM);
       TQ.setFromEuler(KE.set(0, ry + Math.sin(t * 5 + k.wob) * 0.4, 0)); KM.compose(KP, TQ, K1); koiTail.setMatrixAt(i, KM);
     });
     koiBody.instanceMatrix.needsUpdate = true; koiTail.instanceMatrix.needsUpdate = true;
+    if (newT > 0) { newT -= dt; if (newT <= 0) newGlow.material.opacity = 0; }
     for (const l of floatLanterns) if (l.visible) { l.position.y = 0.08 + Math.sin(t * 0.9 + l.userData.p) * 0.012; l.rotation.y = t * 0.05 + l.userData.p; }
     const active = Math.floor(PETALS * Math.min(1, fall));
     for (let i = 0; i < PETALS; i++) {
@@ -490,27 +505,29 @@ export function buildGarden(scene, opts = {}) {
   function setBreath(v) { bloomMat.color.copy(bloomBase).multiplyScalar(1 + v * 0.12); }
   function breeze(strength = 1) { gust = Math.max(gust, strength); }
 
-  function setSeason(name) {
-    const s = SEASONS[name] || SEASONS.spring;
+  function setSeason(name, night = false) {
+    if (name === 'night') { name = 'spring'; night = true; }
+    if (!SEASONS[name]) name = 'spring';
+    const s = night ? SEASON_NIGHT[name] : SEASONS[name];
     skyU.top.value.setHex(s.top); skyU.hor.value.setHex(s.hor); skyU.sunCol.value.setHex(s.sun); skyU.clouds.value = s.clouds; skyU.night.value = s.night;
     scene.fog.color.setHex(s.fog);
     mountains.forEach(m => m.material.color.setHex(s.night ? 0x1c2648 : 0x5f82b0).lerp(new THREE.Color(s.fog), m.userData.mix));
-    if (s.snow) { groundMat.vertexColors = false; groundMat.color.setHex(0xeef2f7); } else { groundMat.vertexColors = true; groundMat.color.setHex(s.grass); }
+    if (s.snow) { groundMat.vertexColors = false; groundMat.color.setHex(s.night ? 0x8090a8 : 0xeef2f7); } else { groundMat.vertexColors = true; groundMat.color.setHex(s.grass); }
     groundMat.needsUpdate = true;
     bloomMat.map = tex[s.bloomMap]; bloomMat.color.setHex(s.bloom); bloomMat.needsUpdate = true;
-    leafMat.color.setHex(s.snow ? 0xe8eef4 : name === 'autumn' ? 0xf0b060 : s.night ? 0x8090b0 : 0xd8f0a0);
-    bushMat.color.setHex(s.snow ? 0xdfe8e8 : name === 'autumn' ? 0xc0c060 : s.night ? 0x6a8090 : 0x9fd860);
-    grassMat.color.setHex(s.snow ? 0xe6ecf0 : name === 'autumn' ? 0x9a9450 : s.night ? 0x2e3c4a : 0x6a9444);
-    farMat.color.setHex(s.snow ? 0xc8d4dc : name === 'autumn' ? 0xb09050 : s.night ? 0x34405a : 0x7fae6a);
+    leafMat.color.setHex(s.snow ? (s.night ? 0x8a94a8 : 0xe8eef4) : s.night ? 0x8090b0 : 0xd8f0a0);
+    bushMat.color.setHex(s.snow ? (s.night ? 0x7a8494 : 0xdfe8e8) : s.night ? 0x6a8090 : 0x9fd860);
+    grassMat.color.setHex(s.snow ? (s.night ? 0x7a8494 : 0xe6ecf0) : s.night ? 0x2e3c4a : 0x6a9444);
+    farMat.color.setHex(s.snow ? (s.night ? 0x4a5468 : 0xc8d4dc) : s.night ? 0x34405a : 0x7fae6a);
     bloomMat.color.multiplyScalar(s.night ? 0.55 : 1); bloomBase = bloomMat.color.clone();
     petalMat.color.setHex(s.petal); fall = s.fall;
     hemi.intensity = 1.0 * s.light; sun.intensity = 1.4 * s.light; sun.color.setHex(s.sun);
     waterU.shallow.value.setHex(s.water); waterU.deep.value.setHex(s.water).multiplyScalar(0.62); waterU.skyc.value.setHex(s.hor); waterU.skyTop.value.setHex(s.top); waterU.sunc.value.setHex(s.sun).multiplyScalar(s.night ? 0.3 : 1);
-    waterU.bankCol.value.setHex(s.snow ? 0xdde4ec : s.bloomMap === 'leaf' ? (name === 'autumn' ? 0xd89050 : 0x6a9a50) : s.night ? 0x403a60 : 0xe8a8bc);
+    waterU.bankCol.value.setHex(s.night ? 0x403a60 : s.snow ? 0xdde4ec : 0xe8a8bc);
     for (const g of lampGlows) g.material.opacity = s.night ? 0.95 : 0.25;
     for (const m of lampMats) m.color.setHex(s.night ? 0xffe0a8 : 0xffd08a);
   }
-  setSeason(opts.season || 'spring');
+  setSeason(opts.season || 'spring', !!opts.night);
   setKoi(3);
 
   return { root, update, setSeason, setKoi, setLanterns, ripple, setBreath, breeze, pond: POND, toros };
