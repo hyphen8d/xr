@@ -3,7 +3,7 @@
 //   Nature: leaves rustling in each tree (gusts of wind travel through the garden, and every breath
 //           out sends one down the path to you), water trickling into the pond and lapping at its
 //           edge, a koi plop now and then, birds in the trees (chirps, a bush warbler, a dove),
-//           crickets at night, a wind chime at the temple, the temple bell that starts and ends a
+//           crickets at night, a drip from the bamboo spout into the stone basin, a wind chime at the temple, the temple bell that starts and ends a
 //           session, and a far-off bell from the hills. A soft garden echo ties it all together.
 //   Music:  a slow melody (Koto, Flute or Bells) over a soft pad that climbs while you breathe in,
 //           and a shakuhachi-style bamboo flute from the temple. The flute breathes with you: it
@@ -31,6 +31,8 @@ const CHIME = [3.6, 4.6, -16.2];    // the temple eaves
 const BELL = [0, 3, -19.6];         // the temple
 const FAR_BELL = [-38, 14, -70];    // a temple far off in the hills
 const FLUTE = [0.8, 1.6, -17];      // someone playing on the temple steps
+const BASIN = [-1.9, 0.36, -3.4];   // the stone water basin (tsukubai) by the deck, BASIN in props.js
+const DRIP = { every: 2.2, at: 0.47 }; // when the drop from its bamboo spout lands (matches props.js)
 const GRASS = [[-3.5, 0.1, -2.5], [3.5, 0.1, -12]];
 
 // what each place sounds like
@@ -132,6 +134,7 @@ export function createAudio(camera, scene) {
     loop(buf, f, gain); return f;
   }
 
+  let basinOut = null, dropT = 0;
   let trees = [], leafGains = [], leafTone = [], breezeG = null, crickG = null, pondOut = null, trickleOut = null, chimeOut = null, bellOut = null, farOut = null, musicGain = null;
   function start() {
     if (started) { listener.context.resume(); return; }
@@ -170,6 +173,7 @@ export function createAudio(camera, scene) {
     GRASS.forEach((p, i) => { const o = emitter(p, 2, 0.35, { wet: 0.25 }); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000; crickG.connect(lp); lp.connect(o); });
     loop(cb, crickG, 1, 1); loop(cb, crickG, 0.6, 0.93);
 
+    basinOut = emitter(BASIN, 1.5, 1.2, { wet: 0.3 }); dripNoise = noise(0.15, 'white');
     chimeOut = emitter(CHIME, 4, 0.6, { wet: 0.35 });
     bellOut = emitter(BELL, 8, 1.4, { wet: 0.5 });
     farOut = emitter(FAR_BELL, 30, 0.9, { wet: 1.2, hrtf: false });
@@ -233,6 +237,16 @@ export function createAudio(camera, scene) {
     const g = ctx.createGain(); g.gain.setValueAtTime(0.06, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
     s.connect(f); f.connect(g); g.connect(pondOut); s.start(t + 0.02);
   }
+  // a drop from the bamboo spout landing in the stone basin: a small bright plink, a little different each time
+  function drip() {
+    const t = ctx.currentTime, f = rnd(1150, 1650), v = rnd(0.07, 0.12);
+    tone(basinOut, t, f, f * rnd(1.25, 1.5), 0.05, v);
+    if (Math.random() < 0.4) tone(basinOut, t + rnd(0.05, 0.12), f * 1.6, f * 2.1, 0.03, v * 0.35);
+    const s = ctx.createBufferSource(); s.buffer = dripNoise; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 0.9;
+    const g = ctx.createGain(); g.gain.setValueAtTime(v * 0.25, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    s.connect(bp); bp.connect(g); g.connect(basinOut); s.start(t); s.stop(t + 0.1);
+  }
+  let dripNoise = null;
   // a breath out lapping at the pond's edge
   function lapSwell() {
     const t = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = noise(2.2); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700;
@@ -360,7 +374,11 @@ export function createAudio(camera, scene) {
 
   let birdT = 3, chimeT = 9, noteT = 0, padT = 0, gustT = 4, plopT = 12, farT = 25;
   function update(dt, breath = 0, isBreathing = false) {
+    // the basin's drop keeps the garden's own clock (same dt), so the plink lands with the ripple
+    const was = dropT % DRIP.every; dropT += dt; const now0 = dropT % DRIP.every;
+    const dripNow = (was < DRIP.at && now0 >= DRIP.at) || (now0 < was && (DRIP.at > was || DRIP.at <= now0));
     if (!ctx) return;
+    if (dripNow) drip();
     breathing = isBreathing;
     const s = S(), now = ctx.currentTime;
     // steady: breaths keep coming in rhythm, and the head stays fairly calm
