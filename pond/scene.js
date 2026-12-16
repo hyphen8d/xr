@@ -151,23 +151,21 @@ export function buildGarden(scene, opts = {}) {
 
   // ---------------- sky: blue dome, soft clouds, a bright sun glow up and to the left
   const skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, sunDir: { value: V(-0.45, 0.55, -0.7).normalize() },
-    clouds: { value: 1 }, night: { value: 0 }, time: { value: 0 } };
+    clouds: { value: 1 }, night: { value: 0 }, time: { value: 0 }, cloudMap: { value: TX.cloudTex() } };
   root.add(new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 top, hor, sunCol, sunDir; uniform float clouds, night, time; varying vec3 p;
-      float h(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
-      float n(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+    fragmentShader: `uniform vec3 top, hor, sunCol, sunDir; uniform float clouds, night, time; uniform sampler2D cloudMap; varying vec3 p;
       void main(){
         float y = max(p.y, 0.0);
-        vec3 c = mix(hor, top, pow(smoothstep(0.0, 0.65, y), 0.7));
-        vec2 uv = p.xz / (p.y + 0.18) * 1.6 + vec2(time * 0.004, 0.0);
-        float f = n(uv) * 0.5 + n(uv * 2.03) * 0.25 + n(uv * 4.1) * 0.15 + n(uv * 8.3) * 0.1;
-        float cl = smoothstep(0.48, 0.78, f) * smoothstep(0.02, 0.2, y) * clouds;
+        vec3 c = mix(hor, top, pow(smoothstep(0.0, 0.7, y), 0.65));
+        // clouds: a painted cloud layer seen as a flat ceiling, sampled (no per-pixel noise, which banded on the Quest)
+        vec2 uv = p.xz / (p.y + 0.12) * 0.11 + vec2(time * 0.0015, time * 0.0004);
+        float d = texture2D(cloudMap, uv).r, d2 = texture2D(cloudMap, uv + sunDir.xz * 0.012).r;
+        float cl = smoothstep(0.28, 0.75, d) * smoothstep(0.03, 0.22, y) * clouds;
         float s = max(dot(p, sunDir), 0.0);
-        float shade = smoothstep(0.55, 0.95, n(uv * 2.03 + 0.35) * 0.6 + f * 0.4);
-        vec3 cloudCol = mix(vec3(1.0), mix(hor, top, 0.35), 0.18 + shade * 0.35) + sunCol * pow(s, 5.0) * 0.45;
+        float shade = clamp((d - d2) * 2.5 + 0.35 * smoothstep(0.35, 0.9, d), 0.0, 1.0); // thick parts and the side away from the sun go grey
+        vec3 cloudCol = mix(vec3(1.0), mix(hor, top, 0.45) * 0.92, shade * 0.6) + sunCol * pow(s, 5.0) * 0.4;
         c = mix(c, cloudCol * (1.0 - night * 0.75), cl * 0.9);
         c += sunCol * (pow(s, 400.0) * 1.5 + pow(s, 16.0) * 0.35 + pow(s, 3.0) * 0.12) * (1.0 - night * 0.7);
         vec3 g = floor(p * 280.0); c += vec3(step(0.996, fract(sin(dot(g, vec3(12.9, 78.2, 37.7))) * 43758.5)) * smoothstep(0.05, 0.4, y) * night * (1.0 - cl));
@@ -209,7 +207,8 @@ export function buildGarden(scene, opts = {}) {
     }
     groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   }
-  const groundMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, map: tx('grass', 28) });
+  const grassMap = tx('grass', 28);
+  const groundMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, map: grassMap });
   const ground = new THREE.Mesh(groundGeo, groundMat); root.add(ground);
 
   // soft contact shadows (one merged mesh)
@@ -226,21 +225,21 @@ export function buildGarden(scene, opts = {}) {
       if (i < N) { const j = i * 2; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const pm = lam('path', 1, 1, { color: 0xd8ccc4 });
+    const pm = lam('path', 1, 1, { color: 0xe8dcd4 });
     root.add(new THREE.Mesh(g, pm));
     // drawn with the solid objects (alpha test, not blending) so it never paints over the breathing light's words
-    const petalsOver = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.pathTex(), alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const petalsOver = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.pathPetalsTex(), alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     root.add(petalsOver);
   }
 
   // ---------------- the deck you stand on, and a dock out over the pond
   {
     const parts = [], plank = new THREE.BoxGeometry(1, 1, 1);
-    for (let i = 0; i < 9; i++) parts.push([plank, new THREE.Matrix4().compose(V(-0.85 + i * 0.21, 0.05, -0.1), new THREE.Quaternion(), V(0.19, 0.06, 1.9)), new THREE.Color().setHSL(0.07, 0.35, R(0.36, 0.44))]);
-    for (let i = 0; i < 14; i++) parts.push([plank, new THREE.Matrix4().compose(V(1.15 + i * 0.25, 0.08, -2.4), new THREE.Quaternion(), V(0.22, 0.06, 1.1)), new THREE.Color().setHSL(0.07, 0.35, R(0.36, 0.44))]);
+    for (let i = 0; i < 9; i++) parts.push([plank, new THREE.Matrix4().compose(V(-0.85 + i * 0.21, 0.05, -0.1), new THREE.Quaternion(), V(0.19, 0.06, 1.9)), new THREE.Color().setHSL(0.6, 0.08, R(0.7, 0.84))]);
+    for (let i = 0; i < 14; i++) parts.push([plank, new THREE.Matrix4().compose(V(1.15 + i * 0.25, 0.08, -2.4), new THREE.Quaternion(), V(0.22, 0.06, 1.1)), new THREE.Color().setHSL(0.6, 0.08, R(0.7, 0.84))]);
     const post = new THREE.CylinderGeometry(0.06, 0.06, 1, 8);
     for (const [x, z] of [[1.2, -1.9], [1.2, -2.9], [3.0, -1.9], [3.0, -2.9], [4.4, -1.9], [4.4, -2.9]]) parts.push([post, new THREE.Matrix4().compose(V(x, -0.2, z), new THREE.Quaternion(), V(1, 0.6, 1)), new THREE.Color(0x5a4030)]);
-    root.add(new THREE.Mesh(merge(parts), new THREE.MeshLambertMaterial({ vertexColors: true })));
+    root.add(new THREE.Mesh(merge(parts), lam('wood', 1, 1, { vertexColors: true, color: 0xa89c94 })));
   }
 
   // ---------------- pond
@@ -360,9 +359,14 @@ export function buildGarden(scene, opts = {}) {
   // ---------------- a far ring of soft trees in the haze, so the garden feels closed in
   {
     const far = [];
-    for (let i = 0; i < 90; i++) {
-      const a = (i / 90) * Math.PI * 2 + R(-0.03, 0.03), d = R(34, 46), h = R(3, 7);
-      far.push({ c: V(Math.cos(a) * d, h, Math.sin(a) * d - 6), r: R(2.5, 4), cards: 10, tint: R(0.75, 0.95) });
+    // two rows of crowns that reach down to the ground (nothing floats), and a low hedge row in front
+    for (let i = 0; i < 150; i++) {
+      const a = (i / 150) * Math.PI * 2 + R(-0.02, 0.02), d = R(36, 48), r = R(3.5, 5.5);
+      far.push({ c: V(Math.cos(a) * d, r * R(0.7, 1.1), Math.sin(a) * d - 6), r, cards: 16, tint: R(0.7, 0.92) });
+    }
+    for (let i = 0; i < 110; i++) {
+      const a = (i / 110) * Math.PI * 2 + R(-0.03, 0.03), d = R(30, 34), r = R(2.2, 3.2);
+      far.push({ c: V(Math.cos(a) * d, r * 0.45, Math.sin(a) * d - 6), r, cards: 12, tint: R(0.62, 0.8) });
     }
     farMat = cardMat(tex.leaf, 0x7fae6a); farMat.fog = true;
     root.add(new THREE.Mesh(foliageGeo(far, { size: [3, 4.5], flat: 1 }), farMat));
@@ -380,6 +384,11 @@ export function buildGarden(scene, opts = {}) {
     if (!blocked(x, z, 0.6)) bush(x, z, R(0.45, 0.85), rand() < 0.45);
   }
   for (const [x, z, s, f] of [[-3.8, 0.8, 0.8, 1], [-2.4, -2.4, 0.55, 1], [2.2, 0.6, 0.6, 0], [-5.4, -13.8, 0.9, 0], [4.8, -15.8, 0.9, 1], [-4.6, -18.4, 1.0, 0], [5.8, -19, 1.1, 1], [9.6, -9.6, 0.9, 1], [8.8, -4.4, 0.7, 0], [-7.8, -7.2, 1.0, 1], [-10, -13, 1.2, 0], [12, -10, 1.1, 0], [-1.9, -16.2, 0.6, 1], [2.4, -16.6, 0.6, 0]]) bush(x, z, s, !!f);
+  // a looser ring of bigger shrubs further out, so the garden fills in toward the forest
+  for (let i = 0; i < 70; i++) {
+    const a = R(0, Math.PI * 2), d = R(14, 27), x = Math.cos(a) * d, z = Math.sin(a) * d - 8;
+    if (!blocked(x, z, 1.5)) bush(x, z, R(0.9, 1.7), rand() < 0.3);
+  }
   const bushMat = cardMat(tex.leaf, 0x8fd050);
   root.add(new THREE.Mesh(foliageGeo(bushClusters, { size: [0.32, 0.5], flat: 0.75 }), bushMat));
   root.add(new THREE.Mesh(foliageGeo(flowerClusters, { size: [0.26, 0.4], flat: 0.75 }), cardMat(TX.flowerTex())));
@@ -512,6 +521,7 @@ export function buildGarden(scene, opts = {}) {
     skyU.top.value.setHex(s.top); skyU.hor.value.setHex(s.hor); skyU.sunCol.value.setHex(s.sun); skyU.clouds.value = s.clouds; skyU.night.value = s.night;
     scene.fog.color.setHex(s.fog);
     mountains.forEach(m => m.material.color.setHex(s.night ? 0x1c2648 : 0x5f82b0).lerp(new THREE.Color(s.fog), m.userData.mix));
+    groundMat.map = s.snow ? null : grassMap; grassMat.visible = !s.snow;
     if (s.snow) { groundMat.vertexColors = false; groundMat.color.setHex(s.night ? 0x8090a8 : 0xeef2f7); } else { groundMat.vertexColors = true; groundMat.color.setHex(s.grass); }
     groundMat.needsUpdate = true;
     bloomMat.map = tex[s.bloomMap]; bloomMat.color.setHex(s.bloom); bloomMat.needsUpdate = true;
