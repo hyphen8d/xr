@@ -78,7 +78,7 @@ export function createPanel(scene) {
     const top = v.top || 0, bottom = v.bottom || H;
     frame(x, top, bottom);
     if (v.header) header(v.header);
-    if (v.title) text(v.title, W / 2, top + 84, v.titleSize || 60, LOOK.ink, 'center', W - 140);
+    if (v.title) text(v.title, W / 2, top + 70, v.titleSize || 60, LOOK.ink, 'center', W - 140);
     for (const y of v.dividers || []) divider(x, y);
     for (const [t, y, size = 28, col = LOOK.soft] of v.lines || []) text(t, W / 2, y, size, col, 'center', W - 120);
     for (const [t, px, py] of v.heads || []) text(t, px, py, 21, LOOK.head, 'left');
