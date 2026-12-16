@@ -94,6 +94,18 @@ export const pathTex = () => canvas(256, 512, (x, w, h) => {
   }
 }, { repeat: true });
 
+// just the fallen petals, on a clear background, laid over the photo stone path
+export const pathPetalsTex = () => canvas(256, 512, (x, w, h) => {
+  x.clearRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) {
+    const u = rnd(), edge = Math.pow(Math.abs(u - 0.5) * 2, 2.5);
+    if (rnd() > edge * 0.95 + 0.05) continue;
+    const px = u * w, py = R(0, h);
+    x.fillStyle = `hsl(${R(338, 352)},${R(55, 80)}%,${R(78, 90)}%)`;
+    x.beginPath(); x.ellipse(px, py, R(3, 5), R(2, 3), R(0, 3), 0, Math.PI * 2); x.fill();
+  }
+}, { repeat: true });
+
 // grey-blue roof tiles in rows running down the slope
 export const roofTex = () => canvas(256, 256, (x, w, h) => {
   x.fillStyle = '#4b5560'; x.fillRect(0, 0, w, h);
@@ -133,3 +145,22 @@ export const petalTex = () => canvas(64, 64, (x) => {
   x.fillStyle = g; x.beginPath(); x.moveTo(32, 4); x.bezierCurveTo(60, 18, 54, 52, 32, 60); x.bezierCurveTo(10, 52, 4, 18, 32, 4); x.fill();
   x.fillStyle = '#fff'; x.beginPath(); x.moveTo(26, 4); x.lineTo(32, 12); x.lineTo(38, 4); x.fill();
 });
+
+// soft cumulus clouds for the sky: cloud density in grey (black = clear sky), tiles seamlessly.
+// Painted once as overlapping soft puffs, so the sky shader only samples it (smooth on the Quest).
+export const cloudTex = () => canvas(512, 512, (x, w, h) => {
+  x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
+  const puff = (cx, cy, r, a) => {
+    for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
+      const px = cx + ox, py = cy + oy; if (px < -r || px > w + r || py < -r || py > h + r) continue;
+      const g = x.createRadialGradient(px, py, 0, px, py, r);
+      g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.55, `rgba(255,255,255,${a * 0.55})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2);
+    }
+  };
+  for (let i = 0; i < 34; i++) {
+    const cx = R(0, w), cy = R(0, h), sx = R(30, 80), n = Math.round(R(8, 18));
+    for (let k = 0; k < n; k++) puff(cx + R(-sx, sx), cy + R(-sx, sx) * 0.55, R(14, 36), R(0.22, 0.4));
+  }
+  for (let i = 0; i < 40; i++) puff(R(0, w), R(0, h), R(20, 60), R(0.05, 0.12)); // thin wisps
+}, { repeat: true, color: false });

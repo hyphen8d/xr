@@ -75,6 +75,7 @@ function menuView() {
     items.push({ id: k + ':+', x: x0 + 304, y: 566, w: 70, h: 62, label: '+', state: 'off', big: 40 });
   }
   items.push({ id: 'begin', x: 312, y: 652, w: 400, h: 84, label: 'Begin', state: 'go' });
+  items.push({ id: 'sit', x: 40, y: 664, w: 250, h: 60, label: 'Just Sit Here', sub: mode === 'vr' ? 'Trigger For Menu' : 'Tap Menu To Return', state: 'small', big: 24 });
   if (dev.tools) items.push({ id: 'tools', x: 860, y: 664, w: 130, h: 60, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 24 });
   const line = (dev.unlockAll ? 'Unlock All Is On   ·   ' : '') + `${s.streak} Day Streak   ·   ${Math.max(2, 2 + s.sessions)} Koi   ·   ${Math.round(s.minutes)} Minutes` + (nx ? `   ·   Next: ${nx.name} At ${nx.need} Min` : '');
   return { title: 'Blossom Pond', lines: [[line, 130, 24]], heads: [['Breathing', 44, 182], ['Length', 44, 322], ['Music', 544, 322], ['Place', 44, 434], ['Sound Mix', 44, 548]], items };
@@ -104,6 +105,8 @@ function placePanel() {
   const p = head.clone().addScaledVector(dir, 1.25); p.y = Math.max(0.9, head.y - 0.2);
   panel.place(p, new THREE.Vector3(head.x, p.y, head.z));
 }
+// just sit in the garden, no exercise: the menu hides until you press the trigger (VR) or Menu (screen)
+function sitHere() { state = 'idle'; guide.show(false); panel.show(false); $('btnEnd').textContent = 'Menu'; $('left').textContent = ''; $('hud').style.display = mode === 'vr' ? 'none' : 'flex'; }
 function showMenu() { state = 'menu'; guide.show(false); panel.draw(menuView()); panel.show(true); placePanel(); $('hud').style.display = 'none'; }
 
 function begin() {
@@ -112,7 +115,7 @@ function begin() {
   guide.start(ex, Q.has('fast') ? 0.05 : prefs.len);
   state = 'breathe'; panel.show(false);
   snd.bell();
-  $('hud').style.display = mode === 'vr' ? 'none' : 'flex';
+  $('btnEnd').textContent = 'Pause'; $('hud').style.display = mode === 'vr' ? 'none' : 'flex';
 }
 function finish(early) {
   const f = guide.update(0);
@@ -137,6 +140,7 @@ function choose(id) {
     else if (k === 'night' && prog.unlocked('extra', 'night')) { prefs.night = !prefs.night; garden.setSeason(prefs.place, prefs.night); }
     else if ((k === 'nature' || k === 'music') && v !== 'info') { prefs[k] = Math.round(Math.max(0, Math.min(1, prefs[k] + (v === '+' ? 0.1 : -0.1))) * 10) / 10; snd.start(); snd.setMix(prefs.nature, prefs.music); }
     else if (k === 'begin') return begin();
+    else if (k === 'sit') return sitHere();
     else if (k === 'tools') { state = 'tools'; return panel.draw(dev.view(prog.stats)); }
     else return;
     snd.start(); savePrefs(prefs); panel.draw(menuView());
@@ -166,7 +170,7 @@ for (let i = 0; i < 2; i++) {
   const p = { c, line, dot, item: null, src: null };
   c.addEventListener('connected', (e) => { p.src = e.data; });
   c.addEventListener('disconnected', () => { p.src = null; });
-  c.addEventListener('select', () => { if (panel.visible) { if (p.item) { buzz(p, 0.3, 40); choose(p.item.id); } } else if (state === 'breathe') pause(); });
+  c.addEventListener('select', () => { if (panel.visible) { if (p.item) { buzz(p, 0.3, 40); choose(p.item.id); } } else if (state === 'breathe') pause(); else if (state === 'idle') showMenu(); });
   pointers.push(p);
 }
 const grips = [0, 1].map(i => { const g = renderer.xr.getControllerGrip(i); dolly.add(g); return g; });
@@ -206,7 +210,7 @@ addEventListener('pointermove', (e) => {
   } else if (e.pointerType === 'mouse') { const h = screenHit(e); panel.hover(h && h.item ? h.item.id : null); renderer.domElement.style.cursor = h && h.item ? 'pointer' : 'grab'; }
 });
 addEventListener('pointerup', () => { drag = null; });
-addEventListener('keydown', (e) => { if (e.code === 'Escape' && state === 'breathe') pause(); });
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && state === 'breathe') pause(); else if (e.code === 'Escape' && state === 'idle') showMenu(); });
 
 // ---------------------------------------------------------------- loop
 const clock = new THREE.Clock(), camQ = new THREE.Quaternion();
@@ -251,7 +255,7 @@ async function enterVR() {
 }
 $('btnVR').onclick = enterVR;
 $('btnScreen').onclick = () => { mode = 'screen'; snd.start(); $('start').style.display = 'none'; yaw = 0; pitch = 0.08; aimCamera(); placePanel(); };
-$('btnEnd').onclick = () => pause();
+$('btnEnd').onclick = () => (state === 'idle' ? showMenu() : pause());
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').disabled = false; $('xrnote').textContent = ''; } }).catch(() => {});
 if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
 { const s = prog.stats; $('startStats').textContent = s.sessions ? `${s.streak} Day Streak · ${2 + s.sessions} Koi · ${Math.round(s.minutes)} Minutes` : 'A calm place to breathe'; }
