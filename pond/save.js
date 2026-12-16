@@ -13,14 +13,26 @@
 
 export const KEYS = {
   stats: 'pond:stats', // { minutes, sessions, streak, best, lastDay: 'YYYY-MM-DD' }
-  prefs: 'pond:prefs', // { ex, len, place, track, nature, music } last choices on the menu
+  prefs: 'pond:prefs', // { ex, len, place: 'spring' | 'winter', night, track, nature, music } last choices on the menu
   dev: 'pond:dev',     // { tools, unlockAll } test tools (dev.js), opened with ?dev=1
   undo: 'pond:undo',   // stats as they were before the last Reset Progress, or null
 };
 
-export const SCHEMA = 1;
+export const SCHEMA = 2;
 const SCHEMA_KEY = 'pond:schema', BACKUP_KEY = 'pond:backup';
-const MIGRATE = { 1: () => {} }; // 1 is the first layout: nothing to convert
+const MIGRATE = {
+  1: () => {}, // 1 is the first layout: nothing to convert
+  // 2: places are now Spring or Winter plus a Night toggle. Summer and Autumn become Spring,
+  // and the old Night place becomes Spring with Night on. Stats (minutes, streak, koi) are untouched.
+  2: () => {
+    const p = JSON.parse(ls.getItem(KEYS.prefs) || 'null');
+    if (!p || typeof p !== 'object') return;
+    if (p.place === 'night') { p.place = 'spring'; p.night = true; }
+    else if (p.place !== 'spring' && p.place !== 'winter') p.place = 'spring';
+    if (typeof p.night !== 'boolean') p.night = false;
+    ls.setItem(KEYS.prefs, JSON.stringify(p));
+  },
+};
 
 const ls = (() => { try { return window.localStorage; } catch (e) { return null; } })();
 const FULL = new Set(Object.values(KEYS));

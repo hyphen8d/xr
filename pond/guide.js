@@ -50,7 +50,7 @@ export function createGuide(scene) {
     let changed = false;
     if (intro > 0) {
       intro -= dt; breath = 0.15 + 0.05 * Math.sin(intro * 2);
-      words('Stand Still And Relax', 'Breathe With The Light');
+      words('Sit Or Stand, And Relax', 'Breathe With The Light');
       ringU.prog.value = 1 - intro / 4;
       if (intro <= 0) changed = true;
     } else if (!done) {
