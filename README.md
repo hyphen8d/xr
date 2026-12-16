@@ -53,7 +53,7 @@ The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and 
 - **Helicopters fight back.** They shoot sticky goo that slows you down. Wave your claws hard, punch, or roar to shake it off. Gunship helicopters fire cannon shells instead: watch for the red aim light and beeps, then dodge or punch the shell away.
 - **Damage that sticks around.** Gronk's fire keeps burning and creeps to the building next door. Blizzorak leaves icy streets (cars skid and spin) and frost on frozen walls, and hitting any frozen block shatters every frozen block connected to it in one big chain. Zazzra's laser leaves glowing purple scorch lines. Big collapses roll dust clouds down the streets and leave rubble piles, smashed power plants black out their part of town, and the tallest tower topples in slow motion.
 - **Big booms.** Hold fire on a building and the heat bursts into a fireball. Slice a building with the laser and the top slides off and lands with a purple shockwave.
-- **The countryside.** Outside the city there are rolling hills, farms with barns, hay bales and a windmill, a river flowing from a dam, a lake, radio towers with blinking lights and a smoking volcano far away. Trees come in greens and autumn colours.
+- **The countryside.** Outside the city there are rolling hills, farms with barns, hay bales and a windmill, a river flowing from a dam, a lake, the open sea past the harbor with a lighthouse on the rocks, radio towers with blinking lights and a smoking volcano far away. Trees come in greens and autumn colours.
 - **The harbor.** Shiny shader water with foam trails behind the boats, and every boat sails close enough to reach.
 - **Comic pop-up words.** SMASH! CRUNCH! TOASTED! FROZEN! SPLOOSH! Combos pop up as COMBO x3 and up.
 - **Ground pound.** Slam both fists down to send a shockwave through the streets.
@@ -213,7 +213,7 @@ stomp/              Kaiju Stomp
   main.js           game loop, monsters, buildings, breath, power ups, goals
   env.js            sky, clouds, mountains, harbor, time of day, building looks and colours
   cityplan.js       city layout: districts, river and bridges, avenues, highway, parks, power plants
-  country.js        countryside: hills, farms, windmill, dam and river, lake, volcano
+  country.js        countryside: hills, farms, windmill, dam and river, lake, sea and lighthouse, volcano
   life.js           trains, boats, blimp, streetlights, signals, hydrants, birds, smoke
   citizens.js       tiny citizens: runners out of smashed buildings, cheering fans (one instanced mesh)
   sites.js          fireworks factory, construction site, rooftop pools, water towers
