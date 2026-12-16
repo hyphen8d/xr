@@ -545,12 +545,10 @@ export function createLife(api) {
     } else if (bl.down > 0) {
       bl.down += dt;
       bl.squash = Math.max(0.35, bl.squash - dt * 0.25);
-      blimp.scale.set(0.6 + bl.squash * 0.4, bl.squash, bl.squash);
+      blimp.scale.set(0.6 + bl.squash * 0.4, bl.squash, bl.squash); // no smoke trail from the blimp (Matthew)
       blimp.rotation.y += bl.spin * dt; blimp.rotation.z = Math.sin(bl.down * 9) * 0.35;
       bl.vel.y = Math.max(bl.vel.y - dt * 0.6, -0.55);
       blimp.position.addScaledVector(bl.vel, dt);
-      _a.set(-0.5, 0, 0).applyQuaternion(blimp.quaternion).multiplyScalar(blimp.scale.x).add(blimp.position);
-      if (Math.random() < 0.6) emit(smoke, _a.x, _a.y, _a.z, rnd(-0.05, 0.05), rnd(0, 0.05), rnd(-0.05, 0.05), rnd(1, 1.5), 0.03, 0.09, 0.03, 0xe0e0e0);
       if (blimp.position.y < 0.12) { // landed in a heap
         burst(blimp.position.x, 0.1, blimp.position.z, 16);
         for (let i = 0; i < 14; i++) emit(smoke, blimp.position.x + rnd(-0.3, 0.3), 0.05, blimp.position.z + rnd(-0.3, 0.3), rnd(-0.2, 0.2), rnd(0.1, 0.3), rnd(-0.2, 0.2), rnd(1.5, 2.5), 0.06, 0.18, 0.02, 0xbdbdbd);
@@ -562,7 +560,6 @@ export function createLife(api) {
       blimp.position.addScaledVector(bl.vel, dt); bl.vel.multiplyScalar(1 - dt * 0.8);
       blimp.rotation.y += bl.spin * dt; bl.spin *= 1 - dt * 0.8;
       blimp.rotation.z = Math.sin(t * 8) * 0.3 * Math.min(1, bl.bop);
-      if (bl.hp < 3 && Math.random() < 0.4) emit(smoke, blimp.position.x, blimp.position.y, blimp.position.z, rnd(-0.05, 0.05), rnd(0, 0.05), rnd(-0.05, 0.05), rnd(0.8, 1.2), 0.03, 0.07, 0.03, 0xeeeeee);
       if (bl.bop <= 0) blimp.rotation.z = 0;
     } else {
       bl.a += dt * 0.03;
@@ -571,7 +568,6 @@ export function createLife(api) {
       const want = -bl.a - Math.PI / 2;
       let d = want - blimp.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
       blimp.rotation.y += d * Math.min(1, dt * 1.5);
-      if (bl.hp < 3 && Math.random() < 0.15 * (3 - bl.hp)) { _a.set(-0.45, 0, 0).applyQuaternion(blimp.quaternion).add(blimp.position); emit(smoke, _a.x, _a.y, _a.z, 0, 0.03, 0, 1.2, 0.02, 0.07, 0.02, 0xeeeeee); }
     }
 
     // birds

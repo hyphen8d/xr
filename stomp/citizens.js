@@ -9,8 +9,8 @@
 // that is hidden while nobody is frozen.
 import * as THREE from 'three';
 
-const MAX = 120;          // live citizens at once (fans + runners)
-const FANS = 44;          // fans placed at the start of a city
+const MAX = 160;          // live citizens at once (fans + runners)
+const FANS = 60;          // fans placed at the start of a city
 const S = 1.6;            // figure scale: ~6.5 cm tall, about half a floor (readable from monster height)
 const RUN = 0.3;          // running speed, m/s (the city doesn't scale with the monster)
 
@@ -222,7 +222,7 @@ export function createCitizens(parent, api = {}) {
   // a building got hit: people inside run out of the doors (a few per hit, until it's empty)
   function onDamage(pos, n, b) {
     if (!b || !plan) return;
-    if (b.people === undefined) b.people = Math.max(2, Math.min(9, Math.round((b.n0 || 20) / 22)));
+    if (b.people === undefined) b.people = Math.max(3, Math.min(12, Math.round((b.n0 || 20) / 16)));
     let out = Math.min(b.people, 1 + (n >> 2));
     if (out <= 0) return;
     b.people -= out;
