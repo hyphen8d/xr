@@ -14,7 +14,7 @@
 export const KEYS = {
   stats: 'pond:stats', // { minutes, sessions, streak, best, lastDay: 'YYYY-MM-DD' }
   prefs: 'pond:prefs', // { ex, len, place, track, nature, music } last choices on the menu
-  dev: 'pond:dev',     // { tools, unlockAll } grown-up tools (dev.js), opened with ?dev=1
+  dev: 'pond:dev',     // { tools, unlockAll } test tools (dev.js), opened with ?dev=1
   undo: 'pond:undo',   // stats as they were before the last Reset Progress, or null
 };
 

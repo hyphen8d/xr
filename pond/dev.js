@@ -1,4 +1,4 @@
-// Blossom Pond: grown-up tools for testing progression on the real device.
+// Blossom Pond: test tools for testing progression on the real device.
 //
 // Open https://hyphen8d.github.io/xr/pond/?dev=1 once and a small "Tools" button stays on the menu
 // (remembered on this device; ?dev=0 hides it again). The Tools page has:
@@ -33,7 +33,7 @@ export function createDev(Q) {
       items.push({ id: 'dev:hide', x: 212, y: 566, w: 290, h: 70, label: 'Hide Tools', state: 'off', big: 26 });
       items.push({ id: 'dev:back', x: 522, y: 566, w: 290, h: 70, label: 'Back', state: 'go', big: 30 });
       const line = `Now: ${Math.round(stats.minutes)} Minutes   ·   ${stats.sessions} Sessions   ·   ${stats.streak} Day Streak`;
-      return { title: 'Grown-Up Tools', lines: [[line, 170, 26]], items };
+      return { title: 'Test Tools', lines: [[line, 170, 26]], items };
     },
     // returns 'back', 'changed' or 'reset'
     act(v, stats) {
