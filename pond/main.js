@@ -1,0 +1,237 @@
+// Blossom Pond: a calm breathing garden. You stand on a little wooden deck in a Japanese shrine
+// garden and a soft light leads you through the breathing exercise you pick. No moving around and
+// no camera motion: the garden comes to you. Streaks, koi and unlocks make it a gentle game.
+//
+// Test flags (never saved): ?min=N pretend N minutes are done, ?unlock=1 everything open,
+// ?season=night start in a place, ?fast=1 one-breath sessions.
+import * as THREE from 'three';
+import { buildGarden } from './scene.js';
+import { createGuide } from './guide.js';
+import { createPanel } from './panel.js';
+import { createAudio } from './audio.js';
+import { Save } from './save.js';
+import { EXERCISES, PLACES, TRACKS, LENGTHS, loadProgress, loadPrefs, savePrefs } from './progress.js';
+
+const $ = (id) => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const TEST = Q.has('min') || Q.has('unlock') || Q.has('season') || Q.has('fast');
+if (TEST) Save.off();
+const EYE = 1.45; // screen-mode eye height
+
+// ---------------------------------------------------------------- renderer
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+renderer.xr.setFoveation(1);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 400);
+const dolly = new THREE.Group(); dolly.add(camera); scene.add(dolly);
+camera.position.set(0, EYE, 0);
+let yaw = 0, pitch = 0.08;
+const aimCamera = () => camera.rotation.set(pitch, yaw, 0, 'YXZ');
+aimCamera();
+
+const prefs = loadPrefs();
+const prog = loadProgress({ minutes: Q.has('min') ? +Q.get('min') : null, unlockAll: Q.has('unlock') });
+if (Q.has('season') && PLACES.some(p => p.id === Q.get('season'))) prefs.place = Q.get('season');
+if (!prog.unlocked('ex', prefs.ex)) prefs.ex = 'calm';
+if (!prog.unlocked('place', prefs.place)) prefs.place = 'spring';
+if (!prog.unlocked('track', prefs.track)) prefs.track = 'koto';
+
+const garden = buildGarden(scene, { season: prefs.place });
+const golden = () => prog.stats.streak >= 3;
+garden.setKoi(2 + prog.stats.sessions, golden()); garden.setLanterns(Math.min(7, prog.stats.streak));
+const guide = createGuide(scene); guide.place(0.15, 1.35, -3.2);
+const panel = createPanel(scene);
+const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); snd.setTrack(prefs.track);
+
+// ---------------------------------------------------------------- menu views
+let state = 'menu', mode = 'screen', result = null, pauseT = 0;
+const lockSub = (need) => `Opens At ${need} Min`;
+function menuView() {
+  const items = [], s = prog.stats, nx = prog.nextUnlock();
+  EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, x: 40 + i * 240, y: 200, w: 224, h: 88, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off', big: 25 }); });
+  LENGTHS.forEach((m, i) => items.push({ id: 'len:' + m, x: 40 + i * 160, y: 340, w: 144, h: 62, label: m + ' Min', state: prefs.len === m ? 'on' : 'off' }));
+  TRACKS.forEach((t, i) => { const ok = prog.unlocked('track', t.id); items.push({ id: 'track:' + t.id, x: 540 + i * 152, y: 340, w: 140, h: 62, label: t.name, sub: ok ? '' : lockSub(t.need), state: !ok ? 'locked' : prefs.track === t.id ? 'on' : 'off', big: ok ? 26 : 22 }); });
+  PLACES.forEach((p, i) => { const ok = prog.unlocked('place', p.id); items.push({ id: 'place:' + p.id, x: 40 + i * 190, y: 452, w: 176, h: 62, label: p.name, sub: ok ? '' : lockSub(p.need), state: !ok ? 'locked' : prefs.place === p.id ? 'on' : 'off', big: ok ? 26 : 22 }); });
+  for (const [k, label, x0] of [['nature', 'Nature', 40], ['music', 'Music', 530]]) {
+    items.push({ id: k + ':-', x: x0, y: 566, w: 70, h: 62, label: '−', state: 'off', big: 40 });
+    items.push({ id: k + ':info', x: x0 + 80, y: 566, w: 214, h: 62, label: `${label} ${Math.round(prefs[k] * 10)}`, state: 'small', bar: prefs[k], big: 24 });
+    items.push({ id: k + ':+', x: x0 + 304, y: 566, w: 70, h: 62, label: '+', state: 'off', big: 40 });
+  }
+  items.push({ id: 'begin', x: 312, y: 652, w: 400, h: 84, label: 'Begin', state: 'go' });
+  const line = `${s.streak} Day Streak   ·   ${Math.max(2, 2 + s.sessions)} Koi   ·   ${Math.round(s.minutes)} Minutes` + (nx ? `   ·   Next: ${nx.name} At ${nx.need} Min` : '');
+  return { title: 'Blossom Pond', lines: [[line, 130, 24]], heads: [['Breathing', 44, 182], ['Length', 44, 322], ['Music', 544, 322], ['Place', 44, 434], ['Sound Mix', 44, 548]], items };
+}
+function endView() {
+  const r = result, lines = [];
+  const m = Math.round(r.minutes);
+  lines.push([m < 1 ? 'A Little Moment Of Calm' : `${m} ${m === 1 ? 'Minute' : 'Minutes'} Of Calm`, 210, 34, '#4a2c3a']);
+  if (r.koi) lines.push(['A New Koi Joined The Pond', 280, 30]);
+  if (r.streak) lines.push([`${r.streak} Day Streak${r.streak >= 3 ? '   ·   The Golden Koi Is Here' : ''}`, 340, 30]);
+  if (r.newUnlocks.length) lines.push([`Unlocked: ${r.newUnlocks.join(', ')}`, 410, 32, '#b0405e']);
+  return { title: 'Well Done', titleSize: 72, lines, top: 60, bottom: 640, items: [
+    { id: 'again', x: 220, y: 480, w: 270, h: 84, label: 'Again', state: 'go' },
+    { id: 'menu', x: 534, y: 480, w: 270, h: 84, label: 'Menu', state: 'off', big: 34 },
+  ] };
+}
+const pauseView = () => ({ title: 'Paused', top: 180, bottom: 560, items: [
+  { id: 'resume', x: 200, y: 330, w: 300, h: 84, label: 'Keep Going', state: 'go' },
+  { id: 'stop', x: 524, y: 330, w: 300, h: 84, label: 'End Session', state: 'off', big: 32 },
+] });
+
+function placePanel() {
+  // in front of you at chest height, facing you
+  const head = new THREE.Vector3(), dir = new THREE.Vector3();
+  camera.getWorldPosition(head); camera.getWorldDirection(dir); dir.y = 0;
+  if (dir.lengthSq() < 1e-4) dir.set(0, 0, -1); dir.normalize();
+  const p = head.clone().addScaledVector(dir, 1.25); p.y = Math.max(0.9, head.y - 0.2);
+  panel.place(p, new THREE.Vector3(head.x, p.y, head.z));
+}
+function showMenu() { state = 'menu'; guide.show(false); panel.draw(menuView()); panel.show(true); placePanel(); $('hud').style.display = 'none'; }
+
+function begin() {
+  snd.start(); savePrefs(prefs);
+  const ex = EXERCISES.find(e => e.id === prefs.ex);
+  guide.start(ex, Q.has('fast') ? 0.05 : prefs.len);
+  state = 'breathe'; panel.show(false);
+  snd.bell();
+  $('hud').style.display = mode === 'vr' ? 'none' : 'flex';
+}
+function finish(early) {
+  const f = guide.update(0);
+  const minutes = (f.elapsed || 0) / 60;
+  result = prog.finish(early ? minutes : Math.max(minutes, Q.has('fast') ? 0 : prefs.len), !early);
+  result.minutes = minutes;
+  if (result.koi) garden.setKoi(2 + prog.stats.sessions, golden());
+  garden.setLanterns(Math.min(7, prog.stats.streak));
+  snd.bell(); guide.show(false);
+  state = 'end'; panel.draw(endView()); panel.show(true); placePanel(); $('hud').style.display = 'none';
+}
+
+function choose(id) {
+  if (!id) return;
+  const [k, v] = id.split(':');
+  if (state === 'menu') {
+    if (k === 'ex' && prog.unlocked('ex', v)) prefs.ex = v;
+    else if (k === 'len') prefs.len = +v;
+    else if (k === 'track' && prog.unlocked('track', v)) { prefs.track = v; snd.setTrack(v); }
+    else if (k === 'place' && prog.unlocked('place', v)) { prefs.place = v; garden.setSeason(v); }
+    else if ((k === 'nature' || k === 'music') && v !== 'info') { prefs[k] = Math.round(Math.max(0, Math.min(1, prefs[k] + (v === '+' ? 0.1 : -0.1))) * 10) / 10; snd.start(); snd.setMix(prefs.nature, prefs.music); }
+    else if (k === 'begin') return begin();
+    else return;
+    snd.start(); savePrefs(prefs); panel.draw(menuView());
+  } else if (state === 'end') { if (k === 'again') begin(); else if (k === 'menu') showMenu(); }
+  else if (state === 'pause') { if (k === 'resume') { state = 'breathe'; panel.show(false); } else if (k === 'stop') finish(true); }
+}
+function pause() { if (state !== 'breathe') return; state = 'pause'; panel.draw(pauseView()); panel.show(true); placePanel(); pauseT = 0; }
+
+// ---------------------------------------------------------------- pointing: controllers / hands in VR, mouse and touch on screen
+const ray = new THREE.Raycaster(), tmpM = new THREE.Matrix4();
+const pointers = [];
+const dotGeo = new THREE.SphereGeometry(0.012, 12, 8), dotMat = new THREE.MeshBasicMaterial({ color: 0xd9667f, fog: false });
+for (let i = 0; i < 2; i++) {
+  const c = renderer.xr.getController(i); dolly.add(c);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 }));
+  line.scale.z = 2; c.add(line);
+  const dot = new THREE.Mesh(dotGeo, dotMat); dot.visible = false; scene.add(dot);
+  const p = { c, line, dot, item: null, src: null };
+  c.addEventListener('connected', (e) => { p.src = e.data; });
+  c.addEventListener('disconnected', () => { p.src = null; });
+  c.addEventListener('select', () => { if (panel.visible) { if (p.item) { buzz(p, 0.3, 40); choose(p.item.id); } } else if (state === 'breathe') pause(); });
+  pointers.push(p);
+}
+const grips = [0, 1].map(i => { const g = renderer.xr.getControllerGrip(i); dolly.add(g); return g; });
+const handMat = new THREE.MeshLambertMaterial({ color: 0xf2d6c8 });
+grips.forEach((g) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), handMat); m.scale.set(1, 0.6, 1.4); g.add(m); });
+function buzz(p, s, ms) { const a = p.src?.gamepad?.hapticActuators?.[0]; if (a) try { a.pulse(s, ms); } catch (e) {} }
+
+function vrPointing() {
+  let any = null;
+  for (const p of pointers) {
+    p.line.visible = panel.visible && !!p.src; p.dot.visible = false; p.item = null;
+    if (!panel.visible || !p.src) continue;
+    tmpM.identity().extractRotation(p.c.matrixWorld);
+    ray.ray.origin.setFromMatrixPosition(p.c.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
+    const h = panel.hit(ray);
+    if (h) { p.dot.position.copy(h.point); p.dot.visible = true; p.line.scale.z = h.point.distanceTo(ray.ray.origin); p.item = h.item; if (h.item) any = h.item.id; }
+    else p.line.scale.z = 2;
+  }
+  panel.hover(any);
+}
+const ndc = new THREE.Vector2();
+function screenHit(e) {
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera); return panel.hit(ray);
+}
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (renderer.xr.isPresenting) return;
+  const h = screenHit(e);
+  if (h && h.item) { choose(h.item.id); return; }
+  drag = { x: e.clientX, y: e.clientY, yaw, pitch };
+});
+addEventListener('pointermove', (e) => {
+  if (renderer.xr.isPresenting) return;
+  if (drag) { // drag to look around (the view only turns when you move it)
+    yaw = drag.yaw + (e.clientX - drag.x) * 0.004; pitch = Math.max(-0.6, Math.min(0.7, drag.pitch + (e.clientY - drag.y) * 0.004)); aimCamera();
+  } else if (e.pointerType === 'mouse') { const h = screenHit(e); panel.hover(h && h.item ? h.item.id : null); renderer.domElement.style.cursor = h && h.item ? 'pointer' : 'grab'; }
+});
+addEventListener('pointerup', () => { drag = null; });
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && state === 'breathe') pause(); });
+
+// ---------------------------------------------------------------- loop
+const clock = new THREE.Clock(), camQ = new THREE.Quaternion();
+let lastPhase = '';
+function loop() {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  camera.getWorldQuaternion(camQ);
+  const g = guide.update(state === 'breathe' ? dt : 0, { quaternion: camQ });
+  if (state === 'breathe') {
+    if (g.phase !== lastPhase) {
+      lastPhase = g.phase; snd.phase(g.phase);
+      if (g.phase === 'Breathe Out') { garden.breeze(1); garden.ripple(4.2, -3.6, 1); }
+      if (g.phase === 'Breathe In') for (const p of pointers) buzz(p, 0.12, 60);
+    }
+    garden.setBreath(g.breath);
+    if (mode !== 'vr') $('left').textContent = `${Math.floor(g.left / 60)}:${String(Math.floor(g.left % 60)).padStart(2, '0')}`;
+    if (g.done) finish(false);
+  } else garden.setBreath(0);
+  snd.update(dt, state === 'breathe' ? g.breath : 0);
+  garden.update(dt);
+  if (renderer.xr.isPresenting) vrPointing(); else for (const p of pointers) { p.line.visible = false; p.dot.visible = false; }
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(loop);
+
+function resize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 1 ? 92 : camera.aspect < 1.4 ? 80 : 70; // iPad portrait: wider, so the menu fits
+  camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', resize); resize();
+
+// ---------------------------------------------------------------- start screen
+async function enterVR() {
+  try {
+    const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
+    session.addEventListener('end', () => { mode = 'screen'; camera.position.set(0, EYE, 0); aimCamera(); $('start').style.display = 'flex'; if (state === 'breathe') pause(); });
+    await renderer.xr.setSession(session);
+    mode = 'vr'; snd.start(); $('start').style.display = 'none';
+    setTimeout(() => { if (state === 'menu' || state === 'pause' || state === 'end') { panel.draw(panel.view); placePanel(); } }, 400);
+  } catch (e) { $('xrnote').textContent = 'Could not start VR: ' + e.message; }
+}
+$('btnVR').onclick = enterVR;
+$('btnScreen').onclick = () => { mode = 'screen'; snd.start(); $('start').style.display = 'none'; yaw = 0; pitch = 0.08; aimCamera(); placePanel(); };
+$('btnEnd').onclick = () => pause();
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').disabled = false; $('xrnote').textContent = ''; } }).catch(() => {});
+if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
+{ const s = prog.stats; $('startStats').textContent = s.sessions ? `${s.streak} Day Streak · ${2 + s.sessions} Koi · ${Math.round(s.minutes)} Minutes` : 'A calm place to breathe'; }
+showMenu();
+
+window.__pond = { renderer, scene, garden, guide, prog, prefs, choose, begin, finish, get state() { return state; } };

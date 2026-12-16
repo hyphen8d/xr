@@ -1,0 +1,50 @@
+// Blossom Pond: the one door to saved progress, built the same way as stomp/save.js.
+// Every localStorage read and write in Blossom Pond goes through here.
+//
+//   import { Save } from './save.js';
+//   Save.json('stats', {})   Save.set('prefs', {...})
+//
+// Rules for changing saved data (same as Kaiju Stomp):
+//   - Add a new key to KEYS below. Names not listed here are refused (logged, nothing written).
+//   - Never change what an existing key holds in place. Bump SCHEMA and add a step to MIGRATE.
+//     Before any migration runs, every pond:* value is copied to 'pond:backup'.
+//   - Test flags (?min, ?unlock, ?season) must not write saves: call Save.off() first.
+// The hub page (../index.html) reads 'pond:stats' directly to show the streak on its tile.
+
+export const KEYS = {
+  stats: 'pond:stats', // { minutes, sessions, streak, best, lastDay: 'YYYY-MM-DD' }
+  prefs: 'pond:prefs', // { ex, len, place, track, nature, music } last choices on the menu
+};
+
+export const SCHEMA = 1;
+const SCHEMA_KEY = 'pond:schema', BACKUP_KEY = 'pond:backup';
+const MIGRATE = { 1: () => {} }; // 1 is the first layout: nothing to convert
+
+const ls = (() => { try { return window.localStorage; } catch (e) { return null; } })();
+const FULL = new Set(Object.values(KEYS));
+let writes = true;
+const full = (name) => { const k = KEYS[name] || (FULL.has(name) ? name : null); if (!k) console.error(`pond save.js: unknown save key "${name}" (add it to KEYS)`); return k; };
+const raw = (name) => { const k = full(name); if (!k || !ls) return null; try { return ls.getItem(k); } catch (e) { return null; } };
+
+export const Save = {
+  json(name, fallback = null) { const v = raw(name); if (v == null) return fallback; try { return JSON.parse(v); } catch (e) { return fallback; } },
+  set(name, value) { const k = full(name); if (!k || !ls || !writes) return; try { ls.setItem(k, typeof value === 'string' ? value : JSON.stringify(value)); } catch (e) {} },
+  off() { writes = false; },          // test flags: play without saving anything
+  get writing() { return writes; },
+};
+
+(function migrate() {
+  if (!ls) return;
+  try {
+    const from = +ls.getItem(SCHEMA_KEY) || 0;
+    if (from >= SCHEMA) return;
+    const hasData = Object.values(KEYS).some(k => ls.getItem(k) != null);
+    if (hasData) {
+      const snap = { schema: from, at: new Date().toISOString(), data: {} };
+      for (const k of Object.values(KEYS)) { const v = ls.getItem(k); if (v != null) snap.data[k] = v; }
+      ls.setItem(BACKUP_KEY, JSON.stringify(snap));
+    }
+    for (let n = from + 1; n <= SCHEMA; n++) MIGRATE[n]?.();
+    ls.setItem(SCHEMA_KEY, String(SCHEMA));
+  } catch (e) { console.error('pond save.js: migration failed, old save left as it was', e); }
+})();
