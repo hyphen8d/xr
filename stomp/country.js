@@ -1,6 +1,6 @@
 // Kaiju Stomp countryside: everything outside the city. Rolling hills with rocky mesas, patchwork farmland
 // (painted in the terrain shader), barns, hay bales and a windmill, country roads, a river winding down from
-// a dam in the hills, a small lake, a lighthouse by the harbor, radio towers with blinking lights and a
+// a dam in the hills, a small lake, the sea past the harbor with a lighthouse on the rocks, radio towers with blinking lights and a
 // smoking volcano in the far mountains. Cartoon low-poly look; about 15 draw calls in all, no dynamic lights.
 // Made by env.js: createCountry(group, nightUniform) -> { place(cityHalf, harbor, layout), setTheme(theme),
 // update(dt), heightAt(x, z), blocked(x, z), river }.
@@ -99,6 +99,13 @@ export function createCountry(group, nightUniform) {
   const root = new THREE.Group(); group.add(root);
   const T = { cityHalf: 5, harbor: null, rf: 10, river: [], riverW: 0.7, roads: [], fields: [], yards: [], lake: null, res: null, dam: null, mesas: [], post: [], spots: [] };
 
+  // ---------------------------------------------------------------- the sea
+  // open sea south of the harbor: a breakwater closes the harbor, and the coast curves away south on both sides
+  function coastZ(x) {
+    const hb = T.harbor; if (!hb) return 1e9;
+    const e = Math.max(0, Math.abs(x - (hb.x0 + hb.x1) / 2) - (hb.x1 - hb.x0) / 2 - 0.6);
+    return hb.z1 + 0.3 + 0.15 * e * e;
+  }
   // ---------------------------------------------------------------- the height field
   function heightAt(x, z) {
     const r = Math.hypot(x, z);
@@ -115,6 +122,8 @@ export function createCountry(group, nightUniform) {
     for (const f of T.yards) k = Math.min(k, ss(0.25, 2.5, rectDist(x, z, f)));
     for (const rd of T.roads) k = Math.min(k, 0.4 + 0.6 * ss(0.4, 2.6, distLine(x, z, rd)));
     h *= k;
+    // the land runs down to the sea
+    if (T.harbor) { const sd = z - coastZ(x); h = h * ss(0, 2.4, -sd) - 0.35 * ss(-0.4, 1.0, sd); }
     // reservoir up behind the dam: a raised basin with a rim, open on the dam side
     if (T.res) {
       const R0 = T.res, d = Math.hypot(x - R0.x, z - R0.z);
@@ -188,6 +197,7 @@ export function createCountry(group, nightUniform) {
       let sand = 0;
       if (T.river.length) sand = Math.max(sand, 0.7 * (1 - ss(T.riverW / 2 + 0.05, T.riverW / 2 + 0.6, distLine(x, z, T.river))));
       if (T.lake) sand = Math.max(sand, 1 - ss(0.1, 0.9, Math.hypot(x - T.lake.x, z - T.lake.z) - T.lake.r));
+      if (T.harbor) sand = Math.max(sand, 1 - ss(0.3, 1.8, coastZ(x) - z));
       tCol[i * 3] = 0.88 + 0.22 * vnoise(x * 0.18 + 9, z * 0.18) + Math.min(0.08, tH[i] * 0.03);
       tCol[i * 3 + 1] = ss(0.5, 0.95, slope);
       tCol[i * 3 + 2] = sand * 0.9;
@@ -203,7 +213,9 @@ export function createCountry(group, nightUniform) {
   const riverMesh = new THREE.Mesh(new THREE.BufferGeometry(), riverMat);
   const lakeMesh = new THREE.Mesh(new THREE.BufferGeometry(), lakeMat);
   const resMesh = new THREE.Mesh(new THREE.BufferGeometry(), lakeMat);
-  for (const m of [riverMesh, lakeMesh, resMesh]) { m.frustumCulled = false; root.add(m); }
+  const seaMat = freshWater(0); seaMat.uniforms.uDeep.value.set(0x1565c0);
+  const seaMesh = new THREE.Mesh(new THREE.BufferGeometry(), seaMat);
+  for (const m of [riverMesh, lakeMesh, resMesh, seaMesh]) { m.frustumCulled = false; root.add(m); }
   function ribbon(pts, width, yOff, across, shoreAttr, wAt) {
     const pos = [], uv = [], shore = [], index = [];
     let len = 0;
@@ -401,6 +413,12 @@ export function createCountry(group, nightUniform) {
     const wAt = (t) => T.riverW + (T.cityW - T.riverW) * ss(0.75, 1, t); // t: 0 at the dam, 1 at the city edge
     riverMesh.geometry.dispose(); riverMesh.geometry = ribbon(T.river, T.riverW, 0.035, 5, true, wAt);
     lakeMesh.geometry.dispose(); lakeMesh.geometry = disc(T.lake.x, T.lake.z, T.lake.r, 0.02);
+    { // the sea: a grid from the harbor out to the horizon; aShore = metres past the coast (foam on the rocks)
+      const z0 = harbor.z1 - 0.1, g = new THREE.PlaneGeometry(112, S - z0, 56, 28).rotateX(-Math.PI / 2).translate(0, 0.004, (S + z0) / 2);
+      const p = g.attributes.position, sh = new Float32Array(p.count), uv = g.attributes.uv;
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); sh[i] = Math.max(0, z - coastZ(x)); uv.setXY(i, x, z); }
+      g.setAttribute('aShore', new THREE.BufferAttribute(sh, 1));
+      seaMesh.geometry.dispose(); seaMesh.geometry = g; }
     resMesh.geometry.dispose(); resMesh.geometry = disc(T.res.x, T.res.z, T.res.r + 0.3, T.res.top - 0.03);
     // roads
     roadMesh.geometry.dispose();
@@ -423,9 +441,19 @@ export function createCountry(group, nightUniform) {
       parts.push([new THREE.CylinderGeometry(0.3, 0.3, 0.04, 8).translate(wmx, y + 0.45, wmz), 0x6d4c41]);
       windmill = { x: wmx, y: y + 1.12, z: wmz };
       sails.position.set(wmx, y + 1.12, wmz + 0.3); sails.lookAt(0, y + 1.12, 0); sails.rotateY(Math.PI); }
-    // lighthouse on a rocky point just east of the harbor
-    { const lx = harbor.x1 + 1.0, lz = harbor.z1 - 0.5, y = meshHeight(lx, lz); T.spots.push([lx, lz, 0.8]);
-      for (const [dx, dz, s] of [[0, 0, 0.42], [0.3, 0.2, 0.28], [-0.25, 0.25, 0.25], [0.1, -0.3, 0.3]]) parts.push([new THREE.DodecahedronGeometry(s, 0).scale(1, 0.55, 1).translate(lx + dx, y + 0.05, lz + dz), 0x8d8a85]);
+    // breakwater: a stone wall between the harbor and the open sea, with a gap for the boats
+    { const zc = harbor.z1 + 0.15, gap = 0.6, a = harbor.x0 - 0.3, b = harbor.x1 + 0.3;
+      for (const [u, v] of [[a, -gap], [gap, b]]) parts.push([box.clone().scale(v - u, 0.09, 0.3).translate((u + v) / 2, -0.01, zc), 0x9e9a94]);
+      for (const sx of [-1, 1]) parts.push([new THREE.CylinderGeometry(0.06, 0.07, 0.16, 8).translate(sx * gap, 0.08, zc), sx < 0 ? 0xe53935 : 0x43a047]); }
+    // rocks along the coast either side of the harbor
+    for (let k = 0; k < 28; k++) {
+      const side = k & 1 ? 1 : -1, ox = 0.2 + (k >> 1) * 0.45 + R() * 0.3;
+      const x = side > 0 ? harbor.x1 + ox : harbor.x0 - ox, z = coastZ(x) + (R() - 0.6) * 0.5, s = 0.14 + R() * 0.22;
+      parts.push([new THREE.DodecahedronGeometry(s, 0).scale(1, 0.6, 1).rotateY(R() * 6).translate(x, 0, z), k % 3 ? 0x8d8a85 : 0x9e9a94]);
+    }
+    // lighthouse on a rocky point at the east end of the breakwater, looking out to sea
+    { const lx = harbor.x1 + 0.6, lz = harbor.z1 + 0.55, y = 0.02; T.spots.push([lx, lz, 0.8]);
+      for (const [dx, dz, s] of [[0, 0, 0.42], [0.3, 0.2, 0.28], [-0.25, 0.25, 0.25], [0.1, -0.3, 0.3], [0.35, -0.15, 0.22]]) parts.push([new THREE.DodecahedronGeometry(s, 0).scale(1, 0.55, 1).translate(lx + dx, y + 0.05, lz + dz), 0x8d8a85]);
       const bands = 6, hgt = 1.4;
       for (let i = 0; i < bands; i++) { const r0 = 0.21 - 0.08 * i / bands, r1 = 0.21 - 0.08 * (i + 1) / bands; parts.push([new THREE.CylinderGeometry(r1, r0, hgt / bands, 12).translate(lx, y + 0.2 + (i + 0.5) * hgt / bands, lz), i & 1 ? 0xfafafa : 0xe53935]); }
       parts.push([new THREE.CylinderGeometry(0.19, 0.19, 0.04, 12).translate(lx, y + 1.62, lz), 0x37474f]);
@@ -505,6 +533,7 @@ export function createCountry(group, nightUniform) {
   function blocked(x, z) {
     const hb = T.harbor;
     if (hb && x > hb.x0 - 0.8 && x < hb.x1 + 1.8 && z > hb.z0 - 0.8 && z < hb.z1 + 0.8) return true;
+    if (hb && z > coastZ(x) - 0.6) return true;
     if (T.river.length && distLine(x, z, T.river) < T.riverW / 2 + 0.55) return true;
     if (T.lake && Math.hypot(x - T.lake.x, z - T.lake.z) < T.lake.r + 0.5) return true;
     if (T.res && Math.hypot(x - T.res.x, z - T.res.z) < T.res.r + 0.6) return true;
@@ -516,14 +545,14 @@ export function createCountry(group, nightUniform) {
   }
   function setTheme(theme) {
     terrainMat.color.set(theme.ground);
-    for (const m of [riverMat, lakeMat]) { m.uniforms.uSky.value.set(theme.horizon); m.uniforms.uDim.value = 1 - theme.night * 0.4; }
+    for (const m of [riverMat, lakeMat, seaMat]) { m.uniforms.uSky.value.set(theme.horizon); m.uniforms.uDim.value = 1 - theme.night * 0.4; }
     volcanoMat.color.set(0xffffff).lerp(_c.set(theme.haze), 0.35);
     smokeMat.color.set(0x8a8580).lerp(_c.set(theme.haze), 0.3);
   }
   let time = 0;
   function update(dt) {
     time += dt;
-    riverMat.uniforms.uTime.value = time; lakeMat.uniforms.uTime.value = time;
+    riverMat.uniforms.uTime.value = time; lakeMat.uniforms.uTime.value = time; seaMat.uniforms.uTime.value = time;
     sails.rotateZ(-dt * 0.9);
     spillTex.offset.y += dt * 1.4;
     const night = nightUniform.value;
