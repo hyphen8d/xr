@@ -164,3 +164,52 @@ export const cloudTex = () => canvas(512, 512, (x, w, h) => {
   }
   for (let i = 0; i < 40; i++) puff(R(0, w), R(0, h), R(20, 60), R(0.05, 0.12)); // thin wisps
 }, { repeat: true, color: false });
+
+// fern fronds: a central stem with paired leaflets, tip at the top of the card
+export const fernTex = () => canvas(128, 256, (x, w, h) => {
+  x.strokeStyle = 'hsl(95,45%,30%)'; x.lineWidth = 3; x.beginPath(); x.moveTo(w / 2, h); x.lineTo(w / 2, 6); x.stroke();
+  for (let y = h - 14; y > 10; y -= 9) {
+    const k = (y / h), len = (w / 2 - 6) * Math.sin(Math.PI * Math.min(1, k * 1.15)) * 0.95;
+    for (const s of [-1, 1]) {
+      x.fillStyle = `hsl(${R(92, 112)},${R(45, 65)}%,${R(30, 46)}%)`;
+      x.beginPath(); x.ellipse(w / 2 + s * len / 2, y - 3, len / 2, 4.2, s * 0.35, 0, Math.PI * 2); x.fill();
+    }
+  }
+});
+
+// irises: tall sword leaves with violet flowers on top
+export const irisTex = () => canvas(128, 256, (x, w, h) => {
+  for (let i = 0; i < 9; i++) {
+    const bx = R(18, w - 18), top = R(40, 120), lean = R(-16, 16);
+    x.strokeStyle = `hsl(${R(95, 120)},${R(40, 60)}%,${R(28, 42)}%)`; x.lineWidth = R(5, 8); x.lineCap = 'round';
+    x.beginPath(); x.moveTo(bx, h); x.quadraticCurveTo(bx + lean * 0.2, (h + top) / 2, bx + lean, top); x.stroke();
+  }
+  for (let i = 0; i < 3; i++) {
+    const cx = R(30, w - 30), cy = R(34, 70);
+    x.strokeStyle = 'hsl(110,40%,32%)'; x.lineWidth = 3; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + R(-6, 6), h - 20); x.stroke();
+    for (let p = 0; p < 3; p++) {
+      const a = -Math.PI / 2 + (p - 1) * 0.9;
+      x.fillStyle = `hsl(${R(262, 278)},${R(55, 70)}%,${R(48, 62)}%)`;
+      x.beginPath(); x.ellipse(cx + Math.cos(a) * 11, cy + Math.sin(a) * 9 + 6, 12, 7, a, 0, Math.PI * 2); x.fill();
+    }
+    x.fillStyle = 'hsl(48,90%,62%)'; x.beginPath(); x.arc(cx, cy + 4, 3.5, 0, Math.PI * 2); x.fill();
+  }
+});
+
+// koi patterns, four rows (kohaku, sanke, showa, ogon-ish orange); each koi picks a row
+export const koiTex = () => canvas(256, 256, (x, w, h) => {
+  const rows = [
+    ['#f6f2ea', ['#e0441c', '#e85a24']],
+    ['#f6f2ea', ['#e0441c', '#1c1c1c']],
+    ['#1e1e1e', ['#e0501e', '#f2eee6']],
+    ['#f2902a', ['#ffb24a', '#f6d8a0']],
+  ];
+  rows.forEach(([base, spots], r) => {
+    const y0 = r * h / 4; x.fillStyle = base; x.fillRect(0, y0, w, h / 4);
+    for (let i = 0; i < 22; i++) {
+      x.fillStyle = spots[i % spots.length];
+      const cx = R(0, w), cy = y0 + R(4, h / 4 - 4);
+      x.beginPath(); x.ellipse(cx, cy, R(8, 26), R(4, 12), R(0, 3), 0, Math.PI * 2); x.fill();
+    }
+  });
+});
