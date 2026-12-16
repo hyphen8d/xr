@@ -4,7 +4,7 @@
 //
 // Test flags (never saved): ?min=N pretend N minutes are done, ?unlock=1 everything open,
 // ?season=night start in a place, ?fast=1 one-breath sessions.
-// Grown-up tools (saved, see dev.js): ?dev=1 shows a Tools button with Unlock All and Reset Progress.
+// Test tools (saved, see dev.js): ?dev=1 shows a Tools button with Unlock All and Reset Progress.
 import * as THREE from 'three';
 import { buildGarden } from './scene.js';
 import { createGuide } from './guide.js';
