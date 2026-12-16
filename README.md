@@ -11,7 +11,7 @@ Everything runs in the browser, so there's nothing to install. The games also wo
 | Game | Link | What it is |
 | --- | --- | --- |
 | Kaiju Stomp | [/xr/stomp/](https://hyphen8d.github.io/xr/stomp/) | Be a giant monster and smash a tiny city |
-| Mystery Game | coming soon | Something is about to hatch... |
+| Blossom Pond | [/xr/pond/](https://hyphen8d.github.io/xr/pond/) | Breathe with a soft light in a cherry blossom garden |
 
 ---
 
@@ -124,6 +124,17 @@ Add `?sb=1` to the address to just play around: nothing attacks you, breath neve
 
 ---
 
+## Blossom Pond
+
+A calm breathing game. You stand on a little wooden deck in a Japanese shrine garden: a petal-covered stone path to a wooden temple, cherry trees, stone lanterns, and a koi pond. A soft light floats over the path. It grows as you breathe in, stays full while you hold, and shrinks as you breathe out, with the words and a count under it. Petals blow down the path on each breath out. You never move and the camera never moves by itself.
+
+- **Pick on the floating menu:** an exercise (Balloon Breath 3-3, Calm Breath 4-6, Box Breathing 4-4-4-4, 4-7-8), a length (1, 3 or 5 minutes), music (Koto, Flute, Bells), a place (Spring, Summer, Autumn, Night, Winter) and the Nature and Music levels.
+- **In the headset:** point and pull the trigger, or pinch with bare hands. Pull the trigger during a session to pause.
+- **On a computer or iPad:** click or tap the menu; drag to look around.
+- **Sound:** all made in the browser. Water at the pond, a breeze, birds in the trees, a wind chime and the temple bell come from their places in the garden. A slow melody climbs while you breathe in.
+- **Progress:** a finished session adds a koi to the pond and keeps the daily streak (a floating lantern for each day in a row, up to 7; the golden koi joins at 3 days). Minutes unlock Box Breathing (5), Flute (8), Summer (10), 4-7-8 (15), Autumn (20), Bells (25), Night (30) and Winter (45). The hub tile shows the streak.
+- Ideas for later (raking, singing bowl, lantern lighting, meditation spots, hand gestures) are in the Blossom Pond plan doc in the project.
+
 ## How to play
 
 ### On the Quest 3S
@@ -193,6 +204,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 - [`?touch=1`](https://hyphen8d.github.io/xr/stomp/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/stomp/?touch=0): force touch controls on or off
 - [`?rumble=0.5`](https://hyphen8d.github.io/xr/stomp/?rumble=0.5): controller rumble strength, 0 (off) to 1
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
+- Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) everything open, [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start in a place
 
 ### Run it locally
 
@@ -231,10 +243,20 @@ stomp/              Kaiju Stomp
   music.js          adaptive procedural soundtrack
   touch.js          iPad / tablet controls
   news.js           What's New patch notes (pops up once per update)
-  lib/              vendored Three.js
+  lib/              vendored Three.js (Blossom Pond uses this copy too)
+pond/               Blossom Pond
+  index.html        start screen and page styles
+  main.js           flow, floating menu views, pointing (controllers, hands, mouse, touch)
+  scene.js          the garden: temple, path, cherry trees, lanterns, pond, koi, petals, seasons
+  textures.js       canvas-painted textures (blossoms, leaves, grass, path, roof, temple wall)
+  guide.js          the breathing light, its ring and words
+  panel.js          the floating canvas menu panel
+  audio.js          nature sounds (placed in 3D) and generated music, two-level mix
+  progress.js       exercises, places, music, streaks and unlocks
+  save.js           the one door to Blossom Pond's saved progress (pond:* keys)
 ```
 
-To add a game, make a new folder next to `stomp/` and replace the "Mystery Game" tile in the root `index.html`.
+To add a game, make a new folder next to `stomp/` and add a tile for it in the root `index.html`.
 
 ## Release history
 

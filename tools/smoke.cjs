@@ -17,6 +17,7 @@ const BUDGET = {            // per view, desktop camera at the start of a level.
   1: { tris: 270000, calls: 160 },
   3: { tris: 420000, calls: 170 },
 };
+const POND_BUDGET = { tris: 200000, calls: 60 }; // Blossom Pond, per view. Measured 2026-12-16: 174k, 46
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 const fails = [];
@@ -101,6 +102,26 @@ function check(name, t) {
             if (s.tris > b.tris || s.calls > b.calls) fail(line); else ok(line);
           }
         }
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t);
+      await t.page.close();
+    }
+
+    for (const q of ['', '?fast=1', '?unlock=1&season=night']) {
+      const name = 'pond/' + q;
+      console.log(name);
+      const t = await open(browser, base, name);
+      try {
+        await t.page.waitForFunction(() => window.__pond && window.__pond.state === 'menu', null, { timeout: 60000 });
+        await t.page.click('#btnScreen');
+        await t.page.evaluate(() => window.__pond.begin());
+        await settle(t.page, 2500);
+        const st = await t.page.evaluate(() => window.__pond.state);
+        st === 'breathe' ? ok('breathing session runs') : fail(`${name}: Begin left state "${st}"`);
+        const s = await t.page.evaluate(() => { const r = window.__pond.renderer.info.render; return { tris: r.triangles, calls: r.calls }; });
+        const line = `garden: ${Math.round(s.tris / 1000)}k tris, ${s.calls} draws (budget ${POND_BUDGET.tris / 1000}k, ${POND_BUDGET.calls})`;
+        if (s.tris > POND_BUDGET.tris || s.calls > POND_BUDGET.calls) fail(line); else ok(line);
+        if (q) { const ls = await t.page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('pond:') && k !== 'pond:schema')); ls.length ? fail(`${name}: test flag wrote saves ${ls}`) : ok('test flags save nothing'); }
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t);
       await t.page.close();

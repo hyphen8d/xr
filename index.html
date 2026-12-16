@@ -92,36 +92,17 @@
   .prog[hidden] { display: none; }
   .prog .lv { color: #ff8a1f; -webkit-text-stroke: 1.5px #222; paint-order: stroke fill; }
 
-  /* coming soon tile */
-  .soon { cursor: default; }
-  a.soon:hover, a.soon:active { transform: none; box-shadow: 0 12px 0 #222; }
-  .soon .art { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .soon .info { background: #e9e2ff; }
-  .soon .name { color: #b69cff; }
-  .soon .play, a.soon:hover .play { background: #ddd; color: #777; }
-  .soon .desc { transition: color .2s; }
-  /* the egg: plain shell, one crack, a soft glow, a wobble now and then. Tap it and the crack grows. */
-  .glow { transform-origin: 50% 50%; animation: glow 3.2s ease-in-out infinite; }
-  @keyframes glow { 0%, 100% { opacity: .55; transform: scale(.94); } 50% { opacity: .95; transform: scale(1.04); } }
-  .egg { transform-origin: 50% 100%; animation: wobble 4.5s ease-in-out infinite; }
-  @keyframes wobble { 0%, 64%, 100% { transform: rotate(0); } 70% { transform: rotate(-6deg); } 76% { transform: rotate(5deg); } 82% { transform: rotate(-3deg); } 88% { transform: rotate(1.5deg); } }
-  .egg.shake { animation: shake .45s ease-in-out; }
-  @keyframes shake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-8deg); } 45% { transform: rotate(7deg); } 70% { transform: rotate(-4deg); } 85% { transform: rotate(2deg); } }
-  .egg.hop { animation: hop .7s cubic-bezier(.3,.7,.4,1); }
-  @keyframes hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.06, .92); } 45% { transform: translateY(-26px) scale(.96, 1.05) rotate(-4deg); }
-    75% { transform: translateY(0) scale(1.05, .95) rotate(2deg); } }
-  .crack, .leak { stroke-dasharray: 100; stroke-dashoffset: 58; transition: stroke-dashoffset .35s ease-out, opacity .35s; }
-  .leak { opacity: 0; }
-  .art[data-stage="1"] .crack, .art[data-stage="1"] .leak { stroke-dashoffset: 28; }
-  .art[data-stage="2"] .crack, .art[data-stage="2"] .leak, .art[data-stage="3"] .crack, .art[data-stage="3"] .leak { stroke-dashoffset: 0; }
-  .art[data-stage="2"] .leak { opacity: .8; } .art[data-stage="3"] .leak { opacity: 1; }
-  .art[data-stage="3"] .glow { animation: none; opacity: 1; transform: scale(1.15); transition: transform .3s; }
-  .spark { opacity: 0; transform-origin: 50% 50%; }
-  .art[data-stage="3"] .spark { animation: spark .9s ease-out forwards; }
-  @keyframes spark { 0% { opacity: 0; transform: translate(0, 0) scale(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(90deg); } }
-  .twinkle-s { transform-origin: 50% 50%; animation: tw 2.6s ease-in-out infinite; }
-  .twinkle-s.b { animation-delay: 1.3s; }
-  @keyframes tw { 0%, 100% { transform: scale(.75) rotate(0); opacity: .7; } 50% { transform: scale(1.1) rotate(20deg); opacity: 1; } }
+  /* Blossom Pond tile: petals drift down, the pond ripples */
+  .pond .name { color: #ff9cba; }
+  .pond .info { background: #ffe3ec; }
+  .fall { animation: fall 6s linear infinite; }
+  .fall.f2 { animation-delay: -2s; } .fall.f3 { animation-delay: -4s; } .fall.f4 { animation-delay: -1s; animation-duration: 7s; } .fall.f5 { animation-delay: -3.5s; animation-duration: 5.5s; }
+  @keyframes fall { 0% { transform: translate(0, -40px) rotate(0); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { transform: translate(40px, 190px) rotate(300deg); opacity: 0; } }
+  .ring { transform-origin: 50% 50%; animation: ring 4s ease-out infinite; }
+  .ring.r2 { animation-delay: -2s; }
+  @keyframes ring { 0% { transform: scale(.2); opacity: .9; } 100% { transform: scale(1.5); opacity: 0; } }
+  .orb { transform-origin: 50% 50%; animation: breathe 8s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { transform: scale(.7); } 45%, 55% { transform: scale(1.15); } }
 
   /* city skyline footer */
   .city { position: fixed; left: 0; right: 0; bottom: 0; height: 150px; z-index: 0; pointer-events: none; }
@@ -222,37 +203,43 @@
     </div>
   </a>
 
-  <a class="game soon" aria-disabled="true">
-    <div class="art" id="eggArt" data-stage="0" role="button" aria-label="Tap the mystery egg" style="background: linear-gradient(#cdbbff, #efe8ff);">
+  <a class="game pond" href="pond/">
+    <div class="prog" id="pondProg" hidden></div>
+    <div class="art" style="background: linear-gradient(#8fc3ee, #dceefa 60%, #bfe3a8 61%);">
       <svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-        <defs>
-          <radialGradient id="eggGlow"><stop offset="0" stop-color="#fff6c2" stop-opacity=".95"/><stop offset=".55" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-          <radialGradient id="shell" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fbf6ff"/><stop offset="1" stop-color="#e6dcff"/></radialGradient>
-        </defs>
-        <circle class="glow" cx="200" cy="126" r="112" fill="url(#eggGlow)"/>
-        <g fill="#fff" stroke="#222" stroke-width="4">
-          <path class="twinkle-s" d="M70 60 l6 14 14 6 -14 6 -6 14 -6 -14 -14 -6 14 -6z"/>
-          <path class="twinkle-s b" d="M330 50 l5 11 11 5 -11 5 -5 11 -5 -11 -11 -5 11 -5z"/>
+        <path d="M0 140 L60 92 L110 120 L170 70 L240 118 L300 84 L400 136 L400 150 L0 150Z" fill="#9db8d8"/>
+        <!-- temple -->
+        <g stroke="#222" stroke-width="4" stroke-linejoin="round">
+          <rect x="166" y="110" width="68" height="36" fill="#7a4a36"/>
+          <rect x="188" y="118" width="24" height="28" fill="#ffd9a0"/>
+          <path d="M146 112 Q200 70 254 112 Q232 104 200 96 Q168 104 146 112Z" fill="#4b5560"/>
         </g>
-        <ellipse cx="200" cy="204" rx="78" ry="13" fill="#a48be0"/>
-        <g class="egg" id="egg" stroke="#222" stroke-width="6" stroke-linejoin="round">
-          <path d="M200 40 C258 40 282 130 272 166 C262 200 232 208 200 208 C168 208 138 200 128 166 C118 130 142 40 200 40 Z" fill="url(#shell)"/>
-          <path d="M162 78 Q176 58 196 54" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".9"/>
-          <path class="leak" pathLength="100" d="M141 112 L160 98 L174 116 L192 96 L208 114 L226 98 L242 112 L259 102" fill="none" stroke="#ffe98a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
-          <path class="crack" pathLength="100" d="M141 112 L160 98 L174 116 L192 96 L208 114 L226 98 L242 112 L259 102" fill="none" stroke-width="5" stroke-linecap="round"/>
+        <!-- pond -->
+        <ellipse cx="270" cy="196" rx="110" ry="26" fill="#3f9aa0" stroke="#222" stroke-width="4"/>
+        <ellipse class="ring" cx="262" cy="196" rx="40" ry="9" fill="none" stroke="#fff" stroke-width="3"/>
+        <ellipse class="ring r2" cx="262" cy="196" rx="40" ry="9" fill="none" stroke="#fff" stroke-width="3"/>
+        <!-- path -->
+        <path d="M186 230 L194 146 L206 146 L226 230Z" fill="#b89a90" stroke="#222" stroke-width="4" stroke-linejoin="round"/>
+        <!-- cherry trees -->
+        <g stroke="#222" stroke-width="4" stroke-linejoin="round">
+          <path d="M78 230 L88 150 Q70 120 50 112 M88 150 Q100 118 128 104" fill="none" stroke-width="10" stroke="#5a3a2e"/>
+          <path d="M20 120 Q20 70 70 66 Q100 40 140 70 Q176 76 160 112 Q150 138 110 128 Q80 146 52 134 Q18 140 20 120Z" fill="#f7b6c9"/>
+          <path d="M346 230 L340 150 Q350 124 372 112" fill="none" stroke-width="10" stroke="#5a3a2e"/>
+          <path d="M300 110 Q300 66 346 64 Q386 54 398 92 Q406 126 370 128 Q340 142 318 130 Q298 128 300 110Z" fill="#f7b6c9"/>
         </g>
-        <g fill="#fff" stroke="#222" stroke-width="3">
-          <path class="spark" style="--dx:-70px;--dy:-40px" d="M200 96 l4 9 9 4 -9 4 -4 9 -4 -9 -9 -4 9 -4z"/>
-          <path class="spark" style="--dx:72px;--dy:-46px" d="M200 96 l4 9 9 4 -9 4 -4 9 -4 -9 -9 -4 9 -4z" fill="#ffe98a"/>
-          <path class="spark" style="--dx:-30px;--dy:-78px" d="M200 96 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#ffe98a"/>
-          <path class="spark" style="--dx:36px;--dy:-80px" d="M200 96 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z"/>
+        <!-- the breathing light -->
+        <circle class="orb" cx="200" cy="168" r="13" fill="#fff8f0" stroke="#fff" stroke-width="2" opacity=".95"/>
+        <g fill="#fff" stroke="#e98aa6" stroke-width="1.5">
+          <ellipse class="fall" cx="120" cy="40" rx="5" ry="3"/><ellipse class="fall f2" cx="200" cy="30" rx="5" ry="3"/>
+          <ellipse class="fall f3" cx="300" cy="40" rx="5" ry="3"/><ellipse class="fall f4" cx="60" cy="30" rx="4" ry="3"/>
+          <ellipse class="fall f5" cx="250" cy="20" rx="4" ry="3"/>
         </g>
       </svg>
     </div>
     <div class="info">
-      <div class="name">MYSTERY GAME</div>
-      <div class="desc" id="eggText">Something is about to hatch...</div>
-      <div class="play">COMING SOON</div>
+      <div class="name">BLOSSOM POND</div>
+      <div class="desc">Breathe with the light in a cherry blossom garden.</div>
+      <div class="play">RELAX</div>
     </div>
   </a>
 </main>
@@ -308,20 +295,18 @@
     }
   } catch (e) {}
 
-  // tap the mystery egg: the crack grows, then it hops and sparkles, then settles down again
-  const art = document.getElementById('eggArt'), egg = document.getElementById('egg'), txt = document.getElementById('eggText');
-  const LINES = ['Something is about to hatch...', 'Did it just move?', 'Almost...', 'Not yet! Coming soon.'];
-  let stage = 0, reset = 0;
-  function play(cls) { egg.classList.remove('shake', 'hop'); void egg.getBBox(); egg.classList.add(cls); }
-  egg.addEventListener('animationend', () => egg.classList.remove('shake', 'hop'));
-  art.addEventListener('click', (ev) => {
-    ev.preventDefault();
-    stage = Math.min(3, stage + 1);
-    art.dataset.stage = stage; txt.textContent = LINES[stage];
-    play(stage === 3 ? 'hop' : 'shake');
-    clearTimeout(reset);
-    reset = setTimeout(() => { stage = 0; art.dataset.stage = 0; txt.textContent = LINES[0]; }, stage === 3 ? 2600 : 6000);
-  });
+  // Blossom Pond progress: the daily streak (pond/save.js owns this key; the hub only reads it)
+  try {
+    const st = JSON.parse(localStorage.getItem('pond:stats') || 'null');
+    if (st && st.sessions > 0) {
+      const d = new Date(), y = new Date(); y.setDate(y.getDate() - 1);
+      const f = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+      const streak = st.lastDay === f(d) || st.lastDay === f(y) ? st.streak : 0;
+      const p = document.getElementById('pondProg');
+      p.textContent = streak > 0 ? `🌸 ${streak} Day Streak` : `🌸 ${st.sessions} Koi`;
+      p.hidden = false;
+    }
+  } catch (e) {}
 })();
 </script>
 </body>

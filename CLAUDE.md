@@ -1,6 +1,6 @@
 # Working on hyphen8d/xr
 
-WebXR games for Colson (a kid) to play on a Meta Quest 3S, served by GitHub Pages at https://hyphen8d.github.io/xr/. The hub is `index.html`. The game is Kaiju Stomp in `stomp/`. The README explains features, test links and layout. Read it first.
+WebXR games for Colson (a kid) to play on a Meta Quest 3S, served by GitHub Pages at https://hyphen8d.github.io/xr/. The hub is `index.html`. The games are Kaiju Stomp in `stomp/` and Blossom Pond (calm breathing) in `pond/`, which has its own `pond/save.js` with the same save rules. The README explains features, test links and layout. Read it first.
 
 ## Ground rules
 - **No build step.** Plain static HTML and ES modules. three.js r187 is vendored in `stomp/lib/` and resolved through the import map in `stomp/index.html`.

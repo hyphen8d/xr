@@ -1,0 +1,517 @@
+// Blossom Pond: the garden. A sunlit shrine garden: a stone path covered in petals leads to a
+// wooden temple, big gnarled cherry trees, stone lanterns, mossy rocks, lush bushes and flowers,
+// a koi pond with a little dock, misty mountains and soft clouds. Everything is built from code
+// and canvas-painted textures (textures.js), no model files. Foliage is lots of small textured
+// cards merged into a few meshes, so the whole garden is a handful of draw calls.
+//
+//   const g = buildGarden(scene, { season });   g.update(dt)
+//   g.setSeason('spring' | 'summer' | 'autumn' | 'night' | 'winter')
+//   g.setKoi(n, golden)   how many koi swim in the pond (progress)
+//   g.setLanterns(n)      floating lanterns on the pond (the daily streak)
+//   g.ripple(x, z)        a ring on the water
+// The player stands at the origin on a wooden deck, looking north (-z) up the path to the temple.
+import * as THREE from 'three';
+import * as TX from './textures.js';
+
+let seed = 7;
+const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const R = (a, b) => a + rand() * (b - a);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+export const SEASONS = {
+  spring: { top: 0x3f86d6, hor: 0xcfe4f2, fog: 0xc6dceb, sun: 0xfff4dc, grass: 0xffffff, bloom: 0xffffff, bloomMap: 'blossom', petal: 0xffffff, fall: 1, light: 1, water: 0x3f9aa0, clouds: 1, night: 0 },
+  summer: { top: 0x2f7fd8, hor: 0xd9ecf2, fog: 0xc9e0e6, sun: 0xffffee, grass: 0xf0ffe6, bloom: 0x9fd07a, bloomMap: 'leaf', petal: 0xd6f0a8, fall: 0.12, light: 1.05, water: 0x37908f, clouds: 0.7, night: 0 },
+  autumn: { top: 0x5a8ccc, hor: 0xf2dcc0, fog: 0xe7d3bb, sun: 0xffe4b8, grass: 0xffe9b0, bloom: 0xff9a50, bloomMap: 'leaf', petal: 0xf08a48, fall: 0.8, light: 0.95, water: 0x4a8a8c, clouds: 1, night: 0 },
+  winter: { top: 0x7f9fcc, hor: 0xe8edf3, fog: 0xdfe5ec, sun: 0xffffff, grass: 0xffffff, bloom: 0xf4f7fb, bloomMap: 'blossom', petal: 0xffffff, fall: 1.4, light: 0.95, water: 0x6f8fa0, clouds: 1.2, night: 0, snow: 1 },
+  night:  { top: 0x0e1430, hor: 0x2f3a66, fog: 0x232c52, sun: 0xcfd8ff, grass: 0x8fa0c0, bloom: 0xc8b8e0, bloomMap: 'blossom', petal: 0xd8c8f0, fall: 0.6, light: 0.38, water: 0x1d3350, clouds: 0.25, night: 1 },
+};
+
+// ---------------------------------------------------------------- layout (metres)
+const pathX = (z) => 0.35 * Math.sin(z * 0.25);
+const PATH = { z0: -0.6, z1: -14.4, w: 1.8 };
+const POND = { x: 5.2, z: -5.6, rx: 3.7, rz: 3.3 };
+const TEMPLE = { x: 0, z: -19.6 };
+const inPond = (x, z, pad = 0) => ((x - POND.x) / (POND.rx + pad)) ** 2 + ((z - POND.z) / (POND.rz + pad)) ** 2 < 1;
+const onPath = (x, z, pad = 0) => z < PATH.z0 + 1.2 + pad && z > PATH.z1 - 0.5 && Math.abs(x - pathX(z)) < PATH.w / 2 + pad;
+const inTemple = (x, z, pad = 0) => Math.abs(x - TEMPLE.x) < 5.8 + pad && z < TEMPLE.z + 5.6 + pad && z > TEMPLE.z - 4.6 - pad;
+const nearYou = (x, z, pad = 0) => x * x + z * z < (1.2 + pad) ** 2;
+const onDock = (x, z, pad = 0) => x > 0.9 - pad && x < 4.8 + pad && z < -1.7 + pad && z > -3.1 - pad;
+const blocked = (x, z, pad = 0) => inPond(x, z, pad) || onPath(x, z, pad) || inTemple(x, z, pad) || nearYou(x, z, pad) || onDock(x, z, pad);
+
+// merge a list of [geometry, matrix, colour] into one BufferGeometry (position, normal, uv, color)
+function merge(parts) {
+  let n = 0, idx = 0;
+  for (const [g] of parts) { n += g.attributes.position.count; idx += g.index ? g.index.count : g.attributes.position.count; }
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3), ind = new Uint32Array(idx);
+  let o = 0, io = 0; const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  for (const [g, m, c] of parts) {
+    const p = g.attributes.position, q = g.attributes.normal, u = g.attributes.uv, cc = g.attributes.color;
+    nm.getNormalMatrix(m);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m); pos.set([v.x, v.y, v.z], (o + i) * 3);
+      if (q) { v.fromBufferAttribute(q, i).applyMatrix3(nm).normalize(); nor.set([v.x, v.y, v.z], (o + i) * 3); }
+      if (u) uv.set([u.getX(i), u.getY(i)], (o + i) * 2);
+      if (cc) col.set([cc.getX(i) * c.r, cc.getY(i) * c.g, cc.getZ(i) * c.b], (o + i) * 3);
+      else col.set([c.r, c.g, c.b], (o + i) * 3);
+    }
+    if (g.index) for (let i = 0; i < g.index.count; i++) ind[io++] = g.index.getX(i) + o; else for (let i = 0; i < p.count; i++) ind[io++] = i + o;
+    o += p.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setIndex(new THREE.BufferAttribute(ind, 1));
+  return out;
+}
+
+// bake every plain-coloured Lambert mesh under a group into one vertex-coloured mesh (fewer draw calls)
+function collapse(group) {
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), parts = [], gone = [];
+  group.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material) || !o.material.isMeshLambertMaterial || o.material.map) return;
+    parts.push([o.geometry.index ? o.geometry : o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), o.material.color]); gone.push(o);
+  });
+  for (const o of gone) o.parent.remove(o);
+  if (parts.length) group.add(new THREE.Mesh(merge(parts), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+}
+
+// foliage cards: many small quads scattered through round clusters. Normals point out of the
+// cluster (soft round shading, like a painted bush), and the colour darkens underneath.
+function foliageGeo(clusters, { cards = 14, size = [0.5, 0.8], flat = 0.85 } = {}) {
+  const pos = [], nor = [], uv = [], col = [], ind = [];
+  const q = new THREE.Quaternion(), e = new THREE.Euler(), d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3();
+  for (const { c, r, cards: cn, tint = 1, sz = 1 } of clusters) {
+    for (let k = 0; k < (cn || cards); k++) {
+      d.set(R(-1, 1), R(-1, 1), R(-1, 1)); if (d.lengthSq() > 1) d.normalize();
+      d.multiplyScalar(r * Math.cbrt(R(0.15, 1))); d.y *= flat;
+      const p = c.clone().add(d), s = R(size[0], size[1]) * sz;
+      n.copy(d).normalize(); n.y += 0.35; n.normalize();
+      q.setFromEuler(e.set(R(0, 6.3), R(0, 6.3), R(0, 6.3)));
+      a.set(s / 2, 0, 0).applyQuaternion(q); b.set(0, s / 2, 0).applyQuaternion(q);
+      const lit = 0.62 + 0.5 * Math.max(0, n.dot(SUN));
+      const base = pos.length / 3, shade = (0.7 + 0.3 * THREE.MathUtils.clamp(d.y / r + 0.5, 0, 1)) * lit * tint * R(0.92, 1.05);
+      for (const [sx, sy, u, v] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]) {
+        pos.push(p.x + a.x * sx + b.x * sy, p.y + a.y * sx + b.y * sy, p.z + a.z * sx + b.z * sy);
+        nor.push(n.x, n.y, n.z); uv.push(u, v); col.push(shade, shade, shade);
+      }
+      ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(ind); return g;
+}
+// foliage light is baked into the vertex colours (cheap on the Quest, and no dark card backs)
+const SUN = new THREE.Vector3(-8, 14, 6).normalize();
+const cardMat = (map, color = 0xffffff) => new THREE.MeshBasicMaterial({ map, color, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, alphaToCoverage: true });
+
+export function buildGarden(scene, opts = {}) {
+  const root = new THREE.Group(); scene.add(root);
+  const hemi = new THREE.HemisphereLight(0xdff0ff, 0x5f7a3a, 1.0); root.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff4dc, 1.4); sun.position.set(-8, 14, 6); root.add(sun);
+  scene.fog = new THREE.Fog(0xc6dceb, 22, 130);
+  const tex = { blossom: TX.blossomTex(), leaf: TX.leafTex() };
+
+  // ---------------- sky: blue dome, soft clouds, a bright sun glow up and to the left
+  const skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, sunDir: { value: V(-0.45, 0.55, -0.7).normalize() },
+    clouds: { value: 1 }, night: { value: 0 }, time: { value: 0 } };
+  root.add(new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
+    vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 top, hor, sunCol, sunDir; uniform float clouds, night, time; varying vec3 p;
+      float h(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main(){
+        float y = max(p.y, 0.0);
+        vec3 c = mix(hor, top, pow(smoothstep(0.0, 0.65, y), 0.7));
+        vec2 uv = p.xz / (p.y + 0.18) * 1.6 + vec2(time * 0.004, 0.0);
+        float f = n(uv) * 0.55 + n(uv * 2.1) * 0.3 + n(uv * 4.3) * 0.15;
+        float cl = smoothstep(0.48, 0.78, f) * smoothstep(0.02, 0.2, y) * clouds;
+        float s = max(dot(p, sunDir), 0.0);
+        vec3 cloudCol = mix(vec3(1.0), hor, 0.25) + sunCol * pow(s, 6.0) * 0.4 - vec3(0.12) * smoothstep(0.65, 0.9, f);
+        c = mix(c, cloudCol * (1.0 - night * 0.75), cl * 0.9);
+        c += sunCol * (pow(s, 400.0) * 1.5 + pow(s, 16.0) * 0.35 + pow(s, 3.0) * 0.12) * (1.0 - night * 0.7);
+        vec3 g = floor(p * 280.0); c += vec3(step(0.996, fract(sin(dot(g, vec3(12.9, 78.2, 37.7))) * 43758.5)) * smoothstep(0.05, 0.4, y) * night * (1.0 - cl));
+        gl_FragColor = vec4(c, 1.0); }`,
+  })));
+
+  // ---------------- mountains: hazy blue ridges
+  const mountains = [];
+  for (const [dist, hgt, sd, mix] of [[200, 70, 1, 0.55], [150, 46, 4, 0.4], [105, 26, 9, 0.25]]) {
+    const pos = [], idx = [], N = 120;
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      const k = Math.abs(Math.sin(a * 2.5 + sd)) * 0.5 + Math.sin(a * 7 + sd * 2) * 0.2 + Math.sin(a * 19 + sd * 3) * 0.07 + 0.35;
+      pos.push(Math.cos(a) * dist, -3, Math.sin(a) * dist, Math.cos(a) * dist, hgt * k, Math.sin(a) * dist);
+      if (i < N) { const j = i * 2; idx.push(j, j + 2, j + 1, j + 1, j + 2, j + 3); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x6f8fb8, side: THREE.DoubleSide, fog: false }));
+    m.userData.mix = mix; root.add(m); mountains.push(m);
+  }
+
+  // ---------------- ground: bright grass, petal-pink under the cherry trees
+  const cherries = [ // x, z, height, lean, big
+    [6.0, -11.8, 8.0, 0.12, 1], [-5.4, -9.6, 6.2, 0.2, 0], [-8.4, -16.5, 6.8, 0.1, 0], [10.2, -14.5, 7.2, -0.2, 0],
+    [8.6, -1.6, 6.0, -0.25, 0], [-3.6, -15.6, 4.2, 0.05, 0], [13.5, -6, 6.4, -0.1, 0], [-12.5, -9, 6.6, 0.1, 0],
+    [6.5, -22, 6.5, 0, 0], [-6, -23, 6.2, 0, 0], [-2.8, -4.2, 3.2, 0.1, 0],
+  ];
+  const groundGeo = new THREE.PlaneGeometry(170, 170, 110, 110); groundGeo.rotateX(-Math.PI / 2);
+  {
+    const p = groundGeo.attributes.position, col = [], c = new THREE.Color(), pink = new THREE.Color(0xf3c4d2);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i);
+      const nz = Math.sin(x * 0.31 + Math.cos(z * 0.23) * 2) * 0.5 + Math.sin(z * 0.41 + x * 0.13) * 0.35 + Math.sin(x * 1.7 + z * 1.3) * 0.15;
+      c.setHSL(0.26 + nz * 0.02, 0.7, 0.27 + nz * 0.05);
+      let petals = 0;
+      for (const [tx, tz, th] of cherries) { const d = Math.hypot(x - tx, z - tz); petals = Math.max(petals, (1 - THREE.MathUtils.smoothstep(d, th * 0.15, th * 0.62)) * 0.75); }
+      c.lerp(pink, petals * (0.6 + nz * 0.3));
+      col.push(c.r, c.g, c.b);
+    }
+    groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  }
+  const groundMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
+  const ground = new THREE.Mesh(groundGeo, groundMat); root.add(ground);
+
+  // soft contact shadows (one merged mesh)
+  const shadowParts = [], shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), white = new THREE.Color(1, 1, 1);
+  const addShadow = (x, z, sx, sz = sx) => shadowParts.push([shadowGeo, new THREE.Matrix4().compose(V(x, 0.012 + shadowParts.length * 0.0001, z), new THREE.Quaternion(), V(sx, 1, sz)), white]);
+
+  // ---------------- the stone path, petals drifted along its edges
+  {
+    const pos = [], uv = [], idx = [], N = 60, len = PATH.z0 - PATH.z1;
+    for (let i = 0; i <= N; i++) {
+      const z = PATH.z0 - (i / N) * len, x = pathX(z);
+      pos.push(x - PATH.w / 2, 0.02, z, x + PATH.w / 2, 0.02, z);
+      const v = (i / N) * len / (PATH.w * 1.8); uv.push(0, v, 1, v);
+      if (i < N) { const j = i * 2; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    root.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.pathTex() })));
+  }
+
+  // ---------------- the deck you stand on, and a dock out over the pond
+  {
+    const parts = [], plank = new THREE.BoxGeometry(1, 1, 1);
+    for (let i = 0; i < 9; i++) parts.push([plank, new THREE.Matrix4().compose(V(-0.85 + i * 0.21, 0.05, -0.1), new THREE.Quaternion(), V(0.19, 0.06, 1.9)), new THREE.Color().setHSL(0.07, 0.35, R(0.36, 0.44))]);
+    for (let i = 0; i < 14; i++) parts.push([plank, new THREE.Matrix4().compose(V(1.15 + i * 0.25, 0.08, -2.4), new THREE.Quaternion(), V(0.22, 0.06, 1.1)), new THREE.Color().setHSL(0.07, 0.35, R(0.36, 0.44))]);
+    const post = new THREE.CylinderGeometry(0.06, 0.06, 1, 8);
+    for (const [x, z] of [[1.2, -1.9], [1.2, -2.9], [3.0, -1.9], [3.0, -2.9], [4.4, -1.9], [4.4, -2.9]]) parts.push([post, new THREE.Matrix4().compose(V(x, -0.2, z), new THREE.Quaternion(), V(1, 0.6, 1)), new THREE.Color(0x5a4030)]);
+    root.add(new THREE.Mesh(merge(parts), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  }
+
+  // ---------------- pond
+  const pondShape = (a) => 1 + Math.sin(a * 3 + 1) * 0.06 + Math.sin(a * 5) * 0.04;
+  const waterU = { time: { value: 0 }, deep: { value: new THREE.Color() }, shallow: { value: new THREE.Color() }, skyc: { value: new THREE.Color() },
+    ripples: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) } };
+  const waterGeo = new THREE.CircleGeometry(1, 64);
+  { const p = waterGeo.attributes.position; for (let i = 1; i < p.count; i++) { const a = Math.atan2(p.getY(i), p.getX(i)), k = pondShape(a); p.setXY(i, p.getX(i) * k, p.getY(i) * k); } }
+  waterGeo.rotateX(-Math.PI / 2);
+  const waterMat = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog]), fog: true,
+    vertexShader: `varying vec2 lp; varying vec3 wp;
+#include <fog_pars_vertex>
+      void main(){ lp = position.xz; vec4 w = modelMatrix * vec4(position, 1.0); wp = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+#include <fog_vertex>
+      }`,
+    fragmentShader: `uniform float time; uniform vec3 deep, shallow, skyc; uniform vec4 ripples[6]; varying vec2 lp; varying vec3 wp;
+#include <fog_pars_fragment>
+      void main(){
+        float r = length(lp);
+        vec3 c = mix(deep, shallow, smoothstep(0.2, 1.0, r));
+        vec3 v = normalize(cameraPosition - wp);
+        c = mix(c, skyc, pow(1.0 - max(v.y, 0.0), 3.0) * 0.55);
+        float w = sin(wp.x * 2.3 + time * 0.7) * sin(wp.z * 2.9 - time * 0.5) + sin((wp.x + wp.z) * 4.7 + time * 1.2) * 0.5;
+        c += vec3(0.03) * w + vec3(0.18) * smoothstep(1.2, 1.5, w);
+        for (int i = 0; i < 6; i++) { vec4 q = ripples[i]; float age = time - q.z; if (age < 0.0 || age > 4.0) continue;
+          float d = length(wp.xz - q.xy); c += vec3(0.3) * smoothstep(0.05, 0.0, abs(d - age * 0.5)) * (1.0 - age / 4.0) * q.w; }
+        c = mix(c, vec3(0.42, 0.38, 0.3), smoothstep(0.92, 1.0, r) * 0.6);
+        gl_FragColor = vec4(c, 1.0);
+#include <fog_fragment>
+      }`,
+  });
+  Object.assign(waterMat.uniforms, waterU);
+  const water = new THREE.Mesh(waterGeo, waterMat); water.scale.set(POND.rx, 1, POND.rz); water.position.set(POND.x, 0.01, POND.z); root.add(water);
+  let ripIdx = 0;
+  const ripple = (x, z, s = 1) => waterU.ripples.value[ripIdx++ % 6].set(x, z, waterU.time.value, s);
+
+  // ---------------- rocks: mossy, round-ish, around the pond and the path
+  const rockParts = [], rockGeo = new THREE.DodecahedronGeometry(1, 1);
+  {
+    const p = rockGeo.attributes.position, col = [];
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y * 0.6); const moss = THREE.MathUtils.smoothstep(y, 0.2, 0.8); col.push(0.6 - moss * 0.22, 0.6 - moss * 0.02, 0.58 - moss * 0.3); }
+    rockGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); rockGeo.computeVertexNormals();
+  }
+  const rock = (x, z, s, sy = 1) => {
+    rockParts.push([rockGeo, new THREE.Matrix4().compose(V(x, s * 0.12, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R(0, 6), 0)), V(s * R(0.9, 1.3), s * sy, s)), new THREE.Color().setScalar(R(0.62, 0.8))]);
+    addShadow(x + 0.1, z, s * 3);
+  };
+  for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, k = pondShape(a) * 1.03, x = POND.x + Math.cos(a) * POND.rx * k, z = POND.z + Math.sin(a) * POND.rz * k; if (!onDock(x, z, 0.2)) rock(x, z, R(0.16, 0.3), R(0.6, 1)); }
+  for (let z = -1.5; z > PATH.z1; z -= R(0.9, 1.8)) for (const side of [-1, 1]) if (rand() < 0.6) { const x = pathX(z) + side * (PATH.w / 2 + R(0.15, 0.4)); if (!inPond(x, z, 0.3) && !onDock(x, z, 0.2)) rock(x, z, R(0.12, 0.24), R(0.5, 0.8)); }
+  for (const [x, z, s] of [[-2.2, -7.2, 0.6], [2.4, -9.5, 0.5], [-1.6, -12.8, 0.45], [9.4, -6.6, 0.8], [-6.4, -12.4, 0.7], [2.2, -15.8, 0.5], [-9.5, -5.2, 0.9]]) rock(x, z, s, 0.8);
+  root.add(new THREE.Mesh(merge(rockParts), new THREE.MeshLambertMaterial({ vertexColors: true })));
+
+  // ---------------- trees: gnarled trunks (instanced segments) + blossom cards
+  const segs = [], blossomClusters = [], leafClusters = [];
+  function tree(x, z, h, lean, big, leafy) {
+    const clusters = leafy ? leafClusters : blossomClusters;
+    function branch(p, dir, len, rad, depth) {
+      // each branch bends a little as it goes: three short pieces
+      let a = p.clone(); const d = dir.clone();
+      for (let k = 0; k < 3; k++) {
+        d.add(V(R(-0.25, 0.25), R(-0.05, 0.12), R(-0.25, 0.25))).normalize();
+        const b = a.clone().addScaledVector(d, len / 3);
+        segs.push([a, b, rad * (1 - k * 0.12), rad * (1 - (k + 1) * 0.12), depth >= 3]);
+        a = b;
+      }
+      if (depth === 0) {
+        const r = (big ? 1.25 : 0.95) * (h / 6);
+        clusters.push({ c: a.clone().add(V(0, r * 0.25, 0)), r, cards: big ? 44 : 32 });
+        if (rand() < 0.7) clusters.push({ c: a.clone().add(V(R(-1, 1) * r, R(-0.3, 0.2) * r, R(-1, 1) * r)), r: r * 0.7, cards: 20 });
+        return;
+      }
+      const kids = depth >= 3 ? 2 : (rand() < 0.5 ? 2 : 3);
+      for (let i = 0; i < kids; i++) {
+        const nd = d.clone().add(V(R(-1, 1), R(-0.05, 0.6), R(-1, 1)).multiplyScalar(depth >= 3 ? 0.8 : 1)).normalize();
+        nd.y = Math.max(nd.y, 0.12); nd.normalize();
+        branch(a, nd, len * R(0.6, 0.78), rad * 0.62, depth - 1);
+      }
+    }
+    branch(V(x, -0.05, z), V(lean, 1, lean * 0.5).normalize(), h * 0.36, h * (big ? 0.075 : 0.05), big ? 4 : 3);
+    addShadow(x + 0.6, z + 0.3, h * 1.1, h * 0.9);
+  }
+  for (const [x, z, h, l, big] of cherries) tree(x, z, h, l, big, false);
+  tree(-6.8, -3.4, 7.2, 0.18, 1, true); // the green tree on the left
+  tree(-11, -19, 7, 0, 0, true); tree(15, -18, 6.5, 0, 0, true);
+  const segGeo = new THREE.CylinderGeometry(1, 1, 1, 9, 1, true); segGeo.translate(0, 0.5, 0);
+  const trunks = new THREE.InstancedMesh(segGeo, new THREE.MeshLambertMaterial({ color: 0xd8c8c0 }), segs.length);
+  {
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = V(0, 1, 0), dir = V(0, 0, 0), C = new THREE.Color();
+    segs.forEach(([a, b, r0, r1, low], i) => {
+      dir.subVectors(b, a); const len = dir.length(); dir.normalize();
+      M.compose(a, Q.setFromUnitVectors(up, dir), V((r0 + r1) / 2, len * 1.04, (r0 + r1) / 2)); trunks.setMatrixAt(i, M);
+      trunks.setColorAt(i, low && rand() < 0.5 ? C.setHSL(0.2, 0.3, R(0.26, 0.32)) : C.setHSL(0.05, R(0.25, 0.35), R(0.2, 0.28)));
+    });
+  }
+  root.add(trunks);
+  // round knuckles at every joint so the branches bend smoothly
+  const knots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 9, 6), trunks.material, segs.length);
+  { const M = new THREE.Matrix4(), C = new THREE.Color();
+    segs.forEach(([a, b, r0, r1], i) => { M.makeScale(r1, r1, r1).setPosition(b); knots.setMatrixAt(i, M); trunks.getColorAt(i, C); knots.setColorAt(i, C); }); }
+  root.add(knots);
+  const bloomMat = cardMat(tex.blossom);
+  root.add(new THREE.Mesh(foliageGeo(blossomClusters, { size: [0.7, 1.05] }), bloomMat));
+  const leafMat = cardMat(tex.leaf, 0xd8f0a0);
+  let farMat;
+  root.add(new THREE.Mesh(foliageGeo(leafClusters, { size: [0.7, 1.05] }), leafMat));
+
+  // ---------------- a far ring of soft trees in the haze, so the garden feels closed in
+  {
+    const far = [];
+    for (let i = 0; i < 90; i++) {
+      const a = (i / 90) * Math.PI * 2 + R(-0.03, 0.03), d = R(34, 46), h = R(3, 7);
+      far.push({ c: V(Math.cos(a) * d, h, Math.sin(a) * d - 6), r: R(2.5, 4), cards: 10, tint: R(0.75, 0.95) });
+    }
+    farMat = cardMat(tex.leaf, 0x7fae6a); farMat.fog = true;
+    root.add(new THREE.Mesh(foliageGeo(far, { size: [3, 4.5], flat: 1 }), farMat));
+  }
+
+  // ---------------- bushes (leaf cards round a centre), some with flowers
+  const bushClusters = [], flowerClusters = [];
+  const bush = (x, z, s, flowers) => {
+    bushClusters.push({ c: V(x, s * 0.55, z), r: s, cards: Math.round(40 * s + 14), tint: R(0.85, 1.05) });
+    if (flowers) flowerClusters.push({ c: V(x, s * 0.6, z), r: s * 0.95, cards: Math.round(10 * s + 4) });
+    addShadow(x, z, s * 2.6);
+  };
+  for (let z = -1.2; z > -15; z -= R(1.2, 2.2)) for (const side of [-1, 1]) {
+    const x = pathX(z) + side * (PATH.w / 2 + R(1.0, 2.6));
+    if (!blocked(x, z, 0.6)) bush(x, z, R(0.45, 0.85), rand() < 0.45);
+  }
+  for (const [x, z, s, f] of [[-3.8, 0.8, 0.8, 1], [-2.4, -2.4, 0.55, 1], [2.2, 0.6, 0.6, 0], [-5.4, -13.8, 0.9, 0], [4.8, -15.8, 0.9, 1], [-4.6, -18.4, 1.0, 0], [5.8, -19, 1.1, 1], [9.6, -9.6, 0.9, 1], [8.8, -4.4, 0.7, 0], [-7.8, -7.2, 1.0, 1], [-10, -13, 1.2, 0], [12, -10, 1.1, 0], [-1.9, -16.2, 0.6, 1], [2.4, -16.6, 0.6, 0]]) bush(x, z, s, !!f);
+  const bushMat = cardMat(tex.leaf, 0x8fd050);
+  root.add(new THREE.Mesh(foliageGeo(bushClusters, { size: [0.32, 0.5], flat: 0.75 }), bushMat));
+  root.add(new THREE.Mesh(foliageGeo(flowerClusters, { size: [0.26, 0.4], flat: 0.75 }), cardMat(TX.flowerTex())));
+
+  // ---------------- grass tufts (two crossed cards each, one mesh)
+  let grassMat;
+  {
+    const parts = [], cross = new THREE.PlaneGeometry(1, 1); cross.translate(0, 0.5, 0);
+    const g2 = cross.clone().rotateY(Math.PI / 2), tuft = merge([[cross, new THREE.Matrix4(), white], [g2, new THREE.Matrix4(), white]]);
+    for (let i = 0; i < 1400; i++) {
+      const a = R(0, Math.PI * 2), d = Math.sqrt(rand()) * 16, x = Math.cos(a) * d, z = Math.sin(a) * d - 7;
+      if (blocked(x, z, 0.05)) continue;
+      const s = R(0.16, 0.3);
+      parts.push([tuft, new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R(0, 3), 0)), V(s * 1.2, s, s * 1.2)), new THREE.Color().setScalar(R(0.75, 1))]);
+    }
+    const g = merge(parts); const na = g.attributes.normal.array; na.fill(0); for (let i = 1; i < na.length; i += 3) na[i] = 1;
+    grassMat = cardMat(TX.grassTex(), 0x88c058); root.add(new THREE.Mesh(g, grassMat));
+  }
+
+  // ---------------- stone lanterns with a warm glow
+  const stoneM = new THREE.MeshLambertMaterial({ color: 0x8f8c84 });
+  const lampMats = [], lampGlows = [];
+  function toro(x, z, s, ry) {
+    const t = new THREE.Group(); t.position.set(x, 0, z); t.rotation.y = ry; t.scale.setScalar(s); root.add(t);
+    const part = (g, y, m = stoneM) => { const o = new THREE.Mesh(g, m); o.position.y = y; t.add(o); return o; };
+    part(new THREE.CylinderGeometry(0.3, 0.36, 0.14, 6), 0.07);
+    part(new THREE.CylinderGeometry(0.09, 0.11, 0.7, 8), 0.49);
+    part(new THREE.CylinderGeometry(0.3, 0.2, 0.1, 6), 0.89);
+    const lm = new THREE.MeshBasicMaterial({ color: 0xffd08a }); lampMats.push(lm);
+    part(new THREE.BoxGeometry(0.26, 0.26, 0.26), 1.08, lm);
+    for (const [px, pz] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) { const p = part(new THREE.BoxGeometry(0.045, 0.3, 0.045), 1.08); p.position.x = px; p.position.z = pz; }
+    const roof = part(new THREE.ConeGeometry(0.46, 0.26, 6), 1.35); roof.scale.y = 0.9;
+    part(new THREE.SphereGeometry(0.08, 10, 8), 1.52);
+    const gl = glowSprite(0xffb060, 1.4, 0.25); gl.position.y = 1.08; t.add(gl); lampGlows.push(gl);
+    addShadow(x, z, 0.9 * s);
+    return t;
+  }
+  const toros = [toro(-1.7, -4.6, 1.15, 0.3), toro(1.9, -13.8, 1, -0.2), toro(-2.2, -14.4, 1, 0.2), toro(6.2, -9.4, 0.9, -0.5)];
+  for (const t of toros) collapse(t);
+
+  // ---------------- the temple
+  buildTemple(root, TEMPLE.x, TEMPLE.z, addShadow, 1.35);
+
+  // ---------------- koi and floating streak lanterns
+  const koiGeo = new THREE.SphereGeometry(1, 12, 8); koiGeo.scale(0.07, 0.035, 0.2);
+  const finGeo = new THREE.ConeGeometry(0.06, 0.13, 6); finGeo.rotateX(-Math.PI / 2); finGeo.translate(0, 0, 0.25);
+  const KOI_COLS = [0xf07a2a, 0xffffff, 0xe85a20, 0xffb020, 0xf4f0e8, 0xd84020, 0x303030, 0xff9050];
+  const MAXKOI = 26, koiMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const koiBody = new THREE.InstancedMesh(koiGeo, koiMat, MAXKOI), koiTail = new THREE.InstancedMesh(finGeo, koiMat, MAXKOI);
+  koiBody.frustumCulled = koiTail.frustumCulled = false; root.add(koiBody, koiTail);
+  const koi = [];
+  for (let i = 0; i < MAXKOI; i++) {
+    const gold = i === MAXKOI - 1, C = new THREE.Color(gold ? 0xffd040 : KOI_COLS[i % KOI_COLS.length]);
+    koiBody.setColorAt(i, C); koiTail.setColorAt(i, C);
+    koi.push({ gold, on: false, a: R(0, 6.28), r: R(0.3, 0.8), sp: R(0.06, 0.12) * (rand() < 0.5 ? -1 : 1), wob: R(0, 6) });
+  }
+  function setKoi(n, golden = false) {
+    n = Math.max(2, Math.min(MAXKOI - 1, n));
+    koi.forEach((k, i) => { k.on = k.gold ? golden : i < n; });
+  }
+  const floatLanterns = [];
+  for (let i = 0; i < 7; i++) {
+    const g = new THREE.Group(); const a = (i / 7) * Math.PI * 2 + 0.4, r = 0.55;
+    g.position.set(POND.x + Math.cos(a) * POND.rx * r, 0.08, POND.z + Math.sin(a) * POND.rz * r);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.18), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })));
+    g.add(glowSprite(0xffa040, 0.8, 0.5)); g.visible = false; g.userData.p = R(0, 6); root.add(g); floatLanterns.push(g);
+  }
+  const setLanterns = (n) => floatLanterns.forEach((l, i) => { l.visible = i < n; });
+
+  root.add(new THREE.Mesh(merge(shadowParts), new THREE.MeshBasicMaterial({ map: TX.shadowTex(), transparent: true, depthWrite: false, color: 0x5a6a40, opacity: 0.8 })));
+
+  // ---------------- falling petals: one instanced mesh, they drift down and rest on the ground a while
+  const PETALS = 420, tops = blossomClusters.filter(c => c.c.y > 2);
+  const petalMat = new THREE.MeshLambertMaterial({ map: TX.petalTex(), alphaTest: 0.4, side: THREE.DoubleSide, color: 0xffffff });
+  const petals = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.06, 0.07), petalMat, PETALS); petals.frustumCulled = false; root.add(petals);
+  const pd = [];
+  const newPetal = (o, any) => { const c = tops[Math.floor(rand() * tops.length)]; o.x = c.c.x + R(-c.r, c.r); o.z = c.c.z + R(-c.r, c.r); o.y = any ? R(0.2, c.c.y) : c.c.y; o.vy = R(0.22, 0.4); o.sw = R(0, 6); o.spin = R(0.6, 2.2); o.rest = 0; o.drift = R(0.1, 0.35); return o; };
+  for (let i = 0; i < PETALS; i++) pd.push(newPetal({}, true));
+  let gust = 0; // a breeze: more petals and a push down the path (the out breath)
+
+  // ---------------- update
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = V(0, 0, 0), S = V(1, 1, 1);
+  let fall = 1, t = 0;
+  function update(dt) {
+    t += dt; waterU.time.value = t; skyU.time.value = t;
+    gust = Math.max(0, gust - dt * 0.4);
+    const KM = new THREE.Matrix4(), KQ = new THREE.Quaternion(), KE = new THREE.Euler(), KP = V(0, 0, 0), K1 = V(1, 1, 1), K0 = V(0, 0, 0), TQ = new THREE.Quaternion();
+    koi.forEach((k, i) => {
+      if (!k.on) { KM.compose(KP, KQ, K0); koiBody.setMatrixAt(i, KM); koiTail.setMatrixAt(i, KM); return; }
+      k.a += k.sp * dt; const rr = k.r + Math.sin(t * 0.3 + k.wob) * 0.08, sg = Math.sign(k.sp);
+      KP.set(POND.x + Math.cos(k.a) * POND.rx * rr, -0.03, POND.z + Math.sin(k.a) * POND.rz * rr);
+      const ry = Math.atan2(-Math.sin(k.a) * POND.rx * sg, Math.cos(k.a) * POND.rz * sg) + Math.PI;
+      KQ.setFromEuler(KE.set(0, ry, 0)); KM.compose(KP, KQ, K1); koiBody.setMatrixAt(i, KM);
+      TQ.setFromEuler(KE.set(0, ry + Math.sin(t * 5 + k.wob) * 0.4, 0)); KM.compose(KP, TQ, K1); koiTail.setMatrixAt(i, KM);
+    });
+    koiBody.instanceMatrix.needsUpdate = true; koiTail.instanceMatrix.needsUpdate = true;
+    for (const l of floatLanterns) if (l.visible) { l.position.y = 0.08 + Math.sin(t * 0.9 + l.userData.p) * 0.012; l.rotation.y = t * 0.05 + l.userData.p; }
+    const active = Math.floor(PETALS * Math.min(1, fall));
+    for (let i = 0; i < PETALS; i++) {
+      const o = pd[i];
+      if (i >= active) { M.makeScale(0, 0, 0); petals.setMatrixAt(i, M); continue; }
+      if (o.y > 0.03) {
+        o.y -= o.vy * (1 + gust * 0.5) * dt; o.x += (Math.sin(t * 0.8 + o.sw) * 0.3 + o.drift) * dt; o.z += (Math.cos(t * 0.6 + o.sw) * 0.25 + gust * 0.9) * dt;
+        E.set(t * o.spin + o.sw, t * o.spin * 0.7, o.sw);
+      } else { o.y = 0.03; o.rest += dt * (1 + gust * 3); E.set(-Math.PI / 2, 0, o.sw); if (o.rest > 10) newPetal(o, false); }
+      M.compose(P.set(o.x, o.y, o.z), Q.setFromEuler(E), S); petals.setMatrixAt(i, M);
+    }
+    petals.instanceMatrix.needsUpdate = true;
+  }
+
+  // breath-synced world: blossoms brighten a touch as you breathe in
+  let bloomBase = new THREE.Color(1, 1, 1);
+  function setBreath(v) { bloomMat.color.copy(bloomBase).multiplyScalar(1 + v * 0.12); }
+  function breeze(strength = 1) { gust = Math.max(gust, strength); }
+
+  function setSeason(name) {
+    const s = SEASONS[name] || SEASONS.spring;
+    skyU.top.value.setHex(s.top); skyU.hor.value.setHex(s.hor); skyU.sunCol.value.setHex(s.sun); skyU.clouds.value = s.clouds; skyU.night.value = s.night;
+    scene.fog.color.setHex(s.fog);
+    mountains.forEach(m => m.material.color.setHex(s.night ? 0x1c2648 : 0x5f82b0).lerp(new THREE.Color(s.fog), m.userData.mix));
+    if (s.snow) { groundMat.vertexColors = false; groundMat.color.setHex(0xeef2f7); } else { groundMat.vertexColors = true; groundMat.color.setHex(s.grass); }
+    groundMat.needsUpdate = true;
+    bloomMat.map = tex[s.bloomMap]; bloomMat.color.setHex(s.bloom); bloomMat.needsUpdate = true;
+    leafMat.color.setHex(s.snow ? 0xe8eef4 : name === 'autumn' ? 0xf0b060 : s.night ? 0x8090b0 : 0xd8f0a0);
+    bushMat.color.setHex(s.snow ? 0xdfe8e8 : name === 'autumn' ? 0xc0c060 : s.night ? 0x6a8090 : 0x9fd860);
+    grassMat.color.setHex(s.snow ? 0xe6ecf0 : name === 'autumn' ? 0xc8c070 : s.night ? 0x5a7080 : 0x88c058);
+    farMat.color.setHex(s.snow ? 0xc8d4dc : name === 'autumn' ? 0xb09050 : s.night ? 0x34405a : 0x7fae6a);
+    bloomMat.color.multiplyScalar(s.night ? 0.55 : 1); bloomBase = bloomMat.color.clone();
+    petalMat.color.setHex(s.petal); fall = s.fall;
+    hemi.intensity = 1.0 * s.light; sun.intensity = 1.4 * s.light; sun.color.setHex(s.sun);
+    waterU.shallow.value.setHex(s.water); waterU.deep.value.setHex(s.water).multiplyScalar(0.62); waterU.skyc.value.setHex(s.hor);
+    for (const g of lampGlows) g.material.opacity = s.night ? 0.95 : 0.25;
+    for (const m of lampMats) m.color.setHex(s.night ? 0xffe0a8 : 0xffd08a);
+  }
+  setSeason(opts.season || 'spring');
+  setKoi(3);
+
+  return { root, update, setSeason, setKoi, setLanterns, ripple, setBreath, breeze, pond: POND, toros };
+}
+
+// ---------------------------------------------------------------- the temple: raised wooden hall, curved tiled roof, steps
+function buildTemple(root, x, z, addShadow, scale = 1) {
+  const T = new THREE.Group(); T.position.set(x, 0, z); T.scale.setScalar(scale); root.add(T);
+  const dark = new THREE.MeshLambertMaterial({ color: 0x3e271e }), wood = new THREE.MeshLambertMaterial({ color: 0x5e3b2c });
+  const stone = new THREE.MeshLambertMaterial({ color: 0x8a867e });
+  const box = (w, h, d, px, py, pz, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); T.add(o); return o; };
+  box(8.2, 0.5, 6.4, 0, 0.25, 0, stone);                       // stone base
+  box(7.6, 0.2, 5.8, 0, 1.0, 0, wood);                         // floor / veranda
+  for (const px of [-3.6, -1.2, 1.2, 3.6]) for (const pz of [-2.7, 2.7]) box(0.24, 0.5, 0.24, px, 0.75, pz, dark); // short stilts
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.7, 4.4), [wood, wood, wood, wood, new THREE.MeshLambertMaterial({ map: TX.wallTex() }), wood]);
+  walls.position.set(0, 2.45, -0.2); T.add(walls);
+  for (const px of [-3.4, -1.15, 1.15, 3.4]) box(0.26, 2.9, 0.26, px, 2.55, 2.55, dark); // front pillars
+  for (const px of [-3.4, 3.4]) box(0.26, 2.9, 0.26, px, 2.55, -2.6, dark);
+  box(7.2, 0.3, 0.3, 0, 3.9, 2.55, dark);                      // beam over the pillars
+  box(7.4, 0.1, 0.1, 0, 1.55, 2.9, dark);                      // railing
+  for (let i = -3.4; i <= 3.4; i += 0.4) if (Math.abs(i) > 1.1) box(0.06, 0.45, 0.06, i, 1.32, 2.9, dark);
+  for (let i = 0; i < 5; i++) box(2.2, 0.2, 0.35, 0, 0.1 + i * 0.2, 3.9 - i * 0.32, i % 2 ? wood : dark); // steps
+  // roof: a four-sided lathe with a concave profile, so the eaves sweep out and up
+  const prof = [];
+  for (let i = 0; i <= 12; i++) { const k = i / 12; prof.push(new THREE.Vector2(0.6 + (1 - k) * 5.7, Math.pow(k, 1.7) * 3.4 + (k < 0.1 ? (0.1 - k) * 2.2 : 0))); }
+  const rt = TX.roofTex(); rt.repeat.set(10, 1);
+  const roof = new THREE.Mesh(new THREE.LatheGeometry(prof, 4, Math.PI / 4), new THREE.MeshLambertMaterial({ map: rt, side: THREE.DoubleSide }));
+  roof.scale.set(0.9, 1, 0.68); roof.position.y = 3.95; T.add(roof);
+  box(1.5, 0.35, 0.5, 0, 7.4, 0, new THREE.MeshLambertMaterial({ color: 0x3a434c }));  // ridge
+  const orn = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshLambertMaterial({ color: 0x6a7480 })); orn.position.set(0, 7.75, 0); T.add(orn);
+  const gable = new THREE.Shape(); gable.moveTo(-1.6, 0); gable.lineTo(1.6, 0); gable.lineTo(0, 1.6); gable.lineTo(-1.6, 0);
+  const gm = new THREE.Mesh(new THREE.ShapeGeometry(gable), wood); gm.position.set(0, 5.75, 1.15); T.add(gm);
+  const g = glowSprite(0xffc080, 3.2, 0.35); g.position.set(0, 2.3, 2.1); T.add(g); // warm light from the doorway
+  addShadow(x, z + 2.6, 9, 3);
+  collapse(T);
+}
+
+// a soft round glow (additive sprite)
+let glowTex = null;
+export function glowSprite(color, size, opacity = 1) {
+  if (!glowTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128); glowTex = new THREE.CanvasTexture(c);
+  }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, opacity, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+  s.scale.setScalar(size); return s;
+}
