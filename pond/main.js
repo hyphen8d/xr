@@ -3,7 +3,7 @@
 // no camera motion: the garden comes to you. Streaks, koi and unlocks make it a gentle game.
 //
 // Test flags (never saved): ?min=N pretend N minutes are done, ?unlock=1 everything open,
-// ?season=winter|night start in a place (night = Spring at night), ?fast=1 one-breath sessions.
+// ?season=night start at night, ?fast=1 one-breath sessions.
 // Test tools (saved, see dev.js): ?dev=1 shows a Tools button with Unlock All and Reset Progress.
 import * as THREE from 'three';
 import { buildGarden } from './scene.js';
@@ -67,8 +67,8 @@ function menuView() {
   EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, x: 40 + i * 240, y: 200, w: 224, h: 88, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off', big: 25 }); });
   LENGTHS.forEach((m, i) => items.push({ id: 'len:' + m, x: 40 + i * 160, y: 340, w: 144, h: 62, label: m + ' Min', state: prefs.len === m ? 'on' : 'off' }));
   TRACKS.forEach((t, i) => { const ok = prog.unlocked('track', t.id); items.push({ id: 'track:' + t.id, x: 540 + i * 152, y: 340, w: 140, h: 62, label: t.name, sub: ok ? '' : lockSub(t.need), state: !ok ? 'locked' : prefs.track === t.id ? 'on' : 'off', big: ok ? 26 : 22 }); });
-  PLACES.forEach((p, i) => { const ok = prog.unlocked('place', p.id); items.push({ id: 'place:' + p.id, x: 40 + i * 220, y: 452, w: 204, h: 62, label: p.name, sub: ok ? '' : lockSub(p.need), state: !ok ? 'locked' : prefs.place === p.id ? 'on' : 'off', big: ok ? 26 : 22 }); });
-  { const n = EXTRAS[0], ok = prog.unlocked('extra', n.id); items.push({ id: 'night:toggle', x: 520, y: 452, w: 240, h: 62, label: ok ? `Night: ${prefs.night ? 'On' : 'Off'}` : 'Night', sub: ok ? '' : lockSub(n.need), state: !ok ? 'locked' : prefs.night ? 'on' : 'off', big: ok ? 26 : 22 }); }
+  if (PLACES.length > 1) PLACES.forEach((p, i) => { const ok = prog.unlocked('place', p.id); items.push({ id: 'place:' + p.id, x: 40 + i * 220, y: 452, w: 204, h: 62, label: p.name, sub: ok ? '' : lockSub(p.need), state: !ok ? 'locked' : prefs.place === p.id ? 'on' : 'off', big: ok ? 26 : 22 }); });
+  { const n = EXTRAS[0], ok = prog.unlocked('extra', n.id); items.push({ id: 'night:toggle', x: PLACES.length > 1 ? 520 : 40, y: 452, w: 240, h: 62, label: ok ? `Night: ${prefs.night ? 'On' : 'Off'}` : 'Night', sub: ok ? '' : lockSub(n.need), state: !ok ? 'locked' : prefs.night ? 'on' : 'off', big: ok ? 26 : 22 }); }
   for (const [k, label, x0] of [['nature', 'Nature', 40], ['music', 'Music', 530]]) {
     items.push({ id: k + ':-', x: x0, y: 566, w: 70, h: 62, label: '−', state: 'off', big: 40 });
     items.push({ id: k + ':info', x: x0 + 80, y: 566, w: 214, h: 62, label: `${label} ${Math.round(prefs[k] * 10)}`, state: 'small', bar: prefs[k], big: 24 });
@@ -78,7 +78,7 @@ function menuView() {
   items.push({ id: 'sit', x: 40, y: 664, w: 250, h: 60, label: 'Just Sit Here', sub: mode === 'vr' ? 'Trigger For Menu' : 'Tap Menu To Return', state: 'small', big: 24 });
   if (dev.tools) items.push({ id: 'tools', x: 860, y: 664, w: 130, h: 60, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 24 });
   const line = (dev.unlockAll ? 'Unlock All Is On   ·   ' : '') + `${s.streak} Day Streak   ·   ${Math.max(2, 2 + s.sessions)} Koi   ·   ${Math.round(s.minutes)} Minutes` + (nx ? `   ·   Next: ${nx.name} At ${nx.need} Min` : '');
-  return { title: 'Blossom Pond', lines: [[line, 130, 24]], heads: [['Breathing', 44, 182], ['Length', 44, 322], ['Music', 544, 322], ['Place', 44, 434], ['Sound Mix', 44, 548]], items };
+  return { title: 'Blossom Pond', lines: [[line, 130, 24]], heads: [['Breathing', 44, 182], ['Length', 44, 322], ['Music', 544, 322], ['Time Of Day', 44, 434], ['Sound Mix', 44, 548]], items };
 }
 function endView() {
   const r = result, lines = [];

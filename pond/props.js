@@ -10,9 +10,11 @@ import * as TX from './textures.js';
 import { merge, cardMat, lam, R, rand, V } from './scene.js';
 
 export const BASIN = { x: -1.9, z: -3.4 };
-export const BRIDGE = { x0: 2.0, x1: 8.4, z: -8.2, w: 1.0, rise: 0.75 };
+// the bridge goes from the path side of the pond to a small island with a cherry tree and a lantern
+export const ISLAND = { x: 8.4, z: -7.4, r: 1.35 };
+export const BRIDGE = { x0: 1.0, x1: 7.35, z: -7.4, w: 1.0, rise: 0.75 };
 
-export function buildProps(root, { pond, pondShape, onDock, addShadow }) {
+export function buildProps(root, { pond, pondShape, onDock, addShadow, blocked }) {
   const Q = new THREE.Quaternion(), E = new THREE.Euler(), M = (p, q, s) => new THREE.Matrix4().compose(p, q, s);
   const col = (h) => new THREE.Color(h);
 
@@ -30,10 +32,10 @@ export function buildProps(root, { pond, pondShape, onDock, addShadow }) {
   for (const [dx, dz, s] of [[0.42, 0.25, 0.16], [-0.25, 0.38, 0.13], [0.3, -0.35, 0.12], [-0.4, -0.3, 0.14]]) basinParts.push([stoneGeo, M(V(BASIN.x + dx, s * 0.3, BASIN.z + dz), Q.setFromEuler(E.set(0, R(0, 6), 0)), V(s * 1.3, s * 0.6, s)), col(0xd8d4cc)]);
   const stoneMat = lam('rock', 0.6, 0.6, { vertexColors: true, color: 0xffffff });
   root.add(new THREE.Mesh(merge(basinParts), stoneMat));
+  bambooParts.push([new THREE.CircleGeometry(0.25, 20).rotateX(-Math.PI / 2), M(V(BASIN.x, 0.344, BASIN.z), Q.identity(), V(1, 1, 1)), col(0x7ab0c0)]); // the water in the bowl
   root.add(new THREE.Mesh(merge(bambooParts), new THREE.MeshLambertMaterial({ vertexColors: true })));
   addShadow(BASIN.x - 0.2, BASIN.z, 1.4, 1.1);
-  const basinWater = new THREE.Mesh(new THREE.CircleGeometry(0.25, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5a8a96 }));
-  basinWater.position.set(BASIN.x, 0.344, BASIN.z); root.add(basinWater);
+
   const tip = V(post.x + spoutLen - 0.02, 0.6, post.z);
   const drop = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd8f0ff }));
   root.add(drop);
@@ -90,6 +92,13 @@ export function buildProps(root, { pond, pondShape, onDock, addShadow }) {
       irisParts.push([irisTuft, M(p, Q.setFromEuler(E.set(0, R(0, 3), 0)), V(s * 0.6, s, s * 0.6)), col(0xffffff).multiplyScalar(R(0.85, 1))]);
     }
   }
+  // ferns scattered through the garden: under trees, by rocks, along the path
+  for (let i = 0; i < 46; i++) {
+    const a = R(0, Math.PI * 2), d = R(2, 15), x = Math.cos(a) * d, z = Math.sin(a) * d - 8;
+    if (blocked(x, z, 0.4)) continue;
+    const n = 6 + Math.floor(rand() * 4), len = R(0.3, 0.55), tint = R(0.7, 1);
+    for (let k = 0; k < n; k++) frond(V(x, 0, z), (k / n) * Math.PI * 2 + R(-0.2, 0.2), R(0.5, 0.95), len * R(0.8, 1.1), tint);
+  }
   // a few ferns by the basin and the deck too
   for (const [x, z] of [[BASIN.x - 0.9, BASIN.z - 0.5], [BASIN.x + 0.5, BASIN.z - 0.6], [-1.4, -1.2]]) for (let k = 0; k < 8; k++) frond(V(x, 0, z), (k / 8) * Math.PI * 2, R(0.55, 0.9), R(0.35, 0.5), R(0.8, 1));
   const fg = new THREE.BufferGeometry();
@@ -103,7 +112,7 @@ export function buildProps(root, { pond, pondShape, onDock, addShadow }) {
   const petal = new THREE.PlaneGeometry(0.05, 0.1).translate(0, 0.05, 0);
   for (let i = 0; i < 22; i++) {
     const a = R(0, Math.PI * 2), k = R(0.45, 0.88), p = edge(a, k); p.y = 0.012;
-    if (onDock(p.x, p.z, 0.3) || Math.abs(p.z - BRIDGE.z) < 0.7) continue;
+    if (onDock(p.x, p.z, 0.3) || Math.abs(p.z - BRIDGE.z) < 0.7 || Math.hypot(p.x - ISLAND.x, p.z - ISLAND.z) < ISLAND.r + 0.3) continue;
     const s = R(0.13, 0.26);
     lp.push([pad, M(p, Q.setFromEuler(E.set(0, R(0, 6.3), 0)), V(s, 1, s)), col(0x4a7a30).multiplyScalar(R(0.85, 1.15))]);
     if (rand() < 0.35) for (let j = 0; j < 8; j++) {
