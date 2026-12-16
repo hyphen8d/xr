@@ -152,6 +152,7 @@ function choose(id) {
     snd.start(); savePrefs(prefs); panel.draw(menuView());
   } else if (state === 'tools') {
     const r = dev.act(v, prog.stats);
+    if (r === 'sound') { state = 'sound'; snd.start(); return panel.draw(snd.layersView()); }
     prog.setUnlockAll(Q.has('unlock') || dev.unlockAll);
     if (r === 'reset') { garden.setKoi(2 + prog.stats.sessions, golden()); garden.setLanterns(Math.min(7, prog.stats.streak)); }
     if (!prog.unlocked('ex', prefs.ex)) prefs.ex = 'calm';
@@ -159,6 +160,7 @@ function choose(id) {
     if (!prog.unlocked('place', prefs.place) || (prefs.night && !prog.unlocked('extra', 'night'))) { if (!prog.unlocked('place', prefs.place)) prefs.place = 'spring'; prefs.night = prefs.night && prog.unlocked('extra', 'night'); garden.setSeason(prefs.place, prefs.night); }
     if (r === 'back' || !dev.tools) return showMenu();
     panel.draw(dev.view(prog.stats));
+  } else if (state === 'sound') { if (v === 'back') { state = 'tools'; return panel.draw(dev.view(prog.stats)); } snd.toggleLayer(v); panel.draw(snd.layersView()); // Test Tools > Sound Layers
   } else if (state === 'end') { if (k === 'again') begin(); else if (k === 'menu') showMenu(); }
   else if (state === 'pause') { if (k === 'resume') { state = 'breathe'; panel.show(false); } else if (k === 'stop') finish(true); }
 }
