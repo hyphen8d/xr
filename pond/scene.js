@@ -65,7 +65,7 @@ const inPond = (x, z, pad = 0) => ((x - POND.x) / (POND.rx + pad)) ** 2 + ((z - 
 const onPath = (x, z, pad = 0) => z < PATH.z0 + 1.2 + pad && z > PATH.z1 - 0.5 && Math.abs(x - pathX(z)) < PATH.w / 2 + pad;
 const inTemple = (x, z, pad = 0) => Math.abs(x - TEMPLE.x) < 5.8 + pad && z < TEMPLE.z + 5.6 + pad && z > TEMPLE.z - 4.6 - pad;
 const nearYou = (x, z, pad = 0) => x * x + z * z < (1.2 + pad) ** 2;
-const onDock = (x, z, pad = 0) => x > 0.9 - pad && x < 4.8 + pad && z < -1.7 + pad && z > -3.1 - pad;
+const onDock = (x, z, pad = 0) => x > 0.9 - pad && x < 5.4 + pad && z < -1.7 + pad && z > -3.1 - pad;
 const blocked = (x, z, pad = 0) => inPond(x, z, pad) || onPath(x, z, pad) || inTemple(x, z, pad) || nearYou(x, z, pad) || onDock(x, z, pad);
 
 // merge a list of [geometry, matrix, colour] into one BufferGeometry (position, normal, uv, color)
@@ -241,9 +241,9 @@ export function buildGarden(scene, opts = {}) {
   {
     const parts = [], plank = new THREE.BoxGeometry(1, 1, 1);
     for (let i = 0; i < 9; i++) parts.push([plank, new THREE.Matrix4().compose(V(-0.85 + i * 0.21, 0.05, -0.1), new THREE.Quaternion(), V(0.19, 0.06, 1.9)), new THREE.Color().setHSL(0.6, 0.08, R(0.7, 0.84))]);
-    for (let i = 0; i < 14; i++) parts.push([plank, new THREE.Matrix4().compose(V(1.15 + i * 0.25, 0.08, -2.4), new THREE.Quaternion(), V(0.22, 0.06, 1.1)), new THREE.Color().setHSL(0.6, 0.08, R(0.7, 0.84))]);
+    for (let i = 0; i < 17; i++) parts.push([plank, new THREE.Matrix4().compose(V(1.15 + i * 0.25, 0.08, -2.4), new THREE.Quaternion(), V(0.22, 0.06, 1.1)), new THREE.Color().setHSL(0.6, 0.08, R(0.7, 0.84))]);
     const post = new THREE.CylinderGeometry(0.06, 0.06, 1, 8);
-    for (const [x, z] of [[1.2, -1.9], [1.2, -2.9], [3.0, -1.9], [3.0, -2.9], [4.4, -1.9], [4.4, -2.9]]) parts.push([post, new THREE.Matrix4().compose(V(x, -0.2, z), new THREE.Quaternion(), V(1, 0.6, 1)), new THREE.Color(0x5a4030)]);
+    for (const [x, z] of [[1.2, -1.9], [1.2, -2.9], [3.0, -1.9], [3.0, -2.9], [4.4, -1.9], [4.4, -2.9], [5.15, -1.9], [5.15, -2.9]]) parts.push([post, new THREE.Matrix4().compose(V(x, -0.2, z), new THREE.Quaternion(), V(1, 0.6, 1)), new THREE.Color(0x5a4030)]);
     root.add(new THREE.Mesh(merge(parts), lam('wood', 1, 1, { vertexColors: true, color: 0xa89c94 })));
   }
 

@@ -12,6 +12,7 @@ import { createPanel } from './panel.js';
 import { createAudio } from './audio.js';
 import { Save } from './save.js';
 import { createDev } from './dev.js';
+import { createSpots } from './spots.js';
 import { EXERCISES, PLACES, EXTRAS, TRACKS, LENGTHS, loadProgress, loadPrefs, savePrefs } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
@@ -52,6 +53,8 @@ const garden = buildGarden(scene, { season: prefs.place, night: prefs.night });
 const golden = () => prog.stats.streak >= 3;
 garden.setKoi(2 + prog.stats.sessions, golden()); garden.setLanterns(Math.min(7, prog.stats.streak));
 const guide = createGuide(scene); guide.place(0.15, 1.35, -3.2);
+// places to sit (spots.js): the menu's Move To button fades you between them
+const spots = createSpots({ scene, dolly, camera, guide, onMoved: (s) => { if (mode !== 'vr') { yaw = 0; pitch = s.pitch; aimCamera(); } if (state === 'menu') panel.draw(menuView()); if (panel.visible) placePanel(); } });
 const panel = createPanel(scene);
 const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); snd.setTrack(prefs.track); snd.setSeason(prefs.night ? 'night' : prefs.place);
 { const gs = garden.setSeason; garden.setSeason = (v, night) => { gs(v, night); snd.setSeason(night ? 'night' : v); }; } // the sound follows the place
@@ -78,12 +81,14 @@ function menuView() {
     items.push({ id: k + ':-', x: x0 + 310, y: 524, w: 64, h: 64, label: '−', state: 'off', big: 40 });
     items.push({ id: k + ':+', x: x0 + 386, y: 524, w: 64, h: 64, label: '+', state: 'off', big: 40 });
   }
+  // move between sitting spots (spots.js); fades, no sliding
+  items.push({ id: 'spot:next', icon: 'leaf', x: 686, y: 394, w: 292, h: 72, label: 'Move To', sub: spots.next.name, state: 'off', big: 24 });
   items.push({ id: 'sit', icon: 'sit', x: 46, y: 646, w: 268, h: 76, label: 'Just Sit Here', sub: mode === 'vr' ? 'Trigger For Menu' : 'Tap Menu To Return', state: 'off', big: 24 });
   items.push({ id: 'begin', x: 362, y: 638, w: 300, h: 86, label: 'Begin', state: 'go', big: 44 });
   if (dev.tools) items.push({ id: 'tools', x: 846, y: 656, w: 132, h: 60, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 22 });
   return {
     header: { koi: Math.max(2, 2 + s.sessions), streak: s.streak, minutes: s.minutes, next: nx, note: dev.unlockAll ? 'Unlock All Is On' : '' },
-    dividers: [160, 622], heads: [['Breathing', 64, 188], ['Length', 64, 378], [many ? 'Place' : 'Time Of Day', 388, 378], ['Sound', 64, 502]], items,
+    dividers: [160, 622], heads: [['Breathing', 64, 188], ['Length', 64, 378], [many ? 'Place' : 'Time Of Day', 388, 378], ['Spot', 704, 378], ['Sound', 64, 502]], items,
   };
 }
 function endView() {
@@ -148,6 +153,7 @@ function choose(id) {
     else if (k === 'night' && prog.unlocked('extra', 'night')) { prefs.night = !prefs.night; garden.setSeason(prefs.place, prefs.night); }
     else if ((k === 'nature' || k === 'music') && v !== 'info') { prefs[k] = Math.round(Math.max(0, Math.min(1, prefs[k] + (v === '+' ? 0.1 : -0.1))) * 10) / 10; snd.start(); snd.setMix(prefs.nature, prefs.music); }
     else if (k === 'begin') return begin();
+    else if (k === 'spot') { prefs.spot = spots.next.id; spots.go(prefs.spot); }
     else if (k === 'sit') return sitHere();
     else if (k === 'tools') { state = 'tools'; return panel.draw(dev.view(prog.stats)); }
     else return;
@@ -240,7 +246,7 @@ function loop() {
     if (g.done) finish(false);
   } else garden.setBreath(0);
   snd.update(dt, state === 'breathe' ? g.breath : 0, state === 'breathe');
-  garden.update(dt);
+  garden.update(dt); spots.update(dt);
   if (renderer.xr.isPresenting) vrPointing(); else for (const p of pointers) { p.line.visible = false; p.dot.visible = false; }
   renderer.render(scene, camera);
 }
@@ -264,12 +270,13 @@ async function enterVR() {
   } catch (e) { $('xrnote').textContent = 'Could not start VR: ' + e.message; }
 }
 $('btnVR').onclick = enterVR;
-$('btnScreen').onclick = () => { mode = 'screen'; snd.start(); $('start').style.display = 'none'; yaw = 0; pitch = 0.08; aimCamera(); placePanel(); };
+$('btnScreen').onclick = () => { mode = 'screen'; snd.start(); $('start').style.display = 'none'; yaw = 0; pitch = spots.current.pitch; aimCamera(); placePanel(); };
 $('btnEnd').onclick = () => (state === 'idle' ? showMenu() : pause());
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').disabled = false; $('xrnote').textContent = ''; } }).catch(() => {});
 if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
 { const s = prog.stats; $('startStats').textContent = s.sessions ? `${s.streak} Day Streak · ${2 + s.sessions} Koi · ${Math.round(s.minutes)} Minutes` : 'A calm place to breathe'; }
 showMenu();
 
-window.__pond = { renderer, scene, garden, guide, prog, prefs, dev, choose, begin, finish, get state() { return state; } };
+spots.go(prefs.spot, true); // start where you sat last time
+window.__pond = { renderer, scene, garden, guide, prog, prefs, dev, spots, choose, begin, finish, get state() { return state; } };
 Object.assign(window.__pond, { snd }); // sound: snd.steady, snd.gust()
