@@ -14,6 +14,8 @@
 export const KEYS = {
   stats: 'pond:stats', // { minutes, sessions, streak, best, lastDay: 'YYYY-MM-DD' }
   prefs: 'pond:prefs', // { ex, len, place, track, nature, music } last choices on the menu
+  dev: 'pond:dev',     // { tools, unlockAll } test tools (dev.js), opened with ?dev=1
+  undo: 'pond:undo',   // stats as they were before the last Reset Progress, or null
 };
 
 export const SCHEMA = 1;
@@ -28,7 +30,7 @@ const raw = (name) => { const k = full(name); if (!k || !ls) return null; try { 
 
 export const Save = {
   json(name, fallback = null) { const v = raw(name); if (v == null) return fallback; try { return JSON.parse(v); } catch (e) { return fallback; } },
-  set(name, value) { const k = full(name); if (!k || !ls || !writes) return; try { ls.setItem(k, typeof value === 'string' ? value : JSON.stringify(value)); } catch (e) {} },
+  set(name, value) { const k = full(name); if (!k || !ls || !writes) return; try { if (value == null) ls.removeItem(k); else ls.setItem(k, typeof value === 'string' ? value : JSON.stringify(value)); } catch (e) {} },
   off() { writes = false; },          // test flags: play without saving anything
   get writing() { return writes; },
 };

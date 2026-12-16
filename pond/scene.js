@@ -18,6 +18,31 @@ const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 214
 const R = (a, b) => a + rand() * (b - a);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
+// photo textures (CC0, Poly Haven, see tex/README.md), 512 px so the Quest stays quick
+const loader = new THREE.TextureLoader();
+function tx(name, rx = 1, ry = rx, srgb = true) {
+  const t = loader.load(new URL(`./tex/${name}.jpg`, import.meta.url).href);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const lam = (name, rx, ry, opts = {}, normal = true) => new THREE.MeshLambertMaterial({ map: tx(name, rx, ry), ...(normal ? { normalMap: tx(name + '_n', rx, ry, false) } : {}), ...opts });
+
+// a gentle breeze: foliage cards sway a little, more the higher they are
+export const WIND = { value: 0 };
+function sway(mat, amount = 1) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.windT = WIND;
+    sh.vertexShader = 'uniform float windT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float hgt = smoothstep(0.4, 6.0, position.y) * ${amount.toFixed(2)};
+      float ph = position.x * 0.45 + position.z * 0.35;
+      transformed.x += (sin(windT * 1.3 + ph) * 0.05 + sin(windT * 3.7 + ph * 3.0) * 0.015) * hgt;
+      transformed.z += (cos(windT * 1.1 + ph * 0.8) * 0.04) * hgt;
+      transformed.y += sin(windT * 2.3 + ph * 2.0) * 0.012 * hgt;`);
+  };
+  return mat;
+}
+
 export const SEASONS = {
   spring: { top: 0x3f86d6, hor: 0xcfe4f2, fog: 0xc6dceb, sun: 0xfff4dc, grass: 0xffffff, bloom: 0xffffff, bloomMap: 'blossom', petal: 0xffffff, fall: 1, light: 1, water: 0x3f9aa0, clouds: 1, night: 0 },
   summer: { top: 0x2f7fd8, hor: 0xd9ecf2, fog: 0xc9e0e6, sun: 0xffffee, grass: 0xf0ffe6, bloom: 0x9fd07a, bloomMap: 'leaf', petal: 0xd6f0a8, fall: 0.12, light: 1.05, water: 0x37908f, clouds: 0.7, night: 0 },
@@ -67,13 +92,19 @@ function merge(parts) {
 // bake every plain-coloured Lambert mesh under a group into one vertex-coloured mesh (fewer draw calls)
 function collapse(group) {
   group.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), parts = [], gone = [];
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), sets = new Map(), gone = [];
   group.traverse((o) => {
-    if (!o.isMesh || Array.isArray(o.material) || !o.material.isMeshLambertMaterial || o.material.map) return;
-    parts.push([o.geometry.index ? o.geometry : o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), o.material.color]); gone.push(o);
+    if (!o.isMesh || Array.isArray(o.material) || !o.material.isMeshLambertMaterial || o.material.vertexColors) return;
+    const key = o.material.map ? o.material.uuid : 'plain';
+    if (!sets.has(key)) sets.set(key, { mat: o.material, parts: [] });
+    sets.get(key).parts.push([o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), o.material.color]); gone.push(o);
   });
   for (const o of gone) o.parent.remove(o);
-  if (parts.length) group.add(new THREE.Mesh(merge(parts), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  for (const [key, { mat, parts }] of sets) {
+    const m = key === 'plain' ? new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }) : mat.clone();
+    if (key !== 'plain') { m.vertexColors = true; m.color.set(0xffffff); }
+    group.add(new THREE.Mesh(merge(parts), m));
+  }
 }
 
 // foliage cards: many small quads scattered through round clusters. Normals point out of the
@@ -105,7 +136,7 @@ function foliageGeo(clusters, { cards = 14, size = [0.5, 0.8], flat = 0.85 } = {
 }
 // foliage light is baked into the vertex colours (cheap on the Quest, and no dark card backs)
 const SUN = new THREE.Vector3(-8, 14, 6).normalize();
-const cardMat = (map, color = 0xffffff) => new THREE.MeshBasicMaterial({ map, color, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, alphaToCoverage: true });
+const cardMat = (map, color = 0xffffff, wind = 1) => sway(new THREE.MeshBasicMaterial({ map, color, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, alphaToCoverage: true }), wind);
 
 export function buildGarden(scene, opts = {}) {
   const root = new THREE.Group(); scene.add(root);
@@ -128,10 +159,11 @@ export function buildGarden(scene, opts = {}) {
         float y = max(p.y, 0.0);
         vec3 c = mix(hor, top, pow(smoothstep(0.0, 0.65, y), 0.7));
         vec2 uv = p.xz / (p.y + 0.18) * 1.6 + vec2(time * 0.004, 0.0);
-        float f = n(uv) * 0.55 + n(uv * 2.1) * 0.3 + n(uv * 4.3) * 0.15;
+        float f = n(uv) * 0.5 + n(uv * 2.03) * 0.25 + n(uv * 4.1) * 0.15 + n(uv * 8.3) * 0.1;
         float cl = smoothstep(0.48, 0.78, f) * smoothstep(0.02, 0.2, y) * clouds;
         float s = max(dot(p, sunDir), 0.0);
-        vec3 cloudCol = mix(vec3(1.0), hor, 0.25) + sunCol * pow(s, 6.0) * 0.4 - vec3(0.12) * smoothstep(0.65, 0.9, f);
+        float shade = smoothstep(0.55, 0.95, n(uv * 2.03 + 0.35) * 0.6 + f * 0.4);
+        vec3 cloudCol = mix(vec3(1.0), mix(hor, top, 0.35), 0.18 + shade * 0.35) + sunCol * pow(s, 5.0) * 0.45;
         c = mix(c, cloudCol * (1.0 - night * 0.75), cl * 0.9);
         c += sunCol * (pow(s, 400.0) * 1.5 + pow(s, 16.0) * 0.35 + pow(s, 3.0) * 0.12) * (1.0 - night * 0.7);
         vec3 g = floor(p * 280.0); c += vec3(step(0.996, fract(sin(dot(g, vec3(12.9, 78.2, 37.7))) * 43758.5)) * smoothstep(0.05, 0.4, y) * night * (1.0 - cl));
@@ -165,7 +197,7 @@ export function buildGarden(scene, opts = {}) {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i);
       const nz = Math.sin(x * 0.31 + Math.cos(z * 0.23) * 2) * 0.5 + Math.sin(z * 0.41 + x * 0.13) * 0.35 + Math.sin(x * 1.7 + z * 1.3) * 0.15;
-      c.setHSL(0.26 + nz * 0.02, 0.7, 0.27 + nz * 0.05);
+      c.setHSL(0.27 + nz * 0.02, 0.75, 0.5 + nz * 0.06);
       let petals = 0;
       for (const [tx, tz, th] of cherries) { const d = Math.hypot(x - tx, z - tz); petals = Math.max(petals, (1 - THREE.MathUtils.smoothstep(d, th * 0.15, th * 0.62)) * 0.75); }
       c.lerp(pink, petals * (0.6 + nz * 0.3));
@@ -173,7 +205,7 @@ export function buildGarden(scene, opts = {}) {
     }
     groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   }
-  const groundMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
+  const groundMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, map: tx('grass', 28) });
   const ground = new THREE.Mesh(groundGeo, groundMat); root.add(ground);
 
   // soft contact shadows (one merged mesh)
@@ -186,11 +218,14 @@ export function buildGarden(scene, opts = {}) {
     for (let i = 0; i <= N; i++) {
       const z = PATH.z0 - (i / N) * len, x = pathX(z);
       pos.push(x - PATH.w / 2, 0.02, z, x + PATH.w / 2, 0.02, z);
-      const v = (i / N) * len / (PATH.w * 1.8); uv.push(0, v, 1, v);
+      const v = (i / N) * len / PATH.w; uv.push(0, v, 1, v);
       if (i < N) { const j = i * 2; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    root.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.pathTex() })));
+    const pm = lam('path', 1, 1, { color: 0xd8ccc4 });
+    root.add(new THREE.Mesh(g, pm));
+    const petalsOver = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.pathTex(), transparent: true, alphaTest: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    petalsOver.renderOrder = 1; root.add(petalsOver);
   }
 
   // ---------------- the deck you stand on, and a dock out over the pond
@@ -206,6 +241,7 @@ export function buildGarden(scene, opts = {}) {
   // ---------------- pond
   const pondShape = (a) => 1 + Math.sin(a * 3 + 1) * 0.06 + Math.sin(a * 5) * 0.04;
   const waterU = { time: { value: 0 }, deep: { value: new THREE.Color() }, shallow: { value: new THREE.Color() }, skyc: { value: new THREE.Color() },
+    skyTop: { value: new THREE.Color() }, bankCol: { value: new THREE.Color(0xe8a8bc) }, sunc: { value: new THREE.Color(0xfff4dc) }, sunDir: { value: V(-8, 14, 6).normalize() },
     ripples: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) } };
   const waterGeo = new THREE.CircleGeometry(1, 64);
   { const p = waterGeo.attributes.position; for (let i = 1; i < p.count; i++) { const a = Math.atan2(p.getY(i), p.getX(i)), k = pondShape(a); p.setXY(i, p.getX(i) * k, p.getY(i) * k); } }
@@ -217,15 +253,24 @@ export function buildGarden(scene, opts = {}) {
       void main(){ lp = position.xz; vec4 w = modelMatrix * vec4(position, 1.0); wp = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
       }`,
-    fragmentShader: `uniform float time; uniform vec3 deep, shallow, skyc; uniform vec4 ripples[6]; varying vec2 lp; varying vec3 wp;
+    fragmentShader: `uniform float time; uniform vec3 deep, shallow, skyc, skyTop, bankCol, sunc, sunDir; uniform vec4 ripples[6]; varying vec2 lp; varying vec3 wp;
 #include <fog_pars_fragment>
       void main(){
         float r = length(lp);
         vec3 c = mix(deep, shallow, smoothstep(0.2, 1.0, r));
         vec3 v = normalize(cameraPosition - wp);
-        c = mix(c, skyc, pow(1.0 - max(v.y, 0.0), 3.0) * 0.55);
-        float w = sin(wp.x * 2.3 + time * 0.7) * sin(wp.z * 2.9 - time * 0.5) + sin((wp.x + wp.z) * 4.7 + time * 1.2) * 0.5;
-        c += vec3(0.03) * w + vec3(0.18) * smoothstep(1.2, 1.5, w);
+        // small moving waves tilt the surface a little
+        vec2 g = vec2(cos(wp.x * 2.3 + time * 0.7) * sin(wp.z * 2.9 - time * 0.5) + cos((wp.x + wp.z) * 4.7 + time * 1.2) * 0.5,
+                      sin(wp.x * 2.3 + time * 0.7) * cos(wp.z * 2.9 - time * 0.5) + cos((wp.x - wp.z) * 3.9 - time * 0.9) * 0.5);
+        vec3 n = normalize(vec3(g.x * 0.04, 1.0, g.y * 0.04));
+        vec3 rd = reflect(-v, n);
+        float fres = 0.08 + 0.92 * pow(1.0 - max(dot(v, n), 0.0), 4.0);
+        vec3 refl = mix(skyc, skyTop, smoothstep(0.0, 0.6, rd.y));
+        // the trees' pink and green mirrored near the far bank (soft, no real reflection pass)
+        float bank = smoothstep(0.35, 0.95, r) * smoothstep(0.0, -0.6, lp.y);
+        refl = mix(refl, bankCol, bank * 0.55);
+        c = mix(c, refl, clamp(fres * 1.2, 0.0, 0.85));
+        c += sunc * pow(max(dot(rd, sunDir), 0.0), 220.0) * 1.6;
         for (int i = 0; i < 6; i++) { vec4 q = ripples[i]; float age = time - q.z; if (age < 0.0 || age > 4.0) continue;
           float d = length(wp.xz - q.xy); c += vec3(0.3) * smoothstep(0.05, 0.0, abs(d - age * 0.5)) * (1.0 - age / 4.0) * q.w; }
         c = mix(c, vec3(0.42, 0.38, 0.3), smoothstep(0.92, 1.0, r) * 0.6);
@@ -242,17 +287,17 @@ export function buildGarden(scene, opts = {}) {
   const rockParts = [], rockGeo = new THREE.DodecahedronGeometry(1, 1);
   {
     const p = rockGeo.attributes.position, col = [];
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y * 0.6); const moss = THREE.MathUtils.smoothstep(y, 0.2, 0.8); col.push(0.6 - moss * 0.22, 0.6 - moss * 0.02, 0.58 - moss * 0.3); }
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y * 0.6); const moss = THREE.MathUtils.smoothstep(y, 0.2, 0.8); col.push(1 - moss * 0.15, 1 - moss * 0.02, 0.95 - moss * 0.2); }
     rockGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); rockGeo.computeVertexNormals();
   }
   const rock = (x, z, s, sy = 1) => {
-    rockParts.push([rockGeo, new THREE.Matrix4().compose(V(x, s * 0.12, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R(0, 6), 0)), V(s * R(0.9, 1.3), s * sy, s)), new THREE.Color().setScalar(R(0.62, 0.8))]);
+    rockParts.push([rockGeo, new THREE.Matrix4().compose(V(x, s * 0.12, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R(0, 6), 0)), V(s * R(0.9, 1.3), s * sy, s)), new THREE.Color().setScalar(R(0.8, 1.05))]);
     addShadow(x + 0.1, z, s * 3);
   };
   for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, k = pondShape(a) * 1.03, x = POND.x + Math.cos(a) * POND.rx * k, z = POND.z + Math.sin(a) * POND.rz * k; if (!onDock(x, z, 0.2)) rock(x, z, R(0.16, 0.3), R(0.6, 1)); }
   for (let z = -1.5; z > PATH.z1; z -= R(0.9, 1.8)) for (const side of [-1, 1]) if (rand() < 0.6) { const x = pathX(z) + side * (PATH.w / 2 + R(0.15, 0.4)); if (!inPond(x, z, 0.3) && !onDock(x, z, 0.2)) rock(x, z, R(0.12, 0.24), R(0.5, 0.8)); }
   for (const [x, z, s] of [[-2.2, -7.2, 0.6], [2.4, -9.5, 0.5], [-1.6, -12.8, 0.45], [9.4, -6.6, 0.8], [-6.4, -12.4, 0.7], [2.2, -15.8, 0.5], [-9.5, -5.2, 0.9]]) rock(x, z, s, 0.8);
-  root.add(new THREE.Mesh(merge(rockParts), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  root.add(new THREE.Mesh(merge(rockParts), lam('rock', 1.5, 1.5, { vertexColors: true })));
 
   // ---------------- trees: gnarled trunks (instanced segments) + blossom cards
   const segs = [], blossomClusters = [], leafClusters = [];
@@ -286,22 +331,21 @@ export function buildGarden(scene, opts = {}) {
   for (const [x, z, h, l, big] of cherries) tree(x, z, h, l, big, false);
   tree(-6.8, -3.4, 7.2, 0.18, 1, true); // the green tree on the left
   tree(-11, -19, 7, 0, 0, true); tree(15, -18, 6.5, 0, 0, true);
-  const segGeo = new THREE.CylinderGeometry(1, 1, 1, 9, 1, true); segGeo.translate(0, 0.5, 0);
-  const trunks = new THREE.InstancedMesh(segGeo, new THREE.MeshLambertMaterial({ color: 0xd8c8c0 }), segs.length);
+  // trunks and branches: tapered pieces with knuckles at the joints, all one bark-textured mesh
   {
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = V(0, 1, 0), dir = V(0, 0, 0), C = new THREE.Color();
-    segs.forEach(([a, b, r0, r1, low], i) => {
+    const parts = [], Q2 = new THREE.Quaternion(), up = V(0, 1, 0), dir = V(0, 0, 0), C = new THREE.Color();
+    const knob = new THREE.SphereGeometry(1, 7, 5);
+    for (const [a, b, r0, r1, low] of segs) {
       dir.subVectors(b, a); const len = dir.length(); dir.normalize();
-      M.compose(a, Q.setFromUnitVectors(up, dir), V((r0 + r1) / 2, len * 1.04, (r0 + r1) / 2)); trunks.setMatrixAt(i, M);
-      trunks.setColorAt(i, low && rand() < 0.5 ? C.setHSL(0.2, 0.3, R(0.26, 0.32)) : C.setHSL(0.05, R(0.25, 0.35), R(0.2, 0.28)));
-    });
+      const g = new THREE.CylinderGeometry(r1, r0, len, Math.max(5, Math.min(9, Math.round(r0 * 40))), 1, true); g.translate(0, len / 2, 0);
+      const uv = g.attributes.uv, around = Math.max(1, Math.round(r0 * 9));
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * around, uv.getY(i) * len * 1.4);
+      C.setHSL(0.06, 0.15, low && rand() < 0.5 ? 0.85 : R(0.9, 1.0)); if (low && rand() < 0.5) C.lerp(new THREE.Color(0x8aa860), 0.35);
+      parts.push([g, new THREE.Matrix4().compose(a, Q2.setFromUnitVectors(up, dir), V(1, 1, 1)), C.clone()]);
+      parts.push([knob, new THREE.Matrix4().compose(b, Q2.identity(), V(r1, r1, r1)), C.clone()]);
+    }
+    root.add(new THREE.Mesh(merge(parts), lam('bark', 1, 1, { vertexColors: true, color: 0xb09888 })));
   }
-  root.add(trunks);
-  // round knuckles at every joint so the branches bend smoothly
-  const knots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 9, 6), trunks.material, segs.length);
-  { const M = new THREE.Matrix4(), C = new THREE.Color();
-    segs.forEach(([a, b, r0, r1], i) => { M.makeScale(r1, r1, r1).setPosition(b); knots.setMatrixAt(i, M); trunks.getColorAt(i, C); knots.setColorAt(i, C); }); }
-  root.add(knots);
   const bloomMat = cardMat(tex.blossom);
   root.add(new THREE.Mesh(foliageGeo(blossomClusters, { size: [0.7, 1.05] }), bloomMat));
   const leafMat = cardMat(tex.leaf, 0xd8f0a0);
@@ -347,11 +391,11 @@ export function buildGarden(scene, opts = {}) {
       parts.push([tuft, new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R(0, 3), 0)), V(s * 1.2, s, s * 1.2)), new THREE.Color().setScalar(R(0.75, 1))]);
     }
     const g = merge(parts); const na = g.attributes.normal.array; na.fill(0); for (let i = 1; i < na.length; i += 3) na[i] = 1;
-    grassMat = cardMat(TX.grassTex(), 0x88c058); root.add(new THREE.Mesh(g, grassMat));
+    grassMat = cardMat(TX.grassTex(), 0x6a9444); root.add(new THREE.Mesh(g, grassMat));
   }
 
   // ---------------- stone lanterns with a warm glow
-  const stoneM = new THREE.MeshLambertMaterial({ color: 0x8f8c84 });
+  const stoneM = new THREE.MeshLambertMaterial({ color: 0xe4e2dc, map: tx('stone', 0.6) });
   const lampMats = [], lampGlows = [];
   function toro(x, z, s, ry) {
     const t = new THREE.Group(); t.position.set(x, 0, z); t.rotation.y = ry; t.scale.setScalar(s); root.add(t);
@@ -415,7 +459,7 @@ export function buildGarden(scene, opts = {}) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = V(0, 0, 0), S = V(1, 1, 1);
   let fall = 1, t = 0;
   function update(dt) {
-    t += dt; waterU.time.value = t; skyU.time.value = t;
+    t += dt; waterU.time.value = t; skyU.time.value = t; WIND.value = t;
     gust = Math.max(0, gust - dt * 0.4);
     const KM = new THREE.Matrix4(), KQ = new THREE.Quaternion(), KE = new THREE.Euler(), KP = V(0, 0, 0), K1 = V(1, 1, 1), K0 = V(0, 0, 0), TQ = new THREE.Quaternion();
     koi.forEach((k, i) => {
@@ -456,12 +500,13 @@ export function buildGarden(scene, opts = {}) {
     bloomMat.map = tex[s.bloomMap]; bloomMat.color.setHex(s.bloom); bloomMat.needsUpdate = true;
     leafMat.color.setHex(s.snow ? 0xe8eef4 : name === 'autumn' ? 0xf0b060 : s.night ? 0x8090b0 : 0xd8f0a0);
     bushMat.color.setHex(s.snow ? 0xdfe8e8 : name === 'autumn' ? 0xc0c060 : s.night ? 0x6a8090 : 0x9fd860);
-    grassMat.color.setHex(s.snow ? 0xe6ecf0 : name === 'autumn' ? 0xc8c070 : s.night ? 0x5a7080 : 0x88c058);
+    grassMat.color.setHex(s.snow ? 0xe6ecf0 : name === 'autumn' ? 0x9a9450 : s.night ? 0x2e3c4a : 0x6a9444);
     farMat.color.setHex(s.snow ? 0xc8d4dc : name === 'autumn' ? 0xb09050 : s.night ? 0x34405a : 0x7fae6a);
     bloomMat.color.multiplyScalar(s.night ? 0.55 : 1); bloomBase = bloomMat.color.clone();
     petalMat.color.setHex(s.petal); fall = s.fall;
     hemi.intensity = 1.0 * s.light; sun.intensity = 1.4 * s.light; sun.color.setHex(s.sun);
-    waterU.shallow.value.setHex(s.water); waterU.deep.value.setHex(s.water).multiplyScalar(0.62); waterU.skyc.value.setHex(s.hor);
+    waterU.shallow.value.setHex(s.water); waterU.deep.value.setHex(s.water).multiplyScalar(0.62); waterU.skyc.value.setHex(s.hor); waterU.skyTop.value.setHex(s.top); waterU.sunc.value.setHex(s.sun).multiplyScalar(s.night ? 0.3 : 1);
+    waterU.bankCol.value.setHex(s.snow ? 0xdde4ec : s.bloomMap === 'leaf' ? (name === 'autumn' ? 0xd89050 : 0x6a9a50) : s.night ? 0x403a60 : 0xe8a8bc);
     for (const g of lampGlows) g.material.opacity = s.night ? 0.95 : 0.25;
     for (const m of lampMats) m.color.setHex(s.night ? 0xffe0a8 : 0xffd08a);
   }
@@ -474,8 +519,8 @@ export function buildGarden(scene, opts = {}) {
 // ---------------------------------------------------------------- the temple: raised wooden hall, curved tiled roof, steps
 function buildTemple(root, x, z, addShadow, scale = 1) {
   const T = new THREE.Group(); T.position.set(x, 0, z); T.scale.setScalar(scale); root.add(T);
-  const dark = new THREE.MeshLambertMaterial({ color: 0x3e271e }), wood = new THREE.MeshLambertMaterial({ color: 0x5e3b2c });
-  const stone = new THREE.MeshLambertMaterial({ color: 0x8a867e });
+  const dark = lam('wood', 1, 2, { color: 0x6a4a3c }), wood = lam('wood', 2, 1, { color: 0xa87a60 });
+  const stone = lam('rock', 3, 0.4, { color: 0xb8b4ac });
   const box = (w, h, d, px, py, pz, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); T.add(o); return o; };
   box(8.2, 0.5, 6.4, 0, 0.25, 0, stone);                       // stone base
   box(7.6, 0.2, 5.8, 0, 1.0, 0, wood);                         // floor / veranda
@@ -491,10 +536,19 @@ function buildTemple(root, x, z, addShadow, scale = 1) {
   // roof: a four-sided lathe with a concave profile, so the eaves sweep out and up
   const prof = [];
   for (let i = 0; i <= 12; i++) { const k = i / 12; prof.push(new THREE.Vector2(0.6 + (1 - k) * 5.7, Math.pow(k, 1.7) * 3.4 + (k < 0.1 ? (0.1 - k) * 2.2 : 0))); }
-  const rt = TX.roofTex(); rt.repeat.set(10, 1);
-  const roof = new THREE.Mesh(new THREE.LatheGeometry(prof, 4, Math.PI / 4), new THREE.MeshLambertMaterial({ map: rt, side: THREE.DoubleSide }));
+  const roofM = lam('roof', 12, 4, { side: THREE.DoubleSide, color: 0x9aa4ae });
+  const roof = new THREE.Mesh(new THREE.LatheGeometry(prof, 4, Math.PI / 4), roofM);
   roof.scale.set(0.9, 1, 0.68); roof.position.y = 3.95; T.add(roof);
+  // a lower skirt roof around the walls makes it a two-tier hall
+  const prof2 = [];
+  for (let i = 0; i <= 6; i++) { const k = i / 6; prof2.push(new THREE.Vector2(3.0 + (1 - k) * 2.2, Math.pow(k, 1.6) * 0.9)); }
+  const skirt = new THREE.Mesh(new THREE.LatheGeometry(prof2, 4, Math.PI / 4), roofM);
+  skirt.scale.set(0.98, 1, 0.74); skirt.position.set(0, 3.25, 0.05); T.add(skirt);
+  // eave rafters and bracket blocks under the roof edge
+  for (let i = -3.3; i <= 3.31; i += 0.55) box(0.09, 0.09, 0.9, i, 3.98, 2.95, dark);
+  for (const px of [-3.4, -1.15, 1.15, 3.4]) { box(0.5, 0.16, 0.5, px, 4.12, 2.55, wood); box(0.32, 0.14, 0.32, px, 4.27, 2.55, dark); }
   box(1.5, 0.35, 0.5, 0, 7.4, 0, new THREE.MeshLambertMaterial({ color: 0x3a434c }));  // ridge
+  for (const sx of [-1, 1]) { const fin = box(0.22, 0.5, 0.3, sx * 0.85, 7.62, 0, new THREE.MeshLambertMaterial({ color: 0x3a434c })); fin.rotation.z = -sx * 0.5; } // ridge ends
   const orn = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshLambertMaterial({ color: 0x6a7480 })); orn.position.set(0, 7.75, 0); T.add(orn);
   const gable = new THREE.Shape(); gable.moveTo(-1.6, 0); gable.lineTo(1.6, 0); gable.lineTo(0, 1.6); gable.lineTo(-1.6, 0);
   const gm = new THREE.Mesh(new THREE.ShapeGeometry(gable), wood); gm.position.set(0, 5.75, 1.15); T.add(gm);

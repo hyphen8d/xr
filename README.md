@@ -128,11 +128,13 @@ Add `?sb=1` to the address to just play around: nothing attacks you, breath neve
 
 A calm breathing game. You stand on a little wooden deck in a Japanese shrine garden: a petal-covered stone path to a wooden temple, cherry trees, stone lanterns, and a koi pond. A soft light floats over the path. It grows as you breathe in, stays full while you hold, and shrinks as you breathe out, with the words and a count under it. Petals blow down the path on each breath out. You never move and the camera never moves by itself.
 
-- **Pick on the floating menu:** an exercise (Balloon Breath 3-3, Calm Breath 4-6, Box Breathing 4-4-4-4, 4-7-8), a length (1, 3 or 5 minutes), music (Koto, Flute, Bells), a place (Spring, Summer, Autumn, Night, Winter) and the Nature and Music levels.
+- **Pick on the floating menu:** an exercise (Balloon Breath 3-3, Calm Breath 4-6, Box Breathing 4-4-4-4, 4-7-8), a length (1, 3 or 5 minutes), music (Koto for now), a place (Spring, Summer, Autumn, Night, Winter) and the Nature and Music levels.
 - **In the headset:** point and pull the trigger, or pinch with bare hands. Pull the trigger during a session to pause.
 - **On a computer or iPad:** click or tap the menu; drag to look around.
 - **Sound:** all made in the browser, and every sound comes from its place in the garden. Leaves rustle in each tree, and gusts of wind travel from tree to tree (each breath out sends one down the path to you). Water trickles into the pond and laps at its edge, a koi plops now and then, a bush warbler and a dove sing in spring and summer, crickets chirp at night, a wind chime rings at the temple, the temple bell starts and ends a session, and a far-off bell rings in the hills. A soft echo ties it together. Music: Koto only for now, a slow melody that climbs while you breathe in. (A shakuhachi-style flute that breathes out with you and swells when breathing stays steady, plus the Flute and Bells tracks, are built in `audio.js` but on hold: `FLUTE_LAYER` and the commented-out `TRACKS` in `progress.js` bring them back.) Tap the Nature or Music level on the menu to mute it, and tap again to bring it back. `window.__pond.snd.steady` shows how steady it thinks you are.
 - **Progress:** a finished session adds a koi to the pond and keeps the daily streak (a floating lantern for each day in a row, up to 7; the golden koi joins at 3 days). Minutes unlock Box Breathing (5), Summer (10), 4-7-8 (15), Autumn (20), Night (30) and Winter (45). The hub tile shows the streak.
+- **Test Tools:** open [`/xr/pond/?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) once and a Tools button stays on the menu on that device (`?dev=0` hides it). **Unlock All** opens every exercise, music and place (and anything added to the lists in `progress.js` later) while real minutes, streak and koi keep counting underneath, so turning it off shows normal progression again. **Reset Progress** (tap twice) starts fresh; **Undo Reset** brings the old progress back. These are real settings, so they save.
+- **Look:** photo textures (CC0, Poly Haven, credits in `pond/tex/README.md`) on the ground, bark, rocks, stone lanterns and temple; a two-tier temple roof with rafters and brackets; blossoms and leaves sway in a light breeze; the pond reflects the sky and the trees on its far bank with a sun glint.
 - Ideas for later (raking, singing bowl, lantern lighting, meditation spots, hand gestures) are in the Blossom Pond plan doc in the project.
 
 ## How to play
@@ -204,7 +206,8 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 - [`?touch=1`](https://hyphen8d.github.io/xr/stomp/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/stomp/?touch=0): force touch controls on or off
 - [`?rumble=0.5`](https://hyphen8d.github.io/xr/stomp/?rumble=0.5): controller rumble strength, 0 (off) to 1
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
-- Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) everything open, [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start in a place
+- Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) everything open, [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start in a place. [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
+- **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
 
 ### Run it locally
 
@@ -219,6 +222,7 @@ Then open http://localhost:8000/. Desktop and touch modes work locally. VR needs
 ```
 index.html          the hub (game picker)
 version.js          the version number shown on the menus
+testmode.js         hidden Test Mode panel on the hub (tap the version 5 times)
 assets/             shared font (Lilita One) used by the hub and game menus
 stomp/              Kaiju Stomp
   index.html        menu, HUD and page styles
@@ -254,6 +258,8 @@ pond/               Blossom Pond
   audio.js          nature sounds (placed in 3D) and generated music, two-level mix
   progress.js       exercises, places, music, streaks and unlocks
   save.js           the one door to Blossom Pond's saved progress (pond:* keys)
+  dev.js            Test Tools: Unlock All, Reset Progress, Undo Reset (?dev=1)
+  tex/              CC0 photo textures, 512 px (credits in tex/README.md)
 ```
 
 To add a game, make a new folder next to `stomp/` and add a tile for it in the root `index.html`.
