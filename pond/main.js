@@ -53,7 +53,11 @@ const golden = () => prog.stats.streak >= 3;
 garden.setKoi(2 + prog.stats.sessions, golden()); garden.setLanterns(Math.min(7, prog.stats.streak));
 const guide = createGuide(scene); guide.place(0.15, 1.35, -3.2);
 const panel = createPanel(scene);
-const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); snd.setTrack(prefs.track);
+const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); snd.setTrack(prefs.track); snd.setSeason(prefs.night ? 'night' : prefs.place);
+{ const gs = garden.setSeason; garden.setSeason = (v, night) => { gs(v, night); snd.setSeason(night ? 'night' : v); }; } // the sound follows the place
+// tapping the Nature or Music level mutes it, and a second tap brings back the level it had
+const unmuteTo = { nature: 0.8, music: 0.6 };
+function toggleMute(k) { if (prefs[k] > 0) { unmuteTo[k] = prefs[k]; prefs[k] = 0; } else prefs[k] = unmuteTo[k]; snd.start(); snd.setMix(prefs.nature, prefs.music); savePrefs(prefs); panel.draw(menuView()); }
 
 // ---------------------------------------------------------------- menu views
 let state = 'menu', mode = 'screen', result = null, pauseT = 0;
@@ -127,6 +131,7 @@ function finish(early) {
 function choose(id) {
   if (!id) return;
   const [k, v] = id.split(':');
+  if (state === 'menu' && v === 'info' && (k === 'nature' || k === 'music')) return toggleMute(k);
   if (state === 'menu') {
     if (k === 'ex' && prog.unlocked('ex', v)) prefs.ex = v;
     else if (k === 'len') prefs.len = +v;
@@ -224,7 +229,7 @@ function loop() {
     if (mode !== 'vr') $('left').textContent = `${Math.floor(g.left / 60)}:${String(Math.floor(g.left % 60)).padStart(2, '0')}`;
     if (g.done) finish(false);
   } else garden.setBreath(0);
-  snd.update(dt, state === 'breathe' ? g.breath : 0);
+  snd.update(dt, state === 'breathe' ? g.breath : 0, state === 'breathe');
   garden.update(dt);
   if (renderer.xr.isPresenting) vrPointing(); else for (const p of pointers) { p.line.visible = false; p.dot.visible = false; }
   renderer.render(scene, camera);
@@ -257,3 +262,4 @@ if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play 
 showMenu();
 
 window.__pond = { renderer, scene, garden, guide, prog, prefs, dev, choose, begin, finish, get state() { return state; } };
+Object.assign(window.__pond, { snd }); // sound: snd.steady, snd.gust()
