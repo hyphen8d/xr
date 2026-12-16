@@ -49,6 +49,10 @@ garden.setKoi(2 + prog.stats.sessions, golden()); garden.setLanterns(Math.min(7,
 const guide = createGuide(scene); guide.place(0.15, 1.35, -3.2);
 const panel = createPanel(scene);
 const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); snd.setTrack(prefs.track); snd.setSeason(prefs.place);
+{ const gs = garden.setSeason; garden.setSeason = (v) => { gs(v); snd.setSeason(v); }; } // the sound follows the place
+// tapping the Nature or Music level mutes it, and a second tap brings back the level it had
+const unmuteTo = { nature: 0.8, music: 0.6 };
+function toggleMute(k) { if (prefs[k] > 0) { unmuteTo[k] = prefs[k]; prefs[k] = 0; } else prefs[k] = unmuteTo[k]; snd.start(); snd.setMix(prefs.nature, prefs.music); savePrefs(prefs); panel.draw(menuView()); }
 
 // ---------------------------------------------------------------- menu views
 let state = 'menu', mode = 'screen', result = null, pauseT = 0;
@@ -117,11 +121,12 @@ function finish(early) {
 function choose(id) {
   if (!id) return;
   const [k, v] = id.split(':');
+  if (state === 'menu' && v === 'info' && (k === 'nature' || k === 'music')) return toggleMute(k);
   if (state === 'menu') {
     if (k === 'ex' && prog.unlocked('ex', v)) prefs.ex = v;
     else if (k === 'len') prefs.len = +v;
     else if (k === 'track' && prog.unlocked('track', v)) { prefs.track = v; snd.setTrack(v); }
-    else if (k === 'place' && prog.unlocked('place', v)) { prefs.place = v; garden.setSeason(v); snd.setSeason(v); }
+    else if (k === 'place' && prog.unlocked('place', v)) { prefs.place = v; garden.setSeason(v); }
     else if ((k === 'nature' || k === 'music') && v !== 'info') { prefs[k] = Math.round(Math.max(0, Math.min(1, prefs[k] + (v === '+' ? 0.1 : -0.1))) * 10) / 10; snd.start(); snd.setMix(prefs.nature, prefs.music); }
     else if (k === 'begin') return begin();
     else return;

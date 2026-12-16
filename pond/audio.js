@@ -19,6 +19,8 @@ import * as THREE from 'three';
 const SCALE = [0, 2, 5, 7, 9, 12, 14, 17, 19, 21, 24]; // a gentle pentatonic (yo scale) from D
 const ROOT = 146.83; // D3
 const hz = (step) => ROOT * Math.pow(2, step / 12);
+// the bamboo flute layer over Koto is on hold for now (Matthew: Koto is the one music). true brings it back.
+const FLUTE_LAYER = false;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // where things are in the garden (metres; you stand at the origin looking north, -z)
@@ -369,7 +371,7 @@ export function createAudio(camera, scene) {
     if (!breathing || now - inAt > 30) cycles = 0;
     const target = breathing ? Math.min(1, cycles / 4) * (0.35 + 0.65 * calm) : 0;
     steady += (target - steady) * Math.min(1, dt / (target > steady ? 4 : 1.5));
-    const pres = track === 'flute' ? 0.5 + 0.5 * steady : Math.pow(steady, 1.3);
+    const pres = track === 'flute' ? 0.5 + 0.5 * steady : FLUTE_LAYER ? Math.pow(steady, 1.3) : 0;
     fl.presence.gain.setTargetAtTime(pres, now, 0.3);
 
     birdT -= dt;

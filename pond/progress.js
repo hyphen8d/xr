@@ -22,8 +22,9 @@ export const PLACES = [
 ];
 export const TRACKS = [
   { id: 'koto', name: 'Koto', need: 0 },
-  { id: 'flute', name: 'Flute', need: 8 },
-  { id: 'bells', name: 'Bells', need: 25 },
+  // on hold (Matthew, 2026-12-16): Koto is the one music for now. The sound code for these stays in audio.js.
+  // { id: 'flute', name: 'Flute', need: 8 },
+  // { id: 'bells', name: 'Bells', need: 25 },
 ];
 export const LENGTHS = [1, 3, 5];
 const LISTS = { ex: EXERCISES, place: PLACES, track: TRACKS };
