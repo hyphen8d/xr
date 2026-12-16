@@ -88,9 +88,9 @@ function endView() {
   const r = result, lines = [], deco = [];
   const m = Math.round(r.minutes), koiN = Math.max(2, 2 + prog.stats.sessions);
   lines.push([m < 1 ? 'A Little Moment Of Calm' : `${m} ${m === 1 ? 'Minute' : 'Minutes'} Of Calm`, 166, 26]);
-  if (r.koi) { deco.push({ kind: 'pond', x: W2, y: 288, koi: koiN }); lines.push(['A New Koi Joined Your Pond!', 400, 32, '#2e2420'], [`${koiN} Koi   ·   Look For The Glowing One By The Dock`, 436, 21]); }
-  else lines.push([`${koiN} Koi In Your Pond`, 330, 30, '#2e2420'], ['Finish A Whole Session To Bring A New One', 372, 22]);
-  if (r.streak) { deco.push({ kind: 'lanterns', x: W2, y: 500, lit: Math.min(7, r.streak) }); lines.push([`${r.streak} Day Streak${r.streak >= 3 ? '   ·   The Golden Koi Is Here' : ''}`, 552, 22, '#2e2420']); }
+  if (r.koi) { deco.push({ kind: 'pond', x: W2, y: 288, koi: koiN }); lines.push(['A New Koi Joined Your Pond!', 400, 32, '#3b2433'], [`${koiN} Koi   ·   Look For The Glowing One By The Dock`, 436, 21]); }
+  else lines.push([`${koiN} Koi In Your Pond`, 330, 30, '#3b2433'], ['Finish A Whole Session To Bring A New One', 372, 22]);
+  if (r.streak) { deco.push({ kind: 'lanterns', x: W2, y: 500, lit: Math.min(7, r.streak) }); lines.push([`${r.streak} Day Streak${r.streak >= 3 ? '   ·   The Golden Koi Is Here' : ''}`, 552, 22, '#3b2433']); }
   if (r.newUnlocks.length) deco.push({ kind: 'badge', x: W2, y: 600, text: `Unlocked: ${r.newUnlocks.join(', ')}`, icon: 'blossom' });
   return { title: 'Well Done', titleSize: 66, lines, deco, items: [
     { id: 'again', x: 232, y: 640, w: 270, h: 74, label: 'Again', state: 'go', big: 34 },

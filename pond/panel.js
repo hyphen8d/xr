@@ -1,6 +1,6 @@
 // Blossom Pond: the floating menu panel. Drawn on a canvas and shown on a plane in the garden, so
 // the same menu works in the headset (point and pull the trigger, or pinch with bare hands), with a
-// mouse, and by touch on an iPad. The look (paper, wood frame, icons, koi, lanterns) is in menuart.js.
+// mouse, and by touch on an iPad. The look (frosted glass, icons, koi, lanterns) is in menuart.js.
 //
 //   const p = createPanel(scene);  p.draw(view)  p.hit(raycaster) -> { item }  p.hover(id)  p.place(pos, lookAt)
 //   view = { title, titleSize, top, bottom, lines: [[text, y, size, colour]], heads: [[text, x, y]],
@@ -18,8 +18,8 @@ export function createPanel(scene) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3 * H / W), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false }));
   mesh.renderOrder = 10; scene.add(mesh);
   let view = null, hovered = null;
-  // the menu font (vendored, Latin only); until it loads the menu draws in Georgia, then redraws
-  const font = new FontFace(FONT, `url(${new URL('./fonts/shippori-mincho-b1.woff2', import.meta.url)})`, { weight: '600' });
+  // the menu font (vendored, Latin only); until it loads the menu draws in the system font, then redraws
+  const font = new FontFace(FONT, `url(${new URL('./fonts/quicksand.woff2', import.meta.url)})`, { weight: '300 700' });
   font.load().then(() => { document.fonts.add(font); if (view) draw(view); }).catch(() => {});
 
   const F = LOOK.font;

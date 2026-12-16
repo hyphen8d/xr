@@ -1,74 +1,72 @@
-// Blossom Pond: the menu's look ("Washi & Cedar", picked by Matthew 2026-12-16). Cream washi paper in
-// a cedar frame, sumi-ink text in Shippori Mincho, and shrine-gate red for whatever is picked.
-// Everything here is drawn with canvas paths (no images), so it stays sharp and costs no downloads.
+// Blossom Pond: the menu's look ("Frosted Glass & Blossom", picked by Matthew 2026-12-16). A pane of
+// frosted glass floating in the garden with a few petals resting on it, rounded Quicksand lettering,
+// and blossom pink glow for whatever is picked. The glass is fairly solid so words stay easy to read
+// against the bright sky. Everything is drawn with canvas paths (no images).
 //
-//   LOOK            colours and the font name
-//   frame(x, top, bottom)            the paper panel in its wood frame
-//   tile(x, r, state, hovered)       a button: state 'off' | 'on' | 'go' | 'locked' | 'small'
+//   LOOK            colours and the font
+//   frame(x, top, bottom)            the glass pane
+//   tile(x, r, state, hovered)       a button: state 'off' | 'on' | 'go' | 'locked'
 //   track(x, px, py, w, v)           a level bar with a knob (0..1)
 //   icon(x, name, cx, cy, size, col, accent)   balloon, calm, box, sleep, blossom, snow, moon, leaf,
 //                                    music, mute, lock, sit
 //   koi(x, ...)  lantern(x, ...)     the progress pictures
 export const W = 1024, H = 760;
-export const FONT = 'Shippori Mincho B1';
+export const FONT = 'Quicksand';
 export const LOOK = {
-  ink: '#2e2420', soft: '#6e5a4e', faint: '#a2907f', accent: '#c4402f', accentText: '#fff6e8', head: '#9a4a3a', iconAcc: '#f0a4b4',
-  font: (size) => `600 ${size}px "${FONT}", Georgia, "Times New Roman", serif`,
+  ink: '#3b2433', soft: '#6f5262', faint: '#a48c99', accent: '#d4557d', accentText: '#ffffff', head: '#c0567a', iconAcc: '#ffc2d3',
+  font: (size) => `700 ${size}px "${FONT}", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`,
 };
 export const rr = (x, px, py, w, h, r) => { r = Math.min(r, w / 2, h / 2); x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); };
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
-// paper fibres and wood grain, made once
-let paper = null, wood = null;
+// a faint frosted speckle, made once
+let frost = null;
 function textures() {
-  if (paper) return;
-  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
-  paper = mk(); { const g = paper.getContext('2d'), r = rng(7); g.fillStyle = '#f6eedf'; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 2600; i++) { g.strokeStyle = '#8a6a4a'; g.globalAlpha = 0.04 + r() * 0.08; g.lineWidth = 0.6 + r() * 1.2; const x0 = r() * W, y0 = r() * H, a = r() * 7, l = 6 + r() * 26; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + Math.cos(a + 1) * l * 0.5, y0 + Math.sin(a + 1) * l * 0.5, x0 + Math.cos(a) * l, y0 + Math.sin(a) * l); g.stroke(); }
-    g.globalAlpha = 1; const v = g.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 640); v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(1, 'rgba(150,110,70,.22)'); g.fillStyle = v; g.fillRect(0, 0, W, H); }
-  wood = mk(); { const g = wood.getContext('2d'), r = rng(3); g.fillStyle = '#7a4a2c'; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 260; i++) { const y = r() * H, a = 2 + r() * 6, f = 0.004 + r() * 0.01, ph = r() * 7; g.strokeStyle = '#f3c79a'; g.globalAlpha = 0.05 + r() * 0.12; g.lineWidth = 0.8 + r() * 2.4; g.beginPath(); for (let xx = 0; xx <= W; xx += 16) g.lineTo(xx, y + Math.sin(xx * f + ph) * a); g.stroke(); }
-    g.globalAlpha = 1; }
+  if (frost) return;
+  frost = document.createElement('canvas'); frost.width = W; frost.height = H; const g = frost.getContext('2d'), r = rng(11);
+  for (let i = 0; i < 1800; i++) { g.strokeStyle = '#ffffff'; g.globalAlpha = 0.04 + r() * 0.08; g.lineWidth = 0.6 + r() * 1.2; const x0 = r() * W, y0 = r() * H, a = r() * 7, l = 6 + r() * 26; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + Math.cos(a + 1) * l * 0.5, y0 + Math.sin(a + 1) * l * 0.5, x0 + Math.cos(a) * l, y0 + Math.sin(a) * l); g.stroke(); }
 }
 
 export function frame(x, top, bottom) {
   textures();
   const h = bottom - top;
-  x.save(); x.shadowColor = 'rgba(30,15,5,.45)'; x.shadowBlur = 18; x.shadowOffsetY = 6; rr(x, 10, top + 10, W - 20, h - 22, 14); x.fillStyle = '#5a341c'; x.fill(); x.restore();
-  x.save(); rr(x, 10, top + 10, W - 20, h - 22, 14); x.clip(); x.drawImage(wood, 0, 0); x.restore();
-  rr(x, 10, top + 10, W - 20, h - 22, 14); x.strokeStyle = 'rgba(255,220,180,.35)'; x.lineWidth = 2; x.stroke();
-  x.save(); rr(x, 32, top + 32, W - 64, h - 66, 4); x.clip(); x.drawImage(paper, 0, 0); x.restore();
-  rr(x, 32, top + 32, W - 64, h - 66, 4); x.strokeStyle = 'rgba(40,20,10,.5)'; x.lineWidth = 2; x.stroke();
-  // a blossom sprig on the top-right corner of the frame
-  for (const [a, b, s] of [[978, top + 30, 44], [948, top + 22, 29], [996, top + 58, 26]]) icon(x, 'blossom', a, b, s, '#8a3a4a', '#f5b6c6', 2);
+  x.save(); x.shadowColor = 'rgba(120,60,90,.35)'; x.shadowBlur = 28; x.shadowOffsetY = 8; rr(x, 14, top + 14, W - 28, h - 30, 44);
+  const g = x.createLinearGradient(0, top, 0, bottom); g.addColorStop(0, 'rgba(255,255,255,.88)'); g.addColorStop(0.5, 'rgba(255,247,250,.84)'); g.addColorStop(1, 'rgba(255,238,245,.88)'); x.fillStyle = g; x.fill(); x.restore();
+  x.save(); rr(x, 14, top + 14, W - 28, h - 30, 44); x.clip(); x.globalAlpha = 0.6; x.drawImage(frost, 0, 0); x.globalAlpha = 1;
+  const s = x.createLinearGradient(0, top, 0, top + 160); s.addColorStop(0, 'rgba(255,255,255,.65)'); s.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = s; x.fillRect(0, top, W, 160);
+  x.restore();
+  rr(x, 14, top + 14, W - 28, h - 30, 44); x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 3; x.stroke();
+  rr(x, 18, top + 18, W - 36, h - 38, 40); x.strokeStyle = 'rgba(228,111,147,.25)'; x.lineWidth = 1.5; x.stroke();
+  // petals resting on the glass, in the corners
+  const r = rng(5); for (let i = 0; i < 7; i++) { const a = i < 4 ? 40 + r() * 120 : 860 + r() * 130, b = i < 4 ? bottom - 34 - r() * 30 : top + 30 + r() * 30; x.save(); x.translate(a, b); x.rotate(r() * 6); x.beginPath(); x.ellipse(0, 0, 9, 6, 0, 0, 7); x.fillStyle = `rgba(246,160,186,${0.5 + r() * 0.4})`; x.fill(); x.restore(); }
 }
 
-// a button. Hovered buttons lift a little and glow red; picked ones are red lacquer with a seal mark.
+// a button. Hovered ones get a bright white glow (pink rim); picked ones are blossom pink and glow.
 export function tile(x, { px, py, w, h }, st, hov) {
-  const rad = 10;
-  if (st === 'locked') { rr(x, px, py, w, h, rad); x.fillStyle = 'rgba(120,100,80,.08)'; x.fill(); x.setLineDash([6, 6]); x.strokeStyle = 'rgba(110,90,70,.45)'; x.lineWidth = 2; x.stroke(); x.setLineDash([]); return 0; }
-  const on = st === 'on' || st === 'go', lift = hov ? -3 : 0;
-  x.save(); if (hov || on) { x.shadowColor = on ? 'rgba(80,20,10,.35)' : 'rgba(196,64,47,.45)'; x.shadowBlur = hov ? 22 : 10; x.shadowOffsetY = hov ? 6 : 3; }
-  rr(x, px, py + lift, w, h, rad);
-  if (on) { const g = x.createLinearGradient(0, py, 0, py + h); g.addColorStop(0, '#d4513b'); g.addColorStop(1, '#a8301f'); x.fillStyle = g; }
-  else x.fillStyle = hov ? '#fffaf0' : 'rgba(255,251,242,.75)';
+  const rad = Math.min(28, h / 2);
+  if (st === 'locked') { rr(x, px, py, w, h, rad); x.fillStyle = 'rgba(255,255,255,.3)'; x.fill(); x.strokeStyle = 'rgba(160,130,145,.4)'; x.lineWidth = 2; x.stroke(); return 0; }
+  const on = st === 'on' || st === 'go';
+  x.save();
+  if (on) { x.shadowColor = 'rgba(228,111,147,.6)'; x.shadowBlur = hov ? 30 : 18; }
+  else if (hov) { x.shadowColor = 'rgba(255,255,255,1)'; x.shadowBlur = 26; }
+  rr(x, px, py, w, h, rad);
+  if (on) { const g = x.createLinearGradient(0, py, 0, py + h); g.addColorStop(0, '#ee86a6'); g.addColorStop(1, '#d4557d'); x.fillStyle = g; }
+  else x.fillStyle = hov ? 'rgba(255,255,255,.98)' : 'rgba(255,255,255,.66)';
   x.fill(); x.restore();
-  rr(x, px, py + lift, w, h, rad); x.lineWidth = hov ? 3.5 : 2; x.strokeStyle = on ? '#7a1f12' : hov ? LOOK.accent : 'rgba(46,36,32,.55)'; x.stroke();
-  if (st === 'on' && h > 100) { // a little seal mark in the corner of a picked card
-    x.save(); x.translate(px + w - 22, py + 22 + lift); x.rotate(-0.12); rr(x, -12, -12, 24, 24, 3); x.strokeStyle = 'rgba(255,240,220,.85)'; x.lineWidth = 2; x.stroke();
-    x.beginPath(); x.moveTo(-6, 0); x.lineTo(-2, 5); x.lineTo(6, -5); x.stroke(); x.restore();
-  }
-  return lift;
+  rr(x, px, py, w, h, rad); x.lineWidth = hov ? 4 : 2; x.strokeStyle = hov ? (on ? '#ffffff' : '#e46f93') : 'rgba(255,255,255,.95)'; x.stroke();
+  x.save(); rr(x, px, py, w, h, rad); x.clip(); const s = x.createLinearGradient(0, py, 0, py + h * 0.5); s.addColorStop(0, 'rgba(255,255,255,.4)'); s.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = s; x.fillRect(px, py, w, h * 0.5); x.restore();
+  return 0;
 }
 export const textCol = (st) => (st === 'on' || st === 'go' ? LOOK.accentText : st === 'locked' ? LOOK.faint : LOOK.ink);
 
 export function track(x, px, py, w, v) {
-  rr(x, px, py, w, 10, 5); x.fillStyle = 'rgba(46,36,32,.15)'; x.fill();
-  if (v > 0) { rr(x, px, py, Math.max(10, w * v), 10, 5); x.fillStyle = LOOK.accent; x.fill(); }
-  x.beginPath(); x.arc(px + w * v, py + 5, 13, 0, 7); x.fillStyle = '#fffaf0'; x.fill(); x.strokeStyle = LOOK.ink; x.lineWidth = 2.5; x.stroke();
+  rr(x, px, py, w, 12, 6); x.fillStyle = 'rgba(160,110,135,.18)'; x.fill();
+  if (v > 0) { const g = x.createLinearGradient(px, 0, px + w, 0); g.addColorStop(0, '#f7b6c9'); g.addColorStop(1, '#e46f93'); rr(x, px, py, Math.max(12, w * v), 12, 6); x.fillStyle = g; x.fill(); }
+  x.save(); x.shadowColor = 'rgba(228,111,147,.6)'; x.shadowBlur = 12; x.beginPath(); x.arc(px + w * v, py + 6, 15, 0, 7); x.fillStyle = '#fff'; x.fill(); x.restore();
+  x.beginPath(); x.arc(px + w * v, py + 6, 15, 0, 7); x.strokeStyle = '#e46f93'; x.lineWidth = 2.5; x.stroke();
 }
-export function divider(x, y) { x.strokeStyle = 'rgba(46,36,32,.28)'; x.lineWidth = 2; x.beginPath(); x.moveTo(60, y); x.bezierCurveTo(300, y - 3, 700, y + 3, 964, y); x.stroke(); }
-export function chip(x, px, py, w, h) { rr(x, px, py, w, h, h / 2); x.fillStyle = 'rgba(255,251,242,.8)'; x.fill(); x.strokeStyle = 'rgba(46,36,32,.3)'; x.lineWidth = 1.5; x.stroke(); }
+export function divider(x, y) { const g = x.createLinearGradient(60, 0, 964, 0); g.addColorStop(0, 'rgba(228,111,147,0)'); g.addColorStop(0.5, 'rgba(228,111,147,.35)'); g.addColorStop(1, 'rgba(228,111,147,0)'); x.strokeStyle = g; x.lineWidth = 2; x.beginPath(); x.moveTo(60, y); x.lineTo(964, y); x.stroke(); }
+export function chip(x, px, py, w, h) { rr(x, px, py, w, h, h / 2); x.fillStyle = 'rgba(255,255,255,.75)'; x.fill(); x.strokeStyle = '#ffffff'; x.lineWidth = 2; x.stroke(); }
 
 // ---------------------------------------------------------------- icons, drawn in a 50-unit box
 export function icon(x, name, cx, cy, s, col, acc, lw = 3.2) {
