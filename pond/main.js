@@ -48,7 +48,7 @@ const golden = () => prog.stats.streak >= 3;
 garden.setKoi(2 + prog.stats.sessions, golden()); garden.setLanterns(Math.min(7, prog.stats.streak));
 const guide = createGuide(scene); guide.place(0.15, 1.35, -3.2);
 const panel = createPanel(scene);
-const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); snd.setTrack(prefs.track);
+const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); snd.setTrack(prefs.track); snd.setSeason(prefs.place);
 
 // ---------------------------------------------------------------- menu views
 let state = 'menu', mode = 'screen', result = null, pauseT = 0;
@@ -121,7 +121,7 @@ function choose(id) {
     if (k === 'ex' && prog.unlocked('ex', v)) prefs.ex = v;
     else if (k === 'len') prefs.len = +v;
     else if (k === 'track' && prog.unlocked('track', v)) { prefs.track = v; snd.setTrack(v); }
-    else if (k === 'place' && prog.unlocked('place', v)) { prefs.place = v; garden.setSeason(v); }
+    else if (k === 'place' && prog.unlocked('place', v)) { prefs.place = v; garden.setSeason(v); snd.setSeason(v); }
     else if ((k === 'nature' || k === 'music') && v !== 'info') { prefs[k] = Math.round(Math.max(0, Math.min(1, prefs[k] + (v === '+' ? 0.1 : -0.1))) * 10) / 10; snd.start(); snd.setMix(prefs.nature, prefs.music); }
     else if (k === 'begin') return begin();
     else return;
@@ -202,7 +202,7 @@ function loop() {
     if (mode !== 'vr') $('left').textContent = `${Math.floor(g.left / 60)}:${String(Math.floor(g.left % 60)).padStart(2, '0')}`;
     if (g.done) finish(false);
   } else garden.setBreath(0);
-  snd.update(dt, state === 'breathe' ? g.breath : 0);
+  snd.update(dt, state === 'breathe' ? g.breath : 0, state === 'breathe');
   garden.update(dt);
   if (renderer.xr.isPresenting) vrPointing(); else for (const p of pointers) { p.line.visible = false; p.dot.visible = false; }
   renderer.render(scene, camera);
@@ -235,3 +235,4 @@ if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play 
 showMenu();
 
 window.__pond = { renderer, scene, garden, guide, prog, prefs, choose, begin, finish, get state() { return state; } };
+Object.assign(window.__pond, { snd }); // sound: snd.steady, snd.gust()
