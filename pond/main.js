@@ -64,37 +64,43 @@ let state = 'menu', mode = 'screen', result = null, pauseT = 0;
 const lockSub = (need) => `Opens At ${need} Min`;
 function menuView() {
   const items = [], s = prog.stats, nx = prog.nextUnlock();
-  EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, x: 40 + i * 240, y: 200, w: 224, h: 88, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off', big: 25 }); });
-  LENGTHS.forEach((m, i) => items.push({ id: 'len:' + m, x: 40 + i * 160, y: 340, w: 144, h: 62, label: m + ' Min', state: prefs.len === m ? 'on' : 'off' }));
-  TRACKS.forEach((t, i) => { const ok = prog.unlocked('track', t.id); items.push({ id: 'track:' + t.id, x: 540 + i * 152, y: 340, w: 140, h: 62, label: t.name, sub: ok ? '' : lockSub(t.need), state: !ok ? 'locked' : prefs.track === t.id ? 'on' : 'off', big: ok ? 26 : 22 }); });
-  PLACES.forEach((p, i) => { const ok = prog.unlocked('place', p.id); items.push({ id: 'place:' + p.id, x: 40 + i * 220, y: 452, w: 204, h: 62, label: p.name, sub: ok ? '' : lockSub(p.need), state: !ok ? 'locked' : prefs.place === p.id ? 'on' : 'off', big: ok ? 26 : 22 }); });
-  { const n = EXTRAS[0], ok = prog.unlocked('extra', n.id); items.push({ id: 'night:toggle', x: 520, y: 452, w: 240, h: 62, label: ok ? `Night: ${prefs.night ? 'On' : 'Off'}` : 'Night', sub: ok ? '' : lockSub(n.need), state: !ok ? 'locked' : prefs.night ? 'on' : 'off', big: ok ? 26 : 22 }); }
-  for (const [k, label, x0] of [['nature', 'Nature', 40], ['music', 'Music', 530]]) {
-    items.push({ id: k + ':-', x: x0, y: 566, w: 70, h: 62, label: '−', state: 'off', big: 40 });
-    items.push({ id: k + ':info', x: x0 + 80, y: 566, w: 214, h: 62, label: `${label} ${Math.round(prefs[k] * 10)}`, state: 'small', bar: prefs[k], big: 24 });
-    items.push({ id: k + ':+', x: x0 + 304, y: 566, w: 70, h: 62, label: '+', state: 'off', big: 40 });
+  // breathing cards, with a picture for each exercise
+  EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, kind: 'card', icon: e.icon, x: 46 + i * 236, y: 206, w: 222, h: 138, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off' }); });
+  LENGTHS.forEach((m, i) => items.push({ id: 'len:' + m, x: 46 + i * 106, y: 394, w: 98, h: 72, label: m + ' Min', state: prefs.len === m ? 'on' : 'off', big: 25 }));
+  PLACES.forEach((p, i) => { const ok = prog.unlocked('place', p.id); items.push({ id: 'place:' + p.id, icon: p.id === 'winter' ? 'snow' : 'blossom', x: 370 + i * 164, y: 394, w: 156, h: 72, label: p.name, sub: ok ? '' : lockSub(p.need), state: !ok ? 'locked' : prefs.place === p.id ? 'on' : 'off', big: ok ? 25 : 21 }); });
+  { const n = EXTRAS[0], ok = prog.unlocked('extra', n.id); items.push({ id: 'night:toggle', icon: 'moon', toggle: !!prefs.night, x: 708, y: 394, w: 270, h: 72, label: 'Night', sub: ok ? '' : lockSub(n.need), state: !ok ? 'locked' : prefs.night ? 'on' : 'off', big: 25 }); }
+  // sound levels: tap the picture side to mute, − and + to change. (Only Koto music for now; if more TRACKS come back, they need a picker row.)
+  const track = TRACKS.find(t => t.id === prefs.track) || TRACKS[0];
+  for (const [k, label, ic, x0] of [['nature', 'Nature', 'leaf', 46], ['music', `${track.name} Music`, 'music', 520]]) {
+    items.push({ id: k + ':info', kind: 'mix', icon: ic, x: x0, y: 518, w: 300, h: 76, label, value: prefs[k], state: 'off' });
+    items.push({ id: k + ':-', x: x0 + 310, y: 524, w: 64, h: 64, label: '−', state: 'off', big: 40 });
+    items.push({ id: k + ':+', x: x0 + 386, y: 524, w: 64, h: 64, label: '+', state: 'off', big: 40 });
   }
-  items.push({ id: 'begin', x: 312, y: 652, w: 400, h: 84, label: 'Begin', state: 'go' });
-  items.push({ id: 'sit', x: 40, y: 664, w: 250, h: 60, label: 'Just Sit Here', sub: mode === 'vr' ? 'Trigger For Menu' : 'Tap Menu To Return', state: 'small', big: 24 });
-  if (dev.tools) items.push({ id: 'tools', x: 860, y: 664, w: 130, h: 60, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 24 });
-  const line = (dev.unlockAll ? 'Unlock All Is On   ·   ' : '') + `${s.streak} Day Streak   ·   ${Math.max(2, 2 + s.sessions)} Koi   ·   ${Math.round(s.minutes)} Minutes` + (nx ? `   ·   Next: ${nx.name} At ${nx.need} Min` : '');
-  return { title: 'Blossom Pond', lines: [[line, 130, 24]], heads: [['Breathing', 44, 182], ['Length', 44, 322], ['Music', 544, 322], ['Place', 44, 434], ['Sound Mix', 44, 548]], items };
+  items.push({ id: 'sit', icon: 'sit', x: 46, y: 646, w: 268, h: 76, label: 'Just Sit Here', sub: mode === 'vr' ? 'Trigger For Menu' : 'Tap Menu To Return', state: 'off', big: 24 });
+  items.push({ id: 'begin', x: 362, y: 638, w: 300, h: 86, label: 'Begin', state: 'go', big: 44 });
+  if (dev.tools) items.push({ id: 'tools', x: 846, y: 656, w: 132, h: 60, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 22 });
+  return {
+    header: { koi: Math.max(2, 2 + s.sessions), streak: s.streak, minutes: s.minutes, next: nx, note: dev.unlockAll ? 'Unlock All Is On' : '' },
+    dividers: [160, 622], heads: [['Breathing', 64, 188], ['Length', 64, 378], ['Place', 388, 378], ['Sound', 64, 502]], items,
+  };
 }
 function endView() {
-  const r = result, lines = [];
-  const m = Math.round(r.minutes);
-  lines.push([m < 1 ? 'A Little Moment Of Calm' : `${m} ${m === 1 ? 'Minute' : 'Minutes'} Of Calm`, 210, 34, '#4a2c3a']);
-  if (r.koi) lines.push([`A New Koi Joined Your Pond!   ·   ${Math.max(2, 2 + prog.stats.sessions)} Koi`, 270, 30], ['Look For The Glowing One By The Dock', 312, 24, '#8a6a78']);
-  if (r.streak) lines.push([`${r.streak} Day Streak${r.streak >= 3 ? '   ·   The Golden Koi Is Here' : ''}`, 362, 30]);
-  if (r.newUnlocks.length) lines.push([`Unlocked: ${r.newUnlocks.join(', ')}`, 410, 32, '#b0405e']);
-  return { title: 'Well Done', titleSize: 72, lines, top: 60, bottom: 640, items: [
-    { id: 'again', x: 220, y: 480, w: 270, h: 84, label: 'Again', state: 'go' },
-    { id: 'menu', x: 534, y: 480, w: 270, h: 84, label: 'Menu', state: 'off', big: 34 },
+  const r = result, lines = [], deco = [];
+  const m = Math.round(r.minutes), koiN = Math.max(2, 2 + prog.stats.sessions);
+  lines.push([m < 1 ? 'A Little Moment Of Calm' : `${m} ${m === 1 ? 'Minute' : 'Minutes'} Of Calm`, 166, 26]);
+  if (r.koi) { deco.push({ kind: 'pond', x: W2, y: 288, koi: koiN }); lines.push(['A New Koi Joined Your Pond!', 400, 32, '#2e2420'], [`${koiN} Koi   ·   Look For The Glowing One By The Dock`, 436, 21]); }
+  else lines.push([`${koiN} Koi In Your Pond`, 330, 30, '#2e2420'], ['Finish A Whole Session To Bring A New One', 372, 22]);
+  if (r.streak) { deco.push({ kind: 'lanterns', x: W2, y: 500, lit: Math.min(7, r.streak) }); lines.push([`${r.streak} Day Streak${r.streak >= 3 ? '   ·   The Golden Koi Is Here' : ''}`, 552, 22, '#2e2420']); }
+  if (r.newUnlocks.length) deco.push({ kind: 'badge', x: W2, y: 600, text: `Unlocked: ${r.newUnlocks.join(', ')}`, icon: 'blossom' });
+  return { title: 'Well Done', titleSize: 66, lines, deco, items: [
+    { id: 'again', x: 232, y: 640, w: 270, h: 74, label: 'Again', state: 'go', big: 34 },
+    { id: 'menu', x: 522, y: 640, w: 270, h: 74, label: 'Menu', state: 'off', big: 34 },
   ] };
 }
+const W2 = 512; // the middle of the panel canvas
 const pauseView = () => ({ title: 'Paused', top: 180, bottom: 560, items: [
-  { id: 'resume', x: 200, y: 330, w: 300, h: 84, label: 'Keep Going', state: 'go' },
-  { id: 'stop', x: 524, y: 330, w: 300, h: 84, label: 'End Session', state: 'off', big: 32 },
+  { id: 'resume', x: 200, y: 340, w: 300, h: 84, label: 'Keep Going', state: 'go', big: 34 },
+  { id: 'stop', x: 524, y: 340, w: 300, h: 84, label: 'End Session', state: 'off', big: 32 },
 ] });
 
 function placePanel() {

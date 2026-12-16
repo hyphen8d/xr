@@ -1,0 +1,1 @@
+- `shippori-mincho-b1.woff2`: Shippori Mincho B1 (weight 600, Latin subset) by FONTDASU, from Google Fonts, licensed under the SIL Open Font License 1.1 (https://openfontlicense.org). The Blossom Pond menu font (see `../menuart.js`).

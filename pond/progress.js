@@ -8,10 +8,10 @@
 import { Save } from './save.js';
 
 export const EXERCISES = [
-  { id: 'balloon', name: 'Balloon Breath', note: '3 in, 3 out', need: 0, steps: [['Breathe In', 3, 1], ['Breathe Out', 3, 0]] },
-  { id: 'calm', name: 'Calm Breath', note: '4 in, 6 out', need: 0, steps: [['Breathe In', 4, 1], ['Breathe Out', 6, 0]] },
-  { id: 'box', name: 'Box Breathing', note: '4 in, hold, out, hold', need: 5, steps: [['Breathe In', 4, 1], ['Hold', 4, 1], ['Breathe Out', 4, 0], ['Hold', 4, 0]] },
-  { id: '478', name: '4-7-8', note: '4 in, hold 7, out 8', need: 15, steps: [['Breathe In', 4, 1], ['Hold', 7, 1], ['Breathe Out', 8, 0]] },
+  { id: 'balloon', name: 'Balloon Breath', icon: 'balloon', note: '3 In · 3 Out', need: 0, steps: [['Breathe In', 3, 1], ['Breathe Out', 3, 0]] },
+  { id: 'calm', name: 'Calm Breath', icon: 'calm', note: '4 In · 6 Out', need: 0, steps: [['Breathe In', 4, 1], ['Breathe Out', 6, 0]] },
+  { id: 'box', name: 'Box Breathing', icon: 'box', note: 'In · Hold · Out · Hold', need: 5, steps: [['Breathe In', 4, 1], ['Hold', 4, 1], ['Breathe Out', 4, 0], ['Hold', 4, 0]] },
+  { id: '478', name: '4-7-8', icon: 'sleep', note: '4 In · Hold 7 · Out 8', need: 15, steps: [['Breathe In', 4, 1], ['Hold', 7, 1], ['Breathe Out', 8, 0]] },
 ];
 // Matthew kept just the two seasons that show the cherry blossoms best, plus Night as a toggle on either
 export const PLACES = [

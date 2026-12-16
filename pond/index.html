@@ -7,24 +7,25 @@
 <meta name="theme-color" content="#f3c4d2">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><g fill='%23f4a7bd'><ellipse cx='50' cy='28' rx='15' ry='22'/><ellipse cx='50' cy='28' rx='15' ry='22' transform='rotate(72 50 52)'/><ellipse cx='50' cy='28' rx='15' ry='22' transform='rotate(144 50 52)'/><ellipse cx='50' cy='28' rx='15' ry='22' transform='rotate(216 50 52)'/><ellipse cx='50' cy='28' rx='15' ry='22' transform='rotate(288 50 52)'/></g><circle cx='50' cy='52' r='9' fill='%23ffd86a'/></svg>">
 <style>
+  @font-face { font-family: 'Shippori Mincho B1'; src: url(fonts/shippori-mincho-b1.woff2) format('woff2'); font-weight: 600; font-display: swap; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe4f2; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; touch-action: none; }
   canvas { display: block; cursor: grab; }
   #start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 18px;
     background: radial-gradient(ellipse at 50% 40%, rgba(255,240,245,.35), rgba(60,40,60,.45)); }
-  .card { background: rgba(255,250,246,.94); border: 2px solid rgba(190,120,140,.45); border-radius: 30px; padding: 30px 34px 26px; max-width: 520px; width: 100%; text-align: center;
-    box-shadow: 0 20px 60px rgba(60,30,50,.25); }
-  h1 { margin: 0; font: 400 clamp(40px, 8vw, 58px) Georgia, "Times New Roman", serif; color: #4a2c3a; letter-spacing: .5px; }
-  #startStats { margin: 6px 0 20px; color: #8a6a78; font-size: 18px; font-weight: 500; }
-  button { font: 600 22px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; border-radius: 999px; padding: 14px 20px; width: 100%; margin: 6px 0; cursor: pointer;
-    border: 2px solid rgba(176,90,115,.55); background: #fff; color: #4a2c3a; }
-  #btnVR { background: #d9667f; color: #fff; border-color: #b0405e; font-size: 26px; padding: 18px; }
-  #btnVR:disabled { background: #eee3e6; color: #b0a0a8; border-color: #ddd; cursor: default; }
-  #xrnote { color: #8a6a78; font-size: 15px; min-height: 20px; margin: 6px 0 4px; }
-  a.home { display: inline-block; margin-top: 10px; color: #9a6a7c; font-weight: 600; text-decoration: none; font-size: 17px; }
+  .card { background: #f6eedf; border: 12px solid #7a4a2c; border-radius: 16px; padding: 30px 34px 26px; max-width: 520px; width: 100%; text-align: center;
+    box-shadow: 0 20px 60px rgba(40,20,10,.35), inset 0 0 0 2px rgba(40,20,10,.35); }
+  h1 { margin: 0; font: 600 clamp(40px, 8vw, 58px) "Shippori Mincho B1", Georgia, "Times New Roman", serif; color: #2e2420; letter-spacing: .5px; }
+  #startStats { margin: 6px 0 20px; color: #6e5a4e; font-size: 18px; font-weight: 500; }
+  button { font: 600 22px "Shippori Mincho B1", Georgia, serif; border-radius: 10px; padding: 14px 20px; width: 100%; margin: 6px 0; cursor: pointer;
+    border: 2px solid rgba(46,36,32,.55); background: rgba(255,251,242,.75); color: #2e2420; }
+  #btnVR { background: linear-gradient(#d4513b, #a8301f); color: #fff6e8; border-color: #7a1f12; font-size: 26px; padding: 18px; }
+  #btnVR:disabled { background: rgba(120,100,80,.08); color: #a2907f; border: 2px dashed rgba(110,90,70,.45); cursor: default; }
+  #xrnote { color: #6e5a4e; font-size: 15px; min-height: 20px; margin: 6px 0 4px; }
+  a.home { display: inline-block; margin-top: 10px; color: #9a4a3a; font-weight: 600; text-decoration: none; font-size: 17px; }
   #hud { position: fixed; top: 14px; left: 14px; right: 14px; display: none; justify-content: space-between; align-items: center; pointer-events: none; }
-  #hud button { pointer-events: auto; width: auto; padding: 8px 18px; font-size: 17px; background: rgba(255,250,246,.85); }
-  #left { font: 400 24px Georgia, serif; color: #fff; text-shadow: 0 2px 8px rgba(40,20,30,.5); }
+  #hud button { pointer-events: auto; width: auto; padding: 8px 18px; font-size: 17px; background: rgba(246,238,223,.92); }
+  #left { font: 600 24px "Shippori Mincho B1", Georgia, serif; color: #fff; text-shadow: 0 2px 8px rgba(40,20,30,.5); }
   .ver { position: fixed; right: 12px; bottom: 8px; color: rgba(74,44,58,.55); font-size: 13px; pointer-events: none; }
 </style>
 <script type="importmap">{ "imports": { "three": "../stomp/lib/three.module.js" } }</script>
