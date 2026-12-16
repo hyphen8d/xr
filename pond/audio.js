@@ -35,21 +35,24 @@ const BASIN = [-1.9, 0.36, -3.4];   // the stone water basin (tsukubai) by the d
 const DRIP = { every: 2.2, at: 0.47 }; // when the drop from its bamboo spout lands (matches props.js)
 const GRASS = [[-3.5, 0.1, -2.5], [3.5, 0.1, -12]];
 
-// what each place sounds like
+// what each place sounds like: birds by day, crickets by night, and the wind softer at night
 const SEASON_SND = {
-  spring: { birds: 1, warbler: 1, dove: 0.5, crickets: 0, leaves: 1, bright: 1 },
-  summer: { birds: 1, warbler: 0.5, dove: 1, crickets: 0.15, leaves: 1.15, bright: 0.9 },
-  autumn: { birds: 0.5, warbler: 0, dove: 0.6, crickets: 0.45, leaves: 1.1, bright: 1.25 },
-  winter: { birds: 0.2, warbler: 0, dove: 0.2, crickets: 0, leaves: 0.55, bright: 0.8 },
-  night:  { birds: 0, warbler: 0, dove: 0, crickets: 1, leaves: 0.75, bright: 0.85 },
+  spring: { wind: 1, birds: 1, warbler: 1, dove: 0.5, crickets: 0, leaves: 1, bright: 1 },
+  summer: { wind: 1, birds: 1, warbler: 0.5, dove: 1, crickets: 0.15, leaves: 1.15, bright: 0.9 },
+  autumn: { wind: 1, birds: 0.5, warbler: 0, dove: 0.6, crickets: 0.45, leaves: 1.1, bright: 1.25 },
+  winter: { wind: 1, birds: 0.2, warbler: 0, dove: 0.2, crickets: 0, leaves: 0.55, bright: 0.8 },
+  night:  { wind: 0.65, birds: 0, warbler: 0, dove: 0, crickets: 1, leaves: 0.75, bright: 0.85 },
 };
 
 // Test Tools > Sound Layers: switch each sound on or off to hear what is what (not saved)
 const LAYERS = [['rustle', 'Leaves'], ['gusts', 'Gusts'], ['breeze', 'Breeze'], ['trickle', 'Trickle'], ['pond', 'Pond Water'], ['koi', 'Koi Plops'], ['drip', 'Basin Drip'], ['chirps', 'Bird Chirps'],
   ['warbler', 'Warbler'], ['dove', 'Dove'], ['crickets', 'Crickets'], ['chime', 'Wind Chime'], ['bell', 'Temple Bell'], ['farbell', 'Far Bell'], ['echo', 'Echo'], ['koto', 'Koto Music']];
 
+// Matthew's mix (2026-12-16, picked in Sound Layers): these start off. The code stays; take one out of this list to bring it back.
+const DEFAULT_OFF = ['rustle', 'trickle', 'pond', 'koi', 'drip', 'dove', 'bell', 'farbell', 'echo'];
+
 export function createAudio(camera, scene) {
-  const on = Object.fromEntries(LAYERS.map(([id]) => [id, true])), layerNodes = {};
+  const on = Object.fromEntries(LAYERS.map(([id]) => [id, !DEFAULT_OFF.includes(id)])), layerNodes = {};
   // a switch in front of dest for one sound layer
   function lay(id, dest) { const g = ctx.createGain(); g.gain.value = on[id] ? 1 : 0; g.connect(dest); (layerNodes[id] ||= []).push(g); return g; }
   let listener = null, ctx = null, started = false, reverb = null;
@@ -201,8 +204,8 @@ export function createAudio(camera, scene) {
       const at = t + (along[i] - first) / 5 + Math.random() * 0.2, g = leafGains[i].gain, peak = (0.08 + 0.34 * strength) * k;
       g.cancelScheduledValues(at); g.setTargetAtTime(peak, at, 0.5); g.setTargetAtTime(0.07 * k, at + 1.4 + strength, 1.6);
     });
-    breezeG.gain.cancelScheduledValues(t); breezeG.gain.setTargetAtTime(0.05 + 0.09 * strength, t + 0.3, 0.8); breezeG.gain.setTargetAtTime(0.05, t + 2.5, 2);
-    if (Math.random() < 0.3 + 0.5 * strength) setTimeout(chime, 600 + 1500 * Math.random());
+    breezeG.gain.cancelScheduledValues(t); breezeG.gain.setTargetAtTime((0.05 + 0.09 * strength) * S().wind, t + 0.3, 0.8); breezeG.gain.setTargetAtTime(0.05 * S().wind, t + 2.5, 2);
+    if (Math.random() < (0.3 + 0.5 * strength) * S().wind) setTimeout(chime, 600 + 1500 * Math.random());
   }
 
   // ---------------- birds, bells and other happenings
@@ -408,7 +411,7 @@ export function createAudio(camera, scene) {
       const out = trees[Math.floor(Math.random() * trees.length)], r = Math.random();
       if (r < s.warbler * 0.12) { if (on.warbler) warbler(out); } else if (r < s.warbler * 0.12 + s.dove * 0.1) { if (on.dove) dove(trees[2 + Math.floor(Math.random() * 2)]); } else if (Math.random() < s.birds && on.chirps) chirp(out);
     }
-    chimeT -= dt; if (chimeT < 0) { chimeT = 12 + Math.random() * 16; chime(); }
+    chimeT -= dt; if (chimeT < 0) { chimeT = (12 + Math.random() * 16) / S().wind; chime(); }
     gustT -= dt; if (gustT < 0) { gustT = 6 + Math.random() * 12; gust(rnd(0.2, 0.7), rnd(-1, 1), rnd(-1, 1)); }
     plopT -= dt; if (plopT < 0) { plopT = 14 + Math.random() * 26; plop(); }
     farT -= dt; if (farT < 0) { farT = 45 + Math.random() * 50; if (on.farbell) bonsho(farOut, 73, 0.12, 12); }
@@ -428,6 +431,7 @@ export function createAudio(camera, scene) {
     if (!ctx) return;
     const s = S(), t = ctx.currentTime;
     crickG.gain.setTargetAtTime(0.5 * s.crickets, t, 1);
+    breezeG.gain.setTargetAtTime(0.05 * s.wind, t, 1);
     leafGains.forEach(g => g.gain.setTargetAtTime(0.07 * s.leaves, t, 1));
     leafTone.forEach((f, i) => f.frequency.setTargetAtTime(3200 * (0.85 + i * 0.05) * s.bright, t, 1));
   }
@@ -444,17 +448,18 @@ export function createAudio(camera, scene) {
     get started() { return started; }, get steady() { return steady; },
     // Test Tools > Sound Layers
     toggleLayer(id) {
-      const ids = id === 'all' ? LAYERS.map(l => l[0]) : id === 'none' ? LAYERS.map(l => l[0]) : [id];
+      const many = id === 'all' || id === 'none' || id === 'default', ids = many ? LAYERS.map(l => l[0]) : [id];
       for (const k of ids) {
         if (!(k in on)) continue;
-        on[k] = id === 'all' ? true : id === 'none' ? false : !on[k];
+        on[k] = id === 'all' ? true : id === 'none' ? false : id === 'default' ? !DEFAULT_OFF.includes(k) : !on[k];
         for (const g of layerNodes[k] || []) g.gain.setTargetAtTime(on[k] ? 1 : 0, ctx ? ctx.currentTime : 0, 0.05);
       }
     },
     layersView() {
       const items = LAYERS.map(([id, name], i) => ({ id: 'snd:' + id, x: 32 + (i % 4) * 244, y: 150 + Math.floor(i / 4) * 88, w: 230, h: 72, label: name, sub: on[id] ? 'On' : 'Off', state: on[id] ? 'on' : 'off', big: 26 }));
-      items.push({ id: 'snd:all', x: 32, y: 560, w: 230, h: 70, label: 'All On', state: 'off', big: 26 });
-      items.push({ id: 'snd:none', x: 276, y: 560, w: 230, h: 70, label: 'All Off', state: 'off', big: 26 });
+      items.push({ id: 'snd:all', x: 32, y: 560, w: 190, h: 70, label: 'All On', state: 'off', big: 26 });
+      items.push({ id: 'snd:none', x: 234, y: 560, w: 190, h: 70, label: 'All Off', state: 'off', big: 26 });
+      items.push({ id: 'snd:default', x: 436, y: 560, w: 190, h: 70, label: 'Normal Mix', state: 'off', big: 24 });
       items.push({ id: 'snd:back', x: 642, y: 560, w: 350, h: 70, label: 'Back', state: 'go', big: 30 });
       return { title: 'Sound Layers', lines: [['Tap A Sound To Turn It On Or Off. Not Saved.', 118, 24]], items };
     },
