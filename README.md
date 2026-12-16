@@ -205,6 +205,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 - [`?rumble=0.5`](https://hyphen8d.github.io/xr/stomp/?rumble=0.5): controller rumble strength, 0 (off) to 1
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
 - Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) everything open, [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start in a place
+- **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
 
 ### Run it locally
 
@@ -219,6 +220,7 @@ Then open http://localhost:8000/. Desktop and touch modes work locally. VR needs
 ```
 index.html          the hub (game picker)
 version.js          the version number shown on the menus
+testmode.js         hidden Test Mode panel on the hub (tap the version 5 times)
 assets/             shared font (Lilita One) used by the hub and game menus
 stomp/              Kaiju Stomp
   index.html        menu, HUD and page styles
