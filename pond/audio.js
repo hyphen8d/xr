@@ -44,7 +44,14 @@ const SEASON_SND = {
   night:  { birds: 0, warbler: 0, dove: 0, crickets: 1, leaves: 0.75, bright: 0.85 },
 };
 
+// Test Tools > Sound Layers: switch each sound on or off to hear what is what (not saved)
+const LAYERS = [['rustle', 'Leaves'], ['gusts', 'Gusts'], ['breeze', 'Breeze'], ['trickle', 'Trickle'], ['pond', 'Pond Water'], ['koi', 'Koi Plops'], ['drip', 'Basin Drip'], ['chirps', 'Bird Chirps'],
+  ['warbler', 'Warbler'], ['dove', 'Dove'], ['crickets', 'Crickets'], ['chime', 'Wind Chime'], ['bell', 'Temple Bell'], ['farbell', 'Far Bell'], ['echo', 'Echo'], ['koto', 'Koto Music']];
+
 export function createAudio(camera, scene) {
+  const on = Object.fromEntries(LAYERS.map(([id]) => [id, true])), layerNodes = {};
+  // a switch in front of dest for one sound layer
+  function lay(id, dest) { const g = ctx.createGain(); g.gain.value = on[id] ? 1 : 0; g.connect(dest); (layerNodes[id] ||= []).push(g); return g; }
   let listener = null, ctx = null, started = false, reverb = null;
   let nature = 0.8, music = 0.6, track = 'koto', season = 'spring';
   const buses = { nature: [], music: [] };
@@ -142,43 +149,43 @@ export function createAudio(camera, scene) {
     listener = new THREE.AudioListener(); camera.add(listener);
     ctx = listener.context;
     reverb = ctx.createConvolver(); reverb.buffer = impulse(3.2);
-    const rv = ctx.createGain(); rv.gain.value = 0.55; reverb.connect(rv); rv.connect(listener.getInput());
+    const rv = ctx.createGain(); rv.gain.value = 0.55; reverb.connect(rv); rv.connect(lay('echo', listener.getInput()));
 
     // water: bubbles trickling in at the far side, a low murmur and lapping in the pond itself
     trickleOut = emitter(TRICKLE, 2.2, 0.75, { wet: 0.12 });
     const tb = trickleBuf(7.3);
-    filtered(tb, trickleOut, 'highpass', 300, 0.7, 0.55);
-    filtered(noise(5), trickleOut, 'lowpass', 520, 0.7, 0.35);
+    filtered(tb, lay('trickle', trickleOut), 'highpass', 300, 0.7, 0.55);
+    filtered(noise(5), lay('trickle', trickleOut), 'lowpass', 520, 0.7, 0.35);
     pondOut = emitter(POND, 3, 0.7, { wet: 0.15 });
-    const lap = filtered(noise(6), pondOut, 'lowpass', 380, 0.7, 0.5);
+    const lap = filtered(noise(6), lay('pond', pondOut), 'lowpass', 380, 0.7, 0.5);
     const lapW = ctx.createOscillator(), lapWg = ctx.createGain(); lapW.frequency.value = 0.13; lapWg.gain.value = 120; lapW.connect(lapWg); lapWg.connect(lap.frequency); lapW.start();
-    loop(trickleBuf(5.1), pondOut, 0.12, 0.8);
+    loop(trickleBuf(5.1), lay('pond', pondOut), 0.12, 0.8);
 
     // leaves: every tree rustles on its own, so the wind can move from tree to tree
     const lb = leavesBuf(8.2);
     trees = TREES.map((p, i) => emitter(p, 3.5, 0.8, { wet: 0.12 }));
     trees.forEach((out, i) => {
       const tone = ctx.createBiquadFilter(); tone.type = 'bandpass'; tone.frequency.value = 3200 * (0.85 + i * 0.05); tone.Q.value = 0.5;
-      const g = ctx.createGain(); g.gain.value = 0.08; tone.connect(g); g.connect(out);
+      const g = ctx.createGain(); g.gain.value = 0.08; tone.connect(g); g.connect(lay('rustle', out));
       loop(lb, tone, 1, rnd(0.85, 1.15)); leafGains.push(g); leafTone.push(tone);
     });
     // a soft breeze all around (not placed: it is everywhere)
     breezeG = ctx.createGain(); breezeG.gain.value = 0.05;
     const wind = emitter([0, 6, -6], 30, 0.55, { wet: 0, hrtf: false });
-    breezeG.connect(wind);
+    breezeG.connect(lay('breeze', wind));
     filtered(noise(6, 'white'), breezeG, 'bandpass', 700, 0.5);
     // crickets in the grass (night, autumn)
     crickG = ctx.createGain(); crickG.gain.value = 0;
     const cb = cricketBuf(6.7);
-    GRASS.forEach((p, i) => { const o = emitter(p, 2, 0.35, { wet: 0.25 }); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000; crickG.connect(lp); lp.connect(o); });
+    GRASS.forEach((p, i) => { const o = emitter(p, 2, 0.35, { wet: 0.25 }); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000; crickG.connect(lay('crickets', lp)); lp.connect(o); });
     loop(cb, crickG, 1, 1); loop(cb, crickG, 0.6, 0.93);
 
     basinOut = emitter(BASIN, 1.5, 1.2, { wet: 0.3 }); dripNoise = noise(0.15, 'white');
     chimeOut = emitter(CHIME, 4, 0.6, { wet: 0.35 });
     bellOut = emitter(BELL, 8, 1.4, { wet: 0.5 });
     farOut = emitter(FAR_BELL, 30, 0.9, { wet: 1.2, hrtf: false });
-    musicGain = ctx.createGain(); musicGain.gain.value = music; musicGain.connect(listener.getInput());
-    const mw = ctx.createGain(); mw.gain.value = 0.35; musicGain.connect(mw); mw.connect(reverb);
+    musicGain = ctx.createGain(); musicGain.gain.value = music; const mk = lay('koto', listener.getInput()); musicGain.connect(mk);
+    const mw = ctx.createGain(); mw.gain.value = 0.35; mk.connect(mw); mw.connect(reverb);
     buses.music.push({ g: musicGain, level: 1 });
     padStart(); fluteStart();
     applySeason();
@@ -186,7 +193,7 @@ export function createAudio(camera, scene) {
 
   // ---------------- wind: a gust travels through the trees, from dir (a flat unit vector)
   function gust(strength = 1, dx = Math.random() - 0.5, dz = 1) {
-    if (!ctx) return;
+    if (!ctx || !on.gusts) return;
     const t = ctx.currentTime, len = Math.hypot(dx, dz) || 1, k = S().leaves;
     dx /= len; dz /= len;
     const along = TREES.map(p => p[0] * dx + p[2] * dz), first = Math.min(...along);
@@ -231,6 +238,7 @@ export function createAudio(camera, scene) {
   }
   // a koi breaks the surface
   function plop() {
+    if (!on.koi) return;
     const t = ctx.currentTime;
     tone(pondOut, t, 950, 260, 0.07, 0.12);
     const s = ctx.createBufferSource(); s.buffer = noise(0.4, 'white'); const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 1.2;
@@ -239,6 +247,7 @@ export function createAudio(camera, scene) {
   }
   // a drop from the bamboo spout landing in the stone basin: a small bright plink, a little different each time
   function drip() {
+    if (!on.drip) return;
     const t = ctx.currentTime, f = rnd(1150, 1650), v = rnd(0.07, 0.12);
     tone(basinOut, t, f, f * rnd(1.25, 1.5), 0.05, v);
     if (Math.random() < 0.4) tone(basinOut, t + rnd(0.05, 0.12), f * 1.6, f * 2.1, 0.03, v * 0.35);
@@ -249,6 +258,7 @@ export function createAudio(camera, scene) {
   let dripNoise = null;
   // a breath out lapping at the pond's edge
   function lapSwell() {
+    if (!on.pond) return;
     const t = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = noise(2.2); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700;
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25, t + 0.7); g.gain.linearRampToValueAtTime(0, t + 2.1);
     s.connect(f); f.connect(g); g.connect(pondOut); s.start(t);
@@ -260,7 +270,7 @@ export function createAudio(camera, scene) {
       o.connect(g); g.connect(out); o.start(t); o.stop(t + l * len + 0.1);
     }
   }
-  function chime() { if (!ctx) return; const notes = [24, 26, 29, 31, 33]; const t = ctx.currentTime; for (let i = 0; i < 3; i++) bellTone(chimeOut, hz(notes[Math.floor(Math.random() * 5)]) * 2, 0.022, 2.5, t + i * (0.15 + Math.random() * 0.3)); }
+  function chime() { if (!ctx || !on.chime) return; const notes = [24, 26, 29, 31, 33]; const t = ctx.currentTime; for (let i = 0; i < 3; i++) bellTone(chimeOut, hz(notes[Math.floor(Math.random() * 5)]) * 2, 0.022, 2.5, t + i * (0.15 + Math.random() * 0.3)); }
   // a big temple bell (bonsho): a soft wooden thump, a deep hum and close partials that beat slowly
   const BONSHO = [[0.5, 0.5, 1.3], [1, 1], [1.006, 0.7], [1.19, 0.35, 0.8], [1.51, 0.25, 0.7], [2.01, 0.3, 0.8], [2.41, 0.15, 0.6], [2.97, 0.1, 0.5], [4.1, 0.05, 0.4]];
   function bonsho(out, f, vol, len) {
@@ -270,7 +280,7 @@ export function createAudio(camera, scene) {
     const g = ctx.createGain(); g.gain.setValueAtTime(vol * 1.2, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
     s.connect(lp); lp.connect(g); g.connect(out); s.start(t);
   }
-  function bell() { if (ctx) bonsho(bellOut, 98, 0.3, 10); }
+  function bell() { if (ctx && on.bell) bonsho(bellOut, 98, 0.3, 10); }
   // a soft singing-bowl note at the start of each breath in
   function bowl() { if (ctx) bellTone(musicGain, hz(12), 0.045, 4, ctx.currentTime, [[1, 1], [1.004, 0.5], [2.71, 0.25], [5.1, 0.08]]); }
 
@@ -396,12 +406,12 @@ export function createAudio(camera, scene) {
     if (birdT < 0) {
       birdT = (2 + Math.random() * 6) / Math.max(0.15, s.birds);
       const out = trees[Math.floor(Math.random() * trees.length)], r = Math.random();
-      if (r < s.warbler * 0.12) warbler(out); else if (r < s.warbler * 0.12 + s.dove * 0.1) dove(trees[2 + Math.floor(Math.random() * 2)]); else if (Math.random() < s.birds) chirp(out);
+      if (r < s.warbler * 0.12) { if (on.warbler) warbler(out); } else if (r < s.warbler * 0.12 + s.dove * 0.1) { if (on.dove) dove(trees[2 + Math.floor(Math.random() * 2)]); } else if (Math.random() < s.birds && on.chirps) chirp(out);
     }
     chimeT -= dt; if (chimeT < 0) { chimeT = 12 + Math.random() * 16; chime(); }
     gustT -= dt; if (gustT < 0) { gustT = 6 + Math.random() * 12; gust(rnd(0.2, 0.7), rnd(-1, 1), rnd(-1, 1)); }
     plopT -= dt; if (plopT < 0) { plopT = 14 + Math.random() * 26; plop(); }
-    farT -= dt; if (farT < 0) { farT = 45 + Math.random() * 50; bonsho(farOut, 73, 0.12, 12); }
+    farT -= dt; if (farT < 0) { farT = 45 + Math.random() * 50; if (on.farbell) bonsho(farOut, 73, 0.12, 12); }
     const beat = track === 'flute' ? 3.4 : track === 'bells' ? 1.8 : 1.2;
     noteT -= dt;
     if (noteT < 0) {
@@ -432,5 +442,21 @@ export function createAudio(camera, scene) {
     setTrack: (t) => { track = t; },
     setSeason: (s) => { season = s; applySeason(); },
     get started() { return started; }, get steady() { return steady; },
+    // Test Tools > Sound Layers
+    toggleLayer(id) {
+      const ids = id === 'all' ? LAYERS.map(l => l[0]) : id === 'none' ? LAYERS.map(l => l[0]) : [id];
+      for (const k of ids) {
+        if (!(k in on)) continue;
+        on[k] = id === 'all' ? true : id === 'none' ? false : !on[k];
+        for (const g of layerNodes[k] || []) g.gain.setTargetAtTime(on[k] ? 1 : 0, ctx ? ctx.currentTime : 0, 0.05);
+      }
+    },
+    layersView() {
+      const items = LAYERS.map(([id, name], i) => ({ id: 'snd:' + id, x: 32 + (i % 4) * 244, y: 150 + Math.floor(i / 4) * 88, w: 230, h: 72, label: name, sub: on[id] ? 'On' : 'Off', state: on[id] ? 'on' : 'off', big: 26 }));
+      items.push({ id: 'snd:all', x: 32, y: 560, w: 230, h: 70, label: 'All On', state: 'off', big: 26 });
+      items.push({ id: 'snd:none', x: 276, y: 560, w: 230, h: 70, label: 'All Off', state: 'off', big: 26 });
+      items.push({ id: 'snd:back', x: 642, y: 560, w: 350, h: 70, label: 'Back', state: 'go', big: 30 });
+      return { title: 'Sound Layers', lines: [['Tap A Sound To Turn It On Or Off. Not Saved.', 118, 24]], items };
+    },
   };
 }
