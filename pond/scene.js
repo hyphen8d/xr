@@ -12,7 +12,7 @@
 // The player stands at the origin on a wooden deck, looking north (-z) up the path to the temple.
 import * as THREE from 'three';
 import * as TX from './textures.js';
-import { buildProps } from './props.js';
+import { buildProps, ISLAND } from './props.js';
 
 let seed = 7;
 export const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -59,7 +59,7 @@ const SEASON_NIGHT = {
 // ---------------------------------------------------------------- layout (metres)
 const pathX = (z) => 0.35 * Math.sin(z * 0.25);
 const PATH = { z0: -0.6, z1: -14.4, w: 1.8 };
-const POND = { x: 5.2, z: -5.6, rx: 3.7, rz: 3.3 };
+const POND = { x: 6.2, z: -5.8, rx: 4.8, rz: 4.2 }; // bigger, with an island the red bridge leads to
 const TEMPLE = { x: 0, z: -19.6 };
 const inPond = (x, z, pad = 0) => ((x - POND.x) / (POND.rx + pad)) ** 2 + ((z - POND.z) / (POND.rz + pad)) ** 2 < 1;
 const onPath = (x, z, pad = 0) => z < PATH.z0 + 1.2 + pad && z > PATH.z1 - 0.5 && Math.abs(x - pathX(z)) < PATH.w / 2 + pad;
@@ -194,6 +194,7 @@ export function buildGarden(scene, opts = {}) {
     [8.6, -1.6, 6.0, -0.25, 0], [-3.6, -15.6, 4.2, 0.05, 0], [13.5, -6, 6.4, -0.1, 0], [-12.5, -9, 6.6, 0.1, 0],
     [6.5, -22, 6.5, 0, 0], [-6, -23, 6.2, 0, 0], [-2.8, -4.2, 3.2, 0.1, 0],
     // more blossom (Matthew, 2026-12-16)
+    [8.15, -7.6, 3.8, 0.1, 0], // on the island
     [-9.2, -4.6, 6.0, 0.15, 0], [11.4, -2.6, 6.4, -0.18, 0], [-8.0, -12.6, 5.6, 0.08, 0], [-14.5, -15.5, 7.0, 0.05, 0],
     [16.5, -10.5, 7.0, -0.1, 0], [10.5, -24, 6.4, 0, 0], [-11, -25, 6.6, 0, 0], [-3.6, -10.8, 3.6, 0.1, 0],
   ];
@@ -307,7 +308,13 @@ export function buildGarden(scene, opts = {}) {
   for (const [x, z, s] of [[-2.2, -7.2, 0.6], [2.4, -9.5, 0.5], [-1.6, -12.8, 0.45], [9.4, -6.6, 0.8], [-6.4, -12.4, 0.7], [2.2, -15.8, 0.5], [-9.5, -5.2, 0.9]]) rock(x, z, s, 0.8);
   // mossy boulders at the water's edge, and stepping stones from the path to the bridge
   for (const a of [0.5, 1.4, 2.3, 3.9, 4.6]) { const k = pondShape(a) * 1.12, x = POND.x + Math.cos(a) * POND.rx * k, z = POND.z + Math.sin(a) * POND.rz * k; if (!onDock(x, z, 0.4)) rock(x, z, R(0.5, 0.8), R(0.8, 1.1)); }
-  for (let i = 0; i < 4; i++) rock(0.95 + i * 0.42, -8.2 + Math.sin(i * 1.7) * 0.12, 0.22, 0.28);
+  // the island: a low grassy mound with rocks round its shore, a small cherry and a stone lantern
+  {
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ map: grassMap, color: 0x8ab858 }));
+    mound.scale.set(ISLAND.r, 0.32, ISLAND.r * 0.85); mound.position.set(ISLAND.x, -0.06, ISLAND.z); root.add(mound);
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2 + R(-0.1, 0.1); if (Math.abs(Math.cos(a) + 1) < 0.12) continue; rock(ISLAND.x + Math.cos(a) * ISLAND.r * 0.98, ISLAND.z + Math.sin(a) * ISLAND.r * 0.85 * 0.98, R(0.18, 0.32), R(0.6, 0.9)); }
+    rock(ISLAND.x + 0.6, ISLAND.z - 0.5, 0.5, 0.9);
+  }
   root.add(new THREE.Mesh(merge(rockParts), lam('rock', 1.5, 1.5, { vertexColors: true })));
 
   // ---------------- trees: gnarled trunks (instanced segments) + blossom cards
@@ -390,7 +397,7 @@ export function buildGarden(scene, opts = {}) {
     const x = pathX(z) + side * (PATH.w / 2 + R(1.0, 2.6));
     if (!blocked(x, z, 0.6)) bush(x, z, R(0.45, 0.85), rand() < 0.45);
   }
-  for (const [x, z, s, f] of [[-3.8, 0.8, 0.8, 1], [-2.4, -2.4, 0.55, 1], [2.2, 0.6, 0.6, 0], [-5.4, -13.8, 0.9, 0], [4.8, -15.8, 0.9, 1], [-4.6, -18.4, 1.0, 0], [5.8, -19, 1.1, 1], [9.6, -9.6, 0.9, 1], [8.8, -4.4, 0.7, 0], [-7.8, -7.2, 1.0, 1], [-10, -13, 1.2, 0], [12, -10, 1.1, 0], [-1.9, -16.2, 0.6, 1], [2.4, -16.6, 0.6, 0]]) bush(x, z, s, !!f);
+  for (const [x, z, s, f] of [[-3.8, 0.8, 0.8, 1], [-2.4, -2.4, 0.55, 1], [2.2, 0.6, 0.6, 0], [-5.4, -13.8, 0.9, 0], [4.8, -15.8, 0.9, 1], [-4.6, -18.4, 1.0, 0], [5.8, -19, 1.1, 1], [9.6, -9.6, 0.9, 1], [12.4, -3.0, 0.8, 0], [-7.8, -7.2, 1.0, 1], [-10, -13, 1.2, 0], [12, -10, 1.1, 0], [-1.9, -16.2, 0.6, 1], [2.4, -16.6, 0.6, 0]]) bush(x, z, s, !!f);
   // a looser ring of bigger shrubs further out, so the garden fills in toward the forest
   for (let i = 0; i < 70; i++) {
     const a = R(0, Math.PI * 2), d = R(14, 27), x = Math.cos(a) * d, z = Math.sin(a) * d - 8;
@@ -405,7 +412,7 @@ export function buildGarden(scene, opts = {}) {
   {
     const parts = [], cross = new THREE.PlaneGeometry(1, 1); cross.translate(0, 0.5, 0);
     const g2 = cross.clone().rotateY(Math.PI / 2), tuft = merge([[cross, new THREE.Matrix4(), white], [g2, new THREE.Matrix4(), white]]);
-    for (let i = 0; i < 1400; i++) {
+    for (let i = 0; i < 2600; i++) {
       const a = R(0, Math.PI * 2), d = Math.sqrt(rand()) * 16, x = Math.cos(a) * d, z = Math.sin(a) * d - 7;
       if (blocked(x, z, 0.05)) continue;
       const s = R(0.16, 0.3);
@@ -433,7 +440,7 @@ export function buildGarden(scene, opts = {}) {
     addShadow(x, z, 0.9 * s);
     return t;
   }
-  const toros = [toro(-1.7, -4.6, 1.15, 0.3), toro(1.9, -13.8, 1, -0.2), toro(-2.2, -14.4, 1, 0.2), toro(6.2, -9.4, 0.9, -0.5)];
+  const toros = [toro(-1.7, -4.6, 1.15, 0.3), toro(1.9, -13.8, 1, -0.2), toro(-2.2, -14.4, 1, 0.2), toro(ISLAND.x + 0.45, ISLAND.z + 0.25, 0.8, -0.9)];
   for (const t of toros) collapse(t);
 
   // ---------------- the temple
@@ -476,7 +483,7 @@ export function buildGarden(scene, opts = {}) {
     const gold = i === MAXKOI - 1, pat = gold ? 3 : [0, 1, 2, 0, 3, 1][i % 6];
     pats[i] = pat;
     koiBody.setColorAt(i, new THREE.Color(gold ? 0xffe070 : 0xffffff)); koiTail.setColorAt(i, new THREE.Color(gold ? 0xffd040 : FIN_COLS[pat]));
-    koi.push({ gold, on: false, a: R(0, 6.28), r: R(0.2, 0.6), sp: R(0.08, 0.15) * (rand() < 0.5 ? -1 : 1), wob: R(0, 6) });
+    koi.push({ gold, on: false, a: R(0, 6.28), r: R(0.2, 0.45), sp: R(0.08, 0.15) * (rand() < 0.5 ? -1 : 1), wob: R(0, 6) });
   }
   // a glow that follows a newly arrived koi for a while, so you can see which one is new
   const newGlow = glowSprite(0xfff0c0, 1.4, 0); root.add(newGlow);
@@ -488,14 +495,15 @@ export function buildGarden(scene, opts = {}) {
   }
   const floatLanterns = [];
   for (let i = 0; i < 7; i++) {
-    const g = new THREE.Group(); const a = (i / 7) * Math.PI * 2 + 0.4, r = 0.55;
+    const g = new THREE.Group(); const a = (i / 7) * Math.PI * 2 + 0.4;
+    let r = 0.55; if (Math.hypot(POND.x + Math.cos(a) * POND.rx * r - ISLAND.x, POND.z + Math.sin(a) * POND.rz * r - ISLAND.z) < ISLAND.r + 0.5) r = 0.25; // not on the island
     g.position.set(POND.x + Math.cos(a) * POND.rx * r, 0.08, POND.z + Math.sin(a) * POND.rz * r);
     g.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.18), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })));
     g.add(glowSprite(0xffa040, 0.8, 0.5)); g.visible = false; g.userData.p = R(0, 6); root.add(g); floatLanterns.push(g);
   }
   const setLanterns = (n) => floatLanterns.forEach((l, i) => { l.visible = i < n; });
 
-  const props = buildProps(root, { pond: POND, pondShape, onDock, addShadow });
+  const props = buildProps(root, { pond: POND, pondShape, onDock, addShadow, blocked });
   root.add(new THREE.Mesh(merge(shadowParts), new THREE.MeshBasicMaterial({ map: TX.shadowTex(), transparent: true, depthWrite: false, color: 0x5a6a40, opacity: 0.8 })));
 
   // ---------------- falling petals: one instanced mesh, they drift down and rest on the ground a while
@@ -610,7 +618,10 @@ function buildTemple(root, x, z, addShadow, scale = 1) {
   const orn = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshLambertMaterial({ color: 0x6a7480 })); orn.position.set(0, 7.75, 0); T.add(orn);
   const gable = new THREE.Shape(); gable.moveTo(-1.6, 0); gable.lineTo(1.6, 0); gable.lineTo(0, 1.6); gable.lineTo(-1.6, 0);
   const gm = new THREE.Mesh(new THREE.ShapeGeometry(gable), wood); gm.position.set(0, 5.75, 1.15); T.add(gm);
-  const g = glowSprite(0xffc080, 3.2, 0.35); g.position.set(0, 2.3, 2.1); T.add(g); // warm light from the doorway
+  // warm light from the doorway: a flat glow lying just in front of the wall. (It was a camera-facing sprite,
+  // which tilted with your head and cut through the wall and pillars as a moving diagonal line.)
+  const gs = glowSprite(0xffc080, 1, 0.35);
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: gs.material.map, color: 0xffc080, opacity: 0.35, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); g.position.set(0, 2.35, 2.04); T.add(g);
   addShadow(x, z + 2.6, 9, 3);
   collapse(T);
 }

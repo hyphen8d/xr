@@ -13,12 +13,12 @@
 
 export const KEYS = {
   stats: 'pond:stats', // { minutes, sessions, streak, best, lastDay: 'YYYY-MM-DD' }
-  prefs: 'pond:prefs', // { ex, len, place: 'spring' | 'winter', night, track, nature, music } last choices on the menu
+  prefs: 'pond:prefs', // { ex, len, place: 'spring', night, track, nature, music } last choices on the menu
   dev: 'pond:dev',     // { tools, unlockAll } test tools (dev.js), opened with ?dev=1
   undo: 'pond:undo',   // stats as they were before the last Reset Progress, or null
 };
 
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 const SCHEMA_KEY = 'pond:schema', BACKUP_KEY = 'pond:backup';
 const MIGRATE = {
   1: () => {}, // 1 is the first layout: nothing to convert
@@ -31,6 +31,12 @@ const MIGRATE = {
     else if (p.place !== 'spring' && p.place !== 'winter') p.place = 'spring';
     if (typeof p.night !== 'boolean') p.night = false;
     ls.setItem(KEYS.prefs, JSON.stringify(p));
+  },
+  // 3: Winter was removed (Matthew, 2026-12-16): any place other than Spring becomes Spring. Stats untouched.
+  3: () => {
+    const p = JSON.parse(ls.getItem(KEYS.prefs) || 'null');
+    if (!p || typeof p !== 'object' || p.place === 'spring') return;
+    p.place = 'spring'; ls.setItem(KEYS.prefs, JSON.stringify(p));
   },
 };
 
