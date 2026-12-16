@@ -1,10 +1,11 @@
 // KAIJU STOMP: the Trophy Room and saved progress.
 //  - Progress: the city you reached (plus score and boss order) is saved, so the next visit continues
 //    from there. "Start Fresh" on the menu goes back to city 1. Stars and trophies are never reset.
-//  - Unlocks: stars from city goals unlock claw trails, hats and horns, and monster colours.
+//  - Unlocks: monster level ups unlock claw trails, hats and horns, and monster colours (one per level, 2 to 13).
+//    Stars used to buy these; the old 'kaiju:stars' total is only read now, so nothing already earned is lost.
 //  - Mech gears: one trophy for each mech boss beaten.
 //  - ClawTrail: a glowing ribbon behind each claw when you swing fast (two tiny meshes, Quest friendly).
-// Everything is kept in localStorage: 'kaiju:stars' (already used by main.js), 'kaiju:save',
+// Everything is kept through save.js: 'kaiju:stars' (old saves, read only), 'kaiju:save',
 // 'kaiju:equip', 'kaiju:mechs'.
 import * as THREE from 'three';
 
@@ -21,29 +22,31 @@ export const SKINS = {
   toxic: { skin: 0x9ccc00, belly: 0xf4ff81, spike: 0x6200ea },
   candy: { skin: 0xff80ab, belly: 0xfff0f6, spike: 0x7c4dff },
 };
-// stars needed for each unlock, in the order they arrive
+// the monster level that unlocks each one (one per level from 2 to 13, next to that level's new power).
+// `stars` is the old star price: saves from before stars were folded into monster levels keep what they had.
 export const UNLOCKS = [
-  { id: 'fire', kind: 'trail', stars: 3, name: 'Fire Trail', icon: '🔥' },
-  { id: 'party', kind: 'hat', stars: 6, name: 'Party Hat', icon: '🎉' },
-  { id: 'midnight', kind: 'skin', stars: 10, name: 'Midnight', icon: '🌙' },
-  { id: 'rainbow', kind: 'trail', stars: 14, name: 'Rainbow Trail', icon: '🌈' },
-  { id: 'horns', kind: 'hat', stars: 18, name: 'Big Horns', icon: '🐂' },
-  { id: 'golden', kind: 'skin', stars: 23, name: 'Golden', icon: '🥇' },
-  { id: 'sparkle', kind: 'trail', stars: 28, name: 'Sparkle Trail', icon: '✨' },
-  { id: 'crown', kind: 'hat', stars: 34, name: 'Royal Crown', icon: '👑' },
-  { id: 'toxic', kind: 'skin', stars: 40, name: 'Toxic', icon: '☢️' },
-  { id: 'lightning', kind: 'trail', stars: 46, name: 'Lightning Trail', icon: '⚡' },
-  { id: 'viking', kind: 'hat', stars: 53, name: 'Viking Helmet', icon: '🪖' },
-  { id: 'candy', kind: 'skin', stars: 60, name: 'Candy', icon: '🍬' },
+  { id: 'fire', level: 2, kind: 'trail', stars: 3, name: 'Fire Trail', icon: '🔥' },
+  { id: 'party', level: 3, kind: 'hat', stars: 6, name: 'Party Hat', icon: '🎉' },
+  { id: 'midnight', level: 4, kind: 'skin', stars: 10, name: 'Midnight', icon: '🌙' },
+  { id: 'rainbow', level: 5, kind: 'trail', stars: 14, name: 'Rainbow Trail', icon: '🌈' },
+  { id: 'horns', level: 6, kind: 'hat', stars: 18, name: 'Big Horns', icon: '🐂' },
+  { id: 'golden', level: 7, kind: 'skin', stars: 23, name: 'Golden', icon: '🥇' },
+  { id: 'sparkle', level: 8, kind: 'trail', stars: 28, name: 'Sparkle Trail', icon: '✨' },
+  { id: 'crown', level: 9, kind: 'hat', stars: 34, name: 'Royal Crown', icon: '👑' },
+  { id: 'toxic', level: 10, kind: 'skin', stars: 40, name: 'Toxic', icon: '☢️' },
+  { id: 'lightning', level: 11, kind: 'trail', stars: 46, name: 'Lightning Trail', icon: '⚡' },
+  { id: 'viking', level: 12, kind: 'hat', stars: 53, name: 'Viking Helmet', icon: '🪖' },
+  { id: 'candy', level: 13, kind: 'skin', stars: 60, name: 'Candy', icon: '🍬' },
 ];
 const KINDS = { trail: 'Claw Trails', hat: 'Hats and Horns', skin: 'Monster Colors' };
 const NONE = { trail: null, hat: null, skin: 'classic' };
 
 export const Trophies = {
-  stars: () => +load('kaiju:stars', 0) || 0,
+  stars: () => +load('kaiju:stars', 0) || 0, // old saves only: no longer goes up
+  level: () => 1, // main.js points this at the monster level
   equip: Object.assign({ trail: null, hat: null, skin: 'classic' }, load('kaiju:equip', {})),
   mechs: load('kaiju:mechs', {}), // mech id -> times beaten
-  unlocked(u) { return this.stars() >= u.stars; },
+  unlocked(u) { return this.level() >= u.level || this.stars() >= u.stars; },
   next() { return UNLOCKS.find(u => !this.unlocked(u)) || null; },
   // a dressed copy of a monster: equipped colours swapped in (breath, roar and glow stay the same)
   dress(M) { const s = SKINS[this.equip.skin]; return s ? { ...M, ...s, look: this.equip.skin } : M; },
@@ -53,9 +56,9 @@ export const Trophies = {
     this.equip[kind] = id || NONE[kind]; store('kaiju:equip', this.equip);
     return true;
   },
-  // unlocks gained by going from `before` stars to now; the newest of each kind is put on
-  gained(before) {
-    const now = this.stars(), got = UNLOCKS.filter(u => before < u.stars && now >= u.stars);
+  // unlocks that a level up to L just opened (not ones an old star total already gave); they are put on
+  gainedAt(L) {
+    const got = UNLOCKS.filter(u => u.level === L && this.stars() < u.stars);
     for (const u of got) this.wear(u.kind, u.id);
     return got;
   },
@@ -172,7 +175,7 @@ const gearSVG = (fill) => {
 };
 const hex = (c) => '#' + new THREE.Color(c).getHexString();
 
-// opts: { monsters, mechOf, onChange(kind), onOpen(), onClose() }
+// opts: { monsters, mechOf, levelFrac(), onChange(kind), onOpen(), onClose() }
 export function createTrophyRoom(opts) {
   const menu = document.getElementById('menu'), main = menu.querySelector('.panel');
   const room = document.createElement('div'); room.className = 'panel trophy-room'; room.id = 'trophyRoom'; room.style.display = 'none';
@@ -181,24 +184,23 @@ export function createTrophyRoom(opts) {
   const help = main.querySelector('details.help');
   main.insertBefore(pill, help); // in the flow, under the play buttons, so it never sits on top of anything
   function refresh() {
-    const stars = Trophies.stars(), nx = Trophies.next();
+    const L = Trophies.level(), nx = Trophies.next();
     // a hint of what's coming, so an empty Trophy Room still looks worth earning
-    const hint = !stars ? 'Earn stars to unlock hats and trails!' : nx ? `Next: ${nx.icon} ${nx.name} at ${nx.stars} ⭐` : '';
-    pill.innerHTML = `🏆 Trophy Room <span>⭐ ${stars}</span>${hint ? `<em>${hint}</em>` : ''}`;
+    const hint = nx ? `Next: ${nx.icon} ${nx.name} at Lv ${nx.level}` : '';
+    pill.innerHTML = `🏆 Trophy Room <span>Lv ${L}</span>${hint ? `<em>${hint}</em>` : ''}`;
   }
   function draw() {
-    const stars = Trophies.stars(), nx = Trophies.next(), prev = nx ? [...UNLOCKS].reverse().find(u => u.stars <= stars) : null;
-    const from = prev ? prev.stars : 0, pct = nx ? Math.round((stars - from) / (nx.stars - from) * 100) : 100;
+    const L = Trophies.level(), nx = Trophies.next(), pct = nx ? Math.round((opts.levelFrac ? opts.levelFrac() : 0) * 100) : 100;
     let h = `<button class="back" type="button">◀ Back</button><div class="tr-title">Trophy Room</div>
-      <div class="tr-stars"><div class="tr-big">⭐ ${stars}</div><div class="tr-next"><div class="tr-bar"><div style="width:${pct}%"></div></div>
-      <div>${nx ? `Next: <b>${nx.icon} ${nx.name}</b> at ${nx.stars} ⭐` : 'You unlocked EVERYTHING!'}</div></div></div>
-      <div class="tr-hint">Earn stars by finishing city goals. Tap a trophy to wear it!</div>`;
+      <div class="tr-stars"><div class="tr-big">Lv ${L}</div><div class="tr-next"><div class="tr-bar"><div style="width:${pct}%"></div></div>
+      <div>${nx ? `Next: <b>${nx.icon} ${nx.name}</b> at Lv ${nx.level}` : 'You unlocked EVERYTHING!'}</div></div></div>
+      <div class="tr-hint">Level up your monster to unlock more. Tap a trophy to wear it!</div>`;
     for (const kind of Object.keys(KINDS)) {
       h += `<div class="tr-sec">${KINDS[kind]}</div><div class="tr-grid">`;
       for (const u of UNLOCKS.filter(x => x.kind === kind)) {
         const open = Trophies.unlocked(u), on = Trophies.equip[kind] === u.id;
         const icon = kind === 'skin' ? `<div class="face" style="background:${hex(SKINS[u.id].skin)}"><i></i></div>` : `<div class="tr-icon">${u.icon}</div>`;
-        h += `<div class="tr-card ${open ? '' : 'locked'} ${on ? 'on' : ''}" data-kind="${kind}" data-id="${u.id}">${icon}<div>${u.name}</div><small>${open ? (on ? 'Wearing It' : 'Tap to Wear') : `🔒 ${u.stars} ⭐`}</small></div>`;
+        h += `<div class="tr-card ${open ? '' : 'locked'} ${on ? 'on' : ''}" data-kind="${kind}" data-id="${u.id}">${icon}<div>${u.name}</div><small>${open ? (on ? 'Wearing It' : 'Tap to Wear') : `🔒 Lv ${u.level}`}</small></div>`;
       }
       h += '</div>';
     }

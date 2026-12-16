@@ -16,11 +16,11 @@
 //     'kaiju:backup' so a bad step can be undone by hand.
 //   - Test flags (?lvl, ?sb, ...) must not write saves.
 // Classic (non-module) scripts can't import this, so two read their key directly: the hub page
-// (../index.html) reads 'kaiju:stars' and 'kaiju:xp', and news.js reads and writes 'kaiju:news'.
+// (../index.html) reads 'kaiju:xp', and news.js reads and writes 'kaiju:news'.
 
 export const KEYS = {
   save: 'kaiju:save',       // { level, score, bossCount } for Continue City N (trophies.js)
-  stars: 'kaiju:stars',     // total stars earned (number)
+  stars: 'kaiju:stars',     // old star total (number): read only now, keeps unlocks earned before levels took over
   xp: 'kaiju:xp',           // monster XP shared by all kaiju (levelup.js)
   monster: 'kaiju:monster', // last picked monster id
   music: 'kaiju:music',     // 'on' | 'off'

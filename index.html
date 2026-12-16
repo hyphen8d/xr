@@ -296,15 +296,15 @@
     }
   }
 
-  // Kaiju Stomp progress: total stars and monster level (same math as stomp/levelup.js)
+  // Kaiju Stomp progress: monster level (same math as stomp/levelup.js)
   try {
-    const stars = +localStorage.getItem('kaiju:stars') || 0, xp = +localStorage.getItem('kaiju:xp') || 0;
+    const xp = +localStorage.getItem('kaiju:xp') || 0;
     const need = (L) => Math.round(10000 * Math.pow(L, 1.25) / 500) * 500;
     let lv = 1, t = 0; while (lv < 20 && xp >= t + need(lv)) { t += need(lv); lv++; }
-    if (stars > 0 || xp > 0) {
+    if (xp > 0) {
       const p = document.getElementById('prog');
-      p.innerHTML = '⭐ ' + stars + ' · <span class="lv">Lv ' + lv + '</span>';
-      p.setAttribute('aria-label', stars + ' stars, monster level ' + lv); p.hidden = false;
+      p.innerHTML = '⭐ <span class="lv">Monster Lv ' + lv + '</span>';
+      p.setAttribute('aria-label', 'monster level ' + lv); p.hidden = false;
     }
   } catch (e) {}
 
