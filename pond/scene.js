@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import * as TX from './textures.js';
 import { buildProps, ISLAND } from './props.js';
+import { buildBehind, behindBlocked } from './behind.js';
 
 let seed = 7;
 export const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -66,7 +67,7 @@ const onPath = (x, z, pad = 0) => z < PATH.z0 + 1.2 + pad && z > PATH.z1 - 0.5 &
 const inTemple = (x, z, pad = 0) => Math.abs(x - TEMPLE.x) < 5.8 + pad && z < TEMPLE.z + 5.6 + pad && z > TEMPLE.z - 4.6 - pad;
 const nearYou = (x, z, pad = 0) => x * x + z * z < (1.2 + pad) ** 2;
 const onDock = (x, z, pad = 0) => x > 0.9 - pad && x < 5.4 + pad && z < -1.7 + pad && z > -3.1 - pad;
-const blocked = (x, z, pad = 0) => inPond(x, z, pad) || onPath(x, z, pad) || inTemple(x, z, pad) || nearYou(x, z, pad) || onDock(x, z, pad);
+const blocked = (x, z, pad = 0) => inPond(x, z, pad) || onPath(x, z, pad) || inTemple(x, z, pad) || nearYou(x, z, pad) || onDock(x, z, pad) || behindBlocked(x, z, pad);
 
 // merge a list of [geometry, matrix, colour] into one BufferGeometry (position, normal, uv, color)
 export function merge(parts) {
@@ -114,7 +115,7 @@ function collapse(group) {
 
 // foliage cards: many small quads scattered through round clusters. Normals point out of the
 // cluster (soft round shading, like a painted bush), and the colour darkens underneath.
-function foliageGeo(clusters, { cards = 14, size = [0.5, 0.8], flat = 0.85 } = {}) {
+export function foliageGeo(clusters, { cards = 14, size = [0.5, 0.8], flat = 0.85 } = {}) {
   const pos = [], nor = [], uv = [], col = [], ind = [];
   const q = new THREE.Quaternion(), e = new THREE.Euler(), d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3();
   for (const { c, r, cards: cn, tint = 1, sz = 1 } of clusters) {
@@ -504,6 +505,7 @@ export function buildGarden(scene, opts = {}) {
   const setLanterns = (n) => floatLanterns.forEach((l, i) => { l.visible = i < n; });
 
   const props = buildProps(root, { pond: POND, pondShape, onDock, addShadow, blocked });
+  buildBehind(root); // the wall, bamboo, gravel bed and far pagoda behind you
   root.add(new THREE.Mesh(merge(shadowParts), new THREE.MeshBasicMaterial({ map: TX.shadowTex(), transparent: true, depthWrite: false, color: 0x5a6a40, opacity: 0.8 })));
 
   // ---------------- falling petals: one instanced mesh, they drift down and rest on the ground a while
