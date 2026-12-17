@@ -2,9 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Blossom Pond</title>
 <meta name="theme-color" content="#f3c4d2">
+<!-- Add To Home Screen: full screen with its own icon (manifest.webmanifest, icons/) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Blossom Pond">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><g fill='%23f4a7bd'><ellipse cx='50' cy='28' rx='15' ry='22'/><ellipse cx='50' cy='28' rx='15' ry='22' transform='rotate(72 50 52)'/><ellipse cx='50' cy='28' rx='15' ry='22' transform='rotate(144 50 52)'/><ellipse cx='50' cy='28' rx='15' ry='22' transform='rotate(216 50 52)'/><ellipse cx='50' cy='28' rx='15' ry='22' transform='rotate(288 50 52)'/></g><circle cx='50' cy='52' r='9' fill='%23ffd86a'/></svg>">
 <style>
   @font-face { font-family: 'Quicksand'; src: url(fonts/quicksand.woff2) format('woff2'); font-weight: 300 700; font-display: swap; }
@@ -42,6 +49,15 @@
   #loader .petals i { position: absolute; top: -40px; background: center/contain no-repeat; opacity: .85; animation: drift linear infinite; }
   @keyframes drift { 0% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(var(--sway), 55vh) rotate(200deg); } 100% { transform: translate(0, 110vh) rotate(420deg); } }
   @media (prefers-reduced-motion: reduce) { #loader .petals i, #loader .bud { animation: none; } #loader .petals { display: none; } }
+  /* phones (phone.js adds .phone): room for the notch and home bar, a start card that fits a short landscape screen */
+  #hud { top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); }
+  #start { padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); overflow-y: auto; }
+  #start { z-index: 6; } /* above the phone menu sheet */
+  .phone #btnVR, .phone #xrnote { display: none; }
+  .phone #btnScreen { background: linear-gradient(#ee86a6, #d4557d); color: #fff; font-size: 24px; padding: 16px; box-shadow: 0 4px 18px rgba(228,111,147,.55); }
+  .phone .card { padding: 22px 20px 18px; border-radius: 32px; margin: auto; }
+  @media (max-height: 500px) { .card { padding: 12px 22px 10px; } h1[data-logo] { width: min(300px, 100%); } #startStats { margin: 0 0 8px; } .card .sprig { display: none; } a.home { margin-top: 4px; } }
+  #a2hs { color: #6f5262; font-size: 15px; margin: 10px 0 0; }
   .ver { position: fixed; right: 12px; bottom: 8px; color: rgba(74,44,58,.55); font-size: 13px; pointer-events: none; }
 </style>
 <script type="importmap">{ "imports": { "three": "../stomp/lib/three.module.js" } }</script>
@@ -60,6 +76,7 @@
     <button id="btnVR" disabled>Enter VR</button>
     <div id="xrnote">No headset here. Open this page on the Quest to play in VR.</div>
     <button id="btnScreen">Play On Screen</button>
+    <div id="a2hs" hidden>For full screen, tap Share, then Add to Home Screen</div>
     <a class="home" href="../">◀ All Games</a>
   </div>
 </div>

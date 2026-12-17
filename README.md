@@ -184,6 +184,7 @@ A pane of frosted glass floating in the garden with petals resting on it (the "F
 | Gong | The minute gong on or off |
 | Rain | Gentle rain on or off |
 | Lantern | The Gratitude Lantern after each session on or off (on by default) |
+| Pocket Mode | Phone or iPad only, off unless you switch it on. See below |
 
 The top of the menu shows your koi, a row of 7 streak lanterns and a bar to the next streak reward. Everything you pick is remembered.
 
@@ -191,7 +192,17 @@ The top of the menu shows your koi, a row of 7 streak lanterns and a bar to the 
 
 - **In the headset:** open the hub, tap **Blossom Pond**, then sit down and get comfy (use the Quest's recenter if the garden isn't in front of you). Point and pull the trigger, or pinch with bare hands, to use the menu. Pull the trigger during a session to pause.
 - **On a computer or iPad:** click or tap the menu; drag to look around. Esc pauses a session.
+- **On an iPhone:** see below.
 - **Seated or standing:** the garden is framed for a forward view, so nothing important is behind you.
+
+### On an iPhone
+
+- **Phone menu (`phone.js`).** On a small touch screen the floating 3D menu would be too small to read, so the same menu shows as a touch sheet over the garden: along the bottom in portrait, down the right side in landscape. Big buttons, readable text, the same choices, and **Begin** always in reach at the bottom. Well Done, Paused and Test Tools show as a card. It leaves room for the notch and the home bar, and the breathing blossom and its words are drawn twice as big. `?phone=1` forces it on a computer, `?phone=0` turns it off.
+- **Add To Home Screen.** In Safari tap Share, then Add to Home Screen (the start card says so on iPhone and iPad). It opens full screen with no browser bars, with a blossom icon (`manifest.webmanifest`, `icons/`). Progress keeps: the page asks the browser to keep its saved data, and Home Screen apps are spared Safari's clean-up of sites you haven't visited for a week. iOS keeps a Home Screen app's saved data apart from Safari's, so a streak started in Safari doesn't carry over to the icon (and the Quest keeps its own).
+- **Sound with the silent switch on.** The page tells iOS it plays audio like a music app, so the ring/silent switch doesn't mute the garden.
+- **The screen stays awake** during a session (Screen Wake Lock), so a 20 minute sit doesn't lock the phone and stop the sound.
+- **Pocket Mode (`pocket.js`).** A menu switch, off unless you turn it on. When a session starts the screen fades to almost black and the garden stops drawing (saves battery), so you can sit with your eyes closed and breathe with the sound: a soft bowl on each breath in, the minute gong if it's on, and the bell at the end. Double tap the dark screen to pause. `?pocket=1` turns it on without saving.
+- **A pulse on each breath in** (`breathPulse` in `pocket.js`) where the browser lets a page vibrate: Android phones do. iPhone and iPad Safari don't let a page vibrate on a timer (only straight after a tap), so there it stays silent and the soft bowl marks each breath in instead.
 
 ### Gratitude Lantern
 
@@ -316,7 +327,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - [`?touch=1`](https://hyphen8d.github.io/xr/stomp/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/stomp/?touch=0): force touch controls on or off
 - [`?rumble=0.5`](https://hyphen8d.github.io/xr/stomp/?rumble=0.5): controller rumble strength, 0 (off) to 1
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
-- Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start. [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
+- Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start, [`?pocket=1`](https://hyphen8d.github.io/xr/pond/?pocket=1) Pocket Mode on, [`?phone=1`](https://hyphen8d.github.io/xr/pond/?phone=1) the phone menu sheet on a computer (`?phone=0` turns it off on a phone). [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
 - **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
 
 ### Run it locally
@@ -383,6 +394,9 @@ pond/               Blossom Pond
   spots.js          the two sitting spots and the fade between them
   rain.js           the gentle rain: falling streaks (one draw), fades in and out
   daynight.js       Auto Day/Night from the real clock (rough sunrise and sunset)
+  phone.js          iPhone: the menu as a touch sheet, silent-switch audio, keep saved data, Add To Home Screen hint
+  pocket.js         Pocket Mode (dark screen, breathe with the sound), screen wake lock, breath-in pulse
+  manifest.webmanifest, icons/   Add To Home Screen: full screen app with a blossom icon
   dev.js            Test Tools: Unlock All, Reset Progress, Undo Reset (?dev=1)
   tex/              CC0 photo textures, 512 px (credits in tex/README.md)
 ```

@@ -13,6 +13,8 @@
       ['One-Breath Sessions', 'pond/?unlock=1&fast=1'],
       ['Pond Rain At Night', 'pond/?rain=1&hour=22'],
       ['Gratitude Lantern', 'pond/?lantern=1'],
+      ['Pond Phone Menu', 'pond/?phone=1'],
+      ['Pond Pocket Mode', 'pond/?pocket=1'],
     ]],
     ['Kaiju Stomp', [
       ['Max Monster Level', 'stomp/?lvl=20'],
