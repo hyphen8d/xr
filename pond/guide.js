@@ -110,7 +110,7 @@ export function createGuide(scene) {
     return { breath, phase, k: intro > 0 || done ? 0 : ringU.prog.value, changed, done, left: Math.max(0, total - t), elapsed: t };
   }
   return {
-    root, start, update,
+    root, label, start, update,
     place: (x, y, z) => root.position.set(x, y, z),
     show: (v) => { root.visible = v; },
     get running() { return root.visible && !!ex && !done; },
