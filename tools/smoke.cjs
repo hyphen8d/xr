@@ -107,7 +107,7 @@ function check(name, t) {
       await t.page.close();
     }
 
-    for (const q of ['', '?fast=1', '?unlock=1&season=night&rain=1']) {
+    for (const q of ['', '?fast=1', '?unlock=1&season=night&rain=1', '?phone=1']) {
       const name = 'pond/' + q;
       console.log(name);
       const t = await open(browser, base, name);

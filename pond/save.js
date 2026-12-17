@@ -8,12 +8,12 @@
 //   - Add a new key to KEYS below. Names not listed here are refused (logged, nothing written).
 //   - Never change what an existing key holds in place. Bump SCHEMA and add a step to MIGRATE.
 //     Before any migration runs, every pond:* value is copied to 'pond:backup'.
-//   - Test flags (?min, ?unlock, ?season, ?streak, ?koi, ?rain, ?hour) must not write saves: call Save.off() first.
+//   - Test flags (?min, ?unlock, ?season, ?streak, ?koi, ?rain, ?hour, ?lantern, ?pocket, ?phone) must not write saves: call Save.off() first.
 // The hub page (../index.html) reads 'pond:stats' directly to show the streak on its tile.
 
 export const KEYS = {
   stats: 'pond:stats', // { minutes, sessions, streak, best, lastDay: 'YYYY-MM-DD' }
-  prefs: 'pond:prefs', // { ex, len, place: 'spring', time: 'auto' | 'day' | 'night', rain, spot, track, nature, music, gong, lantern } last choices on the menu (fields missing from older saves take their defaults; night is no longer saved since schema 5)
+  prefs: 'pond:prefs', // { ex, len, place: 'spring', time: 'auto' | 'day' | 'night', rain, spot, track, nature, music, gong, lantern, pocket } last choices on the menu (fields missing from older saves take their defaults; night is no longer saved since schema 5)
   dev: 'pond:dev',     // { tools, unlockAll } test tools (dev.js), opened with ?dev=1
   undo: 'pond:undo',   // stats as they were before the last Reset Progress (plus log, since schema 4), or null
   log: 'pond:log',     // ['YYYY-MM-DD', ...] one entry per finished session in the last 30 days (the koi in the pond)
