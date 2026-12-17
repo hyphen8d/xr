@@ -11,7 +11,7 @@ Everything runs in the browser, so there's nothing to install. The games also wo
 | Game | Link | What it is |
 | --- | --- | --- |
 | Kaiju Stomp | [/xr/stomp/](https://hyphen8d.github.io/xr/stomp/) | Be a giant monster and smash a tiny city |
-| Blossom Pond | [/xr/pond/](https://hyphen8d.github.io/xr/pond/) | Breathe with a soft light in a cherry blossom garden |
+| Blossom Pond | [/xr/pond/](https://hyphen8d.github.io/xr/pond/) | Breathe with a glowing blossom in a cherry blossom garden |
 
 ---
 
@@ -48,16 +48,25 @@ The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and 
 - **More than a grid.** A river winds through town into the harbor, with bridges you can smash (cars drive right into the water). Two diagonal avenues run out from the middle, and a curving highway on pillars sweeps around one corner with its own traffic. Knock out a pillar and the deck crashes down.
 - **Parks and a town square.** Parks have ponds, paths, benches and round trees. The town square has a fountain that bursts into a geyser and a bronze statue in a top hat that you can knock over.
 - **Power plants.** Each plant has a fenced yard with transformers, glowing turbines and pipes that spark and steam when you hit them. Pylons carry power lines into town and topple over with a shower of sparks. Smash all the transformers (or the cooling towers) to black out the district and get a health orb.
-- **A living city.** Cars and yellow buses drive the streets, an elevated train loops around town, boats sail in the harbor, a blimp floats overhead, and there are streetlights, traffic signals, fire hydrants (they spray water), birds, smoke and sparks. Most of it can be smashed.
-- **Tiny citizens.** Little Bean Peeps run out of buildings when you smash them, waving their arms and yelling "EEK!", and dash off down the streets. Fans crowd the plaza and parks with signs, cheering louder as your combo grows. Fire gives them hot feet, ice freezes them in a cube until they pop free, Zazzra's laser zaps their hair purple and frizzy, and a ground pound bounces them into the air. Nobody gets hurt: they dodge your claws and feet.
+- **A living city.** Chunky cars, yellow school buses and box trucks drive the streets (pick one up and look: they have lights, grilles, mirrors and tyres), an elevated train loops around town, boats sail in the harbor, a blimp floats overhead, and there are streetlights, traffic signals, fire hydrants (they spray water), birds, smoke and sparks. Most of it can be smashed. Up close, rooftops have water tanks, antennas, smokestacks, AC units and rooftop gardens, and the streets have trees, benches and bins.
+- **The railway is the edge of the city.** The elevated train track rings the town and you can't walk past it, but your claws and breath can still smash it.
+- **Tiny citizens.** Little Bean Peeps run out of buildings when you smash them, waving their arms and yelling "EEK!", and dash off down the streets. Fans crowd the plaza and parks with signs, cheering louder as your combo grows. Fire gives them hot feet, ice freezes them in a cube until they pop free, Zazzra's laser bumps them into a startled hop and they run off, and a ground pound boings them into the air. Nobody ever gets hurt: any hit just makes them hop, scatter or run away, and they dodge your claws and feet.
 - **Helicopters fight back.** They shoot sticky goo that slows you down. Wave your claws hard, punch, or roar to shake it off. Gunship helicopters fire cannon shells instead: watch for the red aim light and beeps, then dodge or punch the shell away.
 - **Damage that sticks around.** Gronk's fire keeps burning and creeps to the building next door. Blizzorak leaves icy streets (cars skid and spin) and frost on frozen walls, and hitting any frozen block shatters every frozen block connected to it in one big chain. Zazzra's laser leaves glowing purple scorch lines. Big collapses roll dust clouds down the streets and leave rubble piles, smashed power plants black out their part of town, and the tallest tower topples in slow motion.
 - **Big booms.** Hold fire on a building and the heat bursts into a fireball. Slice a building with the laser and the top slides off and lands with a purple shockwave.
 - **The countryside.** Outside the city there are rolling hills, farms with barns, hay bales and a windmill, a river flowing from a dam, a lake, the open sea past the harbor with a lighthouse on the rocks, radio towers with blinking lights and a smoking volcano far away. Trees come in greens and autumn colours.
 - **The harbor.** Shiny shader water with foam trails behind the boats, and every boat sails close enough to reach.
-- **Comic pop-up words.** SMASH! CRUNCH! TOASTED! FROZEN! SPLOOSH! Combos pop up as COMBO x3 and up.
+- **Comic pop-up words.** SMASH! CRUNCH! TOASTED! FROZEN! SPLOOSH! Each kind of hit has its own shape, lettering and motion (punches, collapses, fire, laser, ice, ground pound), with your monster's colour on the rim and bigger words for bigger hits. At most 3 show at once, and combos count up in one COMBO counter.
 - **Ground pound.** Slam both fists down to send a shockwave through the streets.
 - **Grab and throw.** Squeeze the grip near a car or bus (a yellow ring shows which one) and it zips into your claw. Swing and let go to throw it: the faster your swing, the harder the throw, and a little aim help steers it toward the building you were aiming at. Thrown cars smash buildings, helicopters and even mech bosses. Buses make bigger booms.
+
+### Your monster up close
+
+- **Kaiju hands.** In VR your hands are chunky armoured claws with real fingers. Squeeze the grip and they close into a fist or wrap around a car.
+- **Kaiju King.** At monster level 10 your claws turn gold, and everything gets a little boost: punches, breath, toughness, roar, power-up time and ground pound.
+- **Your shadow.** Your monster casts a soft shadow over the streets, rooftops and walls, so you can see how giant you are.
+- **Crumbly claws.** Smash a building and a few blocks land on your knuckles and ride along for a moment. Shake your claw to fling them off. Smoke wisps roll gently past after a nearby collapse, and embers float up from fires. Nothing ever flies right into your face.
+- **Rumble.** The controllers buzz for punches, wobbling and toppling buildings, breath, roars, ground pounds, power ups, level ups, knock-outs and wins (`haptics.js`). The camera never shakes in VR: rumble is how big moments are felt.
 
 ### Power ups
 
@@ -113,6 +122,13 @@ Add `?sb=1` to the address to just play around: nothing attacks you, breath neve
 - An original **synthwave adaptive soundtrack**, made live in the browser (no music files). It stays calm while you explore, builds up as you smash, turns tense when helicopters attack, and plays a victory fanfare when the city falls. Power ups get their own musical stinger.
 - Every monster has its own roar, plus sound effects for smashing, breath, power ups and goals.
 
+### The menu
+
+- Each monster card shows the real 3D monster in its Trophy Room colours and hat, with your monster level strip.
+- **Continue City N** and **Start Fresh**, the 🏆 Trophy Room, and **❓ How to Play** with an **📖 Advanced Info** page (goals, trophies, level ups, bosses, power ups, health, switching and saving).
+- **✨ What's New** pops up once after each update with kid-friendly notes (NEW, BETTER, FIXED and a "Tell Us!" question), and the button opens it again.
+- **◀ All Games** goes back to the hub.
+
 ### Ways to play
 
 | Mode | Where | How |
@@ -126,28 +142,108 @@ Add `?sb=1` to the address to just play around: nothing attacks you, breath neve
 
 ## Blossom Pond
 
-A calm breathing game. You stand on a little wooden deck in a Japanese shrine garden: a petal-covered stone path to a wooden temple, cherry trees, stone lanterns, and a koi pond. A glowing cherry blossom floats over the path. It opens as you breathe in, stays open while you hold, and closes into a bud as you breathe out, with the words and a count under it. The whole garden breathes with you (`breathworld.js`): on the in breath petals drift in from the trees and gather around the blossom while the sun warms and the lanterns glow brighter; on a hold the petals hang still and the garden slows right down; on the out breath the petals blow away over the garden and ripples spread from the dock. You never move and the camera never moves by itself.
+A calm breathing game. You sit (or stand) on a little wooden deck in a Japanese shrine garden: a petal-covered stone path to a wooden temple, big cherry trees, stone lanterns and a koi pond with an island. A glowing cherry blossom floats over the path and leads your breathing. It opens as you breathe in, stays open while you hold, and closes into a bud as you breathe out, with the words and a count under it. Sessions run from 1 to 20 minutes, with real techniques at a full adult length. You never move and the camera never moves by itself.
 
-- **Pick on the floating menu:** an exercise (Balloon Breath 3-3, Calm Breath 4-6, Box Breathing 4-4-4-4, 4-7-8), a length (1, 3, 5, 10, 15 or 20 minutes, all open from the start), music (Koto for now), a Night toggle, the Nature and Music levels, and the **Gong** switch: a soft singing-bowl gong (felt mallet, long fade, its own level so it rings even with Nature and Music off) at every whole minute of breathing, the last one as time runs out. In sessions of 10 minutes or more the guide gets quieter: the count goes after 3 minutes and the words fade to a whisper by 5, while the blossom and ring keep leading the breath.
-- **In the headset:** point and pull the trigger, or pinch with bare hands. Pull the trigger during a session to pause.
-- **On a computer or iPad:** click or tap the menu; drag to look around.
-- **Sound:** all made in the browser, and every sound comes from its place in the garden. Matthew's mix (picked in Sound Layers) keeps gusts, breeze, bird chirps, the warbler, crickets, the wind chime and the Koto; the rest below is built but off by default (`DEFAULT_OFF` in `audio.js`). Leaves rustle in each tree, and gusts of wind travel from tree to tree (each breath out sends one down the path to you). Water trickles into the pond and laps at its edge, a koi plops now and then, a bush warbler and a dove sing in spring and summer, crickets chirp at night, a drop from the bamboo spout plinks into the stone basin (in time with its ripple), a wind chime rings at the temple, the temple bell starts and ends a session, and a far-off bell rings in the hills. A soft echo ties it together. Music: Koto only for now, a slow melody that climbs while you breathe in. (A shakuhachi-style flute that breathes out with you and swells when breathing stays steady, plus the Flute and Bells tracks, are built in `audio.js` but on hold: `FLUTE_LAYER` and the commented-out `TRACKS` in `progress.js` bring them back.) Tap the Nature or Music level on the menu to mute it, and tap again to bring it back. `window.__pond.snd.steady` shows how steady it thinks you are.
-- **Progress:** nothing is locked: every exercise, every length (1 to 20 minutes) and Night are open from the start. Progress is the daily streak and your koi. A floating lantern lights on the pond for each day in a row (up to 7). Each finished session brings a koi, and each koi stays in the pond for 30 days, so the pond shows your last month of practice (`pond:log`). The pond holds 12 koi; once it is full, each session makes one koi grow a little bigger and brighter instead (up to four steps each). Streak rewards stay once earned: the Golden Koi at 7 days, Blossom Rain (more falling petals) at 14, and the Lantern Festival (little lanterns drifting all over the pond) at 30. The menu shows a bar to the next one. A new or grown koi glows by the dock after a session. The garden is always spring so the blossoms stay pink.
-- **Time Of Day:** Auto (the default) follows the real clock: day from about sunrise to a little after sunset, night otherwise (`daynight.js` guesses sunrise and sunset from the date and summer time, no location needed). Day and Night on the menu override it until you pick Auto again; the Auto button says which it is now. The sky only changes while no session is running, so it never flips in the middle of a breath.
-- **Rain:** a light, gentle rain by day or night (Rain on the menu, remembered). Thin soft streaks fall all around you (one draw call, all moved in the shader, `rain.js`) but never closer than about a metre and a half, drops make little rings all over the pond, the sky turns soft grey and the distance gets misty, and you hear a soft hiss, drops pattering on the leaves and little plinks on the pond while most birds go quiet (`snd.setRain` in `audio.js`). It fades in and out over a few seconds.
-- **Gratitude Lantern:** a quiet closing ritual after each finished session, about 30 seconds (`lantern.js`). The blossom drifts down to you and becomes a small flame, and the guide's words ask you to think of something you're thankful for today (silently: nothing to pick or type). A paper lantern rises from the pond to your hands. Touch it with a controller or hand (tap on a screen) and the flame passes into it with a warm glow, a soft chime and a little rumble. Give it a gentle push (or tap) and, with "Let It Go", it floats out over the water to become today's streak lantern; if today's lantern is already lit, it joins it. Every step also moves on by itself, so nobody gets stuck. The Lantern switch on the menu turns it off, Skip (screen) or Esc ends it early, and ending a session early skips it.
-- **Garden props:** a stone water basin with a dripping bamboo spout, a red arched bridge from the path to a small island (cherry tree, lantern, rocks) in the pond, mossy boulders, ferns and irises at the water's edge, and lily pads with pink blooms (`props.js`). Koi are about 45 cm long with kohaku, sanke, showa and orange patterns, tails and fins.
-- **Just Sit Here:** a menu button that hides the menu so you can just be in the garden; the trigger (VR) or the Menu button (screen) brings it back.
-- **Two spots:** Garden Path (looking up the path to the temple) and Pond Edge (the end of the dock, looking down at your koi). Move To in the menu fades out and back in at the other spot (no sliding, comfy in VR). The game remembers where you sat last (`spots.js`).
-- **Behind you:** an old clay garden wall with a tiled cap, a roofed gate and two stone lanterns, a bamboo grove rising behind it, a raked gravel bed with three rocks, a stone bench, and a five-storey pagoda far off in the haze. Each spot has a tatami mat and a round sitting cushion (`behind.js`).
-- **Seated or standing:** the garden is framed for a forward view, so nothing important is behind you. The hub tile shows the streak.
-- **Test Tools:** open [`/xr/pond/?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) once and a Tools button stays on the menu on that device (`?dev=0` hides it). **Unlock All** shows every streak reward and a full, grown pond while real minutes, streak and koi keep counting underneath, so turning it off shows normal progression again. **Sound Layers** switches each nature sound (leaves, gusts, breeze, trickle, pond, koi, basin drip, birds, crickets, chime, bells, echo) and the Koto on or off, to hunt down a sound that is off; it is not saved. Normal Mix goes back to the everyday mix. **Reset Progress** (tap twice) starts fresh, koi included; **Undo Reset** brings the old progress back. These are real settings, so they save.
-- **Menu:** a pane of frosted glass floating in the garden with petals resting on it, written in Quicksand (vendored in `pond/fonts/`), with blossom pink glow for what you picked (Matthew chose this "Frosted Glass & Blossom" look from three mock-ups). Each breathing exercise has a picture, Time Of Day is Auto / Day / Night, Gong and Rain turn pink when on, and the Nature and Music levels are sliders (tap the picture side to mute). The top shows your koi and a row of 7 streak lanterns, plus a bar to the next streak reward. Well Done shows the new koi glowing in a little pond. The look lives in `menuart.js`.
-- **Logo and loading screen:** a brush-script "Blossom Pond" with a blossom branch (Matthew picked "Brush Script" from three mock-ups). It's drawn from shapes in `brand.js` (Kaushan Script letters turned into outlines, so no font file to load), and the same logo shows on the start card, the menu header, and the hub tile. While the garden loads, a soft pink loading screen shows the logo with drifting petals, then fades once the textures are in (8 seconds at most). The menus also get small blossoms: a branch on the glass, a blossom by each section name, and one each side of titles like Paused and Well Done.
-- **Look:** photo textures (CC0, Poly Haven, credits in `pond/tex/README.md`) on the ground, bark, rocks, stone lanterns and temple; a two-tier temple roof with rafters and brackets; blossoms and leaves sway in a light breeze; the pond reflects the sky and the trees on its far bank with a sun glint.
-- Ideas for later (raking, singing bowl, meditation spots, hand gestures) are in the Blossom Pond plan doc in the project.
+### The garden breathes with you
 
-## How to play
+The whole garden follows the blossom (`breathworld.js`):
+
+- **Breathe in:** petals drift in from the trees and gather around the blossom, the sun warms and the lanterns glow brighter.
+- **Hold:** the petals hang still and the whole garden slows right down.
+- **Breathe out:** the petals blow away over the garden, ripples spread from the dock, and a gust of wind travels down the path to you.
+
+### Breathing exercises
+
+| Exercise | Pattern | Good for |
+| --- | --- | --- |
+| Balloon Breath | 3 in, 3 out | An easy, even start |
+| Calm Breath | 4 in, 6 out | Settling down (the long out breath does the calming) |
+| Box Breathing | 4 in, hold 4, 4 out, hold 4 | Focus |
+| 4-7-8 | 4 in, hold 7, 8 out | Winding down before sleep |
+
+### Session length and the Gong
+
+- **Lengths:** 1, 3, 5, 10, 15 or 20 minutes, all open from the start.
+- **Gong:** a soft singing-bowl gong (felt mallet, long fade) at every whole minute of breathing, the last one as time runs out. It has its own level, so it still rings with Nature and Music turned off. Off by default; the Gong switch on the menu turns it on.
+- **Long sessions get quieter.** In sessions of 10 minutes or more the count goes away after 3 minutes and the words fade to a whisper by 5, while the blossom and its ring keep leading the breath.
+- The temple bell starts and ends each session.
+
+### The menu
+
+A pane of frosted glass floating in the garden with petals resting on it (the "Frosted Glass & Blossom" look Matthew picked from three mock-ups). Blossom pink shows what you picked.
+
+| Button | What it does |
+| --- | --- |
+| Breathing | Pick an exercise (each has a picture) |
+| Length | 1, 3, 5, 10, 15 or 20 minutes |
+| Time Of Day | **Auto** follows the real clock (day from about sunrise to a little after sunset, `daynight.js`, no location needed); **Day** or **Night** stay put until you pick Auto again. The sky only changes between sessions, never in the middle of a breath |
+| Sound | Nature and Koto Music levels, each with − and +. Tap the picture side to mute, tap again to bring it back |
+| Spot: Move To | Fade to the other sitting spot (Garden Path or Pond Edge) |
+| Just Sit Here | Hides the menu so you can just be in the garden. The trigger (VR) or the Menu button (screen) brings it back |
+| Begin | Start the session |
+| Gong | The minute gong on or off |
+| Rain | Gentle rain on or off |
+| Lantern | The Gratitude Lantern after each session on or off (on by default) |
+
+The top of the menu shows your koi, a row of 7 streak lanterns and a bar to the next streak reward. Everything you pick is remembered.
+
+### How to play
+
+- **In the headset:** open the hub, tap **Blossom Pond**, then sit down and get comfy (use the Quest's recenter if the garden isn't in front of you). Point and pull the trigger, or pinch with bare hands, to use the menu. Pull the trigger during a session to pause.
+- **On a computer or iPad:** click or tap the menu; drag to look around. Esc pauses a session.
+- **Seated or standing:** the garden is framed for a forward view, so nothing important is behind you.
+
+### Gratitude Lantern
+
+A quiet closing ritual after each finished session, about 30 seconds (`lantern.js`). The blossom drifts down to you and becomes a small flame, and the guide asks you to think of something you're thankful for today (silently: nothing to pick or type). A paper lantern rises from the pond to your hands. Touch it with a controller or hand (tap on a screen) and the flame passes into it with a warm glow, a soft chime and a little rumble. Give it a gentle push (or tap) and, with "Let It Go", it floats out over the water to become today's streak lantern; if today's lantern is already lit, it joins it. Every step also moves on by itself, so nobody gets stuck. Skip (screen) or Esc ends it early, and ending a session early skips it.
+
+### Rain
+
+A light, gentle rain by day or night (`rain.js`). Thin soft streaks fall all around you (one draw call, moved in the shader) but never closer than about a metre and a half. Drops make little rings all over the pond, the sky turns soft grey, the distance gets misty, and you hear a soft hiss, drops pattering on the leaves and little plinks on the pond while most birds go quiet. It fades in and out over a few seconds.
+
+### Progress: streak and koi
+
+Nothing is locked. Every exercise, every length and Night are open from the start. Progress is your daily streak and your koi:
+
+- **Streak lanterns.** A floating lantern lights on the pond for each day in a row (up to 7).
+- **Koi.** Each finished session brings a koi, and each koi stays in the pond for 30 days, so the pond shows your last month of practice. A new koi glows by the dock after a session.
+- **A full pond.** The pond holds 12 koi. Once it is full, each session makes one koi grow a little bigger and brighter instead (up to four steps each).
+- **Streak rewards** stay once earned:
+
+| Streak | Reward |
+| --- | --- |
+| 7 days | 🐟 Golden Koi |
+| 14 days | 🌸 Blossom Rain (more falling petals) |
+| 30 days | 🏮 Lantern Festival (little lanterns drifting all over the pond) |
+
+The hub tile shows your streak (or your koi when there's no streak today).
+
+### Sound and music
+
+All made in the browser, and every sound comes from its place in the garden (`audio.js`).
+
+- **Nature:** Matthew's everyday mix keeps gusts of wind traveling from tree to tree, a light breeze, bird chirps and a bush warbler by day, crickets at night and a wind chime at the temple. More layers are built but off by default (`DEFAULT_OFF`): rustling leaves, trickling water, pond lapping, koi plops, the drip from the bamboo spout into the stone basin, a dove, the temple bell, a far-off bell in the hills and a soft echo.
+- **Music:** Koto, a slow melody that climbs while you breathe in. It's the one track for now. A shakuhachi-style flute that breathes out with you, plus Flute and Bells tracks, are built but on hold (`FLUTE_LAYER` in `audio.js` and the commented-out `TRACKS` in `progress.js` bring them back).
+
+### Two spots and the garden
+
+- **Garden Path** looks up the path to the temple. **Pond Edge** sits at the end of the dock, looking down at your koi. Move To fades out and back in at the other spot (no sliding, comfy in VR), and the game remembers where you sat last (`spots.js`).
+- **Garden props:** a stone water basin with a dripping bamboo spout, a red arched bridge to a small island (cherry tree, lantern, rocks), mossy boulders, ferns and irises at the water's edge, and lily pads with pink blooms (`props.js`). Koi are about 45 cm long with kohaku, sanke, showa and orange patterns.
+- **Behind you:** an old clay garden wall with a tiled cap, a roofed gate and two stone lanterns, a bamboo grove, a raked gravel bed with three rocks, a stone bench, and a five-storey pagoda far off in the haze. Each spot has a tatami mat and a round sitting cushion (`behind.js`).
+- **Look:** a stylized "virtual world", not photoreal. CC0 photo textures from Poly Haven (credits in `pond/tex/README.md`) on the ground, bark, rocks, lanterns and temple; a two-tier temple roof; blossoms and leaves sway in a light breeze; the pond reflects the sky and trees with a sun glint. The garden is always spring so the blossoms stay pink.
+- **Logo and loading screen:** a brush-script "Blossom Pond" with a blossom branch, drawn from shapes in `brand.js` (no font file to load). It shows on the start card, the menu header and the hub tile. While the garden loads, a soft pink screen shows the logo with drifting petals (8 seconds at most).
+
+### Test Tools
+
+Open [`/xr/pond/?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) once and a **Tools** button stays beside the Breathing heading on that device (`?dev=0` hides it).
+
+- **Unlock All** shows every streak reward and a full, grown pond, while real streak and koi keep counting underneath. Turn it off to see normal progress again.
+- **Sound Layers** switches each nature sound and the Koto on or off, to hunt down a sound (not saved). **Normal Mix** goes back to the everyday mix.
+- **Reset Progress** (tap twice) starts fresh, koi included. **Undo Reset** brings the old progress back.
+
+The test links for Blossom Pond are listed under [Test links](#test-links) below.
+
+## How to play Kaiju Stomp
 
 ### On the Quest 3S
 
@@ -194,6 +290,10 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 - **Buttons:** Smash (hold to keep punching), Breath (hold, with a meter), Roar, Pound, Grab (hold to pick up a car, let go to throw), Switch monster, and Pause.
 
 ---
+
+## The hub
+
+The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big tile per game under a twinkling night sky. The Kaiju Stomp tile shows your monster level, and the Blossom Pond tile shows your streak (or koi). The version label sits bottom-right; tap it 5 times for the Test Mode panel (see [Test links](#test-links)).
 
 ## For developers
 
@@ -252,7 +352,12 @@ stomp/              Kaiju Stomp
   showcase.js       3D monster on the menu's pedestal
   personality.js    monster blinks, snorts, fidgets, victory poses and happy calls
   throw.js          grab cars and buses and throw them
-  trophies.js       Trophy Room, star unlocks, claw trails, hats, saved progress
+  vehicles.js       detailed cars, buses, trucks, helicopters and the train (one instanced mesh per kind)
+  props.js          close-up props: rooftop bits, street trees and lights, statue, fountain, pylons
+  wobble.js         wobble and crunch: hit jiggle, cracks, tower lean (vertex shader)
+  popstyle.js       comic pop-up styles: shape, lettering and motion per kind of hit
+  haptics.js        controller rumble: pulses, named patterns, breath hold (?rumble)
+  trophies.js       Trophy Room, level unlocks, claw trails, hats, colours
   levelup.js        Monster Level Ups: XP, level powers, level-up pillar of light
   music.js          adaptive procedural soundtrack
   touch.js          iPad / tablet controls
@@ -286,6 +391,7 @@ To add a game, make a new folder next to `stomp/` and add a tile for it in the r
 
 ## Release history
 
+- **Since Beta 2**: Kaiju Stomp got rumble, wobble and crunch, a forgiving car grab, new armoured kaiju hands, golden Kaiju King claws, detailed vehicles, a close-up detail pass, the railway as the city edge, the monster's shadow and crumbly claws, comic pop-up styles, citizens who hop and run when zapped, one kind of progress (monster level) with a simpler wrist watch, a polished menu with Advanced Info, and the What's New screen. Blossom Pond arrived as the second game: breathing exercises with a garden that breathes with you, 1 to 20 minute sessions with a minute Gong, two sitting spots, Rain, Auto Day/Night, the Gratitude Lantern, and streak and koi progress. The hub got a Test Mode panel.
 - **Beta 2** (December 2026): smoother and calmer (about half the triangles drawn, an open space around you at the start of each city, at most 3 pop-up words at once with a combo counter, banners that wait their turn, and a new Blue Dusk twilight), the Trophy Room with star unlocks and saved progress (Continue City N), tiny citizens (runners, cheering fans, breath reactions), Monster Level Ups (XP and a new power each level), monster personality (blinks, snorts, fidgets, victory poses) and grab-and-throw cars and buses. Also everything below that landed after Beta 1.
 - **After Beta 1**: three monsters (Lavazor retired), the magic mirror removed, per-monster health with knock-outs, gunship helicopters, lasting damage effects and ice chain shatter, fireballs and laser slices, the countryside, shader harbor water and autumn trees, synthwave music, new goals (boats, blimp, train, ice) and sandbox mode.
 - **Beta 1** (December 2026): Kaiju Stomp with four monsters, block-by-block destruction, power ups, helicopters, a living city, rampage goals and stars, time of day, adaptive music, passthrough mode, arm-swing walking, the magic mirror, the 3D monster select and iPad touch controls.
