@@ -95,6 +95,8 @@
   /* Blossom Pond tile: petals drift down, the pond ripples */
   .pond .name { color: #ff9cba; }
   .pond .info { background: #ffe3ec; }
+  .pond .name[data-logo] { height: 46px; line-height: 0; }
+  .pond .name[data-logo] svg { height: 62px; width: auto; margin: -10px 0 -6px; overflow: visible; }
   .fall { animation: fall 6s linear infinite; }
   .fall.f2 { animation-delay: -2s; } .fall.f3 { animation-delay: -4s; } .fall.f4 { animation-delay: -1s; animation-duration: 7s; } .fall.f5 { animation-delay: -3.5s; animation-duration: 5.5s; }
   @keyframes fall { 0% { transform: translate(0, -40px) rotate(0); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { transform: translate(40px, 190px) rotate(300deg); opacity: 0; } }
@@ -237,7 +239,7 @@
       </svg>
     </div>
     <div class="info">
-      <div class="name">BLOSSOM POND</div>
+      <div class="name" data-logo="title" aria-label="Blossom Pond">BLOSSOM POND</div>
       <div class="desc">Breathe with the light in a cherry blossom garden.</div>
       <div class="play">RELAX</div>
     </div>
@@ -251,6 +253,7 @@
   </svg>
 </div>
 <div class="ver" data-version></div>
+<script type="module" src="pond/brand.js"></script>
 <script src="version.js"></script>
 <script src="testmode.js"></script>
 <script>

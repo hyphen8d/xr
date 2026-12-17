@@ -26,14 +26,36 @@
   #hud { position: fixed; top: 14px; left: 14px; right: 14px; display: none; justify-content: space-between; align-items: center; pointer-events: none; }
   #hud button { pointer-events: auto; width: auto; padding: 8px 18px; font-size: 17px; background: rgba(255,255,255,.85); }
   #left { font: 700 24px Quicksand, system-ui, sans-serif; color: #fff; text-shadow: 0 2px 8px rgba(40,20,30,.5); }
+  /* the logo (brand.js) on the start card, and the loading screen with drifting petals */
+  h1[data-logo] { line-height: 0; margin: -6px auto 0; width: min(440px, 100%); }
+  h1[data-logo] svg { width: 100%; height: auto; overflow: visible; }
+  .card { position: relative; }
+  .card .sprig { position: absolute; width: 96px; right: -14px; bottom: -18px; transform: rotate(-24deg); pointer-events: none; }
+  #loader { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 38%, #fff6f2 0%, #fde3ea 42%, #f3c4d2 72%, #d8c4de 100%); transition: opacity .8s ease; }
+  #loader.gone { opacity: 0; pointer-events: none; }
+  #loader .logo { width: min(620px, 86vw); line-height: 0; position: relative; z-index: 1; filter: drop-shadow(0 8px 24px rgba(160,70,110,.18)); }
+  #loader .logo svg { width: 100%; height: auto; }
+  #loader .wait { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; color: #8a5a72; font-size: 20px; font-weight: 600; letter-spacing: .3px; }
+  #loader .bud { width: 30px; height: 30px; animation: bud 4s ease-in-out infinite; }
+  @keyframes bud { 0%, 100% { transform: scale(.7) rotate(0); } 50% { transform: scale(1.1) rotate(36deg); } }
+  #loader .petals i { position: absolute; top: -40px; background: center/contain no-repeat; opacity: .85; animation: drift linear infinite; }
+  @keyframes drift { 0% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(var(--sway), 55vh) rotate(200deg); } 100% { transform: translate(0, 110vh) rotate(420deg); } }
+  @media (prefers-reduced-motion: reduce) { #loader .petals i, #loader .bud { animation: none; } #loader .petals { display: none; } }
   .ver { position: fixed; right: 12px; bottom: 8px; color: rgba(74,44,58,.55); font-size: 13px; pointer-events: none; }
 </style>
 <script type="importmap">{ "imports": { "three": "../stomp/lib/three.module.js" } }</script>
 </head>
 <body>
+<div id="loader">
+  <div class="petals" aria-hidden="true"></div>
+  <div class="logo" data-logo></div>
+  <div class="wait"><svg class="bud" viewBox="-24 -24 48 48" aria-hidden="true"><g fill="#f7b6c9" stroke="#e46f93" stroke-width="1.2"><path id="lp" d="M0 0C-11 -8 -9 -22 -2 -21L0 -17L2 -21C9 -22 11 -8 0 0Z"/><use href="#lp" transform="rotate(72)"/><use href="#lp" transform="rotate(144)"/><use href="#lp" transform="rotate(216)"/><use href="#lp" transform="rotate(288)"/></g><circle r="3.6" fill="#c0406a"/></svg>Growing The Garden</div>
+</div>
 <div id="start">
   <div class="card">
-    <h1>Blossom Pond</h1>
+    <h1 data-logo aria-label="Blossom Pond"></h1>
+    <svg class="sprig" viewBox="0 0 120 60" aria-hidden="true"><path d="M4 50C30 36 60 26 112 22" fill="none" stroke="#6b4232" stroke-width="3.5" stroke-linecap="round"/><g fill="#f7b6c9" stroke="#e46f93" stroke-width="1.2"><g transform="translate(40 36) scale(.62)"><path id="sp" d="M0 0C-11 -8 -9 -22 -2 -21L0 -17L2 -21C9 -22 11 -8 0 0Z"/><use href="#sp" transform="rotate(72)"/><use href="#sp" transform="rotate(144)"/><use href="#sp" transform="rotate(216)"/><use href="#sp" transform="rotate(288)"/></g><g transform="translate(82 24) scale(.5) rotate(30)"><use href="#sp"/><use href="#sp" transform="rotate(72)"/><use href="#sp" transform="rotate(144)"/><use href="#sp" transform="rotate(216)"/><use href="#sp" transform="rotate(288)"/></g></g><circle cx="40" cy="36" r="2.3" fill="#c0406a"/><circle cx="82" cy="24" r="1.8" fill="#c0406a"/><circle cx="108" cy="21" r="3.2" fill="#f08fae"/></svg>
     <div id="startStats">A calm place to breathe</div>
     <button id="btnVR" disabled>Enter VR</button>
     <div id="xrnote">No headset here. Open this page on the Quest to play in VR.</div>
@@ -44,6 +66,7 @@
 <div id="hud"><button id="btnEnd">Pause</button><div id="left"></div><span></span></div>
 <div class="ver" data-version></div>
 <script src="../version.js"></script>
+<script type="module" src="brand.js"></script>
 <script type="module" src="main.js"></script>
 </body>
 </html>

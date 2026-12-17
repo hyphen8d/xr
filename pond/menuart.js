@@ -10,6 +10,7 @@
 //   icon(x, name, cx, cy, size, col, accent)   balloon, calm, box, sleep, blossom, snow, moon, leaf,
 //                                    music, mute, lock, sit
 //   koi(x, ...)  lantern(x, ...)     the progress pictures
+import { drawBlossom, drawPetal } from './brand.js';
 export const W = 1024, H = 760;
 export const FONT = 'Quicksand';
 export const LOOK = {
@@ -37,8 +38,13 @@ export function frame(x, top, bottom) {
   x.restore();
   rr(x, 14, top + 14, W - 28, h - 30, 44); x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 3; x.stroke();
   rr(x, 18, top + 18, W - 36, h - 38, 40); x.strokeStyle = 'rgba(228,111,147,.25)'; x.lineWidth = 1.5; x.stroke();
-  // petals resting on the glass, in the corners
-  const r = rng(5); for (let i = 0; i < 7; i++) { const a = i < 4 ? 40 + r() * 120 : 860 + r() * 130, b = i < 4 ? bottom - 34 - r() * 30 : top + 30 + r() * 30; x.save(); x.translate(a, b); x.rotate(r() * 6); x.beginPath(); x.ellipse(0, 0, 9, 6, 0, 0, 7); x.fillStyle = `rgba(246,160,186,${0.5 + r() * 0.4})`; x.fill(); x.restore(); }
+  // a blossom sprig on the top right corner and petals resting on the glass (brand.js shapes)
+  x.save(); x.strokeStyle = '#6b4232'; x.lineWidth = 4; x.lineCap = 'round'; x.globalAlpha = 0.85;
+  x.beginPath(); x.moveTo(1012, top + 74); x.bezierCurveTo(980, top + 40, 940, top + 26, 880, top + 22); x.stroke();
+  x.lineWidth = 2.5; x.beginPath(); x.moveTo(950, top + 30); x.quadraticCurveTo(930, top + 10, 908, top + 6); x.stroke(); x.restore();
+  drawBlossom(x, 990, top + 46, 15, 0.4); drawBlossom(x, 936, top + 28, 12, -0.3); drawBlossom(x, 904, top + 10, 9, 0.9);
+  x.beginPath(); x.arc(878, top + 22, 4, 0, 7); x.fillStyle = '#f08fae'; x.fill();
+  const r = rng(5); for (let i = 0; i < 6; i++) { const a = i < 4 ? 40 + r() * 120 : 880 + r() * 110, b = i < 4 ? bottom - 34 - r() * 30 : bottom - 40 - r() * 30; drawPetal(x, a, b, 0.75 + r() * 0.35, r() * 6, 0.55 + r() * 0.4); }
 }
 
 // a button. Hovered ones get a bright white glow (pink rim); picked ones are blossom pink and glow.
