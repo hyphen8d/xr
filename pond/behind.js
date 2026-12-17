@@ -150,10 +150,14 @@ export function buildBehind(root) {
   {
     const mats = [], cush = [];
     const matGeo = new THREE.BoxGeometry(0.95, 0.035, 1.35), zafu = new THREE.SphereGeometry(0.24, 16, 8);
+    // laid square to the boards they sit on (not turned with the view), flat on the wood, inside its edges.
+    // top = height of the deck or dock top there; ry = mat turn (long side along the deck or across the dock)
+    const PLACE = { path: { x: 0, z: -0.1, top: 0.08, ry: 0 }, pond: { x: 4.55, z: -2.4, top: 0.11, ry: Math.PI / 2 } };
     for (const sp of SPOTS) {
-      const q = new THREE.Quaternion().setFromEuler(E.set(0, sp.yaw, 0)), p = V(...sp.pos);
-      mats.push([matGeo, M(V(p.x, p.y + 0.1, p.z).add(V(0, 0, -0.1).applyQuaternion(q)), q, ONE), col(0xffffff)]);
-      cush.push([zafu, M(V(p.x, p.y + 0.15, p.z).add(V(0, 0, 0.12).applyQuaternion(q)), q, V(1, 0.42, 1)), col(0x34406a)]);
+      const m = PLACE[sp.id]; if (!m) continue;
+      const q = new THREE.Quaternion().setFromEuler(E.set(0, m.ry, 0));
+      mats.push([matGeo, M(V(m.x, m.top + 0.018, m.z), q, ONE), col(0xffffff)]);
+      cush.push([zafu, M(V(sp.pos[0], m.top + 0.035 + 0.085, sp.pos[2]), q, V(1, 0.42, 1)), col(0x34406a)]);
     }
     root.add(new THREE.Mesh(merge(mats), new THREE.MeshLambertMaterial({ map: tatamiTex(), vertexColors: true, emissive: 0x2a2818 })));
     root.add(new THREE.Mesh(merge(cush), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x10141f })));
