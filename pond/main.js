@@ -67,17 +67,18 @@ const unmuteTo = { nature: 0.8, music: 0.6 };
 function toggleMute(k) { if (prefs[k] > 0) { unmuteTo[k] = prefs[k]; prefs[k] = 0; } else prefs[k] = unmuteTo[k]; snd.start(); snd.setMix(prefs.nature, prefs.music); savePrefs(prefs); panel.draw(menuView()); }
 
 // ---------------------------------------------------------------- menu views
-let state = 'menu', mode = 'screen', result = null, pauseT = 0;
+let state = 'menu', mode = 'screen', result = null, pauseT = 0, gongMin = 0;
 const lockSub = (need) => `Opens At ${need} Min`;
 function menuView() {
   const items = [], s = prog.stats, nx = prog.nextUnlock();
   // breathing cards, with a picture for each exercise
   EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, kind: 'card', icon: e.icon, x: 46 + i * 236, y: 206, w: 222, h: 138, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off' }); });
-  LENGTHS.forEach((m, i) => items.push({ id: 'len:' + m, x: 46 + i * 106, y: 394, w: 98, h: 72, label: m + ' Min', state: prefs.len === m ? 'on' : 'off', big: 25 }));
+  // six lengths, 1 to 20 minutes: the number big, "Min" small under it
+  LENGTHS.forEach((m, i) => items.push({ id: 'len:' + m, x: 46 + i * 74, y: 394, w: 68, h: 72, label: String(m), sub: 'Min', state: prefs.len === m ? 'on' : 'off', big: 30 }));
   // Place buttons only when there is more than one place (Matthew kept Spring only for now)
   const many = PLACES.length > 1;
   if (many) PLACES.forEach((p, i) => { const ok = prog.unlocked('place', p.id); items.push({ id: 'place:' + p.id, icon: p.id === 'winter' ? 'snow' : 'blossom', x: 370 + i * 164, y: 394, w: 156, h: 72, label: p.name, sub: ok ? '' : lockSub(p.need), state: !ok ? 'locked' : prefs.place === p.id ? 'on' : 'off', big: ok ? 25 : 21 }); });
-  { const n = EXTRAS[0], ok = prog.unlocked('extra', n.id); items.push({ id: 'night:toggle', icon: 'moon', toggle: !!prefs.night, x: many ? 708 : 370, y: 394, w: many ? 270 : 300, h: 72, label: 'Night', sub: ok ? '' : lockSub(n.need), state: !ok ? 'locked' : prefs.night ? 'on' : 'off', big: 25 }); }
+  { const n = EXTRAS[0], ok = prog.unlocked('extra', n.id); items.push({ id: 'night:toggle', icon: 'moon', toggle: !!prefs.night, x: many ? 708 : 500, y: 394, w: many ? 270 : 240, h: 72, label: 'Night', sub: ok ? '' : lockSub(n.need), state: !ok ? 'locked' : prefs.night ? 'on' : 'off', big: 25 }); }
   // sound levels: tap the picture side to mute, − and + to change. (Only Koto music for now; if more TRACKS come back, they need a picker row.)
   const track = TRACKS.find(t => t.id === prefs.track) || TRACKS[0];
   for (const [k, label, ic, x0] of [['nature', 'Nature', 'leaf', 46], ['music', `${track.name} Music`, 'music', 520]]) {
@@ -86,13 +87,15 @@ function menuView() {
     items.push({ id: k + ':+', x: x0 + 386, y: 524, w: 64, h: 64, label: '+', state: 'off', big: 40 });
   }
   // move between sitting spots (spots.js); fades, no sliding
-  items.push({ id: 'spot:next', icon: 'leaf', x: 686, y: 394, w: 292, h: 72, label: 'Move To', sub: spots.next.name, state: 'off', big: 24 });
-  items.push({ id: 'sit', icon: 'sit', x: 46, y: 646, w: 268, h: 76, label: 'Just Sit Here', sub: mode === 'vr' ? 'Trigger For Menu' : 'Tap Menu To Return', state: 'off', big: 24 });
-  items.push({ id: 'begin', x: 362, y: 638, w: 300, h: 86, label: 'Begin', state: 'go', big: 44 });
-  if (dev.tools) items.push({ id: 'tools', x: 846, y: 656, w: 132, h: 60, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 22 });
+  items.push({ id: 'spot:next', icon: 'leaf', x: 756, y: 394, w: 222, h: 72, label: 'Move To', sub: spots.next.name, state: 'off', big: 24 });
+  items.push({ id: 'sit', icon: 'sit', x: 46, y: 646, w: 250, h: 76, label: 'Just Sit Here', sub: mode === 'vr' ? 'Trigger For Menu' : 'Tap Menu To Return', state: 'off', big: 24 });
+  items.push({ id: 'begin', x: 314, y: 638, w: 252, h: 86, label: 'Begin', state: 'go', big: 44 });
+  // a soft gong at every minute of a session (a switch; off unless picked)
+  items.push({ id: 'gong:toggle', icon: 'gong', toggle: !!prefs.gong, x: 584, y: 646, w: dev.tools ? 258 : 394, h: 76, label: 'Gong', sub: 'Every Minute', state: prefs.gong ? 'on' : 'off', big: 24 });
+  if (dev.tools) items.push({ id: 'tools', x: 856, y: 656, w: 122, h: 60, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 22 });
   return {
     header: { koi: Math.max(2, 2 + s.sessions), streak: s.streak, minutes: s.minutes, next: nx, note: dev.unlockAll ? 'Unlock All Is On' : '' },
-    dividers: [160, 622], heads: [['Breathing', 64, 188], ['Length', 64, 378], [many ? 'Place' : 'Time Of Day', 388, 378], ['Spot', 704, 378], ['Sound', 64, 502]], items,
+    dividers: [160, 622], heads: [['Breathing', 64, 188], ['Length', 64, 378], [many ? 'Place' : 'Time Of Day', 518, 378], ['Spot', 774, 378], ['Sound', 64, 502]], items,
   };
 }
 function endView() {
@@ -130,7 +133,7 @@ function begin() {
   snd.start(); savePrefs(prefs);
   const ex = EXERCISES.find(e => e.id === prefs.ex);
   guide.start(ex, Q.has('fast') ? 0.05 : prefs.len);
-  state = 'breathe'; panel.show(false);
+  state = 'breathe'; panel.show(false); gongMin = 0;
   snd.bell();
   $('btnEnd').textContent = 'Pause'; $('hud').style.display = mode === 'vr' ? 'none' : 'flex';
 }
@@ -155,6 +158,7 @@ function choose(id) {
     else if (k === 'track' && prog.unlocked('track', v)) { prefs.track = v; snd.setTrack(v); }
     else if (k === 'place' && prog.unlocked('place', v)) { prefs.place = v; garden.setSeason(v, prefs.night); }
     else if (k === 'night' && prog.unlocked('extra', 'night')) { prefs.night = !prefs.night; garden.setSeason(prefs.place, prefs.night); }
+    else if (k === 'gong') { prefs.gong = !prefs.gong; if (prefs.gong) { snd.start(); snd.gong(); } } // a taste of it when switched on
     else if ((k === 'nature' || k === 'music') && v !== 'info') { prefs[k] = Math.round(Math.max(0, Math.min(1, prefs[k] + (v === '+' ? 0.1 : -0.1))) * 10) / 10; snd.start(); snd.setMix(prefs.nature, prefs.music); }
     else if (k === 'begin') return begin();
     else if (k === 'spot') { prefs.spot = spots.next.id; spots.go(prefs.spot); }
@@ -246,6 +250,8 @@ function loop() {
       if (g.phase === 'Breathe In') for (const p of pointers) buzz(p, 0.12, 60);
     }
     garden.setBreath(g.breath);
+    // the minute gong: one soft ring as each whole minute of breathing passes (pauses don't count)
+    if (Math.floor(g.elapsed / 60) > gongMin) { gongMin = Math.floor(g.elapsed / 60); if (prefs.gong) snd.gong(); }
     if (mode !== 'vr') $('left').textContent = `${Math.floor(g.left / 60)}:${String(Math.floor(g.left % 60)).padStart(2, '0')}`;
     if (g.done) finish(false);
   } else garden.setBreath(0);

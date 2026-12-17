@@ -13,7 +13,7 @@
 
 export const KEYS = {
   stats: 'pond:stats', // { minutes, sessions, streak, best, lastDay: 'YYYY-MM-DD' }
-  prefs: 'pond:prefs', // { ex, len, place: 'spring', night, track, nature, music } last choices on the menu
+  prefs: 'pond:prefs', // { ex, len, place: 'spring', night, spot, track, nature, music, gong } last choices on the menu (fields missing from older saves take their defaults)
   dev: 'pond:dev',     // { tools, unlockAll } test tools (dev.js), opened with ?dev=1
   undo: 'pond:undo',   // stats as they were before the last Reset Progress, or null
 };

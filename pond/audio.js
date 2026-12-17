@@ -12,7 +12,7 @@
 // Two levels, Nature and Music, mix them (0..1 each).
 //
 //   const snd = createAudio(camera, scene);  snd.start()  (needs a tap or click first)
-//   snd.setMix(nature, music)  snd.setTrack('koto')  snd.setSeason('night')  snd.phase(name)  snd.bell()
+//   snd.setMix(nature, music)  snd.setTrack('koto')  snd.setSeason('night')  snd.phase(name)  snd.bell()  snd.gong()
 //   snd.update(dt, breath, breathing)   breathing = a session is running
 import * as THREE from 'three';
 
@@ -286,6 +286,28 @@ export function createAudio(camera, scene) {
   function bell() { if (ctx && on.bell) bonsho(bellOut, 98, 0.3, 10); }
   // a soft singing-bowl note at the start of each breath in
   function bowl() { if (ctx) bellTone(musicGain, hz(12), 0.045, 4, ctx.currentTime, [[1, 1], [1.004, 0.5], [2.71, 0.25], [5.1, 0.08]]); }
+  // the minute gong (a menu switch): a big singing bowl struck with a soft felt mallet. A slow rounded
+  // start (no click), a low warm note whose two close partials beat gently, and a long fade into the
+  // garden echo. It has its own level, so it still rings with Nature or Music turned off.
+  let gongOut = null;
+  function gong() {
+    if (!ctx) return;
+    if (!gongOut) {
+      gongOut = ctx.createGain(); gongOut.gain.value = 1; gongOut.connect(listener.getInput());
+      const w = ctx.createGain(); w.gain.value = 0.45; gongOut.connect(w); w.connect(reverb);
+    }
+    const t = ctx.currentTime + 0.05, f = hz(7); // A3: in the koto's scale, and low notes get lost on Quest speakers
+    for (const [m, a, len] of [[1, 1, 11], [1.0035, 0.6, 10], [2.72, 0.22, 6], [2.728, 0.14, 5.5], [4.95, 0.06, 3], [7.9, 0.02, 2]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05 * a, t + 0.06); // the felt mallet: a soft swell, no ping
+      g.gain.setTargetAtTime(0, t + 0.06, len / 4.5);
+      o.connect(g); g.connect(gongOut); o.start(t); o.stop(t + len * 1.3);
+    }
+    // the mallet touching the bowl: a short, dull thump
+    const s = ctx.createBufferSource(); s.buffer = noise(0.3); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 180;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+    s.connect(lp); lp.connect(g); g.connect(gongOut); s.start(t);
+  }
 
   // ---------------- shakuhachi-style bamboo flute: one voice that slides between long notes
   let fl = null;
@@ -442,7 +464,7 @@ export function createAudio(camera, scene) {
     for (const e of buses.music) e.g.gain.setTargetAtTime(m * e.level, ctx.currentTime, 0.1);
   }
   return {
-    start, update, setMix, phase, bell, gust,
+    start, update, setMix, phase, bell, gust, gong,
     setTrack: (t) => { track = t; },
     setSeason: (s) => { season = s; applySeason(); },
     get started() { return started; }, get steady() { return steady; },

@@ -26,7 +26,8 @@ export const TRACKS = [
   // { id: 'flute', name: 'Flute', need: 8 },
   // { id: 'bells', name: 'Bells', need: 25 },
 ];
-export const LENGTHS = [1, 3, 5];
+// session lengths in minutes. Colson already sits for up to 20 minutes, so the long ones are open from the start.
+export const LENGTHS = [1, 3, 5, 10, 15, 20];
 const LISTS = { ex: EXERCISES, place: PLACES, track: TRACKS, extra: EXTRAS };
 
 const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -63,6 +64,6 @@ export function loadProgress({ minutes: forceMin = null, unlockAll = false } = {
 }
 
 export function loadPrefs() {
-  return Object.assign({ ex: 'calm', len: 3, place: 'spring', night: false, spot: 'path', track: 'koto', nature: 0.8, music: 0.6 }, Save.json('prefs', {}));
+  return Object.assign({ ex: 'calm', len: 3, place: 'spring', night: false, spot: 'path', track: 'koto', nature: 0.8, music: 0.6, gong: false }, Save.json('prefs', {}));
 }
 export const savePrefs = (p) => Save.set('prefs', p);

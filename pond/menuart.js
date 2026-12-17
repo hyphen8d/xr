@@ -8,7 +8,7 @@
 //   tile(x, r, state, hovered)       a button: state 'off' | 'on' | 'go' | 'locked'
 //   track(x, px, py, w, v)           a level bar with a knob (0..1)
 //   icon(x, name, cx, cy, size, col, accent)   balloon, calm, box, sleep, blossom, snow, moon, leaf,
-//                                    music, mute, lock, sit
+//                                    music, mute, lock, sit, gong
 //   koi(x, ...)  lantern(x, ...)     the progress pictures
 import { drawBlossom, drawPetal } from './brand.js';
 export const W = 1024, H = 760;
@@ -113,6 +113,11 @@ export function icon(x, name, cx, cy, s, col, acc, lw = 3.2) {
     rr(x, -12, -3, 24, 20, 4); soft(0.25); x.stroke();
     x.beginPath(); x.moveTo(-7, -3); x.lineTo(-7, -9); x.arc(0, -9, 7, Math.PI, 0); x.lineTo(7, -3); x.stroke();
     x.beginPath(); x.arc(0, 7, 2.5, 0, 7); x.fill();
+  } else if (name === 'gong') { // a round gong hanging in its wooden frame
+    x.beginPath(); x.moveTo(-24, -20); x.lineTo(24, -20); x.moveTo(-19, -20); x.lineTo(-19, 22); x.moveTo(19, -20); x.lineTo(19, 22); x.stroke();
+    x.beginPath(); x.moveTo(-6, -20); x.lineTo(-5, -10); x.moveTo(6, -20); x.lineTo(5, -10); x.stroke();
+    x.beginPath(); x.arc(0, 2, 12.5, 0, 7); soft(0.5); x.stroke();
+    x.beginPath(); x.arc(0, 2, 4, 0, 7); x.fill();
   } else if (name === 'sit') {
     x.beginPath(); x.arc(0, -14, 6, 0, 7); x.stroke();
     x.beginPath(); x.moveTo(0, -7); x.lineTo(0, 6); x.moveTo(-14, 10); x.quadraticCurveTo(0, 0, 14, 10); x.moveTo(-10, -2); x.quadraticCurveTo(0, 6, 10, -2); x.stroke();
