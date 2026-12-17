@@ -5,7 +5,7 @@
 // Test flags (never saved): ?streak=N pretend an N day streak, ?koi=N pretend N sessions this month,
 // ?unlock=1 every streak reward and a full pond, ?min=N pretend N minutes, ?season=night start at night,
 // ?fast=1 one-breath sessions, ?rain=1 start with rain, ?hour=N pretend the clock says N o'clock (Auto Day/Night),
-// ?lantern=1 the Gratitude Lantern right after you start, ?pocket=1 Pocket Mode on, ?phone=1 / ?phone=0 phone touch sheet on or off (phone.js).
+// ?lantern=1 the Gratitude Lantern right after you start, ?phone=1 / ?phone=0 phone touch sheet on or off (phone.js).
 // Test tools (saved, see dev.js): ?dev=1 shows a Tools button with Unlock All and Reset Progress.
 import * as THREE from 'three';
 import { buildGarden } from './scene.js';
@@ -20,16 +20,14 @@ import { createLantern } from './lantern.js';
 import { hideLoader } from './brand.js';
 import { createRain } from './rain.js';
 import { isNight } from './daynight.js';
-import { phonePanel, PHONE } from './phone.js';
-import { createPocket, awake, breathPulse } from './pocket.js';
+import { phonePanel, PHONE, awake, breathPulse } from './phone.js';
 import { EXERCISES, PLACES, EXTRAS, TRACKS, LENGTHS, loadProgress, loadPrefs, savePrefs } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
-const TEST = Q.has('min') || Q.has('unlock') || Q.has('season') || Q.has('fast') || Q.has('streak') || Q.has('koi') || Q.has('rain') || Q.has('hour') || Q.has('lantern') || Q.has('pocket') || Q.has('phone');
+const TEST = Q.has('min') || Q.has('unlock') || Q.has('season') || Q.has('fast') || Q.has('streak') || Q.has('koi') || Q.has('rain') || Q.has('hour') || Q.has('lantern') || Q.has('phone');
 if (TEST) Save.off();
 const EYE = 1.45; // screen-mode eye height
-const TOUCH = PHONE || matchMedia('(pointer: coarse)').matches || Q.has('pocket'); // a phone or tablet: Pocket Mode is offered
 
 // ---------------------------------------------------------------- renderer
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -56,7 +54,6 @@ if (Q.get('season') === 'night') prefs.time = 'night';
 if (Q.has('lantern')) prefs.lantern = true;
 else if (Q.has('season') && PLACES.some(p => p.id === Q.get('season'))) prefs.place = Q.get('season');
 if (Q.has('rain')) prefs.rain = Q.get('rain') !== '0';
-if (Q.has('pocket')) prefs.pocket = Q.get('pocket') !== '0';
 prefs.night = isNight(prefs.time); // Day or Night: Auto follows the real clock (daynight.js), Day and Night override it
 if (!prog.unlocked('ex', prefs.ex)) prefs.ex = 'calm';
 if (!prog.unlocked('place', prefs.place)) prefs.place = 'spring';
@@ -75,7 +72,6 @@ const guide = createGuide(scene); guide.place(0.15, 1.35, -3.2);
 // places to sit (spots.js): the menu's Move To button fades you between them
 const spots = createSpots({ scene, dolly, camera, guide, onMoved: (s) => { if (mode !== 'vr') { yaw = 0; pitch = s.pitch; aimCamera(); } if (state === 'menu') panel.draw(menuView()); if (panel.visible) placePanel(); } });
 const panel = phonePanel(createPanel(scene), { choose, vr: () => renderer.xr.isPresenting }); // on a phone the menu is a touch sheet (phone.js)
-const pocket = createPocket({ onPause: () => pause() }); // Pocket Mode: a dark screen, breathe with the sound (pocket.js)
 const breathWorld = createBreathWorld({ scene, garden, guide, camera }); // the garden breathes with you (breathworld.js)
 const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); snd.setTrack(prefs.track); snd.setSeason(prefs.night ? 'night' : prefs.place);
 { const gs = garden.setSeason; garden.setSeason = (v, night) => { gs(v, night); snd.setSeason(night ? 'night' : v); }; } // the sound follows the place
@@ -119,8 +115,6 @@ function menuView() {
   items.push({ id: 'rain:toggle', icon: 'rain', toggle: !!prefs.rain, x: 628, y: 646, w: 166, h: 76, label: 'Rain', sub: prefs.rain ? 'On' : 'Off', state: prefs.rain ? 'on' : 'off', big: 24 });
   // the Gratitude Lantern after each finished session (lantern.js; a switch, on unless turned off)
   items.push({ id: 'lantern:toggle', icon: 'lantern', toggle: !!prefs.lantern, x: 806, y: 646, w: 172, h: 76, label: 'Lantern', sub: prefs.lantern ? 'On' : 'Off', state: prefs.lantern ? 'on' : 'off', big: 22 });
-  // Pocket Mode (pocket.js): phone or iPad only, a switch that is off unless picked
-  if (mode !== 'vr' && TOUCH) items.push({ id: 'pocket:toggle', toggle: !!prefs.pocket, x: dev.tools ? 690 : 818, y: 164, w: 160, h: 38, label: 'Pocket Mode', state: prefs.pocket ? 'on' : 'small', big: 18 });
   if (dev.tools) items.push({ id: 'tools', x: 866, y: 164, w: 112, h: 38, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 18 });
   return {
     header: { koi: prog.pond().count, streak: s.streak, minutes: s.minutes, next: prog.nextMilestone(), note: dev.unlockAll ? 'Unlock All Is On' : '' },
@@ -167,12 +161,12 @@ function begin() {
   state = 'breathe'; panel.show(false); gongMin = 0;
   snd.bell();
   $('btnEnd').textContent = 'Pause'; $('hud').style.display = mode === 'vr' ? 'none' : 'flex';
-  if (mode !== 'vr') { awake(true); if (prefs.pocket) pocket.start(); }
+  if (mode !== 'vr') awake(true); // keep the screen on (phone.js)
 }
 function finish(early) {
   const f = guide.update(0);
   const minutes = (f.elapsed || 0) / 60;
-  pocket.stop(); awake(false);
+  awake(false);
   result = prog.finish(early ? minutes : Math.max(minutes, Q.has('fast') ? 0 : prefs.len), !early);
   result.minutes = minutes;
   snd.bell(); guide.show(false);
@@ -197,7 +191,6 @@ function choose(id) {
     else if (k === 'time' && (v !== 'night' || prog.unlocked('extra', 'night'))) { prefs.time = v; skyCheck(true); }
     else if (k === 'rain') { prefs.rain = !prefs.rain; rain.set(prefs.rain); }
     else if (k === 'lantern') prefs.lantern = !prefs.lantern;
-    else if (k === 'pocket') prefs.pocket = !prefs.pocket;
     else if (k === 'gong') { prefs.gong = !prefs.gong; if (prefs.gong) { snd.start(); snd.gong(); } } // a taste of it when switched on
     else if ((k === 'nature' || k === 'music') && v !== 'info') { prefs[k] = Math.round(Math.max(0, Math.min(1, prefs[k] + (v === '+' ? 0.1 : -0.1))) * 10) / 10; snd.start(); snd.setMix(prefs.nature, prefs.music); }
     else if (k === 'begin') return begin();
@@ -219,7 +212,7 @@ function choose(id) {
     panel.draw(dev.view(prog.stats));
   } else if (state === 'sound') { if (v === 'back') { state = 'tools'; return panel.draw(dev.view(prog.stats)); } snd.toggleLayer(v); panel.draw(snd.layersView()); // Test Tools > Sound Layers
   } else if (state === 'end') { if (k === 'again') begin(); else if (k === 'menu') showMenu(); }
-  else if (state === 'pause') { if (k === 'resume') { state = 'breathe'; panel.show(false); if (prefs.pocket && mode !== 'vr') pocket.start(); } else if (k === 'stop') finish(true); }
+  else if (state === 'pause') { if (k === 'resume') { state = 'breathe'; panel.show(false); } else if (k === 'stop') finish(true); }
 }
 // Auto Day/Night: look at the clock now and then, and only change the sky while no session is running
 let skyT = 0;
@@ -228,7 +221,7 @@ function skyCheck(force = false) {
   if (n !== prefs.night && (force || state === 'menu' || state === 'idle' || state === 'end')) { prefs.night = n; garden.setSeason(prefs.place, n); }
   if (state === 'menu') panel.draw(menuView());
 }
-function pause() { if (state !== 'breathe') return; pocket.stop(); state = 'pause'; panel.draw(pauseView()); panel.show(true); placePanel(); pauseT = 0; }
+function pause() { if (state !== 'breathe') return; state = 'pause'; panel.draw(pauseView()); panel.show(true); placePanel(); pauseT = 0; }
 
 // ---------------------------------------------------------------- pointing: controllers / hands in VR, mouse and touch on screen
 const ray = new THREE.Raycaster(), tmpM = new THREE.Matrix4();
@@ -302,7 +295,7 @@ function loop() {
     garden.setBreath(g.breath);
     // the minute gong: one soft ring as each whole minute of breathing passes (pauses don't count)
     if (Math.floor(g.elapsed / 60) > gongMin) { gongMin = Math.floor(g.elapsed / 60); if (prefs.gong) snd.gong(); }
-    if (mode !== 'vr') { $('left').textContent = `${Math.floor(g.left / 60)}:${String(Math.floor(g.left % 60)).padStart(2, '0')}`; pocket.left($('left').textContent); }
+    if (mode !== 'vr') $('left').textContent = `${Math.floor(g.left / 60)}:${String(Math.floor(g.left % 60)).padStart(2, '0')}`;
     if (g.done) finish(false);
   } else garden.setBreath(0);
   if (state === 'lantern') lan.update(dt);
@@ -311,7 +304,7 @@ function loop() {
   garden.update(dt * slow); spots.update(dt); rain.update(dt);
   if ((skyT += dt) > 30) { skyT = 0; skyCheck(); }
   if (renderer.xr.isPresenting) vrPointing(); else for (const p of pointers) { p.line.visible = false; p.dot.visible = false; }
-  if (!pocket.active) renderer.render(scene, camera); // Pocket Mode: the screen is dark, so the garden rests
+  renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(loop);
 
@@ -320,6 +313,7 @@ function resize() {
   camera.fov = camera.aspect < 1 ? 92 : camera.aspect < 1.4 ? 80 : 70; // iPad portrait: wider, so the menu fits
   camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
   guide.root.scale.setScalar(PHONE ? 2 : 1); // a phone screen is small: a bigger blossom and bigger words
+  if (PHONE) { guide.label.position.y = -0.68; guide.label.material.depthTest = false; guide.label.renderOrder = 5; } // words clear of the grown ring, and never sunk in the pond (Pond Edge)
 }
 addEventListener('resize', resize); resize();
 
@@ -347,5 +341,4 @@ window.__pond = { renderer, scene, garden, guide, prog, prefs, dev, spots, choos
 Object.assign(window.__pond, { snd }); // sound: snd.steady, snd.gust()
 Object.assign(window.__pond, { lan }); // the Gratitude Lantern: lan.step, lan.tap(), lan.skip()
 Object.assign(window.__pond, { breathWorld }); // the garden breathing with you: breathWorld.slow, breathWorld.petals
-Object.assign(window.__pond, { rain, skyCheck });
-Object.assign(window.__pond, { pocket, panel }); // Pocket Mode: pocket.active; panel is the phone sheet on phones // rain.set(true), rain.level; skyCheck(true) re-reads the clock
+Object.assign(window.__pond, { rain, skyCheck }); // rain.set(true), rain.level; skyCheck(true) re-reads the clock

@@ -6,6 +6,9 @@
 //
 //   import { PHONE, phonePanel } from './phone.js';
 //   const panel = phonePanel(createPanel(scene), { choose, vr: () => renderer.xr.isPresenting });
+//   awake(true | false)  keeps the screen from sleeping during a session (Screen Wake Lock)
+//   breathPulse()  a gentle vibration on each breath in where the browser allows it (Android; iPhone Safari
+//                  only lets a page vibrate straight after a tap, so there it does nothing)
 //
 // Phone mode turns on by itself on a small touch screen. Test flags: ?phone=1 forces it, ?phone=0 turns it off.
 // This module also asks iOS to keep the sound playing with the ring/silent switch on (a meditation
@@ -44,7 +47,8 @@ const CSS = `
 #sheet p { margin: 4px 6px 8px; text-align: center; font-size: 17px; color: ${LOOK.soft}; }
 #sheet p.big { font-size: 21px; color: ${LOOK.ink}; font-weight: 700; }
 #sheet h3 { font-size: 15px; letter-spacing: .4px; text-transform: uppercase; color: ${LOOK.head}; margin: 12px 4px 6px; }
-#sheet .grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(var(--min, 140px), 1fr)); }
+#sheet .grid + .grid { margin-top: 8px; }
+#sheet .grid { display: grid; gap: 8px; grid-auto-rows: 1fr; /* even rows: no tall and short buttons side by side */ grid-template-columns: repeat(auto-fill, minmax(var(--min, 140px), 1fr)); }
 #sheet button { width: auto; margin: 0; padding: 8px 10px; min-height: 54px; border-radius: 18px; font-size: 18px; display: flex; align-items: center; justify-content: center; gap: 8px;
   background: rgba(255,255,255,.75); border: 2px solid #fff; color: ${LOOK.ink}; box-shadow: 0 2px 8px rgba(120,60,90,.12); -webkit-tap-highlight-color: transparent; line-height: 1.1; text-align: left; }
 #sheet button:active { transform: scale(.97); }
@@ -71,10 +75,11 @@ const CSS = `
 `;
 
 // a menu icon (menuart.js) drawn on a small canvas, so the phone sheet uses the same pictures
-function iconEl(name, white) {
+function iconEl(name, white, muted) {
   const c = document.createElement('canvas'), r = 2; c.width = c.height = 40 * r;
   const x = c.getContext('2d'); x.scale(r, r);
-  icon(x, name, 20, 20, 34, white ? '#fff' : LOOK.ink, white ? 'rgba(255,255,255,.6)' : LOOK.iconAcc, 2.6);
+  icon(x, name, 20, 20, 34, muted ? LOOK.faint : white ? '#fff' : LOOK.ink, white ? 'rgba(255,255,255,.6)' : LOOK.iconAcc, 2.6);
+  if (muted) icon(x, 'mute', 20, 20, 38, LOOK.accent, LOOK.accent, 3); // the slash goes over the picture, as on the 3D menu
   return c;
 }
 
@@ -92,7 +97,7 @@ export function phonePanel(panel, { choose, vr }) {
     const lab = document.createElement('span'); lab.className = 'lab';
     if (it.kind === 'card') { b.classList.add('card'); if (it.icon) b.append(iconEl(it.state === 'locked' ? 'lock' : it.icon, on)); }
     else if (it.icon && it.kind !== 'mix') b.append(iconEl(it.state === 'locked' ? 'lock' : it.icon, on));
-    else if (it.kind === 'mix') b.append(iconEl(it.value ? it.icon : 'mute', false));
+    else if (it.kind === 'mix') b.append(iconEl(it.icon, false, !it.value));
     if (/^len:/.test(it.id)) b.classList.add('num');
     lab.textContent = it.kind === 'mix' && !it.value ? `${it.label}: Off` : it.label;
     if (it.sub && it.toggle == null) { const s = document.createElement('small'); s.textContent = it.sub; lab.append(s); }
@@ -131,7 +136,7 @@ export function phonePanel(panel, { choose, vr }) {
       if (g.text) { const h3 = document.createElement('h3'); h3.textContent = g.text; el.append(h3); }
       const grid = document.createElement('div'); grid.className = 'grid';
       const small = g.items.every(it => it.w <= 72), mid = g.items.every(it => it.w <= 110), cards = g.items.some(it => it.kind === 'card');
-      grid.style.setProperty('--min', small ? '52px' : mid ? '88px' : cards ? '160px' : '140px');
+      grid.style.setProperty('--min', small ? '44px' : mid ? '88px' : cards ? '160px' : '140px');
       const rows = {};
       for (const it of g.items) {
         if (menu && it.state === 'go') { go = it; continue; } // Begin: kept in reach at the bottom
@@ -157,3 +162,11 @@ export function phonePanel(panel, { choose, vr }) {
     get view() { return view; },
   };
 }
+
+// Screen Wake Lock: a 20 minute session must not let the phone lock itself (that would stop the sound)
+let lock = null, want = false;
+async function grab() { try { if (want && !lock && navigator.wakeLock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) { lock = null; } }
+document.addEventListener('visibilitychange', grab); // the browser drops it when you switch away; take it back on return
+export function awake(on) { want = on; if (on) grab(); else if (lock) { lock.release().catch(() => {}); lock = null; } }
+
+export function breathPulse() { try { navigator.vibrate?.(40); } catch (e) {} }
