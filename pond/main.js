@@ -14,6 +14,7 @@ import { Save } from './save.js';
 import { createDev } from './dev.js';
 import { createSpots } from './spots.js';
 import { createBreathWorld } from './breathworld.js';
+import { hideLoader } from './brand.js';
 import { EXERCISES, PLACES, EXTRAS, TRACKS, LENGTHS, loadProgress, loadPrefs, savePrefs } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
@@ -50,6 +51,7 @@ if (!prog.unlocked('place', prefs.place)) prefs.place = 'spring';
 if (!prog.unlocked('extra', 'night')) prefs.night = false;
 if (!prog.unlocked('track', prefs.track)) prefs.track = 'koto';
 
+hideLoader(THREE.DefaultLoadingManager); // the petal loading screen (brand.js) fades once the textures are in
 const garden = buildGarden(scene, { season: prefs.place, night: prefs.night });
 const golden = () => prog.stats.streak >= 3;
 garden.setKoi(2 + prog.stats.sessions, golden()); garden.setLanterns(Math.min(7, prog.stats.streak));

@@ -11,6 +11,7 @@
 //            value (0..1, for 'mix'), bar (0..1, a level bar inside a plain button) }
 import * as THREE from 'three';
 import { W, H, FONT, LOOK, rr, frame, tile, textCol, track, divider, chip, icon, koi, lantern, pondPicture } from './menuart.js';
+import { drawLogo, drawBlossom } from './brand.js';
 
 export function createPanel(scene) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
@@ -31,7 +32,7 @@ export function createPanel(scene) {
   }
 
   function header(hd) {
-    text('Blossom Pond', 64, 84, 54, LOOK.ink, 'left');
+    drawLogo(x, 250, 80, 380, { title: true }); // the brush-script title (brand.js)
     const cy = 84; let cx = 520;
     chip(x, cx, cy - 30, 150, 60); koi(x, cx + 42, cy, 54, -0.5); text(`${hd.koi} Koi`, cx + 76, cy + 1, 24, LOOK.ink, 'left', 66);
     cx += 164; chip(x, cx, cy - 30, 290, 60);
@@ -78,10 +79,14 @@ export function createPanel(scene) {
     const top = v.top || 0, bottom = v.bottom || H;
     frame(x, top, bottom);
     if (v.header) header(v.header);
-    if (v.title) text(v.title, W / 2, top + 70, v.titleSize || 60, LOOK.ink, 'center', W - 140);
+    if (v.title) {
+      text(v.title, W / 2, top + 70, v.titleSize || 60, LOOK.ink, 'center', W - 140);
+      const tw = Math.min(W - 140, x.measureText(v.title).width); // a blossom either side of the title
+      drawBlossom(x, W / 2 - tw / 2 - 40, top + 68, 20, 0.3, 0.95); drawBlossom(x, W / 2 + tw / 2 + 40, top + 68, 20, -0.4, 0.95);
+    }
     for (const y of v.dividers || []) divider(x, y);
     for (const [t, y, size = 28, col = LOOK.soft] of v.lines || []) text(t, W / 2, y, size, col, 'center', W - 120);
-    for (const [t, px, py] of v.heads || []) text(t, px, py, 21, LOOK.head, 'left');
+    for (const [t, px, py] of v.heads || []) { drawBlossom(x, px - 2, py, 8, 0.2, 0.9); text(t, px + 12, py, 21, LOOK.head, 'left'); }
     for (const d of v.deco || []) {
       if (d.kind === 'pond') pondPicture(x, d.x, d.y, d.koi);
       else if (d.kind === 'lanterns') for (let i = 0; i < 7; i++) lantern(x, d.x - 150 + i * 50, d.y, 46, i < d.lit);
