@@ -72,7 +72,7 @@ export function createGuide(scene) {
   let ex = null, total = 0, t = 0, step = 0, stepT = 0, from = 0, breath = 0, done = false, intro = 0;
   function start(exercise, minutes) {
     ex = exercise; total = minutes * 60; t = 0; step = 0; stepT = 0; from = 0; breath = 0; done = false; intro = 4;
-    root.visible = true; shown = '';
+    root.visible = true; shown = ''; label.material.opacity = 1;
   }
   function update(dt, cam) {
     if (cam) { ring.quaternion.copy(cam.quaternion); flower.quaternion.copy(cam.quaternion); }
@@ -89,13 +89,17 @@ export function createGuide(scene) {
       if (stepT >= len) {
         from = target; stepT -= len; step = (step + 1) % ex.steps.length;
         // finish at the end of a breath out, once time is up
-        if (t >= total && step === 0) { done = true; words('Well Done', ''); }
+        if (t >= total && step === 0) { done = true; label.material.opacity = 1; words('Well Done', ''); }
         changed = true;
       }
       const [n2, l2, tg2] = ex.steps[step];
       breath = from + (tg2 - from) * ease(stepT / l2);
       ringU.prog.value = stepT / l2;
-      if (!done) words(n2, String(Math.min(l2, Math.floor(stepT) + 1)));
+      // long sessions (10 minutes or more) get quieter: after 3 minutes the count goes, and by
+      // 5 minutes the words have faded to a whisper. The blossom and ring keep leading the breath.
+      const quiet = total >= 600 ? Math.min(1, Math.max(0, (t - 180) / 120)) : 0;
+      label.material.opacity = 1 - 0.7 * quiet;
+      if (!done) words(n2, quiet > 0 ? '' : String(Math.min(l2, Math.floor(stepT) + 1)));
       void name; void len; void target;
     } else breath += (0.2 - breath) * Math.min(1, dt);
     // a bud when empty, wide open when full
