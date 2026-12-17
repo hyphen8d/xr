@@ -9,6 +9,7 @@
 //   item = { id, x, y, w, h, label, sub, state: 'on' | 'off' | 'locked' | 'go' | 'small', big,
 //            kind: 'card' (icon on top) | 'mix' (sound level), icon, toggle: true/false (a switch),
 //            value (0..1, for 'mix'), bar (0..1, a level bar inside a plain button) }
+//   a toggle narrower than 230 px has no switch: it turns pink when on, like any picked tile
 import * as THREE from 'three';
 import { W, H, FONT, LOOK, rr, frame, tile, textCol, track, divider, chip, icon, koi, lantern, pondPicture } from './menuart.js';
 import { drawLogo, drawBlossom } from './brand.js';
@@ -63,10 +64,10 @@ export function createPanel(scene) {
     } else {
       const size = it.big || (st === 'go' ? 40 : 28);
       let tx = it.x + it.w / 2, align = 'center', room = it.w - 20;
-      if (it.icon) { icon(x, lk ? 'lock' : it.icon, it.x + 36, y + it.h / 2, 36, col, on ? 'rgba(255,255,255,.6)' : LOOK.iconAcc, 2.8); tx = it.x + 64; align = 'left'; room = it.w - 74 - (it.toggle != null && !lk ? 84 : 0); }
+      if (it.icon) { icon(x, lk ? 'lock' : it.icon, it.x + 36, y + it.h / 2, 36, col, on ? 'rgba(255,255,255,.6)' : LOOK.iconAcc, 2.8); tx = it.x + 64; align = 'left'; room = it.w - 74 - (it.toggle != null && !lk && it.w >= 230 ? 84 : 0); }
       if (it.sub) { text(it.label, tx, y + it.h / 2 - 12, size, col, align, room); text(it.sub, tx, y + it.h / 2 + 16, it.w < 170 ? 15 : 17, subCol, align, room); }
       else text(it.label, tx, y + it.h / 2 + 1, size, col, align, room);
-      if (it.toggle != null && !lk) { // a little on/off switch
+      if (it.toggle != null && !lk && it.w >= 230) { // a little on/off switch (narrow tiles show on/off by colour alone)
         const sx = it.x + it.w - 84, sy = y + it.h / 2 - 17, onS = it.toggle;
         rr(x, sx, sy, 64, 34, 17); x.fillStyle = onS ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.12)'; x.fill(); x.strokeStyle = col; x.lineWidth = 2; x.stroke();
         x.beginPath(); x.arc(onS ? sx + 47 : sx + 17, sy + 17, 12, 0, 7); x.fillStyle = col; x.fill();
