@@ -105,6 +105,6 @@ export function loadProgress({ minutes: forceMin = null, unlockAll = false, stre
 }
 
 export function loadPrefs() {
-  return Object.assign({ ex: 'calm', len: 3, place: 'spring', night: false, spot: 'path', track: 'koto', nature: 0.8, music: 0.6, gong: false }, Save.json('prefs', {}));
+  return Object.assign({ ex: 'calm', len: 3, place: 'spring', night: false, spot: 'path', track: 'koto', nature: 0.8, music: 0.6, gong: false, lantern: true }, Save.json('prefs', {}));
 }
 export const savePrefs = (p) => Save.set('prefs', p);

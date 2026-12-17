@@ -608,7 +608,7 @@ export function buildGarden(scene, opts = {}) {
   setSeason(opts.season || 'spring', !!opts.night);
   setKoi(3);
 
-  return { root, update, setSeason, setKoi, setLanterns, setRewards, ripple, setBreath, breeze, pond: POND, toros };
+  return { root, update, setSeason, setKoi, setLanterns, setRewards, ripple, setBreath, breeze, pond: POND, toros, floatLanterns };
 }
 
 // ---------------------------------------------------------------- the temple: raised wooden hall, curved tiled roof, steps

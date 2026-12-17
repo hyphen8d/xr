@@ -11,6 +11,7 @@
       ['Pretend 7 Day Streak', 'pond/?streak=7'],
       ['Full Pond, 30 Day Streak', 'pond/?koi=30&streak=30'],
       ['One-Breath Sessions', 'pond/?unlock=1&fast=1'],
+      ['Gratitude Lantern', 'pond/?lantern=1'],
     ]],
     ['Kaiju Stomp', [
       ['Max Monster Level', 'stomp/?lvl=20'],

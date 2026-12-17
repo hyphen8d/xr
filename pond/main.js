@@ -4,7 +4,7 @@
 //
 // Test flags (never saved): ?streak=N pretend an N day streak, ?koi=N pretend N sessions this month,
 // ?unlock=1 every streak reward and a full pond, ?min=N pretend N minutes, ?season=night start at night,
-// ?fast=1 one-breath sessions.
+// ?fast=1 one-breath sessions, ?lantern=1 the Gratitude Lantern right after you start.
 // Test tools (saved, see dev.js): ?dev=1 shows a Tools button with Unlock All and Reset Progress.
 import * as THREE from 'three';
 import { buildGarden } from './scene.js';
@@ -15,12 +15,13 @@ import { Save } from './save.js';
 import { createDev } from './dev.js';
 import { createSpots } from './spots.js';
 import { createBreathWorld } from './breathworld.js';
+import { createLantern } from './lantern.js';
 import { hideLoader } from './brand.js';
 import { EXERCISES, PLACES, EXTRAS, TRACKS, LENGTHS, loadProgress, loadPrefs, savePrefs } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
-const TEST = Q.has('min') || Q.has('unlock') || Q.has('season') || Q.has('fast') || Q.has('streak') || Q.has('koi');
+const TEST = Q.has('min') || Q.has('unlock') || Q.has('season') || Q.has('fast') || Q.has('streak') || Q.has('koi') || Q.has('lantern');
 if (TEST) Save.off();
 const EYE = 1.45; // screen-mode eye height
 
@@ -46,6 +47,7 @@ const prefs = loadPrefs();
 const dev = createDev(Q);
 const prog = loadProgress({ minutes: Q.has('min') ? +Q.get('min') : null, unlockAll: Q.has('unlock') || dev.unlockAll, streak: Q.has('streak') ? +Q.get('streak') : null, koi: Q.has('koi') ? +Q.get('koi') : null });
 if (Q.get('season') === 'night') prefs.night = true;
+if (Q.has('lantern')) prefs.lantern = true;
 else if (Q.has('season') && PLACES.some(p => p.id === Q.get('season'))) prefs.place = Q.get('season');
 if (!prog.unlocked('ex', prefs.ex)) prefs.ex = 'calm';
 if (!prog.unlocked('place', prefs.place)) prefs.place = 'spring';
@@ -93,11 +95,13 @@ function menuView() {
   }
   // move between sitting spots (spots.js); fades, no sliding
   items.push({ id: 'spot:next', icon: 'leaf', x: 756, y: 394, w: 222, h: 72, label: 'Move To', sub: spots.next.name, state: 'off', big: 24 });
-  items.push({ id: 'sit', icon: 'sit', x: 46, y: 646, w: 250, h: 76, label: 'Just Sit Here', sub: mode === 'vr' ? 'Trigger For Menu' : 'Tap Menu To Return', state: 'off', big: 24 });
-  items.push({ id: 'begin', x: 314, y: 638, w: 252, h: 86, label: 'Begin', state: 'go', big: 44 });
+  items.push({ id: 'sit', icon: 'sit', x: 46, y: 646, w: 222, h: 76, label: 'Just Sit Here', sub: mode === 'vr' ? 'Trigger For Menu' : 'Tap Menu To Return', state: 'off', big: 22 });
+  items.push({ id: 'begin', x: 282, y: 638, w: 200, h: 86, label: 'Begin', state: 'go', big: 42 });
   // a soft gong at every minute of a session (a switch; off unless picked)
-  items.push({ id: 'gong:toggle', icon: 'gong', toggle: !!prefs.gong, x: 584, y: 646, w: dev.tools ? 258 : 394, h: 76, label: 'Gong', sub: 'Every Minute', state: prefs.gong ? 'on' : 'off', big: 24 });
-  if (dev.tools) items.push({ id: 'tools', x: 856, y: 656, w: 122, h: 60, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 22 });
+  items.push({ id: 'gong:toggle', icon: 'gong', toggle: !!prefs.gong, x: 496, y: 646, w: 226, h: 76, label: 'Gong', sub: 'Every Minute', state: prefs.gong ? 'on' : 'off', big: 24 });
+  // the Gratitude Lantern after each finished session (lantern.js; a switch, on unless turned off)
+  items.push({ id: 'lantern:toggle', icon: 'lantern', toggle: !!prefs.lantern, x: 736, y: 646, w: 242, h: 76, label: 'Lantern', sub: 'At The End', state: prefs.lantern ? 'on' : 'off', big: 22 });
+  if (dev.tools) items.push({ id: 'tools', x: 866, y: 164, w: 112, h: 38, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 18 });
   return {
     header: { koi: prog.pond().count, streak: s.streak, minutes: s.minutes, next: prog.nextMilestone(), note: dev.unlockAll ? 'Unlock All Is On' : '' },
     dividers: [160, 622], heads: [['Breathing', 64, 188], ['Length', 64, 378], [many ? 'Place' : 'Time Of Day', 518, 378], ['Spot', 774, 378], ['Sound', 64, 502]], items,
@@ -149,8 +153,13 @@ function finish(early) {
   const minutes = (f.elapsed || 0) / 60;
   result = prog.finish(early ? minutes : Math.max(minutes, Q.has('fast') ? 0 : prefs.len), !early);
   result.minutes = minutes;
-  showProgress(!!result.koi, result.grewIndex);
   snd.bell(); guide.show(false);
+  // the Gratitude Lantern (lantern.js): a quiet moment after a whole session, then the Well Done card
+  if (!early && prefs.lantern) { state = 'lantern'; panel.show(false); $('btnEnd').textContent = 'Skip'; $('left').textContent = ''; return lan.start({ streak: result.streak, vr: mode === 'vr', onDone: showEnd }); }
+  showEnd();
+}
+function showEnd() {
+  showProgress(!!result.koi, result.grewIndex);
   state = 'end'; panel.draw(endView()); panel.show(true); placePanel(); $('hud').style.display = 'none';
 }
 
@@ -164,6 +173,7 @@ function choose(id) {
     else if (k === 'track' && prog.unlocked('track', v)) { prefs.track = v; snd.setTrack(v); }
     else if (k === 'place' && prog.unlocked('place', v)) { prefs.place = v; garden.setSeason(v, prefs.night); }
     else if (k === 'night' && prog.unlocked('extra', 'night')) { prefs.night = !prefs.night; garden.setSeason(prefs.place, prefs.night); }
+    else if (k === 'lantern') prefs.lantern = !prefs.lantern;
     else if (k === 'gong') { prefs.gong = !prefs.gong; if (prefs.gong) { snd.start(); snd.gong(); } } // a taste of it when switched on
     else if ((k === 'nature' || k === 'music') && v !== 'info') { prefs[k] = Math.round(Math.max(0, Math.min(1, prefs[k] + (v === '+' ? 0.1 : -0.1))) * 10) / 10; snd.start(); snd.setMix(prefs.nature, prefs.music); }
     else if (k === 'begin') return begin();
@@ -201,12 +211,14 @@ for (let i = 0; i < 2; i++) {
   const p = { c, line, dot, item: null, src: null };
   c.addEventListener('connected', (e) => { p.src = e.data; });
   c.addEventListener('disconnected', () => { p.src = null; });
-  c.addEventListener('select', () => { if (panel.visible) { if (p.item) { buzz(p, 0.3, 40); choose(p.item.id); } } else if (state === 'breathe') pause(); else if (state === 'idle') showMenu(); });
+  c.addEventListener('select', () => { if (panel.visible) { if (p.item) { buzz(p, 0.3, 40); choose(p.item.id); } } else if (state === 'breathe') pause(); else if (state === 'idle') showMenu(); else if (state === 'lantern') lan.tap(); });
   pointers.push(p);
 }
 const grips = [0, 1].map(i => { const g = renderer.xr.getControllerGrip(i); dolly.add(g); return g; });
 const handMat = new THREE.MeshLambertMaterial({ color: 0xf2d6c8 });
 grips.forEach((g) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), handMat); m.scale.set(1, 0.6, 1.4); g.add(m); });
+// the Gratitude Lantern: your hands light it and push it off (lantern.js)
+const lan = createLantern({ scene, camera, garden, guide, grips, buzz: (i, s, ms) => buzz(pointers[i], s, ms) });
 function buzz(p, s, ms) { const a = p.src?.gamepad?.hapticActuators?.[0]; if (a) try { a.pulse(s, ms); } catch (e) {} }
 
 function vrPointing() {
@@ -240,8 +252,8 @@ addEventListener('pointermove', (e) => {
     yaw = drag.yaw + (e.clientX - drag.x) * 0.004; pitch = Math.max(-0.6, Math.min(0.7, drag.pitch + (e.clientY - drag.y) * 0.004)); aimCamera();
   } else if (e.pointerType === 'mouse') { const h = screenHit(e); panel.hover(h && h.item ? h.item.id : null); renderer.domElement.style.cursor = h && h.item ? 'pointer' : 'grab'; }
 });
-addEventListener('pointerup', () => { drag = null; });
-addEventListener('keydown', (e) => { if (e.code === 'Escape' && state === 'breathe') pause(); else if (e.code === 'Escape' && state === 'idle') showMenu(); });
+addEventListener('pointerup', (e) => { if (drag && state === 'lantern' && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10) lan.tap(); drag = null; });
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && state === 'lantern') lan.skip(); else if (e.code === 'Escape' && state === 'breathe') pause(); else if (e.code === 'Escape' && state === 'idle') showMenu(); });
 
 // ---------------------------------------------------------------- loop
 const clock = new THREE.Clock(), camQ = new THREE.Quaternion();
@@ -262,6 +274,7 @@ function loop() {
     if (mode !== 'vr') $('left').textContent = `${Math.floor(g.left / 60)}:${String(Math.floor(g.left % 60)).padStart(2, '0')}`;
     if (g.done) finish(false);
   } else garden.setBreath(0);
+  if (state === 'lantern') lan.update(dt);
   snd.update(dt, state === 'breathe' ? g.breath : 0, state === 'breathe');
   const slow = breathWorld.update(dt, state === 'breathe' ? g : null);
   garden.update(dt * slow); spots.update(dt);
@@ -283,13 +296,14 @@ async function enterVR() {
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
     session.addEventListener('end', () => { mode = 'screen'; camera.position.set(0, EYE, 0); aimCamera(); $('start').style.display = 'flex'; if (state === 'breathe') pause(); });
     await renderer.xr.setSession(session);
-    mode = 'vr'; snd.start(); $('start').style.display = 'none';
+    mode = 'vr'; snd.start(); $('start').style.display = 'none'; testLantern();
     setTimeout(() => { if (state === 'menu' || state === 'pause' || state === 'end') { panel.draw(panel.view); placePanel(); } }, 400);
   } catch (e) { $('xrnote').textContent = 'Could not start VR: ' + e.message; }
 }
 $('btnVR').onclick = enterVR;
-$('btnScreen').onclick = () => { mode = 'screen'; snd.start(); $('start').style.display = 'none'; yaw = 0; pitch = spots.current.pitch; aimCamera(); placePanel(); };
-$('btnEnd').onclick = () => (state === 'idle' ? showMenu() : pause());
+$('btnScreen').onclick = () => { mode = 'screen'; snd.start(); $('start').style.display = 'none'; yaw = 0; pitch = spots.current.pitch; aimCamera(); placePanel(); testLantern(); };
+$('btnEnd').onclick = () => (state === 'idle' ? showMenu() : state === 'lantern' ? lan.skip() : pause());
+const testLantern = () => { if (Q.has('lantern') && state === 'menu') setTimeout(() => finish(false), 800); }; // ?lantern=1
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').disabled = false; $('xrnote').textContent = ''; } }).catch(() => {});
 if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
 { const s = prog.stats; $('startStats').textContent = s.sessions ? `${s.streak} Day Streak · ${prog.pond().count} Koi · ${Math.round(s.minutes)} Minutes` : 'A calm place to breathe'; }
@@ -298,4 +312,5 @@ showMenu();
 spots.go(prefs.spot, true); // start where you sat last time
 window.__pond = { renderer, scene, garden, guide, prog, prefs, dev, spots, choose, begin, finish, get state() { return state; } };
 Object.assign(window.__pond, { snd }); // sound: snd.steady, snd.gust()
+Object.assign(window.__pond, { lan }); // the Gratitude Lantern: lan.step, lan.tap(), lan.skip()
 Object.assign(window.__pond, { breathWorld }); // the garden breathing with you: breathWorld.slow, breathWorld.petals
