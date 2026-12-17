@@ -126,7 +126,7 @@ Add `?sb=1` to the address to just play around: nothing attacks you, breath neve
 
 ## Blossom Pond
 
-A calm breathing game. You stand on a little wooden deck in a Japanese shrine garden: a petal-covered stone path to a wooden temple, cherry trees, stone lanterns, and a koi pond. A soft light floats over the path. It grows as you breathe in, stays full while you hold, and shrinks as you breathe out, with the words and a count under it. Petals blow down the path on each breath out. You never move and the camera never moves by itself.
+A calm breathing game. You stand on a little wooden deck in a Japanese shrine garden: a petal-covered stone path to a wooden temple, cherry trees, stone lanterns, and a koi pond. A glowing cherry blossom floats over the path. It opens as you breathe in, stays open while you hold, and closes into a bud as you breathe out, with the words and a count under it. The whole garden breathes with you (`breathworld.js`): on the in breath petals drift in from the trees and gather around the blossom while the sun warms and the lanterns glow brighter; on a hold the petals hang still and the garden slows right down; on the out breath the petals blow away over the garden and ripples spread from the dock. You never move and the camera never moves by itself.
 
 - **Pick on the floating menu:** an exercise (Balloon Breath 3-3, Calm Breath 4-6, Box Breathing 4-4-4-4, 4-7-8), a length (1, 3 or 5 minutes), music (Koto for now), a Night toggle and the Nature and Music levels.
 - **In the headset:** point and pull the trigger, or pinch with bare hands. Pull the trigger during a session to pause.
@@ -258,7 +258,8 @@ pond/               Blossom Pond
   main.js           flow, floating menu views, pointing (controllers, hands, mouse, touch)
   scene.js          the garden: temple, path, cherry trees, lanterns, pond, koi, petals, seasons
   textures.js       canvas-painted textures (blossoms, leaves, grass, path, roof, temple wall)
-  guide.js          the breathing light, its ring and words
+  guide.js          the breathing blossom, its ring and words
+  breathworld.js    the garden breathing with you: petal swirl, warm light, slow-down on holds, ripples
   panel.js          the floating canvas menu panel
   menuart.js        the menu look: frosted glass pane, buttons, icons, koi and lantern pictures
   fonts/            Quicksand (menu font, OFL)

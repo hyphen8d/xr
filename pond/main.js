@@ -13,6 +13,7 @@ import { createAudio } from './audio.js';
 import { Save } from './save.js';
 import { createDev } from './dev.js';
 import { createSpots } from './spots.js';
+import { createBreathWorld } from './breathworld.js';
 import { EXERCISES, PLACES, EXTRAS, TRACKS, LENGTHS, loadProgress, loadPrefs, savePrefs } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
@@ -56,6 +57,7 @@ const guide = createGuide(scene); guide.place(0.15, 1.35, -3.2);
 // places to sit (spots.js): the menu's Move To button fades you between them
 const spots = createSpots({ scene, dolly, camera, guide, onMoved: (s) => { if (mode !== 'vr') { yaw = 0; pitch = s.pitch; aimCamera(); } if (state === 'menu') panel.draw(menuView()); if (panel.visible) placePanel(); } });
 const panel = createPanel(scene);
+const breathWorld = createBreathWorld({ scene, garden, guide, camera }); // the garden breathes with you (breathworld.js)
 const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); snd.setTrack(prefs.track); snd.setSeason(prefs.night ? 'night' : prefs.place);
 { const gs = garden.setSeason; garden.setSeason = (v, night) => { gs(v, night); snd.setSeason(night ? 'night' : v); }; } // the sound follows the place
 // tapping the Nature or Music level mutes it, and a second tap brings back the level it had
@@ -246,7 +248,8 @@ function loop() {
     if (g.done) finish(false);
   } else garden.setBreath(0);
   snd.update(dt, state === 'breathe' ? g.breath : 0, state === 'breathe');
-  garden.update(dt); spots.update(dt);
+  const slow = breathWorld.update(dt, state === 'breathe' ? g : null);
+  garden.update(dt * slow); spots.update(dt);
   if (renderer.xr.isPresenting) vrPointing(); else for (const p of pointers) { p.line.visible = false; p.dot.visible = false; }
   renderer.render(scene, camera);
 }
@@ -280,3 +283,4 @@ showMenu();
 spots.go(prefs.spot, true); // start where you sat last time
 window.__pond = { renderer, scene, garden, guide, prog, prefs, dev, spots, choose, begin, finish, get state() { return state; } };
 Object.assign(window.__pond, { snd }); // sound: snd.steady, snd.gust()
+Object.assign(window.__pond, { breathWorld }); // the garden breathing with you: breathWorld.slow, breathWorld.petals
