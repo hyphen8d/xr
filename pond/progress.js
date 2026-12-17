@@ -105,6 +105,10 @@ export function loadProgress({ minutes: forceMin = null, unlockAll = false, stre
 }
 
 export function loadPrefs() {
-  return Object.assign({ ex: 'calm', len: 3, place: 'spring', night: false, spot: 'path', track: 'koto', nature: 0.8, music: 0.6, gong: false }, Save.json('prefs', {}));
+  const p = Object.assign({ ex: 'calm', len: 3, place: 'spring', time: 'auto', rain: false, spot: 'path', track: 'koto', nature: 0.8, music: 0.6, gong: false }, Save.json('prefs', {}));
+  if (!['auto', 'day', 'night'].includes(p.time)) p.time = 'auto';
+  delete p.night; // what shows now comes from time (and the clock): main.js keeps it in prefs.night while playing
+  return p;
 }
-export const savePrefs = (p) => Save.set('prefs', p);
+// night is worked out from time and the clock each visit, so it is not saved
+export const savePrefs = (p) => Save.set('prefs', { ...p, night: undefined });

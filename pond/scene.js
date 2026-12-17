@@ -10,6 +10,7 @@
 //   g.setRewards({ petals, festival })   streak rewards: heavier blossom rain, the lantern festival
 //   g.setLanterns(n)      floating lanterns on the pond (the daily streak)
 //   g.ripple(x, z)        a ring on the water
+//   g.setRain(v)          0..1 soft rain (rain.js): grey sky, misty light, drops ringing the pond
 // The player stands at the origin on a wooden deck, looking north (-z) up the path to the temple.
 import * as THREE from 'three';
 import * as TX from './textures.js';
@@ -154,11 +155,11 @@ export function buildGarden(scene, opts = {}) {
 
   // ---------------- sky: blue dome, soft clouds, a bright sun glow up and to the left
   const skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, sunDir: { value: V(-0.45, 0.55, -0.7).normalize() },
-    clouds: { value: 1 }, night: { value: 0 }, time: { value: 0 }, cloudMap: { value: TX.cloudTex() } };
+    clouds: { value: 1 }, night: { value: 0 }, rain: { value: 0 }, time: { value: 0 }, cloudMap: { value: TX.cloudTex() } };
   root.add(new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 top, hor, sunCol, sunDir; uniform float clouds, night, time; uniform sampler2D cloudMap; varying vec3 p;
+    fragmentShader: `uniform vec3 top, hor, sunCol, sunDir; uniform float clouds, night, rain, time; uniform sampler2D cloudMap; varying vec3 p;
       void main(){
         float y = max(p.y, 0.0);
         vec3 c = mix(hor, top, pow(smoothstep(0.0, 0.7, y), 0.65));
@@ -171,7 +172,8 @@ export function buildGarden(scene, opts = {}) {
         vec3 cloudCol = mix(vec3(1.0), mix(hor, top, 0.45) * 0.92, shade * 0.6) + sunCol * pow(s, 5.0) * 0.4;
         c = mix(c, cloudCol * (1.0 - night * 0.75), cl * 0.9);
         c += sunCol * (pow(s, 400.0) * 1.5 + pow(s, 16.0) * 0.35 + pow(s, 3.0) * 0.12) * (1.0 - night * 0.7);
-        vec3 g = floor(p * 280.0); c += vec3(step(0.996, fract(sin(dot(g, vec3(12.9, 78.2, 37.7))) * 43758.5)) * smoothstep(0.05, 0.4, y) * night * (1.0 - cl));
+        vec3 g = floor(p * 280.0); c += vec3(step(0.996, fract(sin(dot(g, vec3(12.9, 78.2, 37.7))) * 43758.5)) * smoothstep(0.05, 0.4, y) * night * (1.0 - cl) * (1.0 - rain));
+        c = mix(c, vec3(dot(c, vec3(0.3, 0.45, 0.25))) * mix(vec3(1.02, 1.04, 1.08), vec3(0.8, 0.9, 1.2), night), rain * mix(0.8, 0.45, night)); // soft rain: a soft grey sky
         gl_FragColor = vec4(c, 1.0); }`,
   })));
 
@@ -253,7 +255,7 @@ export function buildGarden(scene, opts = {}) {
   const pondShape = (a) => 1 + Math.sin(a * 3 + 1) * 0.06 + Math.sin(a * 5) * 0.04;
   const waterU = { time: { value: 0 }, deep: { value: new THREE.Color() }, shallow: { value: new THREE.Color() }, skyc: { value: new THREE.Color() },
     skyTop: { value: new THREE.Color() }, bankCol: { value: new THREE.Color(0xe8a8bc) }, sunc: { value: new THREE.Color(0xfff4dc) }, sunDir: { value: V(-8, 14, 6).normalize() },
-    ripples: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) } };
+    ripples: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) }, rain: { value: 0 } };
   const waterGeo = new THREE.CircleGeometry(1, 64);
   { const p = waterGeo.attributes.position; for (let i = 1; i < p.count; i++) { const a = Math.atan2(p.getY(i), p.getX(i)), k = pondShape(a); p.setXY(i, p.getX(i) * k, p.getY(i) * k); } }
   waterGeo.rotateX(-Math.PI / 2);
@@ -264,7 +266,7 @@ export function buildGarden(scene, opts = {}) {
       void main(){ lp = position.xz; vec4 w = modelMatrix * vec4(position, 1.0); wp = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
       }`,
-    fragmentShader: `uniform float time; uniform vec3 deep, shallow, skyc, skyTop, bankCol, sunc, sunDir; uniform vec4 ripples[6]; varying vec2 lp; varying vec3 wp;
+    fragmentShader: `uniform float time; uniform vec3 deep, shallow, skyc, skyTop, bankCol, sunc, sunDir; uniform vec4 ripples[6]; uniform float rain; varying vec2 lp; varying vec3 wp;
 #include <fog_pars_fragment>
       void main(){
         float r = length(lp);
@@ -284,6 +286,15 @@ export function buildGarden(scene, opts = {}) {
         c += sunc * pow(max(dot(rd, sunDir), 0.0), 220.0) * 1.6;
         for (int i = 0; i < 6; i++) { vec4 q = ripples[i]; float age = time - q.z; if (age < 0.0 || age > 4.0) continue;
           float d = length(wp.xz - q.xy); c += vec3(0.3) * smoothstep(0.05, 0.0, abs(d - age * 0.5)) * (1.0 - age / 4.0) * q.w; }
+        // soft rain: little rings where drops land, one at a time in each patch of water (two offset grids)
+        if (rain > 0.0) for (int k = 0; k < 2; k++) {
+          vec2 q = wp.xz * 2.4 + float(k) * vec2(0.37, 0.71), id = floor(q), f = fract(q) - 0.5;
+          float h = fract(sin(dot(id, vec2(127.1, 311.7)) + float(k) * 7.0) * 43758.5);
+          float ph = fract(time * (0.45 + h * 0.3) + h), dd = length(f - (vec2(fract(h * 13.7), fract(h * 71.3)) - 0.5) * 0.4);
+          float w = max(0.03, fwidth(dd) * 1.5);
+          float ring = smoothstep(w, 0.0, abs(dd - ph * 0.28)) * (1.0 - ph) * (1.0 - ph) * step(h, rain * 0.85);
+          c = mix(c, refl * 1.15 + 0.07, ring * 0.8);
+        }
         c = mix(c, vec3(0.42, 0.38, 0.3), smoothstep(0.92, 1.0, r) * 0.6);
         gl_FragColor = vec4(c, 1.0);
 #include <fog_fragment>
@@ -604,11 +615,25 @@ export function buildGarden(scene, opts = {}) {
     waterU.bankCol.value.setHex(s.night ? 0x403a60 : s.snow ? 0xdde4ec : 0xe8a8bc);
     for (const g of lampGlows) g.material.opacity = s.night ? 0.95 : 0.25;
     for (const m of lampMats) m.color.setHex(s.night ? 0xffe0a8 : 0xffd08a);
+    lastS = s; weather();
   }
+  // soft rain (rain.js) laid over the time of day: greyer sky and fog, mistier distance, softer sun, no glint
+  let lastS = null, rainV = 0;
+  const GREY = new THREE.Color();
+  function weather() {
+    const s = lastS, k = rainV; if (!s) return;
+    skyU.rain.value = k; waterU.rain.value = k;
+    skyU.sunCol.value.setHex(s.sun).multiplyScalar(1 - k * 0.92);
+    scene.fog.color.setHex(s.fog).lerp(GREY.setHex(s.night ? 0x1c2238 : 0xa9b4c0), k * 0.6); scene.fog.far = 130 - k * 45;
+    hemi.intensity = 1.0 * s.light * (1 - k * 0.12); sun.intensity = 1.4 * s.light * (1 - k * 0.5);
+    waterU.skyc.value.setHex(s.hor).lerp(GREY.setHex(s.night ? 0x262c44 : 0xb4bcc6), k * 0.6); waterU.skyTop.value.setHex(s.top).lerp(GREY, k * 0.6);
+    waterU.sunc.value.setHex(s.sun).multiplyScalar((s.night ? 0.3 : 1) * (1 - k * 0.9));
+  }
+  function setRain(v) { if (v !== rainV) { rainV = v; weather(); } }
   setSeason(opts.season || 'spring', !!opts.night);
   setKoi(3);
 
-  return { root, update, setSeason, setKoi, setLanterns, setRewards, ripple, setBreath, breeze, pond: POND, toros };
+  return { root, update, setSeason, setKoi, setLanterns, setRewards, ripple, setBreath, breeze, setRain, pond: POND, toros };
 }
 
 // ---------------------------------------------------------------- the temple: raised wooden hall, curved tiled roof, steps

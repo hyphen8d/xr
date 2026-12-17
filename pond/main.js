@@ -4,7 +4,7 @@
 //
 // Test flags (never saved): ?streak=N pretend an N day streak, ?koi=N pretend N sessions this month,
 // ?unlock=1 every streak reward and a full pond, ?min=N pretend N minutes, ?season=night start at night,
-// ?fast=1 one-breath sessions.
+// ?fast=1 one-breath sessions, ?rain=1 start with rain, ?hour=N pretend the clock says N o'clock (Auto Day/Night).
 // Test tools (saved, see dev.js): ?dev=1 shows a Tools button with Unlock All and Reset Progress.
 import * as THREE from 'three';
 import { buildGarden } from './scene.js';
@@ -16,11 +16,13 @@ import { createDev } from './dev.js';
 import { createSpots } from './spots.js';
 import { createBreathWorld } from './breathworld.js';
 import { hideLoader } from './brand.js';
+import { createRain } from './rain.js';
+import { isNight } from './daynight.js';
 import { EXERCISES, PLACES, EXTRAS, TRACKS, LENGTHS, loadProgress, loadPrefs, savePrefs } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
-const TEST = Q.has('min') || Q.has('unlock') || Q.has('season') || Q.has('fast') || Q.has('streak') || Q.has('koi');
+const TEST = Q.has('min') || Q.has('unlock') || Q.has('season') || Q.has('fast') || Q.has('streak') || Q.has('koi') || Q.has('rain') || Q.has('hour');
 if (TEST) Save.off();
 const EYE = 1.45; // screen-mode eye height
 
@@ -45,8 +47,10 @@ aimCamera();
 const prefs = loadPrefs();
 const dev = createDev(Q);
 const prog = loadProgress({ minutes: Q.has('min') ? +Q.get('min') : null, unlockAll: Q.has('unlock') || dev.unlockAll, streak: Q.has('streak') ? +Q.get('streak') : null, koi: Q.has('koi') ? +Q.get('koi') : null });
-if (Q.get('season') === 'night') prefs.night = true;
+if (Q.get('season') === 'night') prefs.time = 'night';
 else if (Q.has('season') && PLACES.some(p => p.id === Q.get('season'))) prefs.place = Q.get('season');
+if (Q.has('rain')) prefs.rain = Q.get('rain') !== '0';
+prefs.night = isNight(prefs.time); // Day or Night: Auto follows the real clock (daynight.js), Day and Night override it
 if (!prog.unlocked('ex', prefs.ex)) prefs.ex = 'calm';
 if (!prog.unlocked('place', prefs.place)) prefs.place = 'spring';
 if (!prog.unlocked('extra', 'night')) prefs.night = false;
@@ -67,6 +71,9 @@ const panel = createPanel(scene);
 const breathWorld = createBreathWorld({ scene, garden, guide, camera }); // the garden breathes with you (breathworld.js)
 const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); snd.setTrack(prefs.track); snd.setSeason(prefs.night ? 'night' : prefs.place);
 { const gs = garden.setSeason; garden.setSeason = (v, night) => { gs(v, night); snd.setSeason(night ? 'night' : v); }; } // the sound follows the place
+// a light, gentle rain (rain.js), by day or night: a menu switch, remembered
+const rain = createRain({ scene, garden, snd, center: dolly }); rain.setNight(prefs.night); rain.set(!!prefs.rain, true);
+{ const gs = garden.setSeason; garden.setSeason = (v, night) => { gs(v, night); rain.setNight(night); }; }
 // tapping the Nature or Music level mutes it, and a second tap brings back the level it had
 const unmuteTo = { nature: 0.8, music: 0.6 };
 function toggleMute(k) { if (prefs[k] > 0) { unmuteTo[k] = prefs[k]; prefs[k] = 0; } else prefs[k] = unmuteTo[k]; snd.start(); snd.setMix(prefs.nature, prefs.music); savePrefs(prefs); panel.draw(menuView()); }
@@ -83,7 +90,11 @@ function menuView() {
   // Place buttons only when there is more than one place (Matthew kept Spring only for now)
   const many = PLACES.length > 1;
   if (many) PLACES.forEach((p, i) => { const ok = prog.unlocked('place', p.id); items.push({ id: 'place:' + p.id, icon: p.id === 'winter' ? 'snow' : 'blossom', x: 370 + i * 164, y: 394, w: 156, h: 72, label: p.name, sub: ok ? '' : lockSub(p.need), state: !ok ? 'locked' : prefs.place === p.id ? 'on' : 'off', big: ok ? 25 : 21 }); });
-  { const n = EXTRAS[0], ok = prog.unlocked('extra', n.id); items.push({ id: 'night:toggle', icon: 'moon', toggle: !!prefs.night, x: many ? 708 : 500, y: 394, w: many ? 270 : 240, h: 72, label: 'Night', sub: ok ? '' : lockSub(n.need), state: !ok ? 'locked' : prefs.night ? 'on' : 'off', big: 25 }); }
+  // Time Of Day: Auto follows the real clock (and says which it is now), Day and Night override it
+  [['auto', 'Auto', 100], ['day', 'Day', 80], ['night', 'Night', 80]].reduce((x, [t, label, w]) => {
+    items.push({ id: 'time:' + t, x, y: 394, w, h: 72, label, sub: t === 'auto' ? (isNight('auto') ? 'Night Now' : 'Day Now') : '', state: prefs.time === t ? 'on' : 'off', big: 23 });
+    return x + w + 6;
+  }, 500);
   // sound levels: tap the picture side to mute, − and + to change. (Only Koto music for now; if more TRACKS come back, they need a picker row.)
   const track = TRACKS.find(t => t.id === prefs.track) || TRACKS[0];
   for (const [k, label, ic, x0] of [['nature', 'Nature', 'leaf', 46], ['music', `${track.name} Music`, 'music', 520]]) {
@@ -92,15 +103,16 @@ function menuView() {
     items.push({ id: k + ':+', x: x0 + 386, y: 524, w: 64, h: 64, label: '+', state: 'off', big: 40 });
   }
   // move between sitting spots (spots.js); fades, no sliding
-  items.push({ id: 'spot:next', icon: 'leaf', x: 756, y: 394, w: 222, h: 72, label: 'Move To', sub: spots.next.name, state: 'off', big: 24 });
+  items.push({ id: 'spot:next', icon: 'leaf', x: 788, y: 394, w: 190, h: 72, label: 'Move To', sub: spots.next.name, state: 'off', big: 24 });
   items.push({ id: 'sit', icon: 'sit', x: 46, y: 646, w: 250, h: 76, label: 'Just Sit Here', sub: mode === 'vr' ? 'Trigger For Menu' : 'Tap Menu To Return', state: 'off', big: 24 });
   items.push({ id: 'begin', x: 314, y: 638, w: 252, h: 86, label: 'Begin', state: 'go', big: 44 });
   // a soft gong at every minute of a session (a switch; off unless picked)
-  items.push({ id: 'gong:toggle', icon: 'gong', toggle: !!prefs.gong, x: 584, y: 646, w: dev.tools ? 258 : 394, h: 76, label: 'Gong', sub: 'Every Minute', state: prefs.gong ? 'on' : 'off', big: 24 });
+  items.push({ id: 'gong:toggle', icon: 'gong', toggle: !!prefs.gong, x: 584, y: 646, w: dev.tools ? 128 : 200, h: 76, label: 'Gong', sub: dev.tools ? (prefs.gong ? 'On' : 'Off') : 'Every Minute', state: prefs.gong ? 'on' : 'off', big: 24 });
+  items.push({ id: 'rain:toggle', icon: 'rain', toggle: !!prefs.rain, x: dev.tools ? 720 : 794, y: 646, w: dev.tools ? 128 : 184, h: 76, label: 'Rain', sub: prefs.rain ? 'On' : 'Off', state: prefs.rain ? 'on' : 'off', big: 24 });
   if (dev.tools) items.push({ id: 'tools', x: 856, y: 656, w: 122, h: 60, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 22 });
   return {
     header: { koi: prog.pond().count, streak: s.streak, minutes: s.minutes, next: prog.nextMilestone(), note: dev.unlockAll ? 'Unlock All Is On' : '' },
-    dividers: [160, 622], heads: [['Breathing', 64, 188], ['Length', 64, 378], [many ? 'Place' : 'Time Of Day', 518, 378], ['Spot', 774, 378], ['Sound', 64, 502]], items,
+    dividers: [160, 622], heads: [['Breathing', 64, 188], ['Length', 64, 378], [many ? 'Place' : 'Time Of Day', 518, 378], ['Spot', 806, 378], ['Sound', 64, 502]], items,
   };
 }
 function endView() {
@@ -163,7 +175,8 @@ function choose(id) {
     else if (k === 'len') prefs.len = +v;
     else if (k === 'track' && prog.unlocked('track', v)) { prefs.track = v; snd.setTrack(v); }
     else if (k === 'place' && prog.unlocked('place', v)) { prefs.place = v; garden.setSeason(v, prefs.night); }
-    else if (k === 'night' && prog.unlocked('extra', 'night')) { prefs.night = !prefs.night; garden.setSeason(prefs.place, prefs.night); }
+    else if (k === 'time' && (v !== 'night' || prog.unlocked('extra', 'night'))) { prefs.time = v; skyCheck(true); }
+    else if (k === 'rain') { prefs.rain = !prefs.rain; rain.set(prefs.rain); }
     else if (k === 'gong') { prefs.gong = !prefs.gong; if (prefs.gong) { snd.start(); snd.gong(); } } // a taste of it when switched on
     else if ((k === 'nature' || k === 'music') && v !== 'info') { prefs[k] = Math.round(Math.max(0, Math.min(1, prefs[k] + (v === '+' ? 0.1 : -0.1))) * 10) / 10; snd.start(); snd.setMix(prefs.nature, prefs.music); }
     else if (k === 'begin') return begin();
@@ -186,6 +199,13 @@ function choose(id) {
   } else if (state === 'sound') { if (v === 'back') { state = 'tools'; return panel.draw(dev.view(prog.stats)); } snd.toggleLayer(v); panel.draw(snd.layersView()); // Test Tools > Sound Layers
   } else if (state === 'end') { if (k === 'again') begin(); else if (k === 'menu') showMenu(); }
   else if (state === 'pause') { if (k === 'resume') { state = 'breathe'; panel.show(false); } else if (k === 'stop') finish(true); }
+}
+// Auto Day/Night: look at the clock now and then, and only change the sky while no session is running
+let skyT = 0;
+function skyCheck(force = false) {
+  const n = isNight(prefs.time) && prog.unlocked('extra', 'night');
+  if (n !== prefs.night && (force || state === 'menu' || state === 'idle' || state === 'end')) { prefs.night = n; garden.setSeason(prefs.place, n); }
+  if (state === 'menu') panel.draw(menuView());
 }
 function pause() { if (state !== 'breathe') return; state = 'pause'; panel.draw(pauseView()); panel.show(true); placePanel(); pauseT = 0; }
 
@@ -264,7 +284,8 @@ function loop() {
   } else garden.setBreath(0);
   snd.update(dt, state === 'breathe' ? g.breath : 0, state === 'breathe');
   const slow = breathWorld.update(dt, state === 'breathe' ? g : null);
-  garden.update(dt * slow); spots.update(dt);
+  garden.update(dt * slow); spots.update(dt); rain.update(dt);
+  if ((skyT += dt) > 30) { skyT = 0; skyCheck(); }
   if (renderer.xr.isPresenting) vrPointing(); else for (const p of pointers) { p.line.visible = false; p.dot.visible = false; }
   renderer.render(scene, camera);
 }
@@ -299,3 +320,4 @@ spots.go(prefs.spot, true); // start where you sat last time
 window.__pond = { renderer, scene, garden, guide, prog, prefs, dev, spots, choose, begin, finish, get state() { return state; } };
 Object.assign(window.__pond, { snd }); // sound: snd.steady, snd.gust()
 Object.assign(window.__pond, { breathWorld }); // the garden breathing with you: breathWorld.slow, breathWorld.petals
+Object.assign(window.__pond, { rain, skyCheck }); // rain.set(true), rain.level; skyCheck(true) re-reads the clock
