@@ -14,6 +14,7 @@
 //   const snd = createAudio(camera, scene);  snd.start()  (needs a tap or click first)
 //   snd.setMix(nature, music)  snd.setTrack('koto')  snd.setSeason('night')  snd.phase(name)  snd.bell()  snd.gong()
 //   snd.update(dt, breath, breathing)   breathing = a session is running
+//   snd.setRain(0..1)   soft rain (rain.js): a gentle hiss all round, drops pattering on the leaves, plinks on the pond. Birds go quieter.
 import * as THREE from 'three';
 
 const SCALE = [0, 2, 5, 7, 9, 12, 14, 17, 19, 21, 24]; // a gentle pentatonic (yo scale) from D
@@ -191,7 +192,7 @@ export function createAudio(camera, scene) {
     const mw = ctx.createGain(); mw.gain.value = 0.35; mk.connect(mw); mw.connect(reverb);
     buses.music.push({ g: musicGain, level: 1 });
     padStart(); fluteStart();
-    applySeason();
+    applySeason(); if (rainOn) setRain(rainOn);
   }
 
   // ---------------- wind: a gust travels through the trees, from dir (a flat unit vector)
@@ -431,6 +432,7 @@ export function createAudio(camera, scene) {
     if (birdT < 0) {
       birdT = (2 + Math.random() * 6) / Math.max(0.15, s.birds);
       const out = trees[Math.floor(Math.random() * trees.length)], r = Math.random();
+      if (Math.random() < rainOn * 0.6) return; // most birds shelter while it rains
       if (r < s.warbler * 0.12) { if (on.warbler) warbler(out); } else if (r < s.warbler * 0.12 + s.dove * 0.1) { if (on.dove) dove(trees[2 + Math.floor(Math.random() * 2)]); } else if (Math.random() < s.birds && on.chirps) chirp(out);
     }
     chimeT -= dt; if (chimeT < 0) { chimeT = (12 + Math.random() * 16) / S().wind; chime(); }
@@ -449,6 +451,51 @@ export function createAudio(camera, scene) {
     padGain.gain.setTargetAtTime(0.04 + breath * 0.03, now, 0.5);
   }
 
+  // ---------------- soft rain: built the first time it is needed, then faded in and out
+  let rainOn = 0, rainG = null; // rainG: one fader per rain emitter, all moved together
+  // drops on leaves and the deck: lots of tiny soft taps, thicker and thinner in little waves
+  const patterBuf = (sec) => buffer(sec, (d, sr) => {
+    let t = 0;
+    while (t < sec) {
+      t += -Math.log(1 - Math.random()) / (140 + 120 * Math.sin(t * 0.9) * Math.sin(t * 0.31 + 2));
+      const s0 = Math.floor(t * sr), len = Math.floor(sr * rnd(0.002, 0.007)), a = Math.pow(Math.random(), 2.5);
+      let lp = 0; const k = rnd(0.2, 0.6);
+      for (let i = 0; i < len; i++) { lp += ((Math.random() * 2 - 1) - lp) * k; d[(s0 + i) % d.length] += lp * a * Math.exp(-5 * i / len); }
+    }
+    normalize(d, 0.7);
+  });
+  // drops landing on the pond: a few small bubbles, each a quick tone that rises (quieter, sparser cousin of the trickle)
+  const plinkBuf = (sec) => buffer(sec, (d, sr) => {
+    let t = 0;
+    while (t < sec) {
+      t += -Math.log(1 - Math.random()) / 7;
+      const f = 900 * Math.pow(2, Math.random() * 1.6), dur = 0.012 + 18 / f, a = 0.15 + Math.pow(Math.random(), 2) * 0.5;
+      const s0 = Math.floor(t * sr), len = Math.floor(dur * 1.3 * sr); let ph = 0;
+      for (let k = 0; k < len; k++) { const tt = k / sr; ph += 2 * Math.PI * f * (1 + 0.8 * tt / dur) / sr; d[(s0 + k) % d.length] += Math.sin(ph) * a * Math.exp(-5 * tt / dur) * Math.min(1, tt * 2000); }
+    }
+    normalize(d, 0.6);
+  });
+  function rainStart() {
+    rainG = [];
+    const fader = (out) => { const g = ctx.createGain(); g.gain.value = 0; g.connect(out); rainG.push(g); return g; };
+    const hiss = noise(6.3, 'white'), patter = patterBuf(7.1);
+    // all round you, but kept in front and to the sides like the rest of the garden
+    for (const [i, p] of [[-9, 3, -6], [9, 3, -6], [0, 4, -12]].entries()) {
+      const out = emitter(p, 14, 0.5, { wet: 0.25, hrtf: false });
+      const g = fader(out);
+      const h = ctx.createBiquadFilter(); h.type = 'bandpass'; h.frequency.value = 2600 + i * 500; h.Q.value = 0.35; h.connect(g); loop(hiss, h, 0.07, 0.9 + i * 0.07);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; lp.connect(g); loop(patter, lp, 0.32, 0.85 + i * 0.12);
+    }
+    const pg = fader(emitter(POND, 3, 0.5, { wet: 0.3 }));
+    loop(plinkBuf(9.7), pg, 0.5); loop(plinkBuf(8.3), pg, 0.35, 1.2);
+  }
+  function setRain(v) {
+    rainOn = v;
+    if (!ctx) return;
+    if (!rainG) { if (!v) return; rainStart(); }
+    for (const g of rainG) g.gain.setTargetAtTime(v, ctx.currentTime, v ? 1.6 : 1.1);
+  }
+
   function applySeason() {
     if (!ctx) return;
     const s = S(), t = ctx.currentTime;
@@ -464,7 +511,7 @@ export function createAudio(camera, scene) {
     for (const e of buses.music) e.g.gain.setTargetAtTime(m * e.level, ctx.currentTime, 0.1);
   }
   return {
-    start, update, setMix, phase, bell, gust, gong,
+    start, update, setMix, phase, bell, gust, gong, setRain,
     setTrack: (t) => { track = t; },
     setSeason: (s) => { season = s; applySeason(); },
     get started() { return started; }, get steady() { return steady; },

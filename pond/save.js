@@ -8,18 +8,18 @@
 //   - Add a new key to KEYS below. Names not listed here are refused (logged, nothing written).
 //   - Never change what an existing key holds in place. Bump SCHEMA and add a step to MIGRATE.
 //     Before any migration runs, every pond:* value is copied to 'pond:backup'.
-//   - Test flags (?min, ?unlock, ?season) must not write saves: call Save.off() first.
+//   - Test flags (?min, ?unlock, ?season, ?streak, ?koi, ?rain, ?hour) must not write saves: call Save.off() first.
 // The hub page (../index.html) reads 'pond:stats' directly to show the streak on its tile.
 
 export const KEYS = {
   stats: 'pond:stats', // { minutes, sessions, streak, best, lastDay: 'YYYY-MM-DD' }
-  prefs: 'pond:prefs', // { ex, len, place: 'spring', night, spot, track, nature, music, gong, lantern } last choices on the menu (fields missing from older saves take their defaults)
+  prefs: 'pond:prefs', // { ex, len, place: 'spring', time: 'auto' | 'day' | 'night', rain, spot, track, nature, music, gong, lantern } last choices on the menu (fields missing from older saves take their defaults; night is no longer saved since schema 5)
   dev: 'pond:dev',     // { tools, unlockAll } test tools (dev.js), opened with ?dev=1
   undo: 'pond:undo',   // stats as they were before the last Reset Progress (plus log, since schema 4), or null
   log: 'pond:log',     // ['YYYY-MM-DD', ...] one entry per finished session in the last 30 days (the koi in the pond)
 };
 
-export const SCHEMA = 4;
+export const SCHEMA = 5;
 const SCHEMA_KEY = 'pond:schema', BACKUP_KEY = 'pond:backup';
 const MIGRATE = {
   1: () => {}, // 1 is the first layout: nothing to convert
@@ -52,6 +52,14 @@ const MIGRATE = {
       log.push(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`);
     }
     ls.setItem(KEYS.log, JSON.stringify(log.sort()));
+  },
+  // 5: Day/Night now follows the real clock (Matthew 2026-12-17): prefs.time is 'auto', 'day' or 'night'.
+  // Someone who had Night switched on keeps Night; everyone else gets Auto. Stats, koi and log are untouched.
+  5: () => {
+    const p = JSON.parse(ls.getItem(KEYS.prefs) || 'null');
+    if (!p || typeof p !== 'object' || p.time) return;
+    p.time = p.night === true ? 'night' : 'auto'; delete p.night;
+    ls.setItem(KEYS.prefs, JSON.stringify(p));
   },
 };
 

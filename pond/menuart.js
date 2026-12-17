@@ -122,6 +122,9 @@ export function icon(x, name, cx, cy, s, col, acc, lw = 3.2) {
     x.beginPath(); x.moveTo(0, -24); x.lineTo(0, -18); x.moveTo(-13, -18); x.lineTo(13, -18); x.moveTo(-13, 20); x.lineTo(13, 20); x.stroke();
     rr(x, -11, -18, 22, 38, 6); soft(0.45); x.stroke();
     x.beginPath(); x.moveTo(0, -6); x.quadraticCurveTo(6, 2, 0, 9); x.quadraticCurveTo(-6, 2, 0, -6); x.fill();
+  } else if (name === 'rain') { // a soft cloud with three falling drops
+    x.beginPath(); x.moveTo(-16, 2); x.arc(-11, -4, 8, 1.7, 4.4); x.arc(0, -10, 11, 3.5, 6.0); x.arc(12, -3, 8, 4.9, 1.6); x.closePath(); soft(0.4); x.stroke();
+    for (const [a, b] of [[-9, 10], [1, 13], [11, 10]]) { x.beginPath(); x.moveTo(a + 2, b); x.lineTo(a - 1, b + 9); x.stroke(); }
   } else if (name === 'sit') {
     x.beginPath(); x.arc(0, -14, 6, 0, 7); x.stroke();
     x.beginPath(); x.moveTo(0, -7); x.lineTo(0, 6); x.moveTo(-14, 10); x.quadraticCurveTo(0, 0, 14, 10); x.moveTo(-10, -2); x.quadraticCurveTo(0, 6, 10, -2); x.stroke();
