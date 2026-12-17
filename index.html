@@ -307,7 +307,10 @@
       const f = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
       const streak = st.lastDay === f(d) || st.lastDay === f(y) ? st.streak : 0;
       const p = document.getElementById('pondProg');
-      p.textContent = streak > 0 ? `🌸 ${streak} Day Streak` : `🌸 ${st.sessions} Koi`;
+      // koi: two to start, one per session in the last 30 days, at most 12 (pond/progress.js pondFor)
+      const log = JSON.parse(localStorage.getItem('pond:log') || '[]'), from = new Date(); from.setDate(from.getDate() - 29);
+      const koi = Math.min(12, 2 + (Array.isArray(log) ? log.filter(x => x >= f(from)).length : 0));
+      p.textContent = streak > 0 ? `🌸 ${streak} Day Streak` : `🌸 ${koi} Koi`;
       p.hidden = false;
     }
   } catch (e) {}

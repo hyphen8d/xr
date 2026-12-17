@@ -1,9 +1,10 @@
 // Blossom Pond: a calm breathing garden. You sit or stand on a little wooden deck in a Japanese shrine
 // garden and a soft light leads you through the breathing exercise you pick. No moving around and
-// no camera motion: the garden comes to you. Streaks, koi and unlocks make it a gentle game.
+// no camera motion: the garden comes to you. The daily streak, koi and streak rewards make it a gentle game.
 //
-// Test flags (never saved): ?min=N pretend N minutes are done, ?unlock=1 everything open,
-// ?season=night start at night, ?fast=1 one-breath sessions.
+// Test flags (never saved): ?streak=N pretend an N day streak, ?koi=N pretend N sessions this month,
+// ?unlock=1 every streak reward and a full pond, ?min=N pretend N minutes, ?season=night start at night,
+// ?fast=1 one-breath sessions.
 // Test tools (saved, see dev.js): ?dev=1 shows a Tools button with Unlock All and Reset Progress.
 import * as THREE from 'three';
 import { buildGarden } from './scene.js';
@@ -19,7 +20,7 @@ import { EXERCISES, PLACES, EXTRAS, TRACKS, LENGTHS, loadProgress, loadPrefs, sa
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
-const TEST = Q.has('min') || Q.has('unlock') || Q.has('season') || Q.has('fast');
+const TEST = Q.has('min') || Q.has('unlock') || Q.has('season') || Q.has('fast') || Q.has('streak') || Q.has('koi');
 if (TEST) Save.off();
 const EYE = 1.45; // screen-mode eye height
 
@@ -43,7 +44,7 @@ aimCamera();
 
 const prefs = loadPrefs();
 const dev = createDev(Q);
-const prog = loadProgress({ minutes: Q.has('min') ? +Q.get('min') : null, unlockAll: Q.has('unlock') || dev.unlockAll });
+const prog = loadProgress({ minutes: Q.has('min') ? +Q.get('min') : null, unlockAll: Q.has('unlock') || dev.unlockAll, streak: Q.has('streak') ? +Q.get('streak') : null, koi: Q.has('koi') ? +Q.get('koi') : null });
 if (Q.get('season') === 'night') prefs.night = true;
 else if (Q.has('season') && PLACES.some(p => p.id === Q.get('season'))) prefs.place = Q.get('season');
 if (!prog.unlocked('ex', prefs.ex)) prefs.ex = 'calm';
@@ -53,8 +54,12 @@ if (!prog.unlocked('track', prefs.track)) prefs.track = 'koto';
 
 hideLoader(THREE.DefaultLoadingManager); // the petal loading screen (brand.js) fades once the textures are in
 const garden = buildGarden(scene, { season: prefs.place, night: prefs.night });
-const golden = () => prog.stats.streak >= 3;
-garden.setKoi(2 + prog.stats.sessions, golden()); garden.setLanterns(Math.min(7, prog.stats.streak));
+// koi (one per session, each stays 30 days, the pond holds 12 then they grow) and streak rewards: progress.js
+function showProgress(celebrate = false, glowAt = -1) {
+  const pd = prog.pond(), rw = prog.rewards();
+  garden.setKoi(pd.count, pd.golden, celebrate, pd.sizes, glowAt); garden.setLanterns(Math.min(7, prog.stats.streak)); garden.setRewards(rw);
+}
+showProgress();
 const guide = createGuide(scene); guide.place(0.15, 1.35, -3.2);
 // places to sit (spots.js): the menu's Move To button fades you between them
 const spots = createSpots({ scene, dolly, camera, guide, onMoved: (s) => { if (mode !== 'vr') { yaw = 0; pitch = s.pitch; aimCamera(); } if (state === 'menu') panel.draw(menuView()); if (panel.visible) placePanel(); } });
@@ -70,7 +75,7 @@ function toggleMute(k) { if (prefs[k] > 0) { unmuteTo[k] = prefs[k]; prefs[k] = 
 let state = 'menu', mode = 'screen', result = null, pauseT = 0, gongMin = 0;
 const lockSub = (need) => `Opens At ${need} Min`;
 function menuView() {
-  const items = [], s = prog.stats, nx = prog.nextUnlock();
+  const items = [], s = prog.stats;
   // breathing cards, with a picture for each exercise
   EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, kind: 'card', icon: e.icon, x: 46 + i * 236, y: 206, w: 222, h: 138, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off' }); });
   // six lengths, 1 to 20 minutes: the number big, "Min" small under it
@@ -94,18 +99,20 @@ function menuView() {
   items.push({ id: 'gong:toggle', icon: 'gong', toggle: !!prefs.gong, x: 584, y: 646, w: dev.tools ? 258 : 394, h: 76, label: 'Gong', sub: 'Every Minute', state: prefs.gong ? 'on' : 'off', big: 24 });
   if (dev.tools) items.push({ id: 'tools', x: 856, y: 656, w: 122, h: 60, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 22 });
   return {
-    header: { koi: Math.max(2, 2 + s.sessions), streak: s.streak, minutes: s.minutes, next: nx, note: dev.unlockAll ? 'Unlock All Is On' : '' },
+    header: { koi: prog.pond().count, streak: s.streak, minutes: s.minutes, next: prog.nextMilestone(), note: dev.unlockAll ? 'Unlock All Is On' : '' },
     dividers: [160, 622], heads: [['Breathing', 64, 188], ['Length', 64, 378], [many ? 'Place' : 'Time Of Day', 518, 378], ['Spot', 774, 378], ['Sound', 64, 502]], items,
   };
 }
 function endView() {
   const r = result, lines = [], deco = [];
-  const m = Math.round(r.minutes), koiN = Math.max(2, 2 + prog.stats.sessions);
+  const m = Math.round(r.minutes), koiN = prog.pond().count;
   lines.push([m < 1 ? 'A Little Moment Of Calm' : `${m} ${m === 1 ? 'Minute' : 'Minutes'} Of Calm`, 166, 26]);
-  if (r.koi) { deco.push({ kind: 'pond', x: W2, y: 288, koi: koiN }); lines.push(['A New Koi Joined Your Pond!', 400, 32, '#3b2433'], [`${koiN} Koi   ·   Look For The Glowing One By The Dock`, 436, 21]); }
+  if (r.koi === 'new') { deco.push({ kind: 'pond', x: W2, y: 288, koi: koiN }); lines.push(['A New Koi Joined Your Pond!', 400, 32, '#3b2433'], [`${koiN} Koi   ·   Each One Stays 30 Days   ·   Look By The Dock`, 436, 21]); }
+  else if (r.koi === 'grew') { deco.push({ kind: 'pond', x: W2, y: 288, koi: koiN }); lines.push(['One Of Your Koi Grew Bigger!', 400, 32, '#3b2433'], ['Your Pond Is Full, So Your Koi Grow   ·   Look By The Dock', 436, 21]); }
   else lines.push([`${koiN} Koi In Your Pond`, 330, 30, '#3b2433'], ['Finish A Whole Session To Bring A New One', 372, 22]);
-  if (r.streak) { deco.push({ kind: 'lanterns', x: W2, y: 500, lit: Math.min(7, r.streak) }); lines.push([`${r.streak} Day Streak${r.streak >= 3 ? '   ·   The Golden Koi Is Here' : ''}`, 552, 22, '#3b2433']); }
-  if (r.newUnlocks.length) deco.push({ kind: 'badge', x: W2, y: 600, text: `Unlocked: ${r.newUnlocks.join(', ')}`, icon: 'blossom' });
+  const nm = prog.nextMilestone();
+  if (r.streak) { deco.push({ kind: 'lanterns', x: W2, y: 500, lit: Math.min(7, r.streak) }); lines.push([`${r.streak} Day Streak${nm ? `   ·   ${nm.name} At ${nm.days} Days` : ''}`, 552, 22, '#3b2433']); }
+  if (r.newRewards.length) deco.push({ kind: 'badge', x: W2, y: 600, text: `New: ${r.newRewards.join(', ')}`, icon: 'blossom' });
   return { title: 'Well Done', titleSize: 66, lines, deco, items: [
     { id: 'again', x: 232, y: 640, w: 270, h: 74, label: 'Again', state: 'go', big: 34 },
     { id: 'menu', x: 522, y: 640, w: 270, h: 74, label: 'Menu', state: 'off', big: 34 },
@@ -142,8 +149,7 @@ function finish(early) {
   const minutes = (f.elapsed || 0) / 60;
   result = prog.finish(early ? minutes : Math.max(minutes, Q.has('fast') ? 0 : prefs.len), !early);
   result.minutes = minutes;
-  if (result.koi) garden.setKoi(2 + prog.stats.sessions, golden(), true);
-  garden.setLanterns(Math.min(7, prog.stats.streak));
+  showProgress(!!result.koi, result.grewIndex);
   snd.bell(); guide.show(false);
   state = 'end'; panel.draw(endView()); panel.show(true); placePanel(); $('hud').style.display = 'none';
 }
@@ -170,7 +176,8 @@ function choose(id) {
     const r = dev.act(v, prog.stats);
     if (r === 'sound') { state = 'sound'; snd.start(); return panel.draw(snd.layersView()); }
     prog.setUnlockAll(Q.has('unlock') || dev.unlockAll);
-    if (r === 'reset') { garden.setKoi(2 + prog.stats.sessions, golden()); garden.setLanterns(Math.min(7, prog.stats.streak)); }
+    if (r === 'reset') prog.reloadLog();
+    showProgress();
     if (!prog.unlocked('ex', prefs.ex)) prefs.ex = 'calm';
     if (!prog.unlocked('track', prefs.track)) { prefs.track = 'koto'; snd.setTrack('koto'); }
     if (!prog.unlocked('place', prefs.place) || (prefs.night && !prog.unlocked('extra', 'night'))) { if (!prog.unlocked('place', prefs.place)) prefs.place = 'spring'; prefs.night = prefs.night && prog.unlocked('extra', 'night'); garden.setSeason(prefs.place, prefs.night); }
@@ -285,7 +292,7 @@ $('btnScreen').onclick = () => { mode = 'screen'; snd.start(); $('start').style.
 $('btnEnd').onclick = () => (state === 'idle' ? showMenu() : pause());
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').disabled = false; $('xrnote').textContent = ''; } }).catch(() => {});
 if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
-{ const s = prog.stats; $('startStats').textContent = s.sessions ? `${s.streak} Day Streak · ${2 + s.sessions} Koi · ${Math.round(s.minutes)} Minutes` : 'A calm place to breathe'; }
+{ const s = prog.stats; $('startStats').textContent = s.sessions ? `${s.streak} Day Streak · ${prog.pond().count} Koi · ${Math.round(s.minutes)} Minutes` : 'A calm place to breathe'; }
 showMenu();
 
 spots.go(prefs.spot, true); // start where you sat last time
