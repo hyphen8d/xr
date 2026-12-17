@@ -63,7 +63,7 @@ export function buildProps(root, { pond, pondShape, onDock, addShadow, blocked }
     if (i === 0 || i === N) bp.push([box, M(V(p.x, p.y + 0.66, p.z + s * (BRIDGE.w / 2 - 0.02)), Q.identity(), V(0.13, 0.08, 0.13)), dark]); // caps
   }
   for (const t of [0.22, 0.5, 0.78]) { const p = at(t); bp.push([box, M(V(p.x, (p.y - 0.4) / 2, p.z), Q.identity(), V(0.12, p.y + 0.4, BRIDGE.w * 0.8)), red.clone().multiplyScalar(0.7)]); } // piers into the water
-  root.add(new THREE.Mesh(merge(bp), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  root.add(new THREE.Mesh(merge(bp), lam('wood', 1, 1, { vertexColors: true, color: 0xffffff, map: null, emissive: 0x1a0804 }))); // lacquered wood: grain from the normal map
 
   // ---------------- ferns and irises along the water's edge (cards, sway with the breeze)
   const fernPos = [], fernUv = [], fernCol = [], fernIdx = [];
