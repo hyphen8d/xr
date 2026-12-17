@@ -8,7 +8,8 @@
     ['Blossom Pond', [
       ['Pond Tools', 'pond/?dev=1'],
       ['Everything Unlocked', 'pond/?unlock=1'],
-      ['Pretend 20 Minutes Done', 'pond/?min=20'],
+      ['Pretend 7 Day Streak', 'pond/?streak=7'],
+      ['Full Pond, 30 Day Streak', 'pond/?koi=30&streak=30'],
       ['One-Breath Sessions', 'pond/?unlock=1&fast=1'],
     ]],
     ['Kaiju Stomp', [

@@ -2,12 +2,12 @@
 //
 // Open https://hyphen8d.github.io/xr/pond/?dev=1 once and a small "Tools" button stays on the menu
 // (remembered on this device; ?dev=0 hides it again). The Tools page has:
-//   Unlock All   everything opens (every exercise, music, place, and anything added to the
-//                progress.js lists later). Real minutes, streak and koi keep counting underneath,
-//                so turning it off shows normal progression again.
+//   Unlock All   shows every streak reward (golden koi, blossom rain, lantern festival) and a full,
+//                grown pond. Real minutes, streak and koi keep counting underneath, so turning it
+//                off shows normal progression again. (Exercises, lengths and Night are always open.)
 //   Sound Layers  switch each nature sound and the music on or off, to find one that sounds off (not saved).
-//   Reset Progress  back to a fresh start (second tap confirms). The old progress is kept in
-//                pond:undo, so Undo Reset brings it back.
+//   Reset Progress  back to a fresh start (second tap confirms), koi too. The old progress (stats
+//                and the koi log) is kept in pond:undo, so Undo Reset brings it back.
 // Unlike the test flags (?unlock, ?min ...), these are real settings and do save.
 import { Save } from './save.js';
 
@@ -27,7 +27,7 @@ export function createDev(Q) {
     view(stats) {
       const undo = Save.json('undo', null);
       const items = [
-        { id: 'dev:unlock', x: 212, y: 250, w: 600, h: 84, label: `Unlock All: ${d.unlockAll ? 'On' : 'Off'}`, sub: d.unlockAll ? 'Everything Open, Progress Still Counts' : 'Normal Progression', state: d.unlockAll ? 'on' : 'off', big: 30 },
+        { id: 'dev:unlock', x: 212, y: 250, w: 600, h: 84, label: `Unlock All: ${d.unlockAll ? 'On' : 'Off'}`, sub: d.unlockAll ? 'All Streak Rewards And A Full Pond, Progress Still Counts' : 'Normal Progression', state: d.unlockAll ? 'on' : 'off', big: 30 },
         { id: 'dev:reset', x: 212, y: 360, w: 600, h: 84, label: confirm ? 'Tap Again To Reset' : 'Reset Progress', sub: confirm ? 'Minutes, Streak And Koi Go Back To Zero' : 'Start Fresh', state: confirm ? 'on' : 'off', big: 30 },
       ];
       if (undo) items.push({ id: 'dev:undo', x: 212, y: 470, w: 600, h: 70, label: `Undo Reset (${Math.round(undo.minutes || 0)} Min, ${undo.streak || 0} Day Streak)`, state: 'off', big: 24 });
@@ -43,9 +43,9 @@ export function createDev(Q) {
       if (v === 'unlock') { d.unlockAll = !d.unlockAll; save(); return 'changed'; }
       if (v === 'reset') {
         if (!confirm) { confirm = true; return 'stay'; }
-        confirm = false; Save.set('undo', { ...stats }); Object.assign(stats, blank()); Save.set('stats', stats); return 'reset';
+        confirm = false; Save.set('undo', { ...stats, log: Save.json('log', []) }); Object.assign(stats, blank()); Save.set('stats', stats); Save.set('log', []); return 'reset';
       }
-      if (v === 'undo') { const u = Save.json('undo', null); if (u) { Object.assign(stats, blank(), u); Save.set('stats', stats); Save.set('undo', null); } return 'reset'; }
+      if (v === 'undo') { const u = Save.json('undo', null); if (u) { const { log, ...st } = u; Object.assign(stats, blank(), st); Save.set('stats', stats); if (Array.isArray(log)) Save.set('log', log); Save.set('undo', null); } return 'reset'; }
       if (v === 'sound') return 'sound';
       if (v === 'hide') { d.tools = false; d.unlockAll = false; save(); return 'back'; }
       return 'back';

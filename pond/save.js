@@ -15,10 +15,11 @@ export const KEYS = {
   stats: 'pond:stats', // { minutes, sessions, streak, best, lastDay: 'YYYY-MM-DD' }
   prefs: 'pond:prefs', // { ex, len, place: 'spring', night, spot, track, nature, music, gong } last choices on the menu (fields missing from older saves take their defaults)
   dev: 'pond:dev',     // { tools, unlockAll } test tools (dev.js), opened with ?dev=1
-  undo: 'pond:undo',   // stats as they were before the last Reset Progress, or null
+  undo: 'pond:undo',   // stats as they were before the last Reset Progress (plus log, since schema 4), or null
+  log: 'pond:log',     // ['YYYY-MM-DD', ...] one entry per finished session in the last 30 days (the koi in the pond)
 };
 
-export const SCHEMA = 3;
+export const SCHEMA = 4;
 const SCHEMA_KEY = 'pond:schema', BACKUP_KEY = 'pond:backup';
 const MIGRATE = {
   1: () => {}, // 1 is the first layout: nothing to convert
@@ -37,6 +38,20 @@ const MIGRATE = {
     const p = JSON.parse(ls.getItem(KEYS.prefs) || 'null');
     if (!p || typeof p !== 'object' || p.place === 'spring') return;
     p.place = 'spring'; ls.setItem(KEYS.prefs, JSON.stringify(p));
+  },
+  // 4: koi now stay 30 days (new key pond:log, Matthew 2026-12-17). Older saves only counted sessions,
+  // so the koi you already have are given dates on the days of your streak back from your last
+  // session (up to 10, which fills the pond). Stats are untouched; nothing is removed.
+  4: () => {
+    if (ls.getItem(KEYS.log) != null) return;
+    const st = JSON.parse(ls.getItem(KEYS.stats) || 'null');
+    if (!st || typeof st !== 'object' || !(st.sessions > 0) || !/^\d{4}-\d\d-\d\d$/.test(st.lastDay || '')) return;
+    const [y, m, d] = st.lastDay.split('-').map(Number), span = Math.max(1, st.streak || 1), log = [];
+    for (let i = 0; i < Math.min(10, st.sessions); i++) {
+      const t = new Date(y, m - 1, d - (i % span));
+      log.push(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`);
+    }
+    ls.setItem(KEYS.log, JSON.stringify(log.sort()));
   },
 };
 

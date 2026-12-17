@@ -6,7 +6,8 @@
 //
 //   const g = buildGarden(scene, { season });   g.update(dt)
 //   g.setSeason('spring' | 'winter', night)   night is a toggle that works with either
-//   g.setKoi(n, golden)   how many koi swim in the pond (progress)
+//   g.setKoi(n, golden, celebrate, sizes, glowAt)   how many koi swim in the pond (progress), each koi's size
+//   g.setRewards({ petals, festival })   streak rewards: heavier blossom rain, the lantern festival
 //   g.setLanterns(n)      floating lanterns on the pond (the daily streak)
 //   g.ripple(x, z)        a ring on the water
 // The player stands at the origin on a wooden deck, looking north (-z) up the path to the temple.
@@ -489,10 +490,17 @@ export function buildGarden(scene, opts = {}) {
   // a glow that follows a newly arrived koi for a while, so you can see which one is new
   const newGlow = glowSprite(0xfff0c0, 1.4, 0); root.add(newGlow);
   let newKoi = -1, newT = 0;
-  function setKoi(n, golden = false, celebrate = false) {
+  // sizes: a scale per koi (koi grow once the pond is full); a grown koi is also a little brighter.
+  // glowAt: which koi to celebrate (default the newest)
+  const KC = new THREE.Color();
+  function setKoi(n, golden = false, celebrate = false, sizes = null, glowAt = -1) {
     n = Math.max(2, Math.min(MAXKOI - 1, n));
-    koi.forEach((k, i) => { k.on = k.gold ? golden : i < n; });
-    if (celebrate) { newKoi = n - 1; newT = 12; koi[newKoi].a = Math.atan2(-2.4 - KOI_C.z, 3.6 - KOI_C.x) / 1; koi[newKoi].r = 0.35; }
+    koi.forEach((k, i) => {
+      k.on = k.gold ? golden : i < n; k.s = k.gold ? 1.25 : (sizes && sizes[i]) || 1;
+      if (!k.gold) koiBody.setColorAt(i, KC.setScalar(1 + (k.s - 1) * 0.5));
+    });
+    koiBody.instanceColor.needsUpdate = true;
+    if (celebrate) { newKoi = glowAt >= 0 && glowAt < n ? glowAt : n - 1; newT = 12; koi[newKoi].a = Math.atan2(-2.4 - KOI_C.z, 3.6 - KOI_C.x) / 1; koi[newKoi].r = 0.35; }
   }
   const floatLanterns = [];
   for (let i = 0; i < 7; i++) {
@@ -503,13 +511,27 @@ export function buildGarden(scene, opts = {}) {
     g.add(glowSprite(0xffa040, 0.8, 0.5)); g.visible = false; g.userData.p = R(0, 6); root.add(g); floatLanterns.push(g);
   }
   const setLanterns = (n) => floatLanterns.forEach((l, i) => { l.visible = i < n; });
+  // the lantern festival (30 day streak reward): a drift of small paper lanterns all over the pond.
+  // One instanced mesh (one draw), shown only once earned.
+  const FEST = 24, festMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+  const fest = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.055, 0.12, 8).translate(0, 0.02, 0), festMat, FEST); fest.visible = false; fest.frustumCulled = false; root.add(fest);
+  const festD = [];
+  for (let i = 0; i < FEST; i++) {
+    let x, z, tries = 0;
+    do { const a = R(0, 6.28), r = Math.sqrt(R(0.04, 0.8)); x = POND.x + Math.cos(a) * POND.rx * r; z = POND.z + Math.sin(a) * POND.rz * r; }
+    while (++tries < 20 && Math.hypot(x - ISLAND.x, z - ISLAND.z) < ISLAND.r + 0.35);
+    festD.push({ x, z, p: R(0, 6), sp: R(0.02, 0.05) * (rand() < 0.5 ? -1 : 1) });
+    fest.setColorAt(i, new THREE.Color().setHSL(R(0.07, 0.11), 1, R(0.74, 0.82))); // warm paper, lit from inside
+  }
+  let extraPetals = 0;
+  function setRewards({ petals = false, festival = false } = {}) { fest.visible = !!festival; extraPetals = petals ? 1 : 0; }
 
   const props = buildProps(root, { pond: POND, pondShape, onDock, addShadow, blocked });
   buildBehind(root); // the wall, bamboo, gravel bed and far pagoda behind you
   root.add(new THREE.Mesh(merge(shadowParts), new THREE.MeshBasicMaterial({ map: TX.shadowTex(), transparent: true, depthWrite: false, color: 0x5a6a40, opacity: 0.8 })));
 
   // ---------------- falling petals: one instanced mesh, they drift down and rest on the ground a while
-  const PETALS = 420, tops = blossomClusters.filter(c => c.c.y > 2);
+  const PETALS = 620, BASE_PETALS = 420, tops = blossomClusters.filter(c => c.c.y > 2);
   const petalMat = new THREE.MeshLambertMaterial({ map: TX.petalTex(), alphaTest: 0.4, side: THREE.DoubleSide, color: 0xffffff });
   const petals = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.06, 0.07), petalMat, PETALS); petals.frustumCulled = false; root.add(petals);
   const pd = [];
@@ -531,13 +553,18 @@ export function buildGarden(scene, opts = {}) {
       KP.set(KOI_C.x + Math.cos(k.a) * POND.rx * rr, -0.004, KOI_C.z + Math.sin(k.a) * POND.rz * rr);
       if (i === newKoi && newT > 0) { newGlow.position.set(KP.x, 0.12, KP.z); newGlow.material.opacity = Math.min(1, newT / 3) * (0.6 + Math.sin(t * 3) * 0.25); }
       const ry = Math.atan2(-Math.sin(k.a) * POND.rx * sg, Math.cos(k.a) * POND.rz * sg) + Math.PI;
+      K1.setScalar(k.s || 1);
       KQ.setFromEuler(KE.set(0, ry, 0)); KM.compose(KP, KQ, K1); koiBody.setMatrixAt(i, KM);
       TQ.setFromEuler(KE.set(0, ry + Math.sin(t * 5 + k.wob) * 0.12, 0)); KM.compose(KP, TQ, K1); koiTail.setMatrixAt(i, KM);
     });
     koiBody.instanceMatrix.needsUpdate = true; koiTail.instanceMatrix.needsUpdate = true;
     if (newT > 0) { newT -= dt; if (newT <= 0) newGlow.material.opacity = 0; }
     for (const l of floatLanterns) if (l.visible) { l.position.y = 0.08 + Math.sin(t * 0.9 + l.userData.p) * 0.012; l.rotation.y = t * 0.05 + l.userData.p; }
-    const active = Math.floor(PETALS * Math.min(1, fall));
+    if (fest.visible) {
+      festD.forEach((f, i) => { E.set(0, t * f.sp * 4 + f.p, 0); M.compose(P.set(f.x + Math.sin(t * f.sp + f.p) * 0.15, 0.065 + Math.sin(t * 0.9 + f.p) * 0.01, f.z + Math.cos(t * f.sp + f.p) * 0.15), Q.setFromEuler(E), S); fest.setMatrixAt(i, M); });
+      fest.instanceMatrix.needsUpdate = true;
+    }
+    const active = Math.floor((extraPetals ? PETALS : BASE_PETALS) * Math.min(1, fall));
     for (let i = 0; i < PETALS; i++) {
       const o = pd[i];
       if (i >= active) { M.makeScale(0, 0, 0); petals.setMatrixAt(i, M); continue; }
@@ -581,7 +608,7 @@ export function buildGarden(scene, opts = {}) {
   setSeason(opts.season || 'spring', !!opts.night);
   setKoi(3);
 
-  return { root, update, setSeason, setKoi, setLanterns, ripple, setBreath, breeze, pond: POND, toros };
+  return { root, update, setSeason, setKoi, setLanterns, setRewards, ripple, setBreath, breeze, pond: POND, toros };
 }
 
 // ---------------------------------------------------------------- the temple: raised wooden hall, curved tiled roof, steps

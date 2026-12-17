@@ -4,7 +4,7 @@
 //
 //   const p = createPanel(scene);  p.draw(view)  p.hit(raycaster) -> { item }  p.hover(id)  p.place(pos, lookAt)
 //   view = { title, titleSize, top, bottom, lines: [[text, y, size, colour]], heads: [[text, x, y]],
-//            header: { koi, streak, minutes, next: { name, need } | null, note },   (the menu's top bar)
+//            header: { koi, streak, minutes, next: { name, days } | null, note },   (the menu's top bar)
 //            dividers: [y], deco: [{ kind: 'pond' | 'lanterns' | 'badge', ... }], items: [..] }
 //   item = { id, x, y, w, h, label, sub, state: 'on' | 'off' | 'locked' | 'go' | 'small', big,
 //            kind: 'card' (icon on top) | 'mix' (sound level), icon, toggle: true/false (a switch),
@@ -39,9 +39,10 @@ export function createPanel(scene) {
     for (let i = 0; i < 7; i++) lantern(x, cx + 24 + i * 23, cy, 26, i < hd.streak);
     text(`${hd.streak} ${hd.streak === 1 ? 'Day' : 'Days'}`, cx + 186, cy + 1, 22, LOOK.ink, 'left', 96);
     const m = Math.round(hd.minutes);
-    const line = (hd.note ? hd.note + '   ·   ' : '') + `${m} ${m === 1 ? 'Minute' : 'Minutes'} Of Calm` + (hd.next ? `   ·   Next: ${hd.next.name} At ${hd.next.need} Min` : '');
+    // next streak reward (progress.js MILESTONES): hd.next = { name, days }
+    const line = (hd.note ? hd.note + '   ·   ' : '') + `${m} ${m === 1 ? 'Minute' : 'Minutes'} Of Calm` + (hd.next ? `   ·   Next: ${hd.next.name} At ${hd.next.days} Days` : '');
     text(line, 64, 128, 19, LOOK.soft, 'left', 560);
-    if (hd.next) track(x, 640, 123, 300, Math.min(1, hd.minutes / hd.next.need));
+    if (hd.next) track(x, 640, 123, 300, Math.min(1, hd.streak / hd.next.days));
   }
 
   function item(it) {
