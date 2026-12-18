@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import * as TX from './textures.js';
 import { buildProps, ISLAND } from './props.js';
 import { buildBehind, behindBlocked } from './behind.js';
+import { buildDetail, templeDetail } from './detail.js';
 
 let seed = 7;
 export const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -26,7 +27,7 @@ export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const loader = new THREE.TextureLoader();
 function tx(name, rx = 1, ry = rx, srgb = true) {
   const t = loader.load(new URL(`./tex/${name}.jpg`, import.meta.url).href);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; t.userData.key = name;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -103,14 +104,21 @@ function collapse(group) {
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), sets = new Map(), gone = [];
   group.traverse((o) => {
     if (!o.isMesh || Array.isArray(o.material) || !o.material.isMeshLambertMaterial || o.material.vertexColors) return;
-    const key = o.material.map ? o.material.uuid : 'plain';
+    // meshes with the same photo texture (wood, rock, roof) share one mesh: their texture repeat goes into the UVs
+    const map = o.material.map, key = map ? (map.userData.key ? 'tx:' + map.userData.key + (o.material.side === THREE.DoubleSide ? '2' : '') : o.material.uuid) : 'plain';
     if (!sets.has(key)) sets.set(key, { mat: o.material, parts: [] });
-    sets.get(key).parts.push([o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), o.material.color]); gone.push(o);
+    let g = o.geometry;
+    if (map && map.userData.key && g.attributes.uv && (map.repeat.x !== 1 || map.repeat.y !== 1)) {
+      g = g.clone(); const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * map.repeat.x, uv.getY(i) * map.repeat.y);
+    }
+    sets.get(key).parts.push([g, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), o.material.color]); gone.push(o);
   });
   for (const o of gone) o.parent.remove(o);
   for (const [key, { mat, parts }] of sets) {
     const m = key === 'plain' ? new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }) : mat.clone();
     if (key !== 'plain') { m.vertexColors = true; m.color.set(0xffffff); }
+    if (key.startsWith('tx:')) for (const t of [m.map, m.normalMap]) if (t) t.repeat.set(1, 1);
     group.add(new THREE.Mesh(merge(parts), m));
   }
 }
@@ -340,7 +348,7 @@ export function buildGarden(scene, opts = {}) {
       for (let k = 0; k < 3; k++) {
         d.add(V(R(-0.25, 0.25), R(-0.05, 0.12), R(-0.25, 0.25))).normalize();
         const b = a.clone().addScaledVector(d, len / 3);
-        segs.push([a, b, rad * (1 - k * 0.12), rad * (1 - (k + 1) * 0.12), depth >= 3]);
+        segs.push([a, b, rad * (1 - k * 0.12), rad * (1 - (k + 1) * 0.12), depth >= 3, depth]);
         a = b;
       }
       if (depth === 0) {
@@ -366,14 +374,14 @@ export function buildGarden(scene, opts = {}) {
   {
     const parts = [], Q2 = new THREE.Quaternion(), up = V(0, 1, 0), dir = V(0, 0, 0), C = new THREE.Color();
     const knob = new THREE.SphereGeometry(1, 7, 5);
-    for (const [a, b, r0, r1, low] of segs) {
+    for (const [a, b, r0, r1, low, depth] of segs) {
       dir.subVectors(b, a); const len = dir.length(); dir.normalize();
       const g = new THREE.CylinderGeometry(r1, r0, len, Math.max(5, Math.min(9, Math.round(r0 * 40))), 1, true); g.translate(0, len / 2, 0);
       const uv = g.attributes.uv, around = Math.max(1, Math.round(r0 * 9));
       for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * around, uv.getY(i) * len * 1.4);
       C.setHSL(0.06, 0.15, low && rand() < 0.5 ? 0.85 : R(0.9, 1.0)); if (low && rand() < 0.5) C.lerp(new THREE.Color(0x8aa860), 0.35);
       parts.push([g, new THREE.Matrix4().compose(a, Q2.setFromUnitVectors(up, dir), V(1, 1, 1)), C.clone()]);
-      parts.push([knob, new THREE.Matrix4().compose(b, Q2.identity(), V(r1, r1, r1)), C.clone()]);
+      if (depth > 1) parts.push([knob, new THREE.Matrix4().compose(b, Q2.identity(), V(r1, r1, r1)), C.clone()]); // the outer twigs are inside the blossom: no knuckles there (saves ~45k tris)
     }
     root.add(new THREE.Mesh(merge(parts), lam('bark', 1, 1, { vertexColors: true, color: 0xb09888 })));
   }
@@ -435,26 +443,9 @@ export function buildGarden(scene, opts = {}) {
     grassMat = cardMat(TX.grassTex(), 0x6a9444); root.add(new THREE.Mesh(g, grassMat));
   }
 
-  // ---------------- stone lanterns with a warm glow
-  const stoneM = new THREE.MeshLambertMaterial({ color: 0xe4e2dc, map: tx('stone', 0.6) });
-  const lampMats = [], lampGlows = [];
-  function toro(x, z, s, ry) {
-    const t = new THREE.Group(); t.position.set(x, 0, z); t.rotation.y = ry; t.scale.setScalar(s); root.add(t);
-    const part = (g, y, m = stoneM) => { const o = new THREE.Mesh(g, m); o.position.y = y; t.add(o); return o; };
-    part(new THREE.CylinderGeometry(0.3, 0.36, 0.14, 6), 0.07);
-    part(new THREE.CylinderGeometry(0.09, 0.11, 0.7, 8), 0.49);
-    part(new THREE.CylinderGeometry(0.3, 0.2, 0.1, 6), 0.89);
-    const lm = new THREE.MeshBasicMaterial({ color: 0xffd08a }); lampMats.push(lm);
-    part(new THREE.BoxGeometry(0.26, 0.26, 0.26), 1.08, lm);
-    for (const [px, pz] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) { const p = part(new THREE.BoxGeometry(0.045, 0.3, 0.045), 1.08); p.position.x = px; p.position.z = pz; }
-    const roof = part(new THREE.ConeGeometry(0.46, 0.26, 6), 1.35); roof.scale.y = 0.9;
-    part(new THREE.SphereGeometry(0.08, 10, 8), 1.52);
-    const gl = glowSprite(0xffb060, 1.4, 0.25); gl.position.y = 1.08; t.add(gl); lampGlows.push(gl);
-    addShadow(x, z, 0.9 * s);
-    return t;
-  }
-  const toros = [toro(-1.7, -4.6, 1.15, 0.3), toro(1.9, -13.8, 1, -0.2), toro(-2.2, -14.4, 1, 0.2), toro(ISLAND.x + 0.45, ISLAND.z + 0.25, 0.8, -0.9)];
-  for (const t of toros) collapse(t);
+  // ---------------- stone lanterns with a warm glow, azaleas, path kerb, pebbles (detail.js: one mesh each)
+  const detail = buildDetail(root, { addShadow, blocked, inPond, onDock, pathX, PATH, POND, TEMPLE: { ...TEMPLE, scale: 1.35 }, pondShape, stoneMap: tx('stone', 0.6) });
+  const lampMats = [detail.lampMat], lampGlows = detail.glows;
 
   // ---------------- the temple
   buildTemple(root, TEMPLE.x, TEMPLE.z, addShadow, 1.35);
@@ -615,6 +606,7 @@ export function buildGarden(scene, opts = {}) {
     waterU.bankCol.value.setHex(s.night ? 0x403a60 : s.snow ? 0xdde4ec : 0xe8a8bc);
     for (const g of lampGlows) g.material.opacity = s.night ? 0.95 : 0.25;
     for (const m of lampMats) m.color.setHex(s.night ? 0xffe0a8 : 0xffd08a);
+    detail.setNight(!!s.night);
     lastS = s; weather();
   }
   // soft rain (rain.js) laid over the time of day: greyer sky and fog, mistier distance, softer sun, no glint
@@ -633,7 +625,7 @@ export function buildGarden(scene, opts = {}) {
   setSeason(opts.season || 'spring', !!opts.night);
   setKoi(3);
 
-  return { root, update, setSeason, setKoi, setLanterns, setRewards, ripple, setBreath, breeze, setRain, pond: POND, toros, floatLanterns };
+  return { root, update, setSeason, setKoi, setLanterns, setRewards, ripple, setBreath, breeze, setRain, pond: POND, floatLanterns };
 }
 
 // ---------------------------------------------------------------- the temple: raised wooden hall, curved tiled roof, steps
@@ -645,8 +637,9 @@ function buildTemple(root, x, z, addShadow, scale = 1) {
   box(8.2, 0.5, 6.4, 0, 0.25, 0, stone);                       // stone base
   box(7.6, 0.2, 5.8, 0, 1.0, 0, wood);                         // floor / veranda
   for (const px of [-3.6, -1.2, 1.2, 3.6]) for (const pz of [-2.7, 2.7]) box(0.24, 0.5, 0.24, px, 0.75, pz, dark); // short stilts
-  const walls = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.7, 4.4), [wood, wood, wood, wood, new THREE.MeshLambertMaterial({ map: TX.wallTex() }), wood]);
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.7, 4.4), wood); // one material, so it merges; the front is a panel
   walls.position.set(0, 2.45, -0.2); T.add(walls);
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 2.7), new THREE.MeshLambertMaterial({ map: TX.wallTex() })); front.position.set(0, 2.45, 2.006); T.add(front);
   for (const px of [-3.4, -1.15, 1.15, 3.4]) box(0.26, 2.9, 0.26, px, 2.55, 2.55, dark); // front pillars
   for (const px of [-3.4, 3.4]) box(0.26, 2.9, 0.26, px, 2.55, -2.6, dark);
   box(7.2, 0.3, 0.3, 0, 3.9, 2.55, dark);                      // beam over the pillars
@@ -677,6 +670,7 @@ function buildTemple(root, x, z, addShadow, scale = 1) {
   const gs = glowSprite(0xffc080, 1, 0.35);
   const g = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: gs.material.map, color: 0xffc080, opacity: 0.35, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); g.position.set(0, 2.35, 2.04); T.add(g);
   addShadow(x, z + 2.6, 9, 3);
+  templeDetail(T);
   collapse(T);
 }
 
