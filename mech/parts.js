@@ -96,7 +96,7 @@ class Builder {
     for (const [k, list] of Object.entries(this.buckets)) {
       if (!list.length) continue;
       const mesh = new THREE.Mesh(merge(list), M[k]); mesh.castShadow = k !== 'glow'; mesh.receiveShadow = false;
-      mesh.userData.part = g; g.add(mesh);
+      g.add(mesh);
     }
     return g;
   }
