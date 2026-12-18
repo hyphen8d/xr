@@ -16,6 +16,9 @@
       ['Pond Phone Menu', 'pond/?phone=1'],
       ['Pond Stats Page', 'pond/?stats=1'],
     ]],
+    ['Mech Garage', [
+      ['Garage Bay 2', 'mech/?bay=2'],
+    ]],
     ['Kaiju Stomp', [
       ['Max Monster Level', 'stomp/?lvl=20'],
       ['Monster Level 1', 'stomp/?lvl=1'],

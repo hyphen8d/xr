@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Mech Garage</title>
+<meta name="theme-color" content="#1b1f24">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='22' y='14' width='56' height='30' rx='6' fill='%238c939a' stroke='%23222' stroke-width='6'/><rect x='30' y='24' width='40' height='9' fill='%235fe0ff'/><rect x='14' y='50' width='72' height='38' rx='8' fill='%23e0702a' stroke='%23222' stroke-width='6'/></svg>">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #15181c; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; touch-action: none; }
+  canvas { display: block; cursor: grab; }
+  #start { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: max(14px, env(safe-area-inset-top)) 14px;
+    background: radial-gradient(ellipse at 50% 40%, rgba(30,36,44,.35), rgba(8,10,12,.8)); }
+  .card { position: relative; width: 100%; max-width: 520px; padding: 30px 32px 24px; text-align: center; color: #e8edf2;
+    background: linear-gradient(#2c323a, #1e2228); border: 3px solid #4a525c; border-radius: 18px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.6), inset 0 0 0 6px #23282e; }
+  .card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 14px; border-radius: 15px 15px 0 0;
+    background: repeating-linear-gradient(135deg, #f2c230 0 16px, #1c1c1c 16px 32px); }
+  h1 { margin: 10px 0 0; font: 900 clamp(40px, 9vw, 62px)/1 system-ui, sans-serif; letter-spacing: 3px; text-transform: uppercase; color: #e8edf2;
+    text-shadow: 0 3px 0 #0c0e10, 0 0 24px rgba(95,224,255,.25); }
+  h1 span { color: #e0702a; }
+  .sub { margin: 10px 0 22px; color: #9fb0c0; font-size: 18px; font-weight: 600; }
+  button { font: 800 22px system-ui, sans-serif; letter-spacing: 1px; border-radius: 10px; padding: 15px 18px; width: 100%; margin: 6px 0; cursor: pointer;
+    border: 2px solid #56606b; background: #323942; color: #e8edf2; }
+  #btnVR { background: linear-gradient(#ee8a3e, #c85a1a); border-color: #ffb27a; font-size: 26px; padding: 18px; box-shadow: 0 4px 18px rgba(224,112,42,.45); }
+  #btnVR:disabled { background: #2a3037; color: #6c7884; border-color: #3a434d; box-shadow: none; cursor: default; }
+  #xrnote { color: #9fb0c0; font-size: 15px; min-height: 20px; margin: 6px 0 4px; }
+  a.home { display: inline-block; margin-top: 12px; color: #5fe0ff; font-weight: 700; text-decoration: none; font-size: 17px; }
+  .ver { position: fixed; right: 12px; bottom: 8px; color: rgba(200,210,220,.5); font-size: 13px; pointer-events: none; z-index: 6; }
+</style>
+<script type="importmap">{ "imports": { "three": "../stomp/lib/three.module.js" } }</script>
+</head>
+<body>
+<div id="start">
+  <div class="card">
+    <h1>Mech <span>Garage</span></h1>
+    <div class="sub">Build your own mech</div>
+    <button id="btnVR" disabled>Enter VR</button>
+    <div id="xrnote">No headset here. Open this page on the Quest to play in VR.</div>
+    <button id="btnScreen">Play On Screen</button>
+    <a class="home" href="../">◀ All Games</a>
+  </div>
+</div>
+<div class="ver" data-version></div>
+<script src="../version.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

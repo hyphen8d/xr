@@ -45,8 +45,8 @@
   .tag { position: relative; z-index: 1; margin: 0 0 20px; color: #fff; font-size: clamp(20px, 3vw, 28px); letter-spacing: 1px; text-align: center;
     text-shadow: 0 3px 0 #1d1260; padding: 0 16px; }
 
-  main { position: relative; z-index: 1; width: 100%; max-width: 1160px; padding: 0 22px 220px;
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 420px)); justify-content: center; gap: 34px; }
+  main { position: relative; z-index: 1; width: 100%; max-width: 1240px; padding: 0 22px 220px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 370px)); justify-content: center; gap: 34px; }
 
   a.game { position: relative; display: flex; flex-direction: column; text-decoration: none; color: #222; border: 7px solid #222; border-radius: 34px;
     background: #fff8e8; box-shadow: 0 12px 0 #222; overflow: hidden; transition: transform .12s ease, box-shadow .12s ease; outline: none; -webkit-tap-highlight-color: transparent; }
@@ -105,6 +105,16 @@
   @keyframes ring { 0% { transform: scale(.2); opacity: .9; } 100% { transform: scale(1.5); opacity: 0; } }
   .orb { transform-origin: 50% 50%; animation: breathe 8s ease-in-out infinite; }
   @keyframes breathe { 0%, 100% { transform: scale(.7); } 45%, 55% { transform: scale(1.15); } }
+
+  /* Mech Garage tile: a mech in its hangar bay, sparks from the welder, the warning light turns */
+  .mech .name { color: #ffb36b; }
+  .mech .info { background: #dfe6ee; }
+  .spark { animation: spark 1.6s ease-out infinite; opacity: 0; }
+  .spark.s2 { animation-delay: .2s; } .spark.s3 { animation-delay: .4s; } .spark.s4 { animation-delay: .9s; }
+  @keyframes spark { 0% { opacity: 1; transform: translate(0, 0); } 60% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 14px), 26px); } }
+  .visor { animation: visor 3s ease-in-out infinite; }
+  @keyframes visor { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+  .beacon { animation: visor 1s steps(1) infinite; }
 
   /* city skyline footer */
   .city { position: fixed; left: 0; right: 0; bottom: 0; height: 150px; z-index: 0; pointer-events: none; }
@@ -244,6 +254,44 @@
       <div class="play">RELAX</div>
     </div>
   </a>
+  <a class="game mech" href="mech/">
+    <div class="prog" id="mechProg" hidden></div>
+    <div class="art" style="background: linear-gradient(#3c434c, #2a3038 62%, #5a5d61 63%);">
+      <svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <!-- hangar door and gantry -->
+        <rect x="110" y="20" width="180" height="125" fill="#59616b" stroke="#222" stroke-width="4"/>
+        <g stroke="#464d56" stroke-width="4"><path d="M110 40H290M110 60H290M110 80H290M110 100H290M110 120H290"/></g>
+        <rect x="110" y="20" width="180" height="12" fill="#f2c230" stroke="#222" stroke-width="4"/>
+        <g fill="#d9a82a" stroke="#222" stroke-width="4"><rect x="86" y="14" width="14" height="150"/><rect x="300" y="14" width="14" height="150"/><rect x="86" y="10" width="228" height="12"/></g>
+        <circle class="beacon" cx="93" cy="8" r="7" fill="#ff8a20" stroke="#222" stroke-width="3"/>
+        <!-- the mech -->
+        <g stroke="#222" stroke-width="4" stroke-linejoin="round">
+          <rect x="176" y="40" width="48" height="26" rx="3" fill="#8c939a"/>
+          <rect class="visor" x="182" y="48" width="36" height="8" fill="#5fe0ff" stroke-width="2"/>
+          <rect x="160" y="70" width="80" height="52" rx="4" fill="#8c939a"/>
+          <rect x="182" y="78" width="36" height="18" fill="#16303c"/>
+          <rect x="132" y="68" width="30" height="22" rx="3" fill="#e0702a"/><rect x="238" y="68" width="30" height="22" rx="3" fill="#e0702a"/>
+          <rect x="138" y="90" width="20" height="46" fill="#8c939a"/><rect x="242" y="90" width="20" height="46" fill="#8c939a"/>
+          <rect x="134" y="134" width="28" height="18" rx="3" fill="#2a2e34"/><rect x="238" y="134" width="28" height="18" rx="3" fill="#2a2e34"/>
+          <rect x="172" y="122" width="56" height="14" fill="#2a2e34"/>
+          <rect x="168" y="136" width="24" height="44" fill="#8c939a"/><rect x="208" y="136" width="24" height="44" fill="#8c939a"/>
+          <rect x="164" y="178" width="32" height="14" rx="2" fill="#2a2e34"/><rect x="204" y="178" width="32" height="14" rx="2" fill="#2a2e34"/>
+          <rect x="168" y="146" width="24" height="8" fill="#e0702a" stroke-width="3"/><rect x="208" y="146" width="24" height="8" fill="#e0702a" stroke-width="3"/>
+        </g>
+        <!-- floor stripe and a welder's sparks on the arm -->
+        <rect x="-10" y="196" width="420" height="10" fill="#f2c230" stroke="#222" stroke-width="3"/>
+        <g fill="#ffd23f" stroke="#ff8a20" stroke-width="1.5">
+          <circle class="spark" cx="262" cy="112" r="3"/><circle class="spark s2" cx="262" cy="112" r="2.5" style="--dx:22px"/>
+          <circle class="spark s3" cx="262" cy="112" r="2" style="--dx:-6px"/><circle class="spark s4" cx="262" cy="112" r="3" style="--dx:30px"/>
+        </g>
+      </svg>
+    </div>
+    <div class="info">
+      <div class="name">MECH GARAGE</div>
+      <div class="desc">Build your own mech, part by part.</div>
+      <div class="play">BUILD ▶</div>
+    </div>
+  </a>
 </main>
 
 <div class="city" aria-hidden="true">
@@ -313,6 +361,12 @@
       p.textContent = streak > 0 ? `🌸 ${streak} Day Streak` : `🌸 ${koi} Koi`;
       p.hidden = false;
     }
+  } catch (e) {}
+  // Mech Garage: how many bays have a mech in them (mech/save.js owns this key; the hub only reads it)
+  try {
+    const g = JSON.parse(localStorage.getItem('mech:garage') || 'null');
+    const n = g && Array.isArray(g.mechs) ? g.mechs.filter(Boolean).length : 0;
+    if (n > 0) { const p = document.getElementById('mechProg'); p.textContent = `🔧 ${n} ${n === 1 ? 'Mech' : 'Mechs'}`; p.hidden = false; }
   } catch (e) {}
 })();
 </script>
