@@ -8,12 +8,12 @@
 //
 // Test flags (never saved): ?bay=N start in bay N, ?yard=1 straight to the Test Yard (when pilot.js is in).
 import * as THREE from 'three';
+import { MechAudio } from './audio.js';
 import { buildGarage } from './garage.js';
 import { createBuild } from './build.js';
 import { assembleMech, DEFAULT_PARTS, DEFAULT_PAINT } from './parts.js';
 import { Save } from './save.js';
 import { createHaptics } from '../stomp/haptics.js';
-import { MechAudio } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -25,9 +25,6 @@ const BAYS = 6;
 //   audio.js:  ext.audio = MechAudio      (init(camera), play(name, { at }), music(name))
 //   pilot.js:  ext.createPilot = createPilot
 const ext = { audio: null, createPilot: null };
-ext.audio = MechAudio;
-MechAudio.setLevels(Save.json('levels', {}) || {}); // saved sound levels; ext.setLevels changes and remembers them
-ext.setLevels = (l) => { MechAudio.setLevels(l); Save.set('levels', MechAudio.getLevels()); };
 
 // ---------------------------------------------------------------- renderer, scene, the player rig
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -59,6 +56,9 @@ const mechIn = (i) => garage.mechs[i] || { parts: { ...DEFAULT_PARTS }, paint: {
 // ---------------------------------------------------------------- the room and the bench
 const room = buildGarage(scene, renderer);
 const sfx = (name, at) => { if (ext.audio) ext.audio.play(name, at ? { at } : undefined); };
+// sound (audio.js): saved levels load here; ext.setLevels changes and remembers them
+ext.audio = MechAudio; MechAudio.setLevels(Save.json('levels', {}) || {});
+ext.setLevels = (l) => { MechAudio.setLevels(l); Save.set('levels', MechAudio.getLevels()); };
 const hands = [0, 1].map(() => ({ src: null, pos: new THREE.Vector3() }));
 const haptics = createHaptics(hands);
 const buzz = (hand, s, ms) => { if (hand == null) hands.forEach(h => haptics.pulse(h, s, ms)); else haptics.pulse(hands[hand], s, ms); };
