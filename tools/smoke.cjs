@@ -1,4 +1,4 @@
-// Smoke test + perf budget for the hub and Kaiju Stomp. Runs headless (no headset, no GPU) in
+// Smoke test + perf budget for the hub, Kaiju Stomp, Blossom Pond and Mech Garage. Runs headless (no headset, no GPU) in
 // about a minute, locally or on every pull request (.github/workflows/check.yml).
 //
 //   node tools/smoke.cjs            (needs Playwright: npm i playwright && npx playwright install chromium)
@@ -18,6 +18,7 @@ const BUDGET = {            // per view, desktop camera at the start of a level.
   3: { tris: 420000, calls: 170 },
 };
 const POND_BUDGET = { tris: 240000, calls: 70 }; // Blossom Pond, per view. 2026-12-16: 174k/46 at v1; raised to 230k for 8 more cherry trees + fuller bushes (~200k), 2026-12-16 later: 240k/70 for the island, double grass and garden props (~215k/58); Kaiju Stomp allows 270k/160
+const MECH_BUDGET = { tris: 90000, calls: 175 }; // Mech Garage garage, per view. 2026-12-18: 33k/133 at v1 (room, bench, 9 tray parts, the model and the full-size bay mech)
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 const fails = [];
@@ -122,6 +123,33 @@ function check(name, t) {
         const line = `garden: ${Math.round(s.tris / 1000)}k tris, ${s.calls} draws (budget ${POND_BUDGET.tris / 1000}k, ${POND_BUDGET.calls})`;
         if (s.tris > POND_BUDGET.tris || s.calls > POND_BUDGET.calls) fail(line); else ok(line);
         if (q) { const ls = await t.page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('pond:') && k !== 'pond:schema')); ls.length ? fail(`${name}: test flag wrote saves ${ls}`) : ok('test flags save nothing'); }
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t);
+      await t.page.close();
+    }
+
+    for (const q of ['', '?bay=2']) {
+      const name = 'mech/' + q;
+      console.log(name);
+      const t = await open(browser, base, name);
+      try {
+        await t.page.waitForFunction(() => window.__mech && window.__mech.build, null, { timeout: 60000 });
+        await t.page.click('#btnScreen');
+        await settle(t.page, 1500);
+        const st = await t.page.evaluate(() => window.__mech.state());
+        st === 'garage' ? ok('garage opens') : fail(`${name}: Play On Screen left state "${st}"`);
+        const s = await t.page.evaluate(() => { const r = window.__mech.renderer.info.render; return { tris: r.triangles, calls: r.calls }; });
+        const line = `garage: ${Math.round(s.tris / 1000)}k tris, ${s.calls} draws (budget ${MECH_BUDGET.tris / 1000}k, ${MECH_BUDGET.calls})`;
+        if (s.tris > MECH_BUDGET.tris || s.calls > MECH_BUDGET.calls) fail(line); else ok(line);
+        // put a part on: it must be saved (or, with a test flag, not saved)
+        await t.page.evaluate(() => window.__mech.build.put('head', 'hunter'));
+        const g = await t.page.evaluate(() => JSON.parse(localStorage.getItem('mech:garage') || 'null'));
+        if (q) { const ls = await t.page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('mech:') && k !== 'mech:schema')); ls.length ? fail(`${name}: test flag wrote saves ${ls}`) : ok('test flags save nothing'); }
+        else if (g && g.mechs && g.mechs[0] && g.mechs[0].parts.head === 'hunter') {
+          await t.page.reload(); await t.page.waitForFunction(() => window.__mech && window.__mech.build, null, { timeout: 60000 });
+          const head = await t.page.evaluate(() => window.__mech.build.mech.parts.head);
+          head === 'hunter' ? ok('built mech kept after reload') : fail(`${name}: built mech lost on reload (head ${head})`);
+        } else fail(`${name}: snapping a part did not save the garage`);
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t);
       await t.page.close();
