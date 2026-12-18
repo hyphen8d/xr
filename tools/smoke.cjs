@@ -18,6 +18,7 @@ const BUDGET = {            // per view, desktop camera at the start of a level.
   3: { tris: 420000, calls: 170 },
 };
 const POND_BUDGET = { tris: 240000, calls: 70 }; // Blossom Pond, per view. 2026-12-16: 174k/46 at v1; raised to 230k for 8 more cherry trees + fuller bushes (~200k), 2026-12-16 later: 240k/70 for the island, double grass and garden props (~215k/58); Kaiju Stomp allows 270k/160
+const YARD_BUDGET = { tris: 60000, calls: 80 }; // Mech Garage Test Yard from the cockpit, per view. 2026-12-18: about 7k/30 at v1 (yard, crates, cockpit, arms, legs)
 const MECH_BUDGET = { tris: 90000, calls: 175 }; // Mech Garage garage, per view. 2026-12-18: 33k/133 at v1 (room, bench, 9 tray parts, the model and the full-size bay mech)
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
@@ -150,6 +151,37 @@ function check(name, t) {
           const head = await t.page.evaluate(() => window.__mech.build.mech.parts.head);
           head === 'hunter' ? ok('built mech kept after reload') : fail(`${name}: built mech lost on reload (head ${head})`);
         } else fail(`${name}: snapping a part did not save the garage`);
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t);
+      await t.page.close();
+    }
+
+    {
+      const name = 'mech/?yard=1';
+      console.log(name);
+      const t = await open(browser, base, name);
+      try {
+        await t.page.waitForFunction(() => window.__mech && window.__mech.build, null, { timeout: 60000 });
+        await t.page.click('#btnScreen');
+        await t.page.waitForFunction(() => window.__mech.pilot && window.__mech.pilot.phase === 'yard', null, { timeout: 30000 }).catch(() => {});
+        const st = await t.page.evaluate(() => window.__mech.state() + '/' + (window.__mech.pilot && window.__mech.pilot.phase));
+        st === 'pilot/yard' ? ok('Drop In lands in the Test Yard') : fail(`${name}: left state "${st}"`);
+        const s = await t.page.evaluate(() => { const r = window.__mech.renderer.info.render; return { tris: r.triangles, calls: r.calls }; });
+        const line = `test yard: ${Math.round(s.tris / 1000)}k tris, ${s.calls} draws (budget ${YARD_BUDGET.tris / 1000}k, ${YARD_BUDGET.calls})`;
+        if (s.tris > YARD_BUDGET.tris || s.calls > YARD_BUDGET.calls) fail(line); else ok(line);
+        // Crate Smash: knock every crate off its stack, it must finish with stars and Bolts
+        await t.page.keyboard.press('KeyX');
+        await t.page.waitForFunction(() => window.__mech.pilot.yard.info.phase === 'play', null, { timeout: 30000 });
+        await t.page.evaluate(() => { const y = window.__mech.pilot.yard, V = y.crates[0].p.constructor; for (const c of y.crates) if (c.state === 0) y.hitSphere(c.p, 1, new V(0, 0, -50)); });
+        await t.page.waitForFunction(() => window.__mech.pilot.yard.info.phase === 'done' && window.__mech.pilot.bolts > 0, null, { timeout: 30000 }).catch(() => {});
+        const r = await t.page.evaluate(() => ({ info: window.__mech.pilot.yard.info, bolts: window.__mech.pilot.bolts }));
+        r.info.phase === 'done' && r.info.stars > 0 && r.bolts > 0 ? ok(`Crate Smash finishes (${r.info.stars} stars, ${r.bolts} Bolts)`) : fail(`${name}: Crate Smash did not finish ${JSON.stringify(r)}`);
+        const ls = await t.page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('mech:') && k !== 'mech:schema'));
+        ls.length ? fail(`${name}: test flag wrote saves ${ls}`) : ok('test flags save nothing');
+        await t.page.evaluate(() => window.__mech.pilot.exit());
+        await t.page.waitForFunction(() => window.__mech.state() === 'garage', null, { timeout: 30000 }).catch(() => {});
+        const back = await t.page.evaluate(() => window.__mech.state());
+        back === 'garage' ? ok('back to the garage') : fail(`${name}: exit left state "${back}"`);
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t);
       await t.page.close();

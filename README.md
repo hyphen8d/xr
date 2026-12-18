@@ -289,7 +289,24 @@ Every mech has six slots. The mechs look like real machines: armour plates with 
 - **In the headset:** point at a part in a tray and pull the trigger: it flies onto the mech. Pull the trigger at a part on the mech to take it off (head, arms, backpack). Or squeeze the grip near a part to pick it up: bring it to the mech and it jumps into place with a buzz when it's close, then clicks on when you let go. Squeeze near the edge of the turntable to turn it.
 - **On an iPad:** tap a part to put it on, tap a part on the mech to take it off, drag to turn the turntable.
 - **Bays:** the ◀ ▶ buttons switch between 6 bays, one mech each. Every change is saved straight away.
-- **Launch:** the big red button. It will take you into the cockpit and the Test Yard once that part is in; for now the screen says it's coming soon.
+- **Launch:** the big red button. The cockpit hatch closes around you and your mech drops into the Test Yard.
+
+### The Test Yard
+
+You sit in the cockpit of the mech you just built, about 9 metres up. The cockpit frame and console stay still around you while the yard moves, and there is never any camera shake: hits come through as rumble, sparks and the warning light on the brow.
+
+- **Your arms are the mech's arms.** Swing to punch. A fast punch smashes a crate into planks, a slower one knocks it flying. A Claw opens and closes with the grip.
+- **Zap Blaster:** pull the trigger to fire the blaster on that wrist. Zaps smash crates wherever they land.
+- **Grab and throw:** squeeze the grip near a crate to pick it up, swing and let go to throw it.
+- **Walk:** left stick, at a steady pace toward where you look, with a soft fade at the edges while you move. **Turn:** right stick, 30 degrees a click.
+- **Jump jets:** A hops into the air when your mech has the Jet Pack.
+- **Crate Smash:** press X (or the orange console button). Knock every crate off its stack within 90 seconds: 3 stars with 40 seconds left, 2 with 15, 1 if you finish. Stars give bonus Bolts.
+- **Free Play:** no timer. When every crate is down, a fresh set of towers rises in front of you.
+- **Bolts** pop out of every smashed crate and fly to your mech on their own. Gold crates hold extra. Bolts are saved for buying parts later.
+- **Back to the garage:** hold Y, or press the blue Garage button twice.
+- **On an iPad:** a stick to walk, drag to look, Punch, Zap, Jump and Crate Smash buttons.
+
+The cockpit and arms are in [`mech/pilot.js`](mech/pilot.js), the yard and its crates in [`mech/yard.js`](mech/yard.js).
 
 ## How to play Kaiju Stomp
 
@@ -365,7 +382,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - [`?rumble=0.5`](https://hyphen8d.github.io/xr/stomp/?rumble=0.5): controller rumble strength, 0 (off) to 1
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
 - Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start, [`?phone=1`](https://hyphen8d.github.io/xr/pond/?phone=1) the phone menu sheet on a computer (`?phone=0` turns it off on a phone), [`?stats=1`](https://hyphen8d.github.io/xr/pond/?stats=1) opens the Stats page with ten weeks of made-up practice. [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
-- Mech Garage (none of these save): [`?bay=2`](https://hyphen8d.github.io/xr/mech/?bay=2) opens bay 2
+- Mech Garage (none of these save): [`?bay=2`](https://hyphen8d.github.io/xr/mech/?bay=2) opens bay 2, [`?yard=1`](https://hyphen8d.github.io/xr/mech/?yard=1) drops straight into the Test Yard (in the headset too)
 - **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
 
 ### Run it locally

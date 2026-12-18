@@ -13,6 +13,7 @@ import { buildGarage } from './garage.js';
 import { createBuild } from './build.js';
 import { assembleMech, DEFAULT_PARTS, DEFAULT_PAINT } from './parts.js';
 import { Save } from './save.js';
+import { createPilot } from './pilot.js';
 import { createHaptics } from '../stomp/haptics.js';
 
 const $ = (id) => document.getElementById(id);
@@ -25,6 +26,7 @@ const BAYS = 6;
 //   audio.js:  ext.audio = MechAudio      (init(camera), play(name, { at }), music(name))
 //   pilot.js:  ext.createPilot = createPilot
 const ext = { audio: null, createPilot: null };
+ext.createPilot = createPilot;
 
 // ---------------------------------------------------------------- renderer, scene, the player rig
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -160,7 +162,7 @@ async function enterVR() {
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
     session.addEventListener('end', () => { screenView(); $('start').style.display = 'flex'; });
     await renderer.xr.setSession(session);
-    camera.position.set(0, 0, 0); $('start').style.display = 'none'; start();
+    camera.position.set(0, 0, 0); $('start').style.display = 'none'; start(); if (Q.has('yard')) launch();
   } catch (e) { $('xrnote').textContent = 'Could not start VR: ' + e.message; }
 }
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { if (ok) { $('btnVR').disabled = false; $('xrnote').textContent = 'Sit or stand. The bench is right in front of you.'; } }).catch(() => {});
