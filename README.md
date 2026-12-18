@@ -227,6 +227,10 @@ Nothing is locked. Every exercise, every length and Night are open from the star
 
 The hub tile shows your streak (or your koi when there's no streak today).
 
+### Stats
+
+The **Stats** button beside the Breathing heading opens Your Stats (`stats.js`): total minutes of calm, sessions, the streak now and your longest streak, and a calendar of the days you sat, one month at a time (arrows go back to your first month). Days you sat are pink with the minutes for that day, days in a row are joined by a soft band, and today has a ring. On an iPhone the same page shows in the touch sheet. Every day is kept for good in `pond:days`. Saves from before the Stats page are filled in from the koi log and the current streak the first time (those older days show without minutes).
+
 ### Sound and music
 
 All made in the browser, and every sound comes from its place in the garden (`audio.js`).
@@ -326,7 +330,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - [`?touch=1`](https://hyphen8d.github.io/xr/stomp/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/stomp/?touch=0): force touch controls on or off
 - [`?rumble=0.5`](https://hyphen8d.github.io/xr/stomp/?rumble=0.5): controller rumble strength, 0 (off) to 1
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
-- Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start, [`?phone=1`](https://hyphen8d.github.io/xr/pond/?phone=1) the phone menu sheet on a computer (`?phone=0` turns it off on a phone). [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
+- Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start, [`?phone=1`](https://hyphen8d.github.io/xr/pond/?phone=1) the phone menu sheet on a computer (`?phone=0` turns it off on a phone), [`?stats=1`](https://hyphen8d.github.io/xr/pond/?stats=1) opens the Stats page with ten weeks of made-up practice. [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
 - **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
 
 ### Run it locally
@@ -387,6 +391,7 @@ pond/               Blossom Pond
   fonts/            Quicksand (menu font, OFL)
   audio.js          nature sounds (placed in 3D) and generated music, two-level mix
   progress.js       exercises, places, music, streak, koi (30 days, 12 at most) and streak rewards
+  stats.js          the Stats page: totals, streaks and a calendar of the days you sat (pond:days)
   save.js           the one door to Blossom Pond's saved progress (pond:* keys)
   props.js          garden props: water basin, red bridge, ferns, irises, lily pads
   detail.js         lanterns, azaleas, path kerb, pebbles, temple front details

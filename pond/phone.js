@@ -120,10 +120,11 @@ export function phonePanel(panel, { choose, vr }) {
     }
     if (v.title) { const t = document.createElement('h2'); t.textContent = v.title; el.append(t); }
     for (const [t, , size = 26] of v.lines || []) { const p = document.createElement('p'); p.textContent = t; if (size >= 30) p.className = 'big'; el.append(p); }
-    for (const d of v.deco || []) if (d.kind === 'badge') { const p = document.createElement('p'); p.className = 'big'; p.textContent = d.text; el.append(p); }
+    for (const d of v.deco || []) if (d.kind === 'badge') { const p = document.createElement('p'); p.className = 'big'; p.textContent = d.text; el.append(p); } else if (d.el) el.append(d.el()); // a page that builds its own (stats.js)
     // group the items under the menu's headings: the nearest heading above and to the left of each item
     const heads = (v.heads || []).map(([text, hx, hy]) => ({ text, hx, hy, items: [] })), rest = [];
     for (const it of v.items || []) {
+      if (it.panelOnly) continue; // the page has its own touch buttons for this (stats.js month arrows)
       let best = null;
       for (const h of heads) if (h.hy <= it.y && h.hx - 40 <= it.x && (!best || h.hy > best.hy || (h.hy === best.hy && h.hx > best.hx))) best = h;
       const lastDiv = Math.max(0, ...(v.dividers || [0]));
