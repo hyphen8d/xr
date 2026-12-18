@@ -43,9 +43,9 @@ export function createDev(Q) {
       if (v === 'unlock') { d.unlockAll = !d.unlockAll; save(); return 'changed'; }
       if (v === 'reset') {
         if (!confirm) { confirm = true; return 'stay'; }
-        confirm = false; Save.set('undo', { ...stats, log: Save.json('log', []) }); Object.assign(stats, blank()); Save.set('stats', stats); Save.set('log', []); return 'reset';
+        confirm = false; Save.set('undo', { ...stats, log: Save.json('log', []), days: Save.json('days', {}) }); Object.assign(stats, blank()); Save.set('stats', stats); Save.set('log', []); Save.set('days', {}); return 'reset';
       }
-      if (v === 'undo') { const u = Save.json('undo', null); if (u) { const { log, ...st } = u; Object.assign(stats, blank(), st); Save.set('stats', stats); if (Array.isArray(log)) Save.set('log', log); Save.set('undo', null); } return 'reset'; }
+      if (v === 'undo') { const u = Save.json('undo', null); if (u) { const { log, days, ...st } = u; Object.assign(stats, blank(), st); Save.set('stats', stats); if (Array.isArray(log)) Save.set('log', log); if (days && typeof days === 'object') Save.set('days', days); Save.set('undo', null); } return 'reset'; }
       if (v === 'sound') return 'sound';
       if (v === 'hide') { d.tools = false; d.unlockAll = false; save(); return 'back'; }
       return 'back';

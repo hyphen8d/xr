@@ -92,6 +92,7 @@ export function createPanel(scene) {
     for (const d of v.deco || []) {
       if (d.kind === 'pond') pondPicture(x, d.x, d.y, d.koi);
       else if (d.kind === 'lanterns') for (let i = 0; i < 7; i++) lantern(x, d.x - 150 + i * 50, d.y, 46, i < d.lit);
+      else if (d.draw) d.draw(x); // a page that draws itself (stats.js)
       else if (d.kind === 'badge') { x.font = F(24); const w = x.measureText(d.text).width + 80; chip(x, d.x - w / 2, d.y - 22, w, 44); if (d.icon) icon(x, d.icon, d.x - w / 2 + 30, d.y, 26, LOOK.accent, LOOK.iconAcc, 2.4); text(d.text, d.x - w / 2 + 52, d.y + 1, 24, LOOK.accent, 'left'); }
     }
     for (const it of v.items || []) item(it);

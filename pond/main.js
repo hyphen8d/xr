@@ -22,11 +22,12 @@ import { hideLoader } from './brand.js';
 import { createRain } from './rain.js';
 import { isNight } from './daynight.js';
 import { phonePanel, PHONE, awake, breathPulse } from './phone.js';
+import { createStats } from './stats.js';
 import { EXERCISES, PLACES, EXTRAS, TRACKS, LENGTHS, loadProgress, loadPrefs, savePrefs } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
-const TEST = Q.has('min') || Q.has('unlock') || Q.has('season') || Q.has('fast') || Q.has('streak') || Q.has('koi') || Q.has('rain') || Q.has('hour') || Q.has('lantern') || Q.has('phone');
+const TEST = Q.has('min') || Q.has('unlock') || Q.has('season') || Q.has('fast') || Q.has('streak') || Q.has('koi') || Q.has('rain') || Q.has('hour') || Q.has('lantern') || Q.has('phone') || Q.has('stats');
 if (TEST) Save.off();
 const EYE = 1.45; // screen-mode eye height
 
@@ -73,6 +74,9 @@ const guide = createGuide(scene); guide.place(0.15, 1.35, -3.2);
 // places to sit (spots.js): the menu's Move To button fades you between them
 const spots = createSpots({ scene, dolly, camera, guide, onMoved: (s) => { if (mode !== 'vr') { yaw = 0; pitch = s.pitch; aimCamera(); } if (state === 'menu') panel.draw(menuView()); if (panel.visible) placePanel(); } });
 const panel = phonePanel(createPanel(scene), { choose, vr: () => renderer.xr.isPresenting }); // on a phone the menu is a touch sheet (phone.js)
+// the Stats page (stats.js): every session is also written to its calendar
+const stats = createStats({ prog, choose, demo: Q.has('stats') });
+{ const pf = prog.finish; prog.finish = (m, done) => { const r = pf(m, done); stats.record(m, done); return r; }; }
 const breathWorld = createBreathWorld({ scene, garden, guide, camera }); // the garden breathes with you (breathworld.js)
 const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); snd.setTrack(prefs.track); snd.setSeason(prefs.night ? 'night' : prefs.place);
 { const gs = garden.setSeason; garden.setSeason = (v, night) => { gs(v, night); snd.setSeason(night ? 'night' : v); }; } // the sound follows the place
@@ -116,6 +120,7 @@ function menuView() {
   items.push({ id: 'rain:toggle', icon: 'rain', toggle: !!prefs.rain, x: 628, y: 646, w: 166, h: 76, label: 'Rain', sub: prefs.rain ? 'On' : 'Off', state: prefs.rain ? 'on' : 'off', big: 24 });
   // the Gratitude Lantern after each finished session (lantern.js; a switch, on unless turned off)
   items.push({ id: 'lantern:toggle', icon: 'lantern', toggle: !!prefs.lantern, x: 806, y: 646, w: 172, h: 76, label: 'Lantern', sub: prefs.lantern ? 'On' : 'Off', state: prefs.lantern ? 'on' : 'off', big: 22 });
+  items.push(stats.button(dev.tools));
   if (dev.tools) items.push({ id: 'tools', x: 866, y: 164, w: 112, h: 38, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 18 });
   return {
     header: { koi: prog.pond().count, streak: s.streak, minutes: s.minutes, next: prog.nextMilestone(), note: dev.unlockAll ? 'Unlock All Is On' : '' },
@@ -198,6 +203,7 @@ function choose(id) {
     else if (k === 'spot') { prefs.spot = spots.next.id; spots.go(prefs.spot); }
     else if (k === 'sit') return sitHere();
     else if (k === 'tools') { state = 'tools'; return panel.draw(dev.view(prog.stats)); }
+    else if (k === 'stats') { state = 'stats'; return panel.draw(stats.view()); }
     else return;
     snd.start(); savePrefs(prefs); panel.draw(menuView());
   } else if (state === 'tools') {
@@ -212,6 +218,7 @@ function choose(id) {
     if (r === 'back' || !dev.tools) return showMenu();
     panel.draw(dev.view(prog.stats));
   } else if (state === 'sound') { if (v === 'back') { state = 'tools'; return panel.draw(dev.view(prog.stats)); } snd.toggleLayer(v); panel.draw(snd.layersView()); // Test Tools > Sound Layers
+  } else if (state === 'stats') { if (stats.act(v) === 'back') showMenu(); else panel.draw(stats.view());
   } else if (state === 'end') { if (k === 'again') begin(); else if (k === 'menu') showMenu(); }
   else if (state === 'pause') { if (k === 'resume') { state = 'breathe'; panel.show(false); } else if (k === 'stop') finish(true); }
 }
@@ -340,10 +347,12 @@ if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { i
 if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
 { const s = prog.stats; $('startStats').textContent = s.sessions ? `${s.streak} Day Streak · ${prog.pond().count} Koi · ${Math.round(s.minutes)} Minutes` : 'A calm place to breathe'; }
 showMenu();
+if (Q.has('stats')) choose('stats:open'); // ?stats=1: straight to the Stats page, with made-up practice
 
 spots.go(prefs.spot, true); // start where you sat last time
 window.__pond = { renderer, scene, garden, guide, prog, prefs, dev, spots, choose, begin, finish, get state() { return state; } };
 Object.assign(window.__pond, { snd }); // sound: snd.steady, snd.gust()
+Object.assign(window.__pond, { stats }); // the Stats page: stats.days(), stats.view()
 Object.assign(window.__pond, { hands }); // bare hands: hands.isHand(i), hands.raised(i, camera)
 Object.assign(window.__pond, { lan }); // the Gratitude Lantern: lan.step, lan.tap(), lan.skip()
 Object.assign(window.__pond, { breathWorld }); // the garden breathing with you: breathWorld.slow, breathWorld.petals
