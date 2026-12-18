@@ -80,9 +80,14 @@ export function createGuide(scene) {
     let changed = false;
     if (intro > 0) {
       intro -= dt; breath = 0.15 + 0.05 * Math.sin(intro * 2);
-      words('Relax', 'Breathe With The Light');
+      words(...(ex.intro || ['Relax', 'Breathe With The Light']));
       ringU.prog.value = 1 - intro / 4;
       if (intro <= 0) changed = true;
+    } else if (!done && ex.cue) { // Silent Sit and Body Scan (sits.js): no breath pattern, the session asks what to show
+      t += dt;
+      const c = ex.cue(t, total);
+      breath = c.breath; ringU.prog.value = c.k; label.material.opacity = c.fade;
+      if (t >= total) { done = true; label.material.opacity = 1; words('Well Done', ''); changed = true; } else words(c.big, c.small);
     } else if (!done) {
       t += dt; stepT += dt;
       const [name, len, target] = ex.steps[step];
@@ -106,7 +111,7 @@ export function createGuide(scene) {
     flower.scale.setScalar(0.62 + breath * 0.5); fold(breath);
     orb.scale.setScalar(0.8 + breath * 0.5); halo.scale.setScalar(0.55 + breath * 0.9); halo.material.opacity = 0.22 + breath * 0.18;
     ring.scale.setScalar(0.75 + breath * 0.55);
-    const phase = intro > 0 ? 'intro' : done ? 'done' : ex.steps[step][0];
+    const phase = intro > 0 ? 'intro' : done ? 'done' : ex.cue ? ex.cue(t, total).phase : ex.steps[step][0];
     return { breath, phase, k: intro > 0 || done ? 0 : ringU.prog.value, changed, done, left: Math.max(0, total - t), elapsed: t };
   }
   return {

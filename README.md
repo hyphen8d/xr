@@ -161,6 +161,13 @@ The whole garden follows the blossom (`breathworld.js`):
 | Box Breathing | 4 in, hold 4, 4 out, hold 4 | Focus |
 | 4-7-8 | 4 in, hold 7, 8 out | Winding down before sleep |
 
+### Silent Sit and Body Scan
+
+Two sessions with no breathing pattern (`sits.js`). Both work with every length, the Gong, Rain, streak and koi, and the Gratitude Lantern.
+
+- **Silent Sit:** no guide at all. The blossom rests still and its ring fills slowly over the whole session as a quiet timer. Just the garden, the bells and the Gong if it is on.
+- **Body Scan:** short words move your attention slowly from the feet up to the crown (Feet, Lower Legs, Knees And Thighs, ... Top Of The Head), then rest on the whole body. The time is shared out over the length you pick, so a 20 minute scan is unhurried; a 1 minute scan uses seven wider parts. The ring fills through each part, and the words fade in and out as attention moves on. Breathe however you like.
+
 ### Session length and the Gong
 
 - **Lengths:** 1, 3, 5, 10, 15 or 20 minutes, all open from the start.
@@ -174,7 +181,7 @@ A pane of frosted glass floating in the garden with petals resting on it (the "F
 
 | Button | What it does |
 | --- | --- |
-| Breathing | Pick an exercise (each has a picture) |
+| Practice | Pick a breathing exercise, Silent Sit or Body Scan (each has a picture) |
 | Length | 1, 3, 5, 10, 15 or 20 minutes |
 | Time Of Day | **Auto** follows the real clock (day from about sunrise to a little after sunset, `daynight.js`, no location needed); **Day** or **Night** stay put until you pick Auto again. The sky only changes between sessions, never in the middle of a breath |
 | Sound | Nature and Koto Music levels, each with − and +. Tap the picture side to mute, tap again to bring it back |
@@ -246,7 +253,7 @@ All made in the browser, and every sound comes from its place in the garden (`au
 
 ### Test Tools
 
-Open [`/xr/pond/?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) once and a **Tools** button stays beside the Breathing heading on that device (`?dev=0` hides it).
+Open [`/xr/pond/?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) once and a **Tools** button stays beside the Practice heading on that device (`?dev=0` hides it).
 
 - **Unlock All** shows every streak reward and a full, grown pond, while real streak and koi keep counting underneath. Turn it off to see normal progress again.
 - **Sound Layers** switches each nature sound and the Koto on or off, to hunt down a sound (not saved). **Normal Mix** goes back to the everyday mix.
@@ -380,6 +387,7 @@ pond/               Blossom Pond
   scene.js          the garden: temple, path, cherry trees, lanterns, pond, koi, petals, seasons
   textures.js       canvas-painted textures (blossoms, leaves, grass, path, roof, temple wall)
   guide.js          the breathing blossom, its ring and words
+  sits.js           Silent Sit and Body Scan: sessions with no breath pattern (the scan's words and timing)
   breathworld.js    the garden breathing with you: petal swirl, warm light, slow-down on holds, ripples
   lantern.js        the Gratitude Lantern: the closing ritual (flame, paper lantern, light it, let it rise to the stars)
   panel.js          the floating canvas menu panel
