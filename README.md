@@ -190,6 +190,7 @@ The top of the menu shows your koi, a row of 7 streak lanterns and a bar to the 
 ### How to play
 
 - **In the headset:** open the hub, tap **Blossom Pond**, then sit down and get comfy (use the Quest's recenter if the garden isn't in front of you). Point and pull the trigger, or pinch with bare hands, to use the menu. Pull the trigger during a session to pause.
+- **Bare hands (`hands.js`).** Put the controllers down and the Quest switches to hand tracking. Your hands show as soft, simple hands (a bead on each joint, two draw calls for both). Point at a menu button and pinch thumb and pointer finger to press it; the two fingertips turn pink while you pinch. Touch the Gratitude Lantern to light it and push it to send it off. Resting your hands in your lap (even with fingers touching, as in a mudra) never pauses a session: to pause, raise a hand in front of you and pinch. Controllers keep working as before.
 - **On a computer or iPad:** click or tap the menu; drag to look around. Esc pauses a session.
 - **On an iPhone:** see below.
 - **Seated or standing:** the garden is framed for a forward view, so nothing important is behind you.
@@ -391,6 +392,7 @@ pond/               Blossom Pond
   props.js          garden props: water basin, red bridge, ferns, irises, lily pads
   detail.js         lanterns, azaleas, path kerb, pebbles, temple front details
   behind.js         the garden behind you: wall, gate, bamboo, gravel bed, pagoda, mats and cushions
+  hands.js          bare hands in the headset: simple visible hands, pinch to press, palm for the lantern
   spots.js          the two sitting spots and the fade between them
   rain.js           the gentle rain: falling streaks (one draw), fades in and out
   daynight.js       Auto Day/Night from the real clock (rough sunrise and sunset)
