@@ -238,6 +238,7 @@ All made in the browser, and every sound comes from its place in the garden (`au
 
 - **Garden Path** looks up the path to the temple. **Pond Edge** sits at the end of the dock, looking down at your koi. Move To fades out and back in at the other spot (no sliding, comfy in VR), and the game remembers where you sat last (`spots.js`).
 - **Garden props:** a stone water basin with a dripping bamboo spout, a red arched bridge to a small island (cherry tree, lantern, rocks), mossy boulders, ferns and irises at the water's edge, and lily pads with pink blooms (`props.js`). Koi are about 45 cm long with kohaku, sanke, showa and orange patterns.
+- **Garden detail:** carved Kasuga stone lanterns (ringed post, six-post fire box, curled roof tips, jewel on top), a three-legged snow-viewing lantern at the water's edge, clipped azalea mounds in pink bloom along the path, a kerb of small stones along the path, a pebble beach round the pond, and at the temple front two red paper lanterns, a straw rope with paper zigzags, a bell rope and an offering box (`detail.js`).
 - **Behind you:** an old clay garden wall with a tiled cap, a roofed gate and two stone lanterns, a bamboo grove, a raked gravel bed with three rocks, a stone bench, and a five-storey pagoda far off in the haze. Each spot has a tatami mat and a round sitting cushion (`behind.js`).
 - **Look:** a stylized "virtual world", not photoreal. CC0 photo textures from Poly Haven (credits in `pond/tex/README.md`) on the ground, bark, rocks, lanterns and temple; a two-tier temple roof; blossoms and leaves sway in a light breeze; the pond reflects the sky and trees with a sun glint. The garden is always spring so the blossoms stay pink.
 - **Logo and loading screen:** a brush-script "Blossom Pond" with a blossom branch, drawn from shapes in `brand.js` (no font file to load). It shows on the start card, the menu header and the hub tile. While the garden loads, a soft pink screen shows the logo with drifting petals (8 seconds at most).
@@ -388,6 +389,7 @@ pond/               Blossom Pond
   progress.js       exercises, places, music, streak, koi (30 days, 12 at most) and streak rewards
   save.js           the one door to Blossom Pond's saved progress (pond:* keys)
   props.js          garden props: water basin, red bridge, ferns, irises, lily pads
+  detail.js         lanterns, azaleas, path kerb, pebbles, temple front details
   behind.js         the garden behind you: wall, gate, bamboo, gravel bed, pagoda, mats and cushions
   spots.js          the two sitting spots and the fade between them
   rain.js           the gentle rain: falling streaks (one draw), fades in and out
