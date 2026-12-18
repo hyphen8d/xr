@@ -18,6 +18,7 @@
     ]],
     ['Mech Garage', [
       ['Garage Bay 2', 'mech/?bay=2'],
+      ['Test Yard', 'mech/?yard=1'],
     ]],
     ['Kaiju Stomp', [
       ['Max Monster Level', 'stomp/?lvl=20'],

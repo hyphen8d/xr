@@ -25,6 +25,7 @@
 import * as THREE from 'three';
 import { createYard } from './yard.js';
 import { createHaptics } from '../stomp/haptics.js';
+import { assembleMech } from './parts.js';
 
 const S = 7.5;                 // how many times bigger than him the mech is
 const WALK = { walker: 6.5, treads: 7.5 }; // world metres per second
@@ -143,7 +144,7 @@ export function createPilot({ renderer, scene, camera, player, audio = null, onE
   const armorMap = armorTex(), metalMap = metalTex();
   const paintMat = new THREE.MeshPhongMaterial({ map: armorMap, color: 0x2f6fb4, shininess: 45, specular: 0x666666 });
   const trimMat = new THREE.MeshPhongMaterial({ map: armorMap, color: 0xf0b323, shininess: 45, specular: 0x666666 });
-  const metalMat = new THREE.MeshPhongMaterial({ map: metalMap, vertexColors: true, shininess: 60, specular: 0x8a8f99 });
+  const metalMat = new THREE.MeshPhongMaterial({ map: metalMap, vertexColors: true, shininess: 30, specular: 0x4a4f58 });
   const glowMat = new THREE.MeshBasicMaterial({ color: 0x6ff0ff, toneMapped: false });
 
   // ---------- the cockpit (modelled around an eye at (0, EYE, 0), facing -z) ----------
@@ -171,12 +172,19 @@ export function createPilot({ renderer, scene, camera, player, audio = null, onE
     }
     // hydraulic struts and cables running up the pillars
     for (const s of [-1, 1]) { f.push([cyl, beam(V(s * 0.66, 0.72, -0.44), V(s * 0.52, 1.5, -0.58), 0.018, 0.018).multiply(M(0, 0, 0, 1, 1, 1, Math.PI / 2)), 0x9aa0a8]); f.push([cyl, beam(V(s * 0.63, 0.7, -0.4), V(s * 0.49, 1.55, -0.55), 0.008, 0.008).multiply(M(0, 0, 0, 1, 1, 1, Math.PI / 2)), 0x1b1b1b]); }
+    f.push([box, M(0, 0.425, 0.17, 1.1, 0.03, 0.52), K]);                       // cockpit floor under the seat
+    for (let i = 0; i < 5; i++) f.push([box, M(0, 0.442, -0.03 + i * 0.09, 1.0, 0.006, 0.025), L]); // floor grip ribs
+    f.push([box, M(0, 0.43, -0.2, 1.1, 0.03, 0.03), D]);                         // frame round the floor window
+    for (const s of [-1, 1]) f.push([box, M(s * 0.42, 0.43, -0.215, 0.03, 0.03, 0.2), D]);
     const frame = new THREE.Mesh(merge(f), metalMat); cockpit.add(frame);
     // painted armour around the canopy edge (his mech's colour)
     const a = [];
     for (const s of [-1, 1]) { a.push([box, M(s * 0.74, 0.86, -0.25, 0.08, 0.5, 0.7, 0, 0, s * 0.25), 0xffffff]); a.push([box, M(s * 0.6, 1.76, -0.2, 0.3, 0.06, 0.9, 0, 0, s * -0.3), 0xffffff]); }
     a.push([box, M(0, 1.78, -0.62, 1.1, 0.1, 0.12, 0.3), 0xffffff]); // brow armour
     const armor = new THREE.Mesh(merge(a), paintMat); cockpit.add(armor);
+    // floor window: look down between your knees and see your mech's legs and the ground far below
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.81, 0.2), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false }));
+    glass.rotation.x = -Math.PI / 2; glass.position.set(0, 0.43, -0.215); cockpit.add(glass);
     // little lights on the console
     const lights = [];
     for (let i = 0; i < 7; i++) lights.push([box, M(-0.27 + i * 0.09, 0.665, -0.575, 0.03, 0.012, 0.012), i === 3 ? 0x66ff88 : i % 2 ? 0xffb020 : 0x55d8ff]);
@@ -274,8 +282,6 @@ export function createPilot({ renderer, scene, camera, player, audio = null, onE
     const met = [], paint = [];
     paint.push([box, M(0, 0.33, 0.05, 0.86, 0.17, 0.62), 0xffffff]);
     met.push([box, M(0, 0.22, 0.05, 0.5, 0.1, 0.4), 0x3c4148]);
-    met.push([box, M(0, 0.425, 0.12, 1.1, 0.03, 0.62), 0x2a2e33]);                 // cockpit floor under the seat
-    for (let i = 0; i < 6; i++) met.push([box, M(0, 0.442, -0.12 + i * 0.09, 1.0, 0.006, 0.025), 0x505660]); // floor grip ribs
     g.add(new THREE.Mesh(merge(met), metalMat), new THREE.Mesh(merge(paint), paintMat));
     const legs = [];
     for (const s of [-1, 1]) {
@@ -307,6 +313,7 @@ export function createPilot({ renderer, scene, camera, player, audio = null, onE
   });
   const vignette = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), vigMat); vignette.position.z = -0.12; vignette.renderOrder = 999; vignette.visible = false; vignette.frustumCulled = false;
   camera.add(fade, vignette);
+  renderer.xr.addEventListener('sessionend', () => { if (active) finishExit(); }); // taking the headset off lands you back in the garage
 
   const xr = () => renderer.xr.isPresenting;
   const eyeY = () => (xr() ? camera.position.y : EYE);
@@ -320,15 +327,17 @@ export function createPilot({ renderer, scene, camera, player, audio = null, onE
     arms = hands.map(h => { const a = makeArm(h.side, (h.side === 'left' ? p.armL : p.armR) || 'fist'); h.arm = a; player.add(a.g); return a; });
     if (body) body.removeFromParent();
     body = null; bodyLegs = [];
-    if (build.mesh) {
-      // the robot from the bench, grown to full size under the cockpit (its head and arms are the cockpit and his arms)
-      const m = build.mesh.clone(true); m.position.set(0, 0, 0); m.rotation.set(0, Math.PI, 0); m.scale.set(1, 1, 1);
-      m.updateMatrixWorld(true);
-      for (const n of ['head', 'armL', 'armR']) { const c = m.getObjectByName(n); if (c) c.visible = false; }
-      const head = build.mesh.getObjectByName('head');
-      const bb = new THREE.Box3().setFromObject(m), hy = head ? new THREE.Box3().setFromObject(m.getObjectByName('head')).getCenter(tmp).y : bb.max.y * 0.85;
-      const k = (EYE - 0.35) / Math.max(0.01, hy - bb.min.y);
-      m.scale.setScalar(k); m.position.set(0, -bb.min.y * k, 0.12);
+    // his robot from the bench, built fresh at full size under the cockpit (its head and arms become the cockpit and his arms)
+    let m = null;
+    try { m = assembleMech(p, paint); } catch (e) { m = null; }
+    if (m) {
+      m.rotation.set(0, Math.PI, 0); m.updateMatrixWorld(true);
+      // he sits where the core is, so below the cockpit floor he sees his mech's legs walking
+      const legsObj = m.getObjectByName('legs') || m.children.find(c => c.userData?.slot === 'legs');
+      for (const c of m.children) if (c !== legsObj) c.visible = false;
+      const bb = new THREE.Box3().setFromObject(legsObj || m), top = bb.max.y;
+      const k = 0.43 / Math.max(0.01, top - bb.min.y); // hips just under the cockpit floor
+      m.scale.setScalar(k); m.position.set(0, -bb.min.y * k, -0.02);
       body = m; bodyLegs = [];
     } else {
       const lb = makeLowerBody(p); body = lb.g; bodyLegs = lb.legs;
@@ -432,7 +441,7 @@ export function createPilot({ renderer, scene, camera, player, audio = null, onE
   const touch = { el: null, stick: { x: 0, y: 0, id: null, ox: 0, oy: 0 }, punch: { left: 0, right: 0 }, zap: false, keys: new Set() };
   function showTouch(on) {
     if (on && !touch.el) buildTouch();
-    if (touch.el) touch.el.style.display = on ? 'block' : 'none';
+    if (touch.el) { touch.el.style.display = on ? 'block' : 'none'; touch.el.querySelector('.jp').style.display = build?.parts?.pack === 'jetPack' ? '' : 'none'; }
   }
   function buildTouch() {
     const el = document.createElement('div'); el.id = 'mechTouch';
@@ -647,6 +656,6 @@ export function createPilot({ renderer, scene, camera, player, audio = null, onE
     get bolts() { return bolts; },
     hands, cockpit, S, look, debugPose: null,
   };
-  if (window.__mech) Object.assign(window.__mech, { pilot: api }); else window.__mech = { pilot: api };
+  if (!window.__mech) window.__mech = { pilot: api }; // main.js's own __mech already offers .pilot
   return api;
 }
