@@ -171,7 +171,7 @@ function finish(early) {
   result.minutes = minutes;
   snd.bell(); guide.show(false);
   // the Gratitude Lantern (lantern.js): a quiet moment after a whole session, then the Well Done card
-  if (!early && prefs.lantern) { state = 'lantern'; panel.show(false); $('btnEnd').textContent = 'Skip'; $('left').textContent = ''; return lan.start({ streak: result.streak, vr: mode === 'vr', onDone: showEnd }); }
+  if (!early && prefs.lantern) { state = 'lantern'; panel.show(false); $('btnEnd').textContent = 'Skip'; $('left').textContent = ''; return lan.start({ stars: prog.pond().recent - 1, vr: mode === 'vr', onDone: showEnd }); }
   showEnd();
 }
 function showEnd() {
