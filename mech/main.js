@@ -13,6 +13,7 @@ import { createBuild } from './build.js';
 import { assembleMech, DEFAULT_PARTS, DEFAULT_PAINT } from './parts.js';
 import { Save } from './save.js';
 import { createHaptics } from '../stomp/haptics.js';
+import { MechAudio } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -24,6 +25,9 @@ const BAYS = 6;
 //   audio.js:  ext.audio = MechAudio      (init(camera), play(name, { at }), music(name))
 //   pilot.js:  ext.createPilot = createPilot
 const ext = { audio: null, createPilot: null };
+ext.audio = MechAudio;
+MechAudio.setLevels(Save.json('levels', {}) || {}); // saved sound levels; ext.setLevels changes and remembers them
+ext.setLevels = (l) => { MechAudio.setLevels(l); Save.set('levels', MechAudio.getLevels()); };
 
 // ---------------------------------------------------------------- renderer, scene, the player rig
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
