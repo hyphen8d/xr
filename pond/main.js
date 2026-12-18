@@ -87,8 +87,8 @@ let state = 'menu', mode = 'screen', result = null, pauseT = 0, gongMin = 0;
 const lockSub = (need) => `Opens At ${need} Min`;
 function menuView() {
   const items = [], s = prog.stats;
-  // breathing cards, with a picture for each exercise
-  EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, kind: 'card', icon: e.icon, x: 46 + i * 236, y: 206, w: 222, h: 138, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off' }); });
+  // practice cards, with a picture for each: four breathing exercises, then Silent Sit and Body Scan (sits.js)
+  EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, kind: 'card', icon: e.icon, x: 46 + i * 157, y: 206, w: 148, h: 138, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off', big: 22 }); });
   // six lengths, 1 to 20 minutes: the number big, "Min" small under it
   LENGTHS.forEach((m, i) => items.push({ id: 'len:' + m, x: 46 + i * 74, y: 394, w: 68, h: 72, label: String(m), sub: 'Min', state: prefs.len === m ? 'on' : 'off', big: 30 }));
   // Place buttons only when there is more than one place (Matthew kept Spring only for now)
@@ -118,7 +118,7 @@ function menuView() {
   if (dev.tools) items.push({ id: 'tools', x: 866, y: 164, w: 112, h: 38, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 18 });
   return {
     header: { koi: prog.pond().count, streak: s.streak, minutes: s.minutes, next: prog.nextMilestone(), note: dev.unlockAll ? 'Unlock All Is On' : '' },
-    dividers: [160, 622], heads: [['Breathing', 64, 188], ['Length', 64, 378], [many ? 'Place' : 'Time Of Day', 518, 378], ['Spot', 806, 378], ['Sound', 64, 502]], items,
+    dividers: [160, 622], heads: [['Practice', 64, 188], ['Length', 64, 378], [many ? 'Place' : 'Time Of Day', 518, 378], ['Spot', 806, 378], ['Sound', 64, 502]], items,
   };
 }
 function endView() {
