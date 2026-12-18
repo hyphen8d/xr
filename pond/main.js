@@ -17,6 +17,7 @@ import { createDev } from './dev.js';
 import { createSpots } from './spots.js';
 import { createBreathWorld } from './breathworld.js';
 import { createLantern } from './lantern.js';
+import { createHands } from './hands.js';
 import { hideLoader } from './brand.js';
 import { createRain } from './rain.js';
 import { isNight } from './daynight.js';
@@ -91,8 +92,8 @@ let state = 'menu', mode = 'screen', result = null, pauseT = 0, gongMin = 0;
 const lockSub = (need) => `Opens At ${need} Min`;
 function menuView() {
   const items = [], s = prog.stats;
-  // breathing cards, with a picture for each exercise
-  EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, kind: 'card', icon: e.icon, x: 46 + i * 236, y: 206, w: 222, h: 138, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off' }); });
+  // practice cards, with a picture for each: four breathing exercises, then Silent Sit and Body Scan (sits.js)
+  EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, kind: 'card', icon: e.icon, x: 46 + i * 157, y: 206, w: 148, h: 138, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off', big: 22 }); });
   // six lengths, 1 to 20 minutes: the number big, "Min" small under it
   LENGTHS.forEach((m, i) => items.push({ id: 'len:' + m, x: 46 + i * 74, y: 394, w: 68, h: 72, label: String(m), sub: 'Min', state: prefs.len === m ? 'on' : 'off', big: 30 }));
   // Place buttons only when there is more than one place (Matthew kept Spring only for now)
@@ -123,7 +124,7 @@ function menuView() {
   if (dev.tools) items.push({ id: 'tools', x: 866, y: 164, w: 112, h: 38, label: 'Tools', state: dev.unlockAll ? 'on' : 'small', big: 18 });
   return {
     header: { koi: prog.pond().count, streak: s.streak, minutes: s.minutes, next: prog.nextMilestone(), note: dev.unlockAll ? 'Unlock All Is On' : '' },
-    dividers: [160, 622], heads: [['Breathing', 64, 188], ['Length', 64, 378], [many ? 'Place' : 'Time Of Day', 518, 378], ['Spot', 806, 378], ['Sound', 64, 502]], items,
+    dividers: [160, 622], heads: [['Practice', 64, 188], ['Length', 64, 378], [many ? 'Place' : 'Time Of Day', 518, 378], ['Spot', 806, 378], ['Sound', 64, 502]], items,
   };
 }
 function endView() {
@@ -242,14 +243,18 @@ for (let i = 0; i < 2; i++) {
   const p = { c, line, dot, item: null, src: null };
   c.addEventListener('connected', (e) => { p.src = e.data; });
   c.addEventListener('disconnected', () => { p.src = null; });
-  c.addEventListener('select', () => { if (panel.visible) { if (p.item) { buzz(p, 0.3, 40); choose(p.item.id); } } else if (state === 'breathe') pause(); else if (state === 'idle') showMenu(); else if (state === 'lantern') lan.tap(); });
+  c.addEventListener('select', () => { if (p.src?.hand && !panel.visible && (state === 'breathe' || state === 'idle') && !hands.raised(i, camera)) return; // bare hands: resting fingers in your lap never pause, raise a hand and pinch
+    if (panel.visible) { if (p.item) { buzz(p, 0.3, 40); choose(p.item.id); } } else if (state === 'breathe') pause(); else if (state === 'idle') showMenu(); else if (state === 'lantern') lan.tap(); });
   pointers.push(p);
 }
 const grips = [0, 1].map(i => { const g = renderer.xr.getControllerGrip(i); dolly.add(g); return g; });
 const handMat = new THREE.MeshLambertMaterial({ color: 0xf2d6c8 });
 grips.forEach((g) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), handMat); m.scale.set(1, 0.6, 1.4); g.add(m); });
+// bare hands (Quest hand tracking): simple visible hands, pinch to press (hands.js)
+const hands = createHands({ renderer, dolly });
+const touchers = grips.map((g, i) => ({ get visible() { return hands.isHand(i) ? hands.palm(i).visible : g.visible; }, getWorldPosition: (v) => (hands.isHand(i) ? hands.palm(i) : g).getWorldPosition(v) }));
 // the Gratitude Lantern: your hands light it and push it off (lantern.js)
-const lan = createLantern({ scene, camera, garden, guide, grips, buzz: (i, s, ms) => buzz(pointers[i], s, ms) });
+const lan = createLantern({ scene, camera, garden, guide, grips: touchers, buzz: (i, s, ms) => buzz(pointers[i], s, ms) });
 function buzz(p, s, ms) { const a = p.src?.gamepad?.hapticActuators?.[0]; if (a) try { a.pulse(s, ms); } catch (e) {} }
 
 function vrPointing() {
@@ -310,7 +315,7 @@ function loop() {
   const slow = breathWorld.update(dt, state === 'breathe' ? g : null);
   garden.update(dt * slow); spots.update(dt); rain.update(dt);
   if ((skyT += dt) > 30) { skyT = 0; skyCheck(); }
-  if (renderer.xr.isPresenting) vrPointing(); else for (const p of pointers) { p.line.visible = false; p.dot.visible = false; }
+  if (renderer.xr.isPresenting) { hands.update(); vrPointing(); } else { hands.hide(); for (const p of pointers) { p.line.visible = false; p.dot.visible = false; } }
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(loop);
@@ -348,6 +353,7 @@ spots.go(prefs.spot, true); // start where you sat last time
 window.__pond = { renderer, scene, garden, guide, prog, prefs, dev, spots, choose, begin, finish, get state() { return state; } };
 Object.assign(window.__pond, { snd }); // sound: snd.steady, snd.gust()
 Object.assign(window.__pond, { stats }); // the Stats page: stats.days(), stats.view()
+Object.assign(window.__pond, { hands }); // bare hands: hands.isHand(i), hands.raised(i, camera)
 Object.assign(window.__pond, { lan }); // the Gratitude Lantern: lan.step, lan.tap(), lan.skip()
 Object.assign(window.__pond, { breathWorld }); // the garden breathing with you: breathWorld.slow, breathWorld.petals
 Object.assign(window.__pond, { rain, skyCheck }); // rain.set(true), rain.level; skyCheck(true) re-reads the clock

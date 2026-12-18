@@ -178,7 +178,7 @@ export function createStats({ prog, choose, demo = false }) {
     else { off = 0; return 'back'; }
     return 'stay';
   }
-  // the menu button, beside the Breathing heading (left of Tools when Tools is shown)
+  // the menu button, beside the Practice heading (left of Tools when Tools is shown)
   const button = (tools) => ({ id: 'stats:open', x: tools ? 742 : 866, y: 164, w: 112, h: 38, label: 'Stats', state: 'small', big: 18 });
   days(); // fill pond:days in from older saves now, before a session adds today to the koi log
   return { view, act, record, button, days };

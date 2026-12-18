@@ -161,6 +161,13 @@ The whole garden follows the blossom (`breathworld.js`):
 | Box Breathing | 4 in, hold 4, 4 out, hold 4 | Focus |
 | 4-7-8 | 4 in, hold 7, 8 out | Winding down before sleep |
 
+### Silent Sit and Body Scan
+
+Two sessions with no breathing pattern (`sits.js`). Both work with every length, the Gong, Rain, streak and koi, and the Gratitude Lantern.
+
+- **Silent Sit:** no guide at all. The blossom rests still and its ring fills slowly over the whole session as a quiet timer. Just the garden, the bells and the Gong if it is on.
+- **Body Scan:** short words move your attention slowly from the feet up to the crown (Feet, Lower Legs, Knees And Thighs, ... Top Of The Head), then rest on the whole body. The time is shared out over the length you pick, so a 20 minute scan is unhurried; a 1 minute scan uses seven wider parts. The ring fills through each part, and the words fade in and out as attention moves on. Breathe however you like.
+
 ### Session length and the Gong
 
 - **Lengths:** 1, 3, 5, 10, 15 or 20 minutes, all open from the start.
@@ -174,7 +181,7 @@ A pane of frosted glass floating in the garden with petals resting on it (the "F
 
 | Button | What it does |
 | --- | --- |
-| Breathing | Pick an exercise (each has a picture) |
+| Practice | Pick a breathing exercise, Silent Sit or Body Scan (each has a picture) |
 | Length | 1, 3, 5, 10, 15 or 20 minutes |
 | Time Of Day | **Auto** follows the real clock (day from about sunrise to a little after sunset, `daynight.js`, no location needed); **Day** or **Night** stay put until you pick Auto again. The sky only changes between sessions, never in the middle of a breath |
 | Sound | Nature and Koto Music levels, each with − and +. Tap the picture side to mute, tap again to bring it back |
@@ -190,6 +197,7 @@ The top of the menu shows your koi, a row of 7 streak lanterns and a bar to the 
 ### How to play
 
 - **In the headset:** open the hub, tap **Blossom Pond**, then sit down and get comfy (use the Quest's recenter if the garden isn't in front of you). Point and pull the trigger, or pinch with bare hands, to use the menu. Pull the trigger during a session to pause.
+- **Bare hands (`hands.js`).** Put the controllers down and the Quest switches to hand tracking. Your hands show as soft, simple hands (a bead on each joint, two draw calls for both). Point at a menu button and pinch thumb and pointer finger to press it; the two fingertips turn pink while you pinch. Touch the Gratitude Lantern to light it and push it to send it off. Resting your hands in your lap (even with fingers touching, as in a mudra) never pauses a session: to pause, raise a hand in front of you and pinch. Controllers keep working as before.
 - **On a computer or iPad:** click or tap the menu; drag to look around. Esc pauses a session.
 - **On an iPhone:** see below.
 - **Seated or standing:** the garden is framed for a forward view, so nothing important is behind you.
@@ -229,7 +237,7 @@ The hub tile shows your streak (or your koi when there's no streak today).
 
 ### Stats
 
-The **Stats** button beside the Breathing heading opens Your Stats (`stats.js`): total minutes of calm, sessions, the streak now and your longest streak, and a calendar of the days you sat, one month at a time (arrows go back to your first month). Days you sat are pink with the minutes for that day, days in a row are joined by a soft band, and today has a ring. On an iPhone the same page shows in the touch sheet. Every day is kept for good in `pond:days`. Saves from before the Stats page are filled in from the koi log and the current streak the first time (those older days show without minutes).
+The **Stats** button beside the Practice heading opens Your Stats (`stats.js`): total minutes of calm, sessions, the streak now and your longest streak, and a calendar of the days you sat, one month at a time (arrows go back to your first month). Days you sat are pink with the minutes for that day, days in a row are joined by a soft band, and today has a ring. On an iPhone the same page shows in the touch sheet. Every day is kept for good in `pond:days`. Saves from before the Stats page are filled in from the koi log and the current streak the first time (those older days show without minutes).
 
 ### Sound and music
 
@@ -249,7 +257,7 @@ All made in the browser, and every sound comes from its place in the garden (`au
 
 ### Test Tools
 
-Open [`/xr/pond/?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) once and a **Tools** button stays beside the Breathing heading on that device (`?dev=0` hides it).
+Open [`/xr/pond/?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) once and a **Tools** button stays beside the Practice heading on that device (`?dev=0` hides it).
 
 - **Unlock All** shows every streak reward and a full, grown pond, while real streak and koi keep counting underneath. Turn it off to see normal progress again.
 - **Sound Layers** switches each nature sound and the Koto on or off, to hunt down a sound (not saved). **Normal Mix** goes back to the everyday mix.
@@ -383,6 +391,7 @@ pond/               Blossom Pond
   scene.js          the garden: temple, path, cherry trees, lanterns, pond, koi, petals, seasons
   textures.js       canvas-painted textures (blossoms, leaves, grass, path, roof, temple wall)
   guide.js          the breathing blossom, its ring and words
+  sits.js           Silent Sit and Body Scan: sessions with no breath pattern (the scan's words and timing)
   breathworld.js    the garden breathing with you: petal swirl, warm light, slow-down on holds, ripples
   lantern.js        the Gratitude Lantern: the closing ritual (flame, paper lantern, light it, let it rise to the stars)
   panel.js          the floating canvas menu panel
@@ -396,6 +405,7 @@ pond/               Blossom Pond
   props.js          garden props: water basin, red bridge, ferns, irises, lily pads
   detail.js         lanterns, azaleas, path kerb, pebbles, temple front details
   behind.js         the garden behind you: wall, gate, bamboo, gravel bed, pagoda, mats and cushions
+  hands.js          bare hands in the headset: simple visible hands, pinch to press, palm for the lantern
   spots.js          the two sitting spots and the fade between them
   rain.js           the gentle rain: falling streaks (one draw), fades in and out
   daynight.js       Auto Day/Night from the real clock (rough sunrise and sunset)

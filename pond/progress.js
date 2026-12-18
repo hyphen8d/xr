@@ -15,12 +15,14 @@
 //     and brighter instead (round the pond, up to GROW_MAX steps each)
 //   - streak rewards (MILESTONES) are cosmetic and stay once earned (they go by the best streak)
 import { Save } from './save.js';
+import { SITS } from './sits.js';
 
 export const EXERCISES = [
   { id: 'balloon', name: 'Balloon Breath', icon: 'balloon', note: '3 In · 3 Out', need: 0, steps: [['Breathe In', 3, 1], ['Breathe Out', 3, 0]] },
   { id: 'calm', name: 'Calm Breath', icon: 'calm', note: '4 In · 6 Out', need: 0, steps: [['Breathe In', 4, 1], ['Breathe Out', 6, 0]] },
   { id: 'box', name: 'Box Breathing', icon: 'box', note: 'In · Hold · Out · Hold', need: 0, steps: [['Breathe In', 4, 1], ['Hold', 4, 1], ['Breathe Out', 4, 0], ['Hold', 4, 0]] },
   { id: '478', name: '4-7-8', icon: 'sleep', note: '4 In · Hold 7 · Out 8', need: 0, steps: [['Breathe In', 4, 1], ['Hold', 7, 1], ['Breathe Out', 8, 0]] },
+  ...SITS, // Silent Sit and Body Scan: no breath pattern (sits.js)
 ];
 // Matthew kept Spring only (blossoms in full), with Night as a toggle. More places may come back later.
 export const PLACES = [
