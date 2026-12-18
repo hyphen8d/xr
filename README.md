@@ -204,7 +204,7 @@ The top of the menu shows your koi, a row of 7 streak lanterns and a bar to the 
 
 ### Gratitude Lantern
 
-A quiet closing ritual after each finished session, about 30 seconds (`lantern.js`). The blossom drifts down to you and becomes a small flame, and the guide asks you to think of something you're thankful for today (silently: nothing to pick or type). A paper lantern rises from the pond to your hands. Touch it with a controller or hand (tap on a screen) and the flame passes into it with a warm glow, a soft chime and a little rumble. Give it a gentle push (or tap) and, with "Let It Go", it floats out over the water to become today's streak lantern; if today's lantern is already lit, it joins it. Every step also moves on by itself, so nobody gets stuck. Skip (screen) or Esc ends it early, and ending a session early skips it.
+A quiet closing ritual after each finished session, about 30 seconds (`lantern.js`). The blossom drifts down to you and becomes a small flame, and the guide asks you to think of something you're thankful for today (silently: nothing to pick or type). A paper lantern softly appears in front of you. Touch it with a controller or hand (tap on a screen) and the flame passes into it with a warm glow, a soft chime and a little rumble. Give it a gentle push up (or tap) and, with "Let It Go", it rises into the sky and becomes a soft star. The stars of your other lanterns from the last 30 days come out around it (one per session, shown only during the ritual). It only ever goes up (Matthew found up-out-of-the-pond-then-back-down confusing). Every step also moves on by itself, so nobody gets stuck. Skip (screen) or Esc ends it early, and ending a session early skips it.
 
 ### Rain
 
@@ -379,7 +379,7 @@ pond/               Blossom Pond
   textures.js       canvas-painted textures (blossoms, leaves, grass, path, roof, temple wall)
   guide.js          the breathing blossom, its ring and words
   breathworld.js    the garden breathing with you: petal swirl, warm light, slow-down on holds, ripples
-  lantern.js        the Gratitude Lantern: the closing ritual (flame, paper lantern, light it, let it go)
+  lantern.js        the Gratitude Lantern: the closing ritual (flame, paper lantern, light it, let it rise to the stars)
   panel.js          the floating canvas menu panel
   brand.js          the logo (as shapes, for SVG and canvas) and the petal loading screen
   menuart.js        the menu look: frosted glass pane, buttons, icons, koi and lantern pictures
