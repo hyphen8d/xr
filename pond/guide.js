@@ -83,7 +83,7 @@ export function createGuide(scene) {
       words(...(ex.intro || ['Relax', 'Breathe With The Light']));
       ringU.prog.value = 1 - intro / 4;
       if (intro <= 0) changed = true;
-    } else if (!done && ex.cue) { // Silent Sit and Body Scan (sits.js): no breath pattern, the session asks what to show
+    } else if (!done && ex.cue) { // Silent Sit (sits.js): no breath pattern, the session asks what to show
       t += dt;
       const c = ex.cue(t, total);
       breath = c.breath; ringU.prog.value = c.k; label.material.opacity = c.fade;

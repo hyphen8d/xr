@@ -14,9 +14,10 @@
 // The player stands at the origin on a wooden deck, looking north (-z) up the path to the temple.
 import * as THREE from 'three';
 import * as TX from './textures.js';
-import { buildProps, ISLAND } from './props.js';
+import { buildProps, ISLAND, BASIN } from './props.js';
 import { buildBehind, behindBlocked } from './behind.js';
 import { buildDetail, templeDetail } from './detail.js';
+import { dressWater, dressSky, deckTex } from './surfaces.js';
 
 let seed = 7;
 export const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -70,7 +71,10 @@ const onPath = (x, z, pad = 0) => z < PATH.z0 + 1.2 + pad && z > PATH.z1 - 0.5 &
 const inTemple = (x, z, pad = 0) => Math.abs(x - TEMPLE.x) < 5.8 + pad && z < TEMPLE.z + 5.6 + pad && z > TEMPLE.z - 4.6 - pad;
 const nearYou = (x, z, pad = 0) => x * x + z * z < (1.2 + pad) ** 2;
 const onDock = (x, z, pad = 0) => x > 0.9 - pad && x < 5.4 + pad && z < -1.7 + pad && z > -3.1 - pad;
-const blocked = (x, z, pad = 0) => inPond(x, z, pad) || onPath(x, z, pad) || inTemple(x, z, pad) || nearYou(x, z, pad) || onDock(x, z, pad) || behindBlocked(x, z, pad);
+// every rock in the garden [x, z, radius], so plants never grow up through one (filled as the rocks are placed)
+const ROCKS = [];
+const onRock = (x, z, pad = 0) => ROCKS.some(([rx, rz, r]) => (x - rx) ** 2 + (z - rz) ** 2 < (r + pad) ** 2);
+const blocked = (x, z, pad = 0) => inPond(x, z, pad) || onPath(x, z, pad) || inTemple(x, z, pad) || nearYou(x, z, pad) || onDock(x, z, pad) || behindBlocked(x, z, pad) || onRock(x, z, pad);
 
 // merge a list of [geometry, matrix, colour] into one BufferGeometry (position, normal, uv, color)
 export function merge(parts) {
@@ -184,6 +188,7 @@ export function buildGarden(scene, opts = {}) {
         c = mix(c, vec3(dot(c, vec3(0.3, 0.45, 0.25))) * mix(vec3(1.02, 1.04, 1.08), vec3(0.8, 0.9, 1.2), night), rain * mix(0.8, 0.45, night)); // soft rain: a soft grey sky
         gl_FragColor = vec4(c, 1.0); }`,
   })));
+  dressSky(root.children.find(m => m.material?.uniforms === skyU).material); // high veil + horizon haze (surfaces.js)
 
   // ---------------- mountains: hazy blue ridges
   const mountains = [];
@@ -252,11 +257,17 @@ export function buildGarden(scene, opts = {}) {
   // ---------------- the deck you stand on, and a dock out over the pond
   {
     const parts = [], plank = new THREE.BoxGeometry(1, 1, 1);
-    for (let i = 0; i < 9; i++) parts.push([plank, new THREE.Matrix4().compose(V(-0.85 + i * 0.21, 0.05, -0.1), new THREE.Quaternion(), V(0.19, 0.06, 1.9)), new THREE.Color().setHSL(0.6, 0.08, R(0.7, 0.84))]);
-    for (let i = 0; i < 17; i++) parts.push([plank, new THREE.Matrix4().compose(V(1.15 + i * 0.25, 0.08, -2.4), new THREE.Quaternion(), V(0.22, 0.06, 1.1)), new THREE.Color().setHSL(0.6, 0.08, R(0.7, 0.84))]);
+    for (let i = 0; i < 9; i++) parts.push([plank, new THREE.Matrix4().compose(V(-0.85 + i * 0.21, 0.05, -0.1), new THREE.Quaternion(), V(0.19, 0.06, 1.9)), new THREE.Color().setHSL(0.08, 0.12, R(0.72, 0.86))]);
+    for (let i = 0; i < 17; i++) parts.push([plank, new THREE.Matrix4().compose(V(1.15 + i * 0.25, 0.08, -2.4), new THREE.Quaternion(), V(0.22, 0.06, 1.1)), new THREE.Color().setHSL(0.08, 0.12, R(0.72, 0.86))]);
     const post = new THREE.CylinderGeometry(0.06, 0.06, 1, 8);
     for (const [x, z] of [[1.2, -1.9], [1.2, -2.9], [3.0, -1.9], [3.0, -2.9], [4.4, -1.9], [4.4, -2.9], [5.15, -1.9], [5.15, -2.9]]) parts.push([post, new THREE.Matrix4().compose(V(x, -0.2, z), new THREE.Quaternion(), V(1, 0.6, 1)), new THREE.Color(0x5a4030)]);
-    root.add(new THREE.Mesh(merge(parts), lam('wood', 1, 1, { vertexColors: true, color: 0xa89c94 })));
+    // a darker rim board round the deck, and the dock's side beams and cross bearers showing under the boards
+    const rim = new THREE.Color(0x6a5446), Qi = new THREE.Quaternion();
+    for (const z of [0.86, -1.06]) parts.push([plank, new THREE.Matrix4().compose(V(0, 0.03, z), Qi, V(1.94, 0.1, 0.06)), rim]);
+    for (const x of [-0.95, 0.95]) parts.push([plank, new THREE.Matrix4().compose(V(x, 0.03, -0.1), Qi, V(0.06, 0.1, 1.98)), rim]);
+    for (const z of [-1.86, -2.94]) parts.push([plank, new THREE.Matrix4().compose(V(3.15, 0.0, z), Qi, V(4.2, 0.12, 0.07)), rim]);
+    for (const x of [2.1, 3.7]) parts.push([plank, new THREE.Matrix4().compose(V(x, -0.02, -2.4), Qi, V(0.08, 0.08, 1.04)), rim]);
+    root.add(new THREE.Mesh(merge(parts), lam('wood', 1, 1, { vertexColors: true, color: 0xfff4ea, map: deckTex() })));
   }
 
   // ---------------- pond
@@ -309,6 +320,7 @@ export function buildGarden(scene, opts = {}) {
       }`,
   });
   Object.assign(waterMat.uniforms, waterU);
+  dressWater(waterMat); // wind ripples, sandy shallows, lapping edge (surfaces.js)
   const water = new THREE.Mesh(waterGeo, waterMat); water.scale.set(POND.rx, 1, POND.rz); water.position.set(POND.x, 0.01, POND.z); root.add(water);
   let ripIdx = 0;
   const ripple = (x, z, s = 1) => waterU.ripples.value[ripIdx++ % 6].set(x, z, waterU.time.value, s);
@@ -320,8 +332,10 @@ export function buildGarden(scene, opts = {}) {
     for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y * 0.6); const moss = THREE.MathUtils.smoothstep(y, 0.2, 0.8); col.push(1 - moss * 0.15, 1 - moss * 0.02, 0.95 - moss * 0.2); }
     rockGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); rockGeo.computeVertexNormals();
   }
+  ROCKS.push([BASIN.x - 0.2, BASIN.z, 0.6]); // the stone water basin counts as a rock
   const rock = (x, z, s, sy = 1) => {
-    rockParts.push([rockGeo, new THREE.Matrix4().compose(V(x, s * 0.12, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R(0, 6), 0)), V(s * R(0.9, 1.3), s * sy, s)), new THREE.Color().setScalar(R(0.8, 1.05))]);
+    const sx = s * R(0.9, 1.3); ROCKS.push([x, z, Math.max(sx, s)]);
+    rockParts.push([rockGeo, new THREE.Matrix4().compose(V(x, s * 0.12, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R(0, 6), 0)), V(sx, s * sy, s)), new THREE.Color().setScalar(R(0.8, 1.05))]);
     addShadow(x + 0.1, z, s * 3);
   };
   for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, k = pondShape(a) * 1.03, x = POND.x + Math.cos(a) * POND.rx * k, z = POND.z + Math.sin(a) * POND.rz * k; if (!onDock(x, z, 0.2)) rock(x, z, R(0.16, 0.3), R(0.6, 1)); }
@@ -435,7 +449,7 @@ export function buildGarden(scene, opts = {}) {
     const g2 = cross.clone().rotateY(Math.PI / 2), tuft = merge([[cross, new THREE.Matrix4(), white], [g2, new THREE.Matrix4(), white]]);
     for (let i = 0; i < 2600; i++) {
       const a = R(0, Math.PI * 2), d = Math.sqrt(rand()) * 16, x = Math.cos(a) * d, z = Math.sin(a) * d - 7;
-      if (blocked(x, z, 0.05)) continue;
+      if (blocked(x, z, 0.05) || onPath(x, z, 0.2)) continue; // tufts stay off the path's edge stones
       const s = R(0.16, 0.3);
       parts.push([tuft, new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R(0, 3), 0)), V(s * 1.2, s, s * 1.2)), new THREE.Color().setScalar(R(0.75, 1))]);
     }
@@ -528,7 +542,7 @@ export function buildGarden(scene, opts = {}) {
   let extraPetals = 0;
   function setRewards({ petals = false, festival = false } = {}) { fest.visible = !!festival; extraPetals = petals ? 1 : 0; }
 
-  const props = buildProps(root, { pond: POND, pondShape, onDock, addShadow, blocked });
+  const props = buildProps(root, { pond: POND, pondShape, onDock, addShadow, blocked, onPath, onRock });
   buildBehind(root); // the wall, bamboo, gravel bed and far pagoda behind you
   root.add(new THREE.Mesh(merge(shadowParts), new THREE.MeshBasicMaterial({ map: TX.shadowTex(), transparent: true, depthWrite: false, color: 0x5a6a40, opacity: 0.8 })));
 

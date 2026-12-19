@@ -162,12 +162,9 @@ The whole garden follows the blossom (`breathworld.js`):
 | Box Breathing | 4 in, hold 4, 4 out, hold 4 | Focus |
 | 4-7-8 | 4 in, hold 7, 8 out | Winding down before sleep |
 
-### Silent Sit and Body Scan
+### Silent Sit
 
-Two sessions with no breathing pattern (`sits.js`). Both work with every length, the Gong, Rain, streak and koi, and the Gratitude Lantern.
-
-- **Silent Sit:** no guide at all. The blossom rests still and its ring fills slowly over the whole session as a quiet timer. Just the garden, the bells and the Gong if it is on.
-- **Body Scan:** short words move your attention slowly from the feet up to the crown (Feet, Lower Legs, Knees And Thighs, ... Top Of The Head), then rest on the whole body. The time is shared out over the length you pick, so a 20 minute scan is unhurried; a 1 minute scan uses seven wider parts. The ring fills through each part, and the words fade in and out as attention moves on. Breathe however you like.
+A session with no breathing pattern (`sits.js`). It works with every length, the Gong, Rain, streak and koi, and the Gratitude Lantern. There is no guide at all: the blossom rests still and its ring fills slowly over the whole session as a quiet timer. Just the garden, the bells and the Gong if it is on. (A Body Scan sat here too until Matthew took it out on 2026-12-19.)
 
 ### Session length and the Gong
 
@@ -182,7 +179,7 @@ A pane of frosted glass floating in the garden with petals resting on it (the "F
 
 | Button | What it does |
 | --- | --- |
-| Practice | Pick a breathing exercise, Silent Sit or Body Scan (each has a picture) |
+| Practice | Pick a breathing exercise or Silent Sit (each has a picture) |
 | Length | 1, 3, 5, 10, 15 or 20 minutes |
 | Time Of Day | **Auto** follows the real clock (day from about sunrise to a little after sunset, `daynight.js`, no location needed); **Day** or **Night** stay put until you pick Auto again. The sky only changes between sessions, never in the middle of a breath |
 | Sound | Nature and Koto Music levels, each with − and +. Tap the picture side to mute, tap again to bring it back |
@@ -253,6 +250,7 @@ All made in the browser, and every sound comes from its place in the garden (`au
 - **Garden props:** a stone water basin with a dripping bamboo spout, a red arched bridge to a small island (cherry tree, lantern, rocks), mossy boulders, ferns and irises at the water's edge, and lily pads with pink blooms (`props.js`). Koi are about 45 cm long with kohaku, sanke, showa and orange patterns.
 - **Garden detail:** carved Kasuga stone lanterns (ringed post, six-post fire box, curled roof tips, jewel on top), a three-legged snow-viewing lantern at the water's edge, clipped azalea mounds in pink bloom along the path, a kerb of small stones along the path, a pebble beach round the pond, and at the temple front two red paper lanterns, a straw rope with paper zigzags, a bell rope and an offering box (`detail.js`).
 - **Behind you:** an old clay garden wall with a tiled cap, a roofed gate and two stone lanterns, a bamboo grove, a raked gravel bed with three rocks, a stone bench, and a five-storey pagoda far off in the haze. Each spot has a tatami mat and a round sitting cushion (`behind.js`).
+- **Surfaces (`surfaces.js`):** the pond has small wind ripples, and near the bank you see sand and pebbles on the bottom with soft lines of sunlight moving over them, a wet sandy edge and a thin line where the water laps. The sky has a faint high veil of thin cloud and a warm haze on the horizon. The deck and dock are weathered planks (grain, knots, wooden pegs) with a rim board and beams under the dock. The raked gravel catches the light in real ridges, and the clay wall behind you is trowelled plaster with rain streaks, a darker foot and a few hairline cracks. All painted on small canvases at load, no new draw calls. Plants never grow up through a rock or the stone path.
 - **Look:** a stylized "virtual world", not photoreal. CC0 photo textures from Poly Haven (credits in `pond/tex/README.md`) on the ground, bark, rocks, lanterns and temple; a two-tier temple roof; blossoms and leaves sway in a light breeze; the pond reflects the sky and trees with a sun glint. The garden is always spring so the blossoms stay pink.
 - **Logo and loading screen:** a brush-script "Blossom Pond" with a blossom branch, drawn from shapes in `brand.js` (no font file to load). It shows on the start card, the menu header and the hub tile. While the garden loads, a soft pink screen shows the logo with drifting petals (8 seconds at most).
 
@@ -435,7 +433,8 @@ pond/               Blossom Pond
   scene.js          the garden: temple, path, cherry trees, lanterns, pond, koi, petals, seasons
   textures.js       canvas-painted textures (blossoms, leaves, grass, path, roof, temple wall)
   guide.js          the breathing blossom, its ring and words
-  sits.js           Silent Sit and Body Scan: sessions with no breath pattern (the scan's words and timing)
+  sits.js           Silent Sit: a session with no breath pattern
+  surfaces.js       surface detail: pond ripples, sandy shallows, sky veil, deck planks, wall plaster
   breathworld.js    the garden breathing with you: petal swirl, warm light, slow-down on holds, ripples
   lantern.js        the Gratitude Lantern: the closing ritual (flame, paper lantern, light it, let it rise to the stars)
   panel.js          the floating canvas menu panel
