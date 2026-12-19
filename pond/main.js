@@ -97,8 +97,8 @@ let state = 'menu', mode = 'screen', result = null, pauseT = 0, gongMin = 0;
 const lockSub = (need) => `Opens At ${need} Min`;
 function menuView() {
   const items = [], s = prog.stats;
-  // practice cards, with a picture for each: four breathing exercises, then Silent Sit and Body Scan (sits.js)
-  EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, kind: 'card', icon: e.icon, x: 46 + i * 157, y: 206, w: 148, h: 138, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off', big: 22 }); });
+  // practice cards, with a picture for each: four breathing exercises, then Silent Sit (sits.js)
+  EXERCISES.forEach((e, i) => { const ok = prog.unlocked('ex', e.id); items.push({ id: 'ex:' + e.id, kind: 'card', icon: e.icon, x: 46 + i * 188, y: 206, w: 180, h: 138, label: e.name, sub: ok ? e.note : lockSub(e.need), state: !ok ? 'locked' : prefs.ex === e.id ? 'on' : 'off', big: 22 }); });
   // six lengths, 1 to 20 minutes: the number big, "Min" small under it
   LENGTHS.forEach((m, i) => items.push({ id: 'len:' + m, x: 46 + i * 74, y: 394, w: 68, h: 72, label: String(m), sub: 'Min', state: prefs.len === m ? 'on' : 'off', big: 30 }));
   // Place buttons only when there is more than one place (Matthew kept Spring only for now)

@@ -158,11 +158,15 @@ export const cloudTex = () => canvas(512, 512, (x, w, h) => {
       x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2);
     }
   };
+  const heaps = [];
   for (let i = 0; i < 34; i++) {
     const cx = R(0, w), cy = R(0, h), sx = R(30, 80), n = Math.round(R(8, 18));
     for (let k = 0; k < n; k++) puff(cx + R(-sx, sx), cy + R(-sx, sx) * 0.55, R(14, 36), R(0.22, 0.4));
+    heaps.push([cx, cy, sx, n]);
   }
   for (let i = 0; i < 40; i++) puff(R(0, w), R(0, h), R(20, 60), R(0.05, 0.12)); // thin wisps
+  // small billows round the edges of each heap (added last, so the heaps stay where they were)
+  for (const [cx, cy, sx, n] of heaps) for (let k = 0; k < n; k++) puff(cx + R(-sx, sx) * 1.15, cy + R(-sx, sx) * 0.6, R(6, 12), R(0.16, 0.28));
 }, { repeat: true, color: false });
 
 // fern fronds: a central stem with paired leaflets, tip at the top of the card

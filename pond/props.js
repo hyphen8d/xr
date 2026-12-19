@@ -14,7 +14,7 @@ export const BASIN = { x: -1.9, z: -3.4 };
 export const ISLAND = { x: 8.4, z: -7.4, r: 1.35 };
 export const BRIDGE = { x0: 1.0, x1: 7.35, z: -7.4, w: 1.0, rise: 0.75 };
 
-export function buildProps(root, { pond, pondShape, onDock, addShadow, blocked }) {
+export function buildProps(root, { pond, pondShape, onDock, addShadow, blocked, onPath, onRock }) {
   const Q = new THREE.Quaternion(), E = new THREE.Euler(), M = (p, q, s) => new THREE.Matrix4().compose(p, q, s);
   const col = (h) => new THREE.Color(h);
 
@@ -84,6 +84,7 @@ export function buildProps(root, { pond, pondShape, onDock, addShadow, blocked }
   for (let i = 0; i < 30; i++) {
     const a = R(0, Math.PI * 2), p = edge(a, R(1.13, 1.32));
     if (onDock(p.x, p.z, 0.5) || (Math.abs(p.z - BRIDGE.z) < 0.9)) continue;
+    if (onPath(p.x, p.z, 0.25) || onRock(p.x, p.z, 0.15)) continue; // never up through the stone path or a rock
     if (rand() < 0.55) {
       const n = 7 + Math.floor(rand() * 4), len = R(0.35, 0.55), tint = R(0.75, 1);
       for (let k = 0; k < n; k++) frond(p, (k / n) * Math.PI * 2 + R(-0.2, 0.2), R(0.5, 0.95), len * R(0.8, 1.1), tint);
