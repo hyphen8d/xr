@@ -195,21 +195,3 @@ export const irisTex = () => canvas(128, 256, (x, w, h) => {
     x.fillStyle = 'hsl(48,90%,62%)'; x.beginPath(); x.arc(cx, cy + 4, 3.5, 0, Math.PI * 2); x.fill();
   }
 });
-
-// koi patterns, four rows (kohaku, sanke, showa, ogon-ish orange); each koi picks a row
-export const koiTex = () => canvas(256, 256, (x, w, h) => {
-  const rows = [
-    ['#f6f2ea', ['#e0441c', '#e85a24']],
-    ['#f6f2ea', ['#e0441c', '#1c1c1c']],
-    ['#1e1e1e', ['#e0501e', '#f2eee6']],
-    ['#f2902a', ['#ffb24a', '#f6d8a0']],
-  ];
-  rows.forEach(([base, spots], r) => {
-    const y0 = r * h / 4; x.fillStyle = base; x.fillRect(0, y0, w, h / 4);
-    for (let i = 0; i < 22; i++) {
-      x.fillStyle = spots[i % spots.length];
-      const cx = R(0, w), cy = y0 + R(4, h / 4 - 4);
-      x.beginPath(); x.ellipse(cx, cy, R(8, 26), R(4, 12), R(0, 3), 0, Math.PI * 2); x.fill();
-    }
-  });
-});

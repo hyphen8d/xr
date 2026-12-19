@@ -250,7 +250,8 @@ All made in the browser, and every sound comes from its place in the garden (`au
 ### Two spots and the garden
 
 - **Garden Path** looks up the path to the temple. **Pond Edge** sits at the end of the dock, looking down at your koi. Move To fades out and back in at the other spot (no sliding, comfy in VR), and the game remembers where you sat last (`spots.js`).
-- **Garden props:** a stone water basin with a dripping bamboo spout, a red arched bridge to a small island (cherry tree, lantern, rocks), mossy boulders, ferns and irises at the water's edge, and lily pads with pink blooms (`props.js`). Koi are about 45 cm long with kohaku, sanke, showa and orange patterns.
+- **Garden props:** a stone water basin with a dripping bamboo spout, a red arched bridge to a small island (cherry tree, lantern, rocks), mossy boulders, ferns and irises at the water's edge, and lily pads with pink blooms (`props.js`). Koi are about 45 cm long, with eight varieties (kohaku, sanke, showa, orange, asagi, tancho, yamabuki, kumonryu), scales, eyes, see-through fins and a swimming wiggle from head to tail (`koi.js`).
+- **Day and night life:** by day a few butterflies (cabbage white, yellow swallowtail, small blue, small copper) flutter over the path and the pond; at night a soft full moon rises over the temple and fireflies blink over the water and bushes. Rain sends them away (`critters.js`).
 - **Garden detail:** carved Kasuga stone lanterns (ringed post, six-post fire box, curled roof tips, jewel on top), a three-legged snow-viewing lantern at the water's edge, clipped azalea mounds in pink bloom along the path, a kerb of small stones along the path, a pebble beach round the pond, and at the temple front two red paper lanterns, a straw rope with paper zigzags, a bell rope and an offering box (`detail.js`).
 - **Behind you:** an old clay garden wall with a tiled cap, a roofed gate and two stone lanterns, a bamboo grove, a raked gravel bed with three rocks, a stone bench, and a five-storey pagoda far off in the haze. Each spot has a tatami mat and a round sitting cushion (`behind.js`).
 - **Look:** a stylized "virtual world", not photoreal. CC0 photo textures from Poly Haven (credits in `pond/tex/README.md`) on the ground, bark, rocks, lanterns and temple; a two-tier temple roof; blossoms and leaves sway in a light breeze; the pond reflects the sky and trees with a sun glint. The garden is always spring so the blossoms stay pink.
@@ -432,7 +433,9 @@ stomp/              Kaiju Stomp
 pond/               Blossom Pond
   index.html        start screen and page styles
   main.js           flow, floating menu views, pointing (controllers, hands, mouse, touch)
-  scene.js          the garden: temple, path, cherry trees, lanterns, pond, koi, petals, seasons
+  scene.js          the garden: temple, path, cherry trees, lanterns, pond, petals, seasons
+  koi.js            the koi: body, painted varieties, fins, swimming wiggle (two draws for all of them)
+  critters.js       the moon and fireflies at night, butterflies by day
   textures.js       canvas-painted textures (blossoms, leaves, grass, path, roof, temple wall)
   guide.js          the breathing blossom, its ring and words
   sits.js           Silent Sit and Body Scan: sessions with no breath pattern (the scan's words and timing)

@@ -17,6 +17,7 @@ import * as TX from './textures.js';
 import { buildProps, ISLAND } from './props.js';
 import { buildBehind, behindBlocked } from './behind.js';
 import { buildDetail, templeDetail } from './detail.js';
+import { buildKoi } from './koi.js';
 
 let seed = 7;
 export const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -450,60 +451,12 @@ export function buildGarden(scene, opts = {}) {
   // ---------------- the temple
   buildTemple(root, TEMPLE.x, TEMPLE.z, addShadow, 1.35);
 
-  // ---------------- koi and floating streak lanterns
-  // koi are progress (one per finished session): bright, patterned (kohaku, sanke, showa, orange),
-  // with a flowing tail and fins, swimming close to the dock. About 45 cm long.
-  const koiGeo = new THREE.SphereGeometry(1, 16, 10);
-  {
-    const p = koiGeo.attributes.position;
-    for (let i = 0; i < p.count; i++) { const z = p.getZ(i), w = z > 0 ? 1 - 0.62 * z : 1 - 0.18 * z * z; p.setX(i, p.getX(i) * w); p.setY(i, p.getY(i) * (z > 0 ? 1 - 0.5 * z : 1) * (p.getY(i) < 0 ? 0.7 : 1)); }
-    koiGeo.scale(0.075, 0.045, 0.22); koiGeo.computeVertexNormals();
-  }
-  const finGeo = (() => {
-    const tail = new THREE.Shape(); tail.moveTo(-0.03, 0); tail.lineTo(0.03, 0); tail.quadraticCurveTo(0.06, 0.07, 0.09, 0.16); tail.quadraticCurveTo(0.03, 0.115, 0, 0.125); tail.quadraticCurveTo(-0.03, 0.115, -0.09, 0.16); tail.quadraticCurveTo(-0.06, 0.07, -0.03, 0);
-    const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.quadraticCurveTo(0.07, 0.01, 0.075, 0.05); fin.quadraticCurveTo(0.03, 0.06, 0, 0);
-    const dorsal = new THREE.Shape(); dorsal.moveTo(-0.06, 0); dorsal.quadraticCurveTo(-0.02, 0.035, 0.1, 0.012); dorsal.lineTo(0.1, 0); dorsal.lineTo(-0.06, 0);
-    const flat = (g) => g.rotateX(Math.PI / 2);
-    return merge([
-      [flat(new THREE.ShapeGeometry(tail, 6)).scale(1.15, 1, 1.15).translate(0, 0.024, 0.13), new THREE.Matrix4(), white],
-      [flat(new THREE.ShapeGeometry(fin, 4)).rotateY(0.5).translate(0.05, 0.02, -0.08), new THREE.Matrix4(), white],
-      [flat(new THREE.ShapeGeometry(fin, 4)).scale(-1, 1, 1).rotateY(-0.5).translate(-0.05, 0.02, -0.08), new THREE.Matrix4(), white],
-      [new THREE.ShapeGeometry(dorsal, 4).rotateY(-Math.PI / 2).translate(0, 0.04, 0), new THREE.Matrix4(), white],
-    ]);
-  })();
+  // ---------------- koi (koi.js: bodies, fins, swim; two draws) and floating streak lanterns
+  // koi are progress (one per finished session), swimming close to the dock. About 45 cm long.
   const KOI_C = V(POND.x - 1.0, 0, POND.z + 1.0); // orbit centre, nudged toward you
-  const FIN_COLS = [0xf6f2ea, 0xf6f2ea, 0x3a3a3a, 0xffb050];
-  const MAXKOI = 26, koiMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: TX.koiTex(), emissive: 0x281810 });
-  const pats = new Float32Array(MAXKOI);
-  koiMat.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'attribute float pat;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv.y = (vMapUv.y + 3.0 - pat) * 0.25;');
-  };
-  koiGeo.setAttribute('pat', new THREE.InstancedBufferAttribute(pats, 1));
-  const finMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide, emissive: 0x201410 });
-  const koiBody = new THREE.InstancedMesh(koiGeo, koiMat, MAXKOI), koiTail = new THREE.InstancedMesh(finGeo, finMat, MAXKOI);
-  koiBody.frustumCulled = koiTail.frustumCulled = false; root.add(koiBody, koiTail);
-  const koi = [];
-  for (let i = 0; i < MAXKOI; i++) {
-    const gold = i === MAXKOI - 1, pat = gold ? 3 : [0, 1, 2, 0, 3, 1][i % 6];
-    pats[i] = pat;
-    koiBody.setColorAt(i, new THREE.Color(gold ? 0xffe070 : 0xffffff)); koiTail.setColorAt(i, new THREE.Color(gold ? 0xffd040 : FIN_COLS[pat]));
-    koi.push({ gold, on: false, a: R(0, 6.28), r: R(0.2, 0.45), sp: R(0.08, 0.15) * (rand() < 0.5 ? -1 : 1), wob: R(0, 6) });
-  }
   // a glow that follows a newly arrived koi for a while, so you can see which one is new
   const newGlow = glowSprite(0xfff0c0, 1.4, 0); root.add(newGlow);
-  let newKoi = -1, newT = 0;
-  // sizes: a scale per koi (koi grow once the pond is full); a grown koi is also a little brighter.
-  // glowAt: which koi to celebrate (default the newest)
-  const KC = new THREE.Color();
-  function setKoi(n, golden = false, celebrate = false, sizes = null, glowAt = -1) {
-    n = Math.max(2, Math.min(MAXKOI - 1, n));
-    koi.forEach((k, i) => {
-      k.on = k.gold ? golden : i < n; k.s = k.gold ? 1.25 : (sizes && sizes[i]) || 1;
-      if (!k.gold) koiBody.setColorAt(i, KC.setScalar(1 + (k.s - 1) * 0.5));
-    });
-    koiBody.instanceColor.needsUpdate = true;
-    if (celebrate) { newKoi = glowAt >= 0 && glowAt < n ? glowAt : n - 1; newT = 12; koi[newKoi].a = Math.atan2(-2.4 - KOI_C.z, 3.6 - KOI_C.x) / 1; koi[newKoi].r = 0.35; }
-  }
+  const koiFish = buildKoi(root, { center: KOI_C, pond: POND, rand, R, newGlow }), setKoi = koiFish.setKoi;
   const floatLanterns = [];
   for (let i = 0; i < 7; i++) {
     const g = new THREE.Group(); const a = (i / 7) * Math.PI * 2 + 0.4;
@@ -548,19 +501,7 @@ export function buildGarden(scene, opts = {}) {
     props.update(dt);
     t += dt; waterU.time.value = t; skyU.time.value = t; WIND.value = t;
     gust = Math.max(0, gust - dt * 0.4);
-    const KM = new THREE.Matrix4(), KQ = new THREE.Quaternion(), KE = new THREE.Euler(), KP = V(0, 0, 0), K1 = V(1, 1, 1), K0 = V(0, 0, 0), TQ = new THREE.Quaternion();
-    koi.forEach((k, i) => {
-      if (!k.on) { KM.compose(KP, KQ, K0); koiBody.setMatrixAt(i, KM); koiTail.setMatrixAt(i, KM); return; }
-      k.a += k.sp * dt; const rr = k.r + Math.sin(t * 0.3 + k.wob) * 0.08, sg = Math.sign(k.sp);
-      KP.set(KOI_C.x + Math.cos(k.a) * POND.rx * rr, -0.004, KOI_C.z + Math.sin(k.a) * POND.rz * rr);
-      if (i === newKoi && newT > 0) { newGlow.position.set(KP.x, 0.12, KP.z); newGlow.material.opacity = Math.min(1, newT / 3) * (0.6 + Math.sin(t * 3) * 0.25); }
-      const ry = Math.atan2(-Math.sin(k.a) * POND.rx * sg, Math.cos(k.a) * POND.rz * sg) + Math.PI;
-      K1.setScalar(k.s || 1);
-      KQ.setFromEuler(KE.set(0, ry, 0)); KM.compose(KP, KQ, K1); koiBody.setMatrixAt(i, KM);
-      TQ.setFromEuler(KE.set(0, ry + Math.sin(t * 5 + k.wob) * 0.12, 0)); KM.compose(KP, TQ, K1); koiTail.setMatrixAt(i, KM);
-    });
-    koiBody.instanceMatrix.needsUpdate = true; koiTail.instanceMatrix.needsUpdate = true;
-    if (newT > 0) { newT -= dt; if (newT <= 0) newGlow.material.opacity = 0; }
+    koiFish.update(t, dt);
     for (const l of floatLanterns) if (l.visible) { l.position.y = 0.08 + Math.sin(t * 0.9 + l.userData.p) * 0.012; l.rotation.y = t * 0.05 + l.userData.p; }
     if (fest.visible) {
       festD.forEach((f, i) => { E.set(0, t * f.sp * 4 + f.p, 0); M.compose(P.set(f.x + Math.sin(t * f.sp + f.p) * 0.15, 0.065 + Math.sin(t * 0.9 + f.p) * 0.01, f.z + Math.cos(t * f.sp + f.p) * 0.15), Q.setFromEuler(E), S); fest.setMatrixAt(i, M); });
