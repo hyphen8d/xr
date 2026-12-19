@@ -207,13 +207,13 @@ export function buildKoi(root, { center, pond, rand, R, newGlow }) {
       // an easy, uneven pace: each koi drifts a little faster and slower in turn
       k.a += k.sp * dt * (0.8 + 0.35 * Math.sin(t * 0.21 + k.wob * 1.7)); const rr = k.r + Math.sin(t * 0.3 + k.wob) * 0.08, sg = Math.sign(k.sp);
       KP.set(center.x + Math.cos(k.a) * pond.rx * rr, -0.004, center.z + Math.sin(k.a) * pond.rz * rr);
-      if (k === newKoi && newT > 0) { newGlow.position.set(KP.x, 0.12, KP.z); newGlow.material.opacity = Math.min(1, newT / 3) * (0.6 + Math.sin(t * 3) * 0.25); }
+      if (k === newKoi && newT > 0) { newGlow.visible = true; newGlow.position.set(KP.x, 0.03, KP.z); newGlow.material.opacity = Math.min(1, newT / 3) * (0.6 + Math.sin(t * 3) * 0.25); }
       const ry = Math.atan2(-Math.sin(k.a) * pond.rx * sg, Math.cos(k.a) * pond.rz * sg) + Math.PI;
       K1.setScalar(k.s || 1);
       KQ.setFromEuler(KE.set(0, ry, 0)); KM.compose(KP, KQ, K1); koiBody.setMatrixAt(j, KM); koiFins.setMatrixAt(j, KM);
     });
     koiBody.instanceMatrix.needsUpdate = true; koiFins.instanceMatrix.needsUpdate = true;
-    if (newT > 0) { newT -= dt; if (newT <= 0) newGlow.material.opacity = 0; }
+    if (newT > 0) { newT -= dt; if (newT <= 0) { newGlow.material.opacity = 0; newGlow.visible = false; } }
   }
   return { setKoi, update };
 }

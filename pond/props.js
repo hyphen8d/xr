@@ -134,7 +134,7 @@ export function buildProps(root, { pond, pondShape, onDock, addShadow, blocked, 
       if (f >= 1 && !landed) { landed = true; ringT = 0; }
     }
     ringT += dt;
-    const r = Math.min(1, ringT / 0.9); ring.scale.setScalar(0.03 + r * 0.2); ring.material.opacity = (1 - r) * 0.55;
+    const r = Math.min(1, ringT / 0.9); ring.scale.setScalar(0.03 + r * 0.2); ring.material.opacity = (1 - r) * 0.55; ring.visible = r < 1; // no draw once it has faded
   }
   return { update, basin: BASIN, bridge: BRIDGE };
 }
