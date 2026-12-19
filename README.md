@@ -143,7 +143,7 @@ Add `?sb=1` to the address to just play around: nothing attacks you, breath neve
 
 ## Blossom Pond
 
-A calm breathing game. You sit (or stand) on a little wooden deck in a Japanese shrine garden: a petal-covered stone path to a wooden temple, big cherry trees, stone lanterns and a koi pond with an island. A glowing cherry blossom floats over the path and leads your breathing. It opens as you breathe in, stays open while you hold, and closes into a bud as you breathe out, with the words and a count under it. Sessions run from 1 to 20 minutes, with real techniques at a full adult length. You never move and the camera never moves by itself.
+A calm breathing game. You sit (or stand) on a little wooden deck in a Japanese shrine garden: a petal-covered stone path to a wooden temple, big cherry trees (and a weeping cherry leaning over the pond), stone lanterns and a koi pond with an island. A glowing cherry blossom floats over the path and leads your breathing. It opens as you breathe in, stays open while you hold, and closes into a bud as you breathe out, with the words and a count under it. Sessions run from 1 to 20 minutes, with real techniques at a full adult length. You never move and the camera never moves by itself.
 
 ### The garden breathes with you
 

@@ -216,6 +216,14 @@ export function buildGarden(scene, opts = {}) {
     [-9.2, -4.6, 6.0, 0.15, 0], [11.4, -2.6, 6.4, -0.18, 0], [-8.0, -12.6, 5.6, 0.08, 0], [-14.5, -15.5, 7.0, 0.05, 0],
     [16.5, -10.5, 7.0, -0.1, 0], [10.5, -24, 6.4, 0, 0], [-11, -25, 6.6, 0, 0], [-3.6, -10.8, 3.6, 0.1, 0],
   ];
+  // even more blossom (Matthew, 2026-12-19): x, z, height, lean, weeping. Grown from their own seed after the
+  // others, so every bush, rock and tuft stays exactly where it was. One weeping cherry leans over the pond.
+  const moreCherries = [
+    [10.6, -9.2, 5.6, -0.12, 1], // weeping cherry (shidarezakura) on the far bank
+    [9.2, -18.5, 6.6, -0.1, 0], [-8.8, -20.5, 6.4, 0.08, 0], [13.8, -12.6, 6.0, -0.12, 0], [-12.8, -3.2, 6.4, 0.12, 0],
+    [-16, -7, 7.0, 0.1, 0], [18.5, -15.5, 7.0, -0.1, 0], [14.5, -21.5, 6.6, 0, 0], [-15.5, -20.5, 6.8, 0.05, 0],
+    [3.2, -27, 7.2, 0, 0], [-3.4, -28, 7.0, 0, 0],
+  ];
   const groundGeo = new THREE.PlaneGeometry(170, 170, 110, 110); groundGeo.rotateX(-Math.PI / 2);
   {
     const p = groundGeo.attributes.position, col = [], c = new THREE.Color(), pink = new THREE.Color(0xf3c4d2);
@@ -224,7 +232,7 @@ export function buildGarden(scene, opts = {}) {
       const nz = Math.sin(x * 0.31 + Math.cos(z * 0.23) * 2) * 0.5 + Math.sin(z * 0.41 + x * 0.13) * 0.35 + Math.sin(x * 1.7 + z * 1.3) * 0.15;
       c.setHSL(0.27 + nz * 0.02, 0.75, 0.5 + nz * 0.06);
       let petals = 0;
-      for (const [tx, tz, th] of cherries) { const d = Math.hypot(x - tx, z - tz); petals = Math.max(petals, (1 - THREE.MathUtils.smoothstep(d, th * 0.15, th * 0.62)) * 0.75); }
+      for (const [tx, tz, th] of [...cherries, ...moreCherries]) { const d = Math.hypot(x - tx, z - tz); petals = Math.max(petals, (1 - THREE.MathUtils.smoothstep(d, th * 0.15, th * 0.62)) * 0.75); }
       c.lerp(pink, petals * (0.6 + nz * 0.3));
       col.push(c.r, c.g, c.b);
     }
@@ -355,7 +363,7 @@ export function buildGarden(scene, opts = {}) {
 
   // ---------------- trees: gnarled trunks (instanced segments) + blossom cards
   const segs = [], blossomClusters = [], leafClusters = [];
-  function tree(x, z, h, lean, big, leafy) {
+  function tree(x, z, h, lean, big, leafy, weep) {
     const clusters = leafy ? leafClusters : blossomClusters;
     function branch(p, dir, len, rad, depth) {
       // each branch bends a little as it goes: three short pieces
@@ -368,6 +376,12 @@ export function buildGarden(scene, opts = {}) {
       }
       if (depth === 0) {
         const r = (big ? 1.25 : 0.95) * (h / 6);
+        if (weep) { // a weeping cherry: each twig ends in a long strand of blossom hanging toward the ground
+          clusters.push({ c: a.clone(), r: r * 0.5, cards: 16 });
+          const drop = a.y * R(0.6, 0.8), sway = V(R(-0.15, 0.15) * r, 0, R(-0.15, 0.15) * r);
+          for (let k = 1; k <= 6; k++) clusters.push({ c: a.clone().addScaledVector(sway, k / 6).add(V(0, -drop * k / 6, 0)), r: r * (0.3 - k * 0.025), cards: 7, sz: 0.8 });
+          return;
+        }
         clusters.push({ c: a.clone().add(V(0, r * 0.25, 0)), r, cards: big ? 44 : 32 });
         if (rand() < 0.7) clusters.push({ c: a.clone().add(V(R(-1, 1) * r, R(-0.3, 0.2) * r, R(-1, 1) * r)), r: r * 0.7, cards: 20 });
         return;
@@ -375,7 +389,7 @@ export function buildGarden(scene, opts = {}) {
       const kids = depth >= 3 ? 2 : (rand() < 0.5 ? 2 : 3);
       for (let i = 0; i < kids; i++) {
         const nd = d.clone().add(V(R(-1, 1), R(-0.05, 0.6), R(-1, 1)).multiplyScalar(depth >= 3 ? 0.8 : 1)).normalize();
-        nd.y = Math.max(nd.y, 0.12); nd.normalize();
+        nd.y = Math.max(nd.y, 0.12); if (weep && depth <= 2) nd.y *= 0.45; nd.normalize();
         branch(a, nd, len * R(0.6, 0.78), rad * 0.62, depth - 1);
       }
     }
@@ -386,7 +400,7 @@ export function buildGarden(scene, opts = {}) {
   tree(-6.8, -3.4, 7.2, 0.18, 1, true); // the green tree on the left
   tree(-11, -19, 7, 0, 0, true); tree(15, -18, 6.5, 0, 0, true);
   // trunks and branches: tapered pieces with knuckles at the joints, all one bark-textured mesh
-  {
+  function barkGeo(segs) {
     const parts = [], Q2 = new THREE.Quaternion(), up = V(0, 1, 0), dir = V(0, 0, 0), C = new THREE.Color();
     const knob = new THREE.SphereGeometry(1, 7, 5);
     for (const [a, b, r0, r1, low, depth] of segs) {
@@ -398,10 +412,23 @@ export function buildGarden(scene, opts = {}) {
       parts.push([g, new THREE.Matrix4().compose(a, Q2.setFromUnitVectors(up, dir), V(1, 1, 1)), C.clone()]);
       if (depth > 1) parts.push([knob, new THREE.Matrix4().compose(b, Q2.identity(), V(r1, r1, r1)), C.clone()]); // the outer twigs are inside the blossom: no knuckles there (saves ~45k tris)
     }
-    root.add(new THREE.Mesh(merge(parts), lam('bark', 1, 1, { vertexColors: true, color: 0xb09888 })));
+    return merge(parts);
   }
+  const barkOld = barkGeo(segs), bloomOld = foliageGeo(blossomClusters, { size: [0.7, 1.05] });
+  // the newer cherries, on their own seed (see moreCherries), joined into the same two meshes (no new draws)
+  let barkAll, bloomAll;
+  {
+    const keep = seed; seed = 1219;
+    const s0 = segs.length, b0 = blossomClusters.length;
+    for (const [x, z, h, l, weep] of moreCherries) tree(x, z, h, l, 0, false, !!weep);
+    const barkNew = barkGeo(segs.slice(s0)), bloomNew = foliageGeo(blossomClusters.slice(b0), { size: [0.7, 1.05] });
+    seed = keep;
+    barkAll = merge([[barkOld, new THREE.Matrix4(), white], [barkNew, new THREE.Matrix4(), white]]);
+    bloomAll = merge([[bloomOld, new THREE.Matrix4(), white], [bloomNew, new THREE.Matrix4(), white]]);
+  }
+  root.add(new THREE.Mesh(barkAll, lam('bark', 1, 1, { vertexColors: true, color: 0xb09888 })));
   const bloomMat = cardMat(tex.blossom);
-  root.add(new THREE.Mesh(foliageGeo(blossomClusters, { size: [0.7, 1.05] }), bloomMat));
+  root.add(new THREE.Mesh(bloomAll, bloomMat));
   const leafMat = cardMat(tex.leaf, 0xd8f0a0);
   let farMat;
   root.add(new THREE.Mesh(foliageGeo(leafClusters, { size: [0.7, 1.05] }), leafMat));
