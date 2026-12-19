@@ -251,7 +251,7 @@ export function buildGarden(scene, opts = {}) {
     const pm = lam('path', 1, 1, { color: 0xe8dcd4 });
     root.add(new THREE.Mesh(g, pm));
     // drawn with the solid objects (alpha test, not blending) so it never paints over the breathing light's words
-    const petalsOver = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.pathPetalsTex(), alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const petalsOver = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.pathPetalsTex(), alphaTest: 0.35, alphaToCoverage: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     root.add(petalsOver);
   }
 
@@ -468,8 +468,11 @@ export function buildGarden(scene, opts = {}) {
   // ---------------- koi (koi.js: bodies, fins, swim; two draws) and floating streak lanterns
   // koi are progress (one per finished session), swimming close to the dock. About 45 cm long.
   const KOI_C = V(POND.x - 1.0, 0, POND.z + 1.0); // orbit centre, nudged toward you
-  // a glow that follows a newly arrived koi for a while, so you can see which one is new
-  const newGlow = glowSprite(0xfff0c0, 1.4, 0); root.add(newGlow);
+  // a glow that follows a newly arrived koi for a while, so you can see which one is new. A flat pool of
+  // light on the water: a camera-facing sprite here half sank into the pond and its cut edge swung as you
+  // tilted your head in VR. Hidden (no draw) whenever no koi is new.
+  const newGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowSprite(0xfff0c0, 1).material.map, color: 0xfff0c0, opacity: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  newGlow.visible = false; root.add(newGlow);
   const koiFish = buildKoi(root, { center: KOI_C, pond: POND, rand, R, newGlow }), setKoi = koiFish.setKoi;
   const floatLanterns = [];
   for (let i = 0; i < 7; i++) {
