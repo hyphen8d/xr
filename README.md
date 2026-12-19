@@ -247,7 +247,8 @@ All made in the browser, and every sound comes from its place in the garden (`au
 ### Two spots and the garden
 
 - **Garden Path** looks up the path to the temple. **Pond Edge** sits at the end of the dock, looking down at your koi. Move To fades out and back in at the other spot (no sliding, comfy in VR), and the game remembers where you sat last (`spots.js`).
-- **Garden props:** a stone water basin with a dripping bamboo spout, a red arched bridge to a small island (cherry tree, lantern, rocks), mossy boulders, ferns and irises at the water's edge, and lily pads with pink blooms (`props.js`). Koi are about 45 cm long with kohaku, sanke, showa and orange patterns.
+- **Garden props:** a stone water basin with a dripping bamboo spout, a red arched bridge to a small island (cherry tree, lantern, rocks), mossy boulders, ferns and irises at the water's edge, and lily pads with pink blooms (`props.js`). Koi are about 45 cm long, with eight varieties (kohaku, sanke, showa, orange, asagi, tancho, yamabuki, kumonryu), scales, eyes, see-through fins and a swimming wiggle from head to tail (`koi.js`).
+- **Day and night life:** by day a few butterflies (cabbage white, yellow swallowtail, small blue, small copper) flutter over the path and the pond; at night a soft full moon rises over the temple and fireflies blink over the water and bushes. Rain sends them away (`critters.js`).
 - **Garden detail:** carved Kasuga stone lanterns (ringed post, six-post fire box, curled roof tips, jewel on top), a three-legged snow-viewing lantern at the water's edge, clipped azalea mounds in pink bloom along the path, a kerb of small stones along the path, a pebble beach round the pond, and at the temple front two red paper lanterns, a straw rope with paper zigzags, a bell rope and an offering box (`detail.js`).
 - **Behind you:** an old clay garden wall with a tiled cap, a roofed gate and two stone lanterns, a bamboo grove, a raked gravel bed with three rocks, a stone bench, and a five-storey pagoda far off in the haze. Each spot has a tatami mat and a round sitting cushion (`behind.js`).
 - **Surfaces (`surfaces.js`):** the pond has small wind ripples, and near the bank you see sand and pebbles on the bottom with soft lines of sunlight moving over them, a wet sandy edge and a thin line where the water laps. The sky has a faint high veil of thin cloud and a warm haze on the horizon. The deck and dock are weathered planks (grain, knots, wooden pegs) with a rim board and beams under the dock. The raked gravel catches the light in real ridges, and the clay wall behind you is trowelled plaster with rain streaks, a darker foot and a few hairline cracks. All painted on small canvases at load, no new draw calls. Plants never grow up through a rock or the stone path.
@@ -430,7 +431,9 @@ stomp/              Kaiju Stomp
 pond/               Blossom Pond
   index.html        start screen and page styles
   main.js           flow, floating menu views, pointing (controllers, hands, mouse, touch)
-  scene.js          the garden: temple, path, cherry trees, lanterns, pond, koi, petals, seasons
+  scene.js          the garden: temple, path, cherry trees, lanterns, pond, petals, seasons
+  koi.js            the koi: body, painted varieties, fins, swimming wiggle (two draws for all of them)
+  critters.js       the moon and fireflies at night, butterflies by day
   textures.js       canvas-painted textures (blossoms, leaves, grass, path, roof, temple wall)
   guide.js          the breathing blossom, its ring and words
   sits.js           Silent Sit: a session with no breath pattern

@@ -23,6 +23,7 @@ import { createRain } from './rain.js';
 import { isNight } from './daynight.js';
 import { phonePanel, PHONE, awake, breathPulse } from './phone.js';
 import { createStats } from './stats.js';
+import { createCritters } from './critters.js';
 import { EXERCISES, PLACES, EXTRAS, TRACKS, LENGTHS, loadProgress, loadPrefs, savePrefs } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
@@ -83,6 +84,10 @@ const snd = createAudio(camera, scene); snd.setMix(prefs.nature, prefs.music); s
 // a light, gentle rain (rain.js), by day or night: a menu switch, remembered
 const rain = createRain({ scene, garden, snd, center: dolly }); rain.setNight(prefs.night); rain.set(!!prefs.rain, true);
 { const gs = garden.setSeason; garden.setSeason = (v, night) => { gs(v, night); rain.setNight(night); }; }
+// the moon and fireflies at night, butterflies by day; rain sends them away (critters.js)
+const critters = createCritters({ scene, pond: garden.pond, camera }); critters.setNight(prefs.night);
+{ const gs = garden.setSeason; garden.setSeason = (v, night) => { gs(v, night); critters.setNight(night); }; }
+{ const sr = garden.setRain; garden.setRain = (v) => { sr(v); critters.setRain(v); }; }
 // tapping the Nature or Music level mutes it, and a second tap brings back the level it had
 const unmuteTo = { nature: 0.8, music: 0.6 };
 function toggleMute(k) { if (prefs[k] > 0) { unmuteTo[k] = prefs[k]; prefs[k] = 0; } else prefs[k] = unmuteTo[k]; snd.start(); snd.setMix(prefs.nature, prefs.music); savePrefs(prefs); panel.draw(menuView()); }
@@ -314,6 +319,7 @@ function loop() {
   snd.update(dt, state === 'breathe' ? g.breath : 0, state === 'breathe');
   const slow = breathWorld.update(dt, state === 'breathe' ? g : null);
   garden.update(dt * slow); spots.update(dt); rain.update(dt);
+  critters.update(dt * slow);
   if ((skyT += dt) > 30) { skyT = 0; skyCheck(); }
   if (renderer.xr.isPresenting) { hands.update(); vrPointing(); } else { hands.hide(); for (const p of pointers) { p.line.visible = false; p.dot.visible = false; } }
   renderer.render(scene, camera);
@@ -357,3 +363,4 @@ Object.assign(window.__pond, { hands }); // bare hands: hands.isHand(i), hands.r
 Object.assign(window.__pond, { lan }); // the Gratitude Lantern: lan.step, lan.tap(), lan.skip()
 Object.assign(window.__pond, { breathWorld }); // the garden breathing with you: breathWorld.slow, breathWorld.petals
 Object.assign(window.__pond, { rain, skyCheck }); // rain.set(true), rain.level; skyCheck(true) re-reads the clock
+Object.assign(window.__pond, { critters }); // moon, fireflies, butterflies: critters.setNight(true), critters.update(dt)
