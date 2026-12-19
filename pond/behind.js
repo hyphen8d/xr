@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import * as TX from './textures.js';
 import { merge, cardMat, lam, foliageGeo, R, V } from './scene.js';
 import { SPOTS } from './spots.js';
+import { plasterTex } from './surfaces.js';
 
 const WALL = { z: 8.6, x: 10.5, sideZ: 1.5, h: 1.9, gate: 2.2 }; // back run at z, side runs come forward to sideZ
 const GRAVEL = { x0: -5.6, x1: 2.2, z0: 3.2, z1: 6.9 };
@@ -34,22 +35,36 @@ function tatamiTex() {
 }
 
 // raked gravel: pale sand with long raked lines, rings round each rock
+// (2026-12-19 texture pass: a grain of tiny stones in a few tones, and a height map (bump) so the
+// grooves catch the light as real ridges and furrows)
 function gravelTex(rocks) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
-  g.fillStyle = '#d9d3c4'; g.fillRect(0, 0, 1024, 512);
+  const hc = document.createElement('canvas'); hc.width = 1024; hc.height = 512; const h = hc.getContext('2d');
+  g.fillStyle = '#d9d3c4'; g.fillRect(0, 0, 1024, 512); h.fillStyle = '#808080'; h.fillRect(0, 0, 1024, 512);
   for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,250' : '120,112,100'},${0.15 + Math.random() * 0.2})`; g.fillRect(Math.random() * 1024, Math.random() * 512, 2, 2); }
+  const tones = ['236,232,222', '200,192,178', '170,164,152', '226,214,196', '150,146,140'];
+  for (let i = 0; i < 14000; i++) {
+    const x = Math.random() * 1024, y = Math.random() * 512, r = 0.8 + Math.random() * 1.6;
+    g.fillStyle = `rgba(${tones[i % tones.length]},${0.35 + Math.random() * 0.4})`; g.beginPath(); g.ellipse(x, y, r, r * 0.75, Math.random() * 3, 0, 7); g.fill();
+    h.fillStyle = `rgba(255,255,255,${0.15 + Math.random() * 0.2})`; h.beginPath(); h.arc(x, y, r, 0, 7); h.fill();
+  }
   const toPx = (x, z) => [(x - GRAVEL.x0) / (GRAVEL.x1 - GRAVEL.x0) * 1024, (z - GRAVEL.z0) / (GRAVEL.z1 - GRAVEL.z0) * 512];
-  const groove = (path) => { g.lineWidth = 5; g.strokeStyle = 'rgba(110,100,86,.45)'; path(); g.stroke(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,248,.55)'; g.save(); g.translate(0, -4); path(); g.stroke(); g.restore(); };
+  const groove = (path) => {
+    g.lineWidth = 5; g.strokeStyle = 'rgba(110,100,86,.45)'; path(); g.stroke(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,248,.55)'; g.save(); g.translate(0, -4); path(); g.stroke(); g.restore();
+    h.lineWidth = 7; h.strokeStyle = 'rgba(0,0,0,.55)'; path(h); h.stroke(); h.lineWidth = 5; h.strokeStyle = 'rgba(255,255,255,.5)'; h.save(); h.translate(0, -8); path(h); h.stroke(); h.restore();
+  };
   const near = (x, y) => rocks.some(([rx, rz, s]) => { const [px, py] = toPx(rx, rz); return Math.hypot(x - px, y - py) < s * 150 + 70; });
   for (let y = 16; y < 512; y += 16) {
     g.beginPath(); let down = false;
     const segs = [];
     for (let x = 0; x <= 1024; x += 8) { const n = near(x, y); if (!n && !down) { segs.push([x]); down = true; } else if (n && down) { segs[segs.length - 1].push(x); down = false; } }
     if (down) segs[segs.length - 1].push(1024);
-    for (const [a, b] of segs) groove(() => { g.beginPath(); g.moveTo(a, y); g.lineTo(b, y); });
+    for (const [a, b] of segs) groove((k = g) => { k.beginPath(); k.moveTo(a, y); k.lineTo(b, y); });
   }
-  for (const [rx, rz, s] of rocks) { const [px, py] = toPx(rx, rz); for (let k = 0; k < 4; k++) groove(() => { g.beginPath(); g.ellipse(px, py, s * 120 + 14 + k * 16, (s * 120 + 14 + k * 16) * 0.98, 0, 0, Math.PI * 2); }); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  for (const [rx, rz, s] of rocks) { const [px, py] = toPx(rx, rz); for (let k = 0; k < 4; k++) groove((q = g) => { q.beginPath(); q.ellipse(px, py, s * 120 + 14 + k * 16, (s * 120 + 14 + k * 16) * 0.98, 0, 0, Math.PI * 2); }); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const bump = new THREE.CanvasTexture(hc); bump.anisotropy = 4;
+  return { map: t, bump };
 }
 
 export function buildBehind(root) {
@@ -102,7 +117,8 @@ export function buildBehind(root) {
   // ---------------- raked gravel bed with three rocks, stone kerb, and a stone bench by the wall
   const rocks = [[-3.9, 4.6, 0.55], [-1.2, 5.5, 0.4], [0.9, 4.3, 0.3]];
   const gw = GRAVEL.x1 - GRAVEL.x0, gd = GRAVEL.z1 - GRAVEL.z0;
-  const bed = new THREE.Mesh(new THREE.PlaneGeometry(gw, gd).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: gravelTex(rocks) }));
+  const gt = gravelTex(rocks);
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(gw, gd).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: gt.map, bumpMap: gt.bump, bumpScale: 2 }));
   bed.position.set((GRAVEL.x0 + GRAVEL.x1) / 2, 0.035, (GRAVEL.z0 + GRAVEL.z1) / 2); bed.rotation.y = Math.PI; bed.scale.set(-1, 1, -1); root.add(bed);
   const kerb = (x, z, w, d) => stone.push([box, M(V(x, 0.05, z), Q.setFromEuler(E.set(0, R(-0.02, 0.02), 0)), V(w, 0.12, d)), col(0xb0aa9c).multiplyScalar(R(0.85, 1.05))]);
   for (let x = GRAVEL.x0; x < GRAVEL.x1 - 0.1; x += 0.5) { kerb(x + 0.25, GRAVEL.z0, 0.48, 0.16); kerb(x + 0.25, GRAVEL.z1, 0.48, 0.16); }
@@ -139,7 +155,8 @@ export function buildBehind(root) {
     root.add(new THREE.Mesh(merge(parts), new THREE.MeshLambertMaterial({ vertexColors: true })));
   }
 
-  root.add(new THREE.Mesh(merge(plaster), lam('stone', 1.2, 0.6, { vertexColors: true, color: 0xffffff, emissive: 0x6a6252 }, false)));
+  const pl = plasterTex(); // trowelled clay plaster, rain streaks, a splash band, hairline cracks (surfaces.js)
+  root.add(new THREE.Mesh(merge(plaster), new THREE.MeshLambertMaterial({ map: pl.map, bumpMap: pl.bump, bumpScale: 1.5, vertexColors: true, emissive: 0x6a6252, emissiveMap: pl.map })));
   root.add(new THREE.Mesh(merge([...stone, ...rockParts]), lam('rock', 0.8, 0.8, { vertexColors: true, color: 0xffffff, emissive: 0x3a3830 })));
   root.add(new THREE.Mesh(merge(wood), lam('wood', 1, 1, { vertexColors: true, color: 0xffffff, emissive: 0x1c140e })));
   root.add(new THREE.Mesh(merge(roof), lam('roof', 1, 1, { vertexColors: true, color: 0xffffff, emissive: 0x2a2e32, side: THREE.DoubleSide })));
