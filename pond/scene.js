@@ -157,7 +157,10 @@ export function foliageGeo(clusters, { cards = 14, size = [0.5, 0.8], flat = 0.8
 }
 // foliage light is baked into the vertex colours (cheap on the Quest, and no dark card backs)
 const SUN = new THREE.Vector3(-8, 14, 6).normalize();
-export const cardMat = (map, color = 0xffffff, wind = 1) => sway(new THREE.MeshBasicMaterial({ map, color, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, alphaToCoverage: true }), wind);
+// alpha-to-coverage leaves soft alpha on leaf edges; the browser (and headset) then shows those pixels see-through, as pale
+// outlines. Write the colour as usual but keep the picture's alpha (solid) so edges stay smooth and never see-through.
+export const KEEP_ALPHA = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+export const cardMat = (map, color = 0xffffff, wind = 1) => sway(new THREE.MeshBasicMaterial({ map, color, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, alphaToCoverage: true, ...KEEP_ALPHA }), wind);
 
 export function buildGarden(scene, opts = {}) {
   const root = new THREE.Group(); scene.add(root);
@@ -259,7 +262,7 @@ export function buildGarden(scene, opts = {}) {
     const pm = lam('path', 1, 1, { color: 0xe8dcd4 });
     root.add(new THREE.Mesh(g, pm));
     // drawn with the solid objects (alpha test, not blending) so it never paints over the breathing light's words
-    const petalsOver = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.pathPetalsTex(), alphaTest: 0.35, alphaToCoverage: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const petalsOver = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.pathPetalsTex(), alphaTest: 0.35, alphaToCoverage: true, ...KEEP_ALPHA, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     root.add(petalsOver);
   }
 
