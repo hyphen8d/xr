@@ -74,7 +74,7 @@ export function buildYard(scene, { length = 110, seed = 7 } = {}) {
     }
   }
   // the alley walls: a pile every ~3 m on each side, running past both ends
-  for (let z = 8; z > -length - 14; z -= 3 + rnd() * 0.6) for (const sx of [-1, 1]) pile(sx * (4.6 + rnd() * 0.8), z, 3.4, 3.4, 2.2 + rnd() * 2, 12);
+  for (let z = 8; z > -length - 14; z -= 3 + rnd() * 0.6) for (const sx of [-1, 1]) pile(sx * (4.6 + rnd() * 0.8), z, 3.4, 3.4, 2.2 + rnd() * 2, 9);
   // a wall of junk behind the start pad
   for (let x = -4; x <= 4; x += 3) pile(x, 9.5, 3.4, 3, 2.6 + rnd(), 10);
   // the yard beyond: low far hills and three big cranes
