@@ -12,7 +12,6 @@ Everything runs in the browser, so there's nothing to install. The games also wo
 | --- | --- | --- |
 | Kaiju Stomp | [/xr/stomp/](https://hyphen8d.github.io/xr/stomp/) | Be a giant monster and smash a tiny city |
 | Blossom Pond | [/xr/pond/](https://hyphen8d.github.io/xr/pond/) | Breathe with a glowing blossom in a cherry blossom garden |
-| Mech Garage | [/xr/mech/](https://hyphen8d.github.io/xr/mech/) | Build your own mech, part by part |
 
 ---
 
@@ -268,48 +267,6 @@ Open [`/xr/pond/?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) once and a *
 
 The test links for Blossom Pond are listed under [Test links](#test-links) below.
 
-## Mech Garage
-
-Build your own mech at a workbench in a big hangar. Pick parts from the trays, snap them onto the mech on the turntable, and watch the full-size copy in the bay behind the bench change with every part. It's made for VR first (sit or stand; the bench is at desk height) and works with touch on an iPad.
-
-The plan for the whole game (paint, the cockpit, the Test Yard, unlocks) is in the [Mech Garage game plan](https://claude.ai/artifact/7yZBFg3cSteaxu2Q494H4j). This first part is the garage and building.
-
-### Parts
-
-Every mech has six slots. The mechs look like real machines: armour plates with panel seams, dark frame metal, pistons and glowing visors.
-
-| Slot | Parts |
-| --- | --- |
-| Head | Sentry (visor), Hunter (twin lenses) |
-| Core | Bulwark (heavy, cockpit hatch), Strider (lean, chest lens) |
-| Arms (left and right) | Fist, Claw |
-| Legs | Walker, Treads |
-| Backpack | None, Jet Pack |
-
-### How to build
-
-- **In the headset:** point at a part in a tray and pull the trigger: it flies onto the mech. Pull the trigger at a part on the mech to take it off (head, arms, backpack). Or squeeze the grip near a part to pick it up: bring it to the mech and it jumps into place with a buzz when it's close, then clicks on when you let go. Squeeze near the edge of the turntable to turn it.
-- **On an iPad:** tap a part to put it on, tap a part on the mech to take it off, drag to turn the turntable.
-- **Bays:** the ◀ ▶ buttons switch between 6 bays, one mech each. Every change is saved straight away.
-- **Launch:** the big red button. The cockpit hatch closes around you and your mech drops into the Test Yard.
-
-### The Test Yard
-
-You sit in the cockpit of the mech you just built, about 9 metres up. The cockpit frame and console stay still around you while the yard moves, and there is never any camera shake: hits come through as rumble, sparks and the warning light on the brow.
-
-- **Your arms are the mech's arms.** Swing to punch. A fast punch smashes a crate into planks, a slower one knocks it flying. A Claw opens and closes with the grip.
-- **Zap Blaster:** pull the trigger to fire the blaster on that wrist. Zaps smash crates wherever they land.
-- **Grab and throw:** squeeze the grip near a crate to pick it up, swing and let go to throw it.
-- **Walk:** left stick, at a steady pace toward where you look, with a soft fade at the edges while you move. **Turn:** right stick, 30 degrees a click.
-- **Jump jets:** A hops into the air when your mech has the Jet Pack.
-- **Crate Smash:** press X (or the orange console button). Knock every crate off its stack within 90 seconds: 3 stars with 40 seconds left, 2 with 15, 1 if you finish. Stars give bonus Bolts.
-- **Free Play:** no timer. When every crate is down, a fresh set of towers rises in front of you.
-- **Bolts** pop out of every smashed crate and fly to your mech on their own. Gold crates hold extra. Bolts are saved for buying parts later.
-- **Back to the garage:** hold Y, or press the blue Garage button twice.
-- **On an iPad:** a stick to walk, drag to look, Punch, Zap, Jump and Crate Smash buttons.
-
-The cockpit and arms are in [`mech/pilot.js`](mech/pilot.js), the yard and its crates in [`mech/yard.js`](mech/yard.js).
-
 ## How to play Kaiju Stomp
 
 ### On the Quest 3S
@@ -360,7 +317,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 
 ## The hub
 
-The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big tile per game under a twinkling night sky. The Kaiju Stomp tile shows your monster level, the Blossom Pond tile shows your streak (or koi), and the Mech Garage tile shows how many mechs you've built. The version label sits bottom-right; tap it 5 times for the Test Mode panel (see [Test links](#test-links)).
+The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big tile per game under a twinkling night sky. The Kaiju Stomp tile shows your monster level, and the Blossom Pond tile shows your streak (or koi). The version label sits bottom-right; tap it 5 times for the Test Mode panel (see [Test links](#test-links)).
 
 ## For developers
 
@@ -370,7 +327,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - **Version:** lives in one place, [`version.js`](version.js). The hub and the Kaiju Stomp menu show it in the bottom-right corner. Bump it there for a new release.
 - **Cache busting is automatic.** Never write `?v=` numbers by hand. On deploy, [`tools/stamp.cjs`](tools/stamp.cjs) adds `?v=<commit>` to every script link, so browsers always load fresh, matching code.
 - **Checks:** every pull request runs [`tools/smoke.cjs`](tools/smoke.cjs) headless. It loads every test link, fails on errors, duplicate modules or lost saves, and keeps triangles and draw calls under a budget. Run it yourself with `node tools/smoke.cjs`.
-- **Saved progress** goes through each game's own `save.js` only ([`stomp/save.js`](stomp/save.js), [`pond/save.js`](pond/save.js), [`mech/save.js`](mech/save.js)). It has a schema number and makes a backup before migrating.
+- **Saved progress** goes through each game's own `save.js` only ([`stomp/save.js`](stomp/save.js), [`pond/save.js`](pond/save.js)). It has a schema number and makes a backup before migrating.
 - **For Claude threads:** see [`CLAUDE.md`](CLAUDE.md).
 - **What's New:** kid-friendly patch notes live in [`stomp/news.js`](stomp/news.js). Add a new entry at the top of `NEWS` (new `id`, the `version` it ships in, NEW / BETTER / FIXED lines) and it pops up once on the Kaiju Stomp menu for everyone who hasn't seen it. The ✨ What's New button opens it again.
 
@@ -384,7 +341,6 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - [`?rumble=0.5`](https://hyphen8d.github.io/xr/stomp/?rumble=0.5): controller rumble strength, 0 (off) to 1
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
 - Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start, [`?phone=1`](https://hyphen8d.github.io/xr/pond/?phone=1) the phone menu sheet on a computer (`?phone=0` turns it off on a phone), [`?stats=1`](https://hyphen8d.github.io/xr/pond/?stats=1) opens the Stats page with ten weeks of made-up practice. [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
-- Mech Garage (none of these save): [`?bay=2`](https://hyphen8d.github.io/xr/mech/?bay=2) opens bay 2, [`?yard=1`](https://hyphen8d.github.io/xr/mech/?yard=1) drops straight into the Test Yard (in the headset too)
 - **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
 
 ### Run it locally
@@ -464,13 +420,6 @@ pond/               Blossom Pond
   manifest.webmanifest, icons/   Add To Home Screen: full screen app with a blossom icon
   dev.js            Test Tools: Unlock All, Reset Progress, Undo Reset (?dev=1)
   tex/              CC0 photo textures, 512 px (credits in tex/README.md)
-mech/               Mech Garage
-  index.html        start screen and page styles
-  main.js           flow, the player rig, VR gauntlets and pointers, touch, bays, Launch; other modules plug in through `ext`
-  parts.js          every mech part as data plus a builder (merged meshes: armour, metal, glow, hazard stripes)
-  garage.js         the hangar: floor, walls, door, gantry, lights, the bench, the full-size bay mech
-  build.js          building at the bench: trays, turntable, snapping, grab and tap, console screen and buttons
-  save.js           the one door to Mech Garage's saved progress (mech:* keys)
 ```
 
 To add a game, make a new folder next to `stomp/` and add a tile for it in the root `index.html`.
