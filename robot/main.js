@@ -2,7 +2,7 @@
 // robot), grab gold bolts and reach the Escape Gate. This first version is one straight alley, to try
 // out the arm-swing running. Drones, mazes, obstacles and saves come next (see the plan doc in the README).
 //
-// Test flags (nothing is saved yet): ?short=1 a 30 m alley, ?seed=N a different junkyard,
+// Test flags (nothing is saved yet): ?short=1 a 40 m alley, ?seed=N a different junkyard,
 // ?touch=1 / ?touch=0 the on-screen Run pad on or off.
 import * as THREE from 'three';
 import { buildYard, makeSign, seeded, HALF } from './yard.js';
@@ -14,7 +14,7 @@ import { createSfx } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
-const LENGTH = Q.has('short') ? 30 : 110;
+const LENGTH = Q.has('short') ? 40 : 220; // twice as long when the top speed doubled
 const SEED = +Q.get('seed') || 7;
 const EYE = 1.3; // a small robot's eye height on a screen
 
@@ -119,12 +119,12 @@ function loop() {
     if (mode === 'vr') {
       snapTurn();
       const hands = [0, 1].map(i => body.gripPos(i, hp[i]));
-      speed = swing.update(dt, hands, camera.position, (i) => { sfx.step(swing.speed); rumble(i, 0.12 + swing.speed * 0.03, 22); });
+      speed = swing.update(dt, hands, camera.position, (i) => { sfx.step(swing.speed); rumble(i, 0.12 + swing.speed * 0.02, 22); });
     } else {
       swing.setManual(touch.speed());
       speed = swing.update(dt);
       yaw -= (padTurn + touch.keyTurn()) * 1.8 * dt; aim();
-      if (speed > 0.3) { stepT -= dt * (1.4 + speed * 0.45); if (stepT <= 0) { stepT = 1; sfx.step(speed); } }
+      if (speed > 0.3) { stepT -= dt * (1.4 + speed * 0.25); if (stepT <= 0) { stepT = 1; sfx.step(speed); } }
     }
     if (speed > 0.4 && !started) { started = true; sfx.go(); }
     if (started) time += dt;

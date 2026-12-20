@@ -4,7 +4,7 @@
 // Each hand is baked into one mesh (two poses: open and fist), so both hands cost a few draw calls.
 // On a screen the same hands hang at the bottom of the view and swing with your speed.
 import * as THREE from 'three';
-import { STEPS } from './swing.js';
+import { STEPS, MAX } from './swing.js';
 
 const WHITE = 0xeef2f6, ORANGE = 0xff7a1a, STEEL = 0xa9b4c0, DARK = 0x2b3440;
 
@@ -91,7 +91,7 @@ export function createBody({ renderer, dolly, camera }) {
       for (let i = 0; i < STEPS; i++) { const c = i < step ? LIT[i] : DIM; for (let k = 0; k < perSeg; k++) a.setXYZ(i * perSeg + k, c[0], c[1], c[2]); }
       a.needsUpdate = true;
     }
-    pivot.rotation.z = Math.PI * 0.7 - Math.min(1, speed / 5.2) * Math.PI * 1.4 + 0;
+    pivot.rotation.z = Math.PI * 0.7 - Math.min(1, speed / MAX) * Math.PI * 1.4 + 0;
   }
 
   // comfort ring: darkens the edges of view as you go faster (VR only)
@@ -134,14 +134,14 @@ export function createBody({ renderer, dolly, camera }) {
     setBolts(n) { if (n !== shownBolts) { shownBolts = n; cnt.draw(n); } },
     update(dt, step, speed) {
       setGauge(step, speed);
-      vig.material.uniforms.k.value += ((mode === 'vr' ? Math.max(0, Math.min(1, (speed - 1.2) / 4)) * 0.85 : 0) - vig.material.uniforms.k.value) * Math.min(1, dt * 4);
+      vig.material.uniforms.k.value += ((mode === 'vr' ? Math.max(0, Math.min(1, (speed / MAX - 0.25) / 0.6)) * 0.85 : 0) - vig.material.uniforms.k.value) * Math.min(1, dt * 4);
       if (mode === 'vr') {
         for (let i = 0; i < 2; i++) { const s = srcs[i], gp = s?.gamepad; if (!gp) continue; const side = s.handedness === 'left' ? LEFT : RIGHT;
           const closed = (gp.buttons[1]?.value || 0) > 0.4 || (gp.buttons[0]?.value || 0) > 0.6; const want = closed ? geos[side].fist : geos[side].open; if (hands[side].geometry !== want) hands[side].geometry = want; }
       } else {
         // on a screen: the arms pump at the bottom of the view, faster when running faster
-        phase += dt * (speed > 0.1 ? 4 + speed * 1.6 : 0);
-        const a = speed > 0.1 ? Math.min(1, 0.35 + speed / 6) : 0;
+        phase += dt * (speed > 0.1 ? 4 + speed / MAX * 8 : 0);
+        const a = speed > 0.1 ? Math.min(1, 0.35 + speed / MAX) : 0;
         for (let k = 0; k < 2; k++) {
           const sw = Math.sin(phase + k * Math.PI) * a, x = k ? -0.2 : 0.2;
           hands[k].position.set(x, -0.3 + sw * 0.06, -0.42 + sw * 0.05);
