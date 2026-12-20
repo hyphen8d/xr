@@ -12,6 +12,7 @@ Everything runs in the browser, so there's nothing to install. The games also wo
 | --- | --- | --- |
 | Kaiju Stomp | [/xr/stomp/](https://hyphen8d.github.io/xr/stomp/) | Be a giant monster and smash a tiny city |
 | Blossom Pond | [/xr/pond/](https://hyphen8d.github.io/xr/pond/) | Breathe with a glowing blossom in a cherry blossom garden |
+| Runaway Robot | [/xr/robot/](https://hyphen8d.github.io/xr/robot/) | Pump your arms to run and escape the junkyard (first test) |
 
 ---
 
@@ -268,6 +269,17 @@ Open [`/xr/pond/?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) once and a *
 
 The test links for Blossom Pond are listed under [Test links](#test-links) below.
 
+## Runaway Robot
+
+You're a small robot escaping a junkyard. **Pump your arms like you're running**: the faster your arms swing, the faster the robot runs. Grab gold bolts on the way and dash through the glowing **Escape Gate**.
+
+This first version is one straight junk alley, to try out the arm-swing running. Coming next (see the [plan doc](https://claude.ai/artifact/M9a2k6AY5K1kFN8Fc6CJpC)): a new maze every run, goofy Crusher Drones that chase you, pipes to duck, walls to climb hand over hand, and a Garage to spend bolts in.
+
+- **In the headset:** tap **Enter VR**, then swing your arms. Speed follows how fast your hands pump, measured against your head, and only counts when your arms take turns (one up, one down). You run where you look. Flick either thumbstick left or right to snap-turn 45 degrees. Every arm pump clanks and buzzes the controller. The speed gauge and bolt count are on your left wrist. At top speed the edge of the view darkens a little, for comfort; the camera never shakes. Pull the trigger at the end to run again.
+- **On an iPad or phone:** push the orange Run pad up (further = faster), push it sideways to turn, and drag anywhere else to look.
+- **On a computer:** hold **W** (or Up Arrow) to run, **Shift** to sprint, **A/D** to turn, and drag to look. **Esc** goes back to the menu.
+- Nothing is saved yet.
+
 ## How to play Kaiju Stomp
 
 ### On the Quest 3S
@@ -318,7 +330,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 
 ## The hub
 
-The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big tile per game under a twinkling night sky. The Kaiju Stomp tile shows your monster level, and the Blossom Pond tile shows your streak (or koi). The version label sits bottom-right; tap it 5 times for the Test Mode panel (see [Test links](#test-links)).
+The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big tile per game under a twinkling night sky. The Kaiju Stomp tile shows your monster level, the Blossom Pond tile shows your streak (or koi), and the Runaway Robot tile has a little robot running from a drone. The version label sits bottom-right; tap it 5 times for the Test Mode panel (see [Test links](#test-links)).
 
 ## For developers
 
@@ -343,6 +355,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - [`?city=candy`](https://hyphen8d.github.io/xr/stomp/?city=candy): force a city theme (busy, sky, brick, garden, factory, candy); add [`&seed=42`](https://hyphen8d.github.io/xr/stomp/?city=candy&seed=42) to get the same layout every time (neither saves)
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
 - Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start, [`?phone=1`](https://hyphen8d.github.io/xr/pond/?phone=1) the phone menu sheet on a computer (`?phone=0` turns it off on a phone), [`?stats=1`](https://hyphen8d.github.io/xr/pond/?stats=1) opens the Stats page with ten weeks of made-up practice. [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
+- Runaway Robot (nothing saves yet): [`?short=1`](https://hyphen8d.github.io/xr/robot/?short=1) a 30 m alley, [`?seed=42`](https://hyphen8d.github.io/xr/robot/?seed=42) a different junkyard, [`?touch=1`](https://hyphen8d.github.io/xr/robot/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/robot/?touch=0) the Run pad on or off
 - **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
 
 ### Run it locally
@@ -423,6 +436,15 @@ pond/               Blossom Pond
   manifest.webmanifest, icons/   Add To Home Screen: full screen app with a blossom icon
   dev.js            Test Tools: Unlock All, Reset Progress, Undo Reset (?dev=1)
   tex/              CC0 photo textures, 512 px (credits in tex/README.md)
+robot/              Runaway Robot (uses stomp/lib's Three.js)
+  index.html        start card, screen HUD and Run pad styles
+  main.js           flow (start, run, Escape Gate), moving and steering, snap turn, rumble
+  swing.js          arm-swing running: hand pump speed relative to the head -> robot speed
+  yard.js           the junkyard alley: instanced junk piles, dirt floor, cranes, Escape Gate, signs
+  bolts.js          gold bolts to grab (one instanced mesh) and their pop sparkles
+  body.js           robot hands on the controllers (baked to one mesh each), wrist gauge, bolt counter, comfort ring
+  touch.js          screen controls: Run pad, drag to look, keys
+  sfx.js            WebAudio clanks, bolt dings, escape jingle
 ```
 
 To add a game, make a new folder next to `stomp/` and add a tile for it in the root `index.html`.

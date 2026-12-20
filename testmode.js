@@ -16,6 +16,11 @@
       ['Pond Phone Menu', 'pond/?phone=1'],
       ['Pond Stats Page', 'pond/?stats=1'],
     ]],
+    ['Runaway Robot', [
+      ['Short Alley', 'robot/?short=1'],
+      ['Different Junkyard', 'robot/?seed=42'],
+      ['Touch Pad', 'robot/?touch=1'],
+    ]],
     ['Kaiju Stomp', [
       ['Max Monster Level', 'stomp/?lvl=20'],
       ['Monster Level 1', 'stomp/?lvl=1'],
