@@ -86,8 +86,12 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.7);
 sun.position.set(4, 8, 3);
 scene.add(sun);
 
+// Wide screens (a phone held sideways) keep the side-to-side view at about 102 degrees instead of stretching past it.
+function fitFov() { const a = innerWidth / innerHeight; camera.fov = a > 1.78 ? 2 * Math.atan(Math.tan(51 * Math.PI / 180) / a) * 180 / Math.PI : 70; }
+fitFov(); camera.updateProjectionMatrix();
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
+  fitFov();
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });

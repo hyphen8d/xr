@@ -11,7 +11,7 @@ const params = new URLSearchParams(location.search);
 const forced = params.get('touch');
 const detected = (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches) || /iPad|iPhone|Android/.test(navigator.userAgent);
 
-const JOY_R = 64;          // px the knob can travel
+let JOY_R = 64;            // px the knob can travel (smaller on a phone held sideways)
 const LOOK_SPEED = 0.006;  // radians per px dragged
 const TAP_MS = 230, TAP_PX = 14;
 
@@ -58,6 +58,25 @@ const CSS = `
   #touch .grab { width: 80px; height: 80px; right: 256px; bottom: 16px; }
   #touch .tb { font-size: 13px; }
 }
+/* Phone held sideways: smaller buttons hugging the bottom right corner (clear of the notch and home bar), so the city stays in view. */
+@media (max-height: 500px) {
+  #touch .tb { border-width: 4px; box-shadow: 0 4px 0 #222; font-size: 11px; }
+  #touch .tb span { font-size: 1.7em; }
+  #touch .tb.down { transform: translateY(3px); box-shadow: 0 1px 0 #222; }
+  #touch .smash { width: 88px; height: 88px; right: calc(12px + var(--sr, 0px)); bottom: calc(10px + var(--sb, 0px)); font-size: 14px; }
+  #touch .breath { width: 70px; height: 70px; right: calc(116px + var(--sr, 0px)); bottom: calc(8px + var(--sb, 0px)); }
+  #touch .breath .ring { inset: -10px; border-width: 3px; }
+  #touch .breath .count { font-size: 30px; }
+  #touch .grab { width: 60px; height: 60px; right: calc(204px + var(--sr, 0px)); bottom: calc(6px + var(--sb, 0px)); }
+  #touch .roar { width: 58px; height: 58px; right: calc(26px + var(--sr, 0px)); bottom: calc(112px + var(--sb, 0px)); }
+  #touch .pound { width: 58px; height: 58px; right: calc(100px + var(--sr, 0px)); bottom: calc(96px + var(--sb, 0px)); }
+  #touch .swap { width: 54px; height: 54px; right: calc(28px + var(--sr, 0px)); bottom: calc(182px + var(--sb, 0px)); }
+  #touch .tb.pause { width: 46px; height: 46px; right: calc(10px + var(--sr, 0px)); top: calc(8px + var(--st, 0px)); border-width: 4px; box-shadow: 0 3px 0 #222; }
+  #touch .tb.pause span { font-size: 20px; }
+  #touch .joy { border-width: 4px; }
+  #touch .knob { width: 54px; height: 54px; margin: -27px 0 0 -27px; border-width: 4px; box-shadow: 0 3px 0 #222; }
+  #touch .joyhint { font-size: 13px; margin-top: 4px; }
+}
 `;
 
 function btn(cls, emoji, label) {
@@ -82,12 +101,15 @@ function press(b, onDown, onUp) {
   b.addEventListener('lostpointercapture', up);
 }
 
-let joy, knob, joyHint, breathBtn, breathCount, breathEmoji, smashBtn;
+let joy, knob, joyHint, inset, breathBtn, breathCount, breathEmoji, smashBtn;
 function build() {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   root = document.createElement('div'); root.id = 'touch';
   document.body.appendChild(root);
 
+  inset = document.createElement('div');   // reads the notch / home bar gaps in px
+  inset.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;padding:0 0 var(--sb,0px) var(--sl,0px)';
+  root.appendChild(inset);
   joy = document.createElement('div'); joy.className = 'joy idle';
   knob = document.createElement('div'); knob.className = 'knob';
   joyHint = document.createElement('div'); joyHint.className = 'joyhint'; joyHint.textContent = 'WALK';
@@ -121,8 +143,18 @@ function build() {
   requestAnimationFrame(tick);
 }
 
+function sizeJoy() {
+  JOY_R = innerHeight <= 500 ? 44 : 64;
+  const d = JOY_R * 2 + (innerHeight <= 500 ? 24 : 40);
+  joy.style.width = joy.style.height = d + 'px'; joy.style.margin = `${-d / 2}px 0 0 ${-d / 2}px`;
+}
+
 function idleJoy() {
-  joyX = Math.max(130, innerWidth * 0.13); joyY = innerHeight - Math.max(130, innerHeight * 0.2);
+  sizeJoy();
+  if (innerHeight <= 500) {   // phone sideways: rest low in the corner, just inside the notch, under the goals
+    const cs = getComputedStyle(inset);
+    joyX = (parseFloat(cs.paddingLeft) || 0) + 84; joyY = innerHeight - (parseFloat(cs.paddingBottom) || 0) - 76;
+  } else { joyX = Math.max(130, innerWidth * 0.13); joyY = innerHeight - Math.max(130, innerHeight * 0.2); }
   joy.style.left = joyX + 'px'; joy.style.top = joyY + 'px';
   knob.style.transform = '';
   joy.classList.add('idle');

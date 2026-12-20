@@ -136,7 +136,7 @@ Add `?sb=1` to the address to just play around: nothing attacks you, breath neve
 | 🥽 **Play in VR** | Meta Quest | The city is all around you |
 | 🏠 **City in My Room** | Meta Quest (passthrough) | The tiny city appears in your real room |
 | 💻 **Play on Computer** | Any desktop browser | Keyboard and mouse |
-| 👆 **Touch** | iPad or tablet | On-screen joystick and buttons (turns on by itself on touch screens) |
+| 👆 **Touch** | iPad, tablet or phone | On-screen joystick and buttons (turns on by itself on touch screens) |
 
 ---
 
@@ -305,9 +305,9 @@ Open https://hyphen8d.github.io/xr/stomp/ and press **Play on Computer**. Click 
 | M | Music on / off |
 | Esc | Pause |
 
-### On an iPad
+### On an iPad or iPhone
 
-Open the same link in Safari. Touch controls turn on automatically (add `?touch=1` to the address to force them on, or `?touch=0` to turn them off).
+Open the same link in Safari. Touch controls turn on automatically (add `?touch=1` to the address to force them on, or `?touch=0` to turn them off). On a phone held sideways the game fills the whole screen (behind the notch too), the buttons shrink into the bottom right corner, the scores and goals get small in the top left, the VR buttons a phone can't use are hidden, and the view doesn't stretch out at the edges.
 
 - **Left thumb:** floating joystick to stomp around.
 - **Right thumb:** drag anywhere to look and turn. A quick tap smashes.
@@ -384,7 +384,7 @@ stomp/              Kaiju Stomp
   trophies.js       Trophy Room, level unlocks, claw trails, hats, colours
   levelup.js        Monster Level Ups: XP, level powers, level-up pillar of light
   music.js          adaptive procedural soundtrack
-  touch.js          iPad / tablet controls
+  touch.js          iPad / tablet / phone controls
   news.js           What's New patch notes (pops up once per update)
   lib/              vendored Three.js (Blossom Pond uses this copy too)
 pond/               Blossom Pond
