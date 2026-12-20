@@ -1,0 +1,32 @@
+// Runaway Robot sounds, all made with WebAudio (no files): a metal clank on each arm pump,
+// a ding for every bolt, and a happy jingle at the Escape Gate. Starts on the first button press.
+export function createSfx() {
+  let ctx = null, out = null;
+  function start() {
+    if (ctx) { ctx.resume?.(); return; }
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = 0.6; out.connect(ctx.destination); } catch (e) { ctx = null; }
+  }
+  function tone(freq, t0, dur, type = 'sine', vol = 0.3, slide = 0) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t0); if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(out); o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  let noiseBuf = null;
+  function noise(t0, dur, freq, vol) {
+    if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 3;
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    s.connect(f).connect(g).connect(out); s.start(t0); s.stop(t0 + dur + 0.02);
+  }
+  return {
+    start,
+    // one robot footstep: a low thump and a little metal clink, brighter when running faster
+    step(speed = 1) { if (!ctx) return; const t = ctx.currentTime; tone(95, t, 0.09, 'sine', 0.35, 0.6); noise(t, 0.06, 1800 + speed * 300, 0.12); tone(620 + Math.random() * 80, t + 0.01, 0.07, 'triangle', 0.05); },
+    bolt(n = 0) { if (!ctx) return; const t = ctx.currentTime, f = 1320 * Math.pow(2, (n % 5) / 12); tone(f, t, 0.12, 'square', 0.06); tone(f * 1.5, t + 0.06, 0.22, 'sine', 0.12); },
+    escape() { if (!ctx) return; const t = ctx.currentTime; [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, t + i * 0.09, 0.35, 'triangle', 0.16)); tone(1568, t + 0.5, 0.8, 'sine', 0.12); },
+    go() { if (!ctx) return; const t = ctx.currentTime; tone(440, t, 0.15, 'square', 0.06); tone(660, t + 0.16, 0.15, 'square', 0.06); tone(880, t + 0.32, 0.3, 'square', 0.07); },
+    get ctx() { return ctx; },
+  };
+}

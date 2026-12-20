@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Runaway Robot</title>
+<meta name="theme-color" content="#1b2230">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='22' y='20' width='56' height='46' rx='18' fill='%23eef2f6' stroke='%23222' stroke-width='6'/><rect x='32' y='32' width='36' height='18' rx='9' fill='%231b2230'/><circle cx='50' cy='41' r='6' fill='%235ff2ff'/><rect x='34' y='66' width='32' height='22' rx='6' fill='%23ff7a1a' stroke='%23222' stroke-width='6'/></svg>">
+<link rel="preload" href="../assets/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face { font-family: "Lilita One"; src: url("../assets/lilita-one.woff2") format("woff2"); font-display: swap; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #ffc89a; font-family: "Lilita One", system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; }
+  .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: max(12px, env(safe-area-inset-top)) 14px; background: rgba(27,34,48,.45); z-index: 5; overflow-y: auto; }
+  .card { background: #fff8e8; border: 7px solid #222; border-radius: 34px; box-shadow: 0 12px 0 #222; padding: 24px 28px 22px; width: 100%; max-width: 480px; text-align: center; margin: auto; }
+  h1 { margin: 0; font-size: clamp(42px, 9vw, 60px); line-height: 1; letter-spacing: 1px; color: #ff7a1a; -webkit-text-stroke: 2px #222; paint-order: stroke fill; text-shadow: 0 5px 0 #222; }
+  .sub { margin: 12px 0 16px; font: 800 19px system-ui, sans-serif; color: #3a3a3a; }
+  button { font: 24px "Lilita One", system-ui, sans-serif; letter-spacing: 1px; width: 100%; margin: 7px 0; padding: 14px; border: 5px solid #222; border-radius: 999px; background: #fff; color: #222; box-shadow: 0 6px 0 #222; cursor: pointer; }
+  button:active { transform: translateY(4px); box-shadow: 0 2px 0 #222; }
+  #btnVR { background: #7ee081; font-size: 28px; }
+  #btnVR:disabled { background: #ddd; color: #888; box-shadow: none; cursor: default; }
+  .note { font: 600 15px system-ui, sans-serif; color: #6a5a4a; min-height: 18px; }
+  a.home { display: inline-block; margin-top: 10px; padding: 8px 16px; color: #3a24a8; font-size: 20px; text-decoration: none; }
+  #hud { position: fixed; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: none; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 3; }
+  .chip { background: #1b2230; color: #ffd34a; border: 4px solid #ffd34a; border-radius: 999px; padding: 6px 16px; font-size: 24px; letter-spacing: 1px; }
+  #time { color: #5ff2ff; border-color: #5ff2ff; }
+  #gauge { display: flex; gap: 5px; align-items: flex-end; background: #1b2230; border: 4px solid #5ff2ff; border-radius: 18px; padding: 8px 12px; }
+  #gauge i { width: 12px; border-radius: 4px; background: #34404f; }
+  #gauge i.on:nth-child(-n+2) { background: #3aff6a; } #gauge i.on:nth-child(n+3) { background: #ffd23a; } #gauge i.on:nth-child(5) { background: #ff5a3a; }
+  #hud button { pointer-events: auto; width: auto; margin: 0; padding: 6px 18px; font-size: 20px; box-shadow: 0 4px 0 #222; }
+  .right { display: flex; gap: 10px; align-items: flex-start; }
+  #pad { position: fixed; left: max(28px, env(safe-area-inset-left)); bottom: max(28px, env(safe-area-inset-bottom)); width: 150px; height: 150px; border-radius: 50%; background: rgba(27,34,48,.35); border: 5px solid rgba(255,255,255,.75); display: none; z-index: 3; touch-action: none; }
+  #pad .knob { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; background: #ff7a1a; border: 5px solid #222; box-shadow: 0 4px 0 #222; pointer-events: none; }
+  #pad .lbl { position: absolute; left: 0; right: 0; top: -34px; text-align: center; color: #fff; font-size: 22px; text-shadow: 0 2px 0 #222; pointer-events: none; }
+  #done .big { font-size: 26px; color: #222; margin: 10px 0 14px; }
+  .ver { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); color: rgba(27,34,48,.55); font-size: 14px; pointer-events: none; z-index: 6; }
+  @media (max-height: 500px) { .card { padding: 12px 22px 10px; } .sub { margin: 6px 0 8px; } button { padding: 9px; margin: 5px 0; } }
+</style>
+<script type="importmap">{ "imports": { "three": "../stomp/lib/three.module.js" } }</script>
+</head>
+<body>
+<div id="start" class="screen">
+  <div class="card">
+    <h1>RUNAWAY ROBOT</h1>
+    <div class="sub">Pump your arms to run. Escape the junkyard!</div>
+    <button id="btnVR" disabled>Enter VR</button>
+    <div class="note" id="xrnote">No headset here. Open this page on the Quest to play in VR.</div>
+    <button id="btnScreen">Play On Screen</button>
+    <a class="home" href="../">◀ All Games</a>
+  </div>
+</div>
+<div id="done" class="screen" style="display:none">
+  <div class="card">
+    <h1>YOU ESCAPED!</h1>
+    <div class="big" id="doneStats"></div>
+    <button id="btnAgain">Run Again</button>
+    <a class="home" href="../">◀ All Games</a>
+  </div>
+</div>
+<div id="hud">
+  <div class="chip" id="bolts">Bolts 0</div>
+  <div class="chip" id="time">0:00</div>
+  <div class="right"><div id="gauge"><i></i><i></i><i></i><i></i><i></i></div><button id="btnMenu">Menu</button></div>
+</div>
+<div class="ver" data-version></div>
+<script src="../version.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
