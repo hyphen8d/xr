@@ -137,7 +137,7 @@ export function createStats({ prog, choose, demo = false }) {
 #sheet .st-tiles b.hot { color: ${LOOK.accent}; }
 #sheet .st-month { display: grid; grid-template-columns: 54px 1fr 54px; gap: 8px; align-items: center; text-align: center; font-size: 20px; font-weight: 700; }
 #sheet .st-month small { display: block; font-size: 13px; color: ${LOOK.soft}; font-weight: 600; }
-#sheet .st-month button { min-height: 46px; font-size: 24px; padding: 0; }
+#sheet .st-month button { min-height: 52px; min-width: 52px; font-size: 24px; padding: 0; }
 #sheet .st-month button:disabled { opacity: .3; }
 #sheet .st-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 8px 0 4px; }
 #sheet .st-cal span { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px; background: rgba(255,255,255,.55); font-size: 15px; font-weight: 700; color: ${LOOK.soft}; }

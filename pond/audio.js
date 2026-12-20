@@ -12,7 +12,7 @@
 // Two levels, Nature and Music, mix them (0..1 each).
 //
 //   const snd = createAudio(camera, scene);  snd.start()  (needs a tap or click first)
-//   snd.setMix(nature, music)  snd.setTrack('koto')  snd.setSeason('night')  snd.phase(name)  snd.bell()  snd.gong()
+//   snd.setMix(nature, music)  snd.setTrack('koto')  snd.setSeason('night')  snd.phase(name)  snd.bell()  snd.gong()  snd.cue(phase)
 //   snd.update(dt, breath, breathing)   breathing = a session is running
 //   snd.setRain(0..1)   soft rain (rain.js): a gentle hiss all round, drops pattering on the leaves, plinks on the pond. Birds go quieter.
 import * as THREE from 'three';
@@ -310,6 +310,22 @@ export function createAudio(camera, scene) {
     s.connect(lp); lp.connect(g); g.connect(gongOut); s.start(t);
   }
 
+  // eyes-closed chimes (a menu switch, eyes.js): breathe in = two soft notes going up, breathe out = two
+  // going down, hold = one quiet touch. Like the gong they have their own level, so they still sound with
+  // Nature and Music turned off: you can follow the whole session with your eyes shut.
+  let cueOut = null;
+  function cue(name) {
+    if (!ctx) return;
+    if (!cueOut) {
+      cueOut = ctx.createGain(); cueOut.gain.value = 1; cueOut.connect(listener.getInput());
+      const w = ctx.createGain(); w.gain.value = 0.3; cueOut.connect(w); w.connect(reverb);
+    }
+    const t = ctx.currentTime + 0.02, P = [[1, 1], [2.0, 0.22], [3.01, 0.07]];
+    if (name === 'Breathe In') { bellTone(cueOut, hz(19), 0.075, 2.4, t, P); bellTone(cueOut, hz(24), 0.065, 3, t + 0.34, P); } // A4 then D5
+    else if (name === 'Breathe Out') { bellTone(cueOut, hz(19), 0.07, 2.4, t, P); bellTone(cueOut, hz(14), 0.075, 3.2, t + 0.34, P); } // A4 then E4
+    else if (name === 'Hold') bellTone(cueOut, hz(24), 0.03, 1.2, t, P);
+  }
+
   // ---------------- shakuhachi-style bamboo flute: one voice that slides between long notes
   let fl = null;
   function fluteStart() {
@@ -511,7 +527,7 @@ export function createAudio(camera, scene) {
     for (const e of buses.music) e.g.gain.setTargetAtTime(m * e.level, ctx.currentTime, 0.1);
   }
   return {
-    start, update, setMix, phase, bell, gust, gong, setRain,
+    start, update, setMix, phase, bell, gust, gong, setRain, cue,
     setTrack: (t) => { track = t; },
     setSeason: (s) => { season = s; applySeason(); },
     get started() { return started; }, get steady() { return steady; },

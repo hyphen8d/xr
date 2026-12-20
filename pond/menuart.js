@@ -8,7 +8,7 @@
 //   tile(x, r, state, hovered)       a button: state 'off' | 'on' | 'go' | 'locked'
 //   track(x, px, py, w, v)           a level bar with a knob (0..1)
 //   icon(x, name, cx, cy, size, col, accent)   balloon, calm, box, sleep, blossom, snow, moon, leaf,
-//                                    music, mute, lock, sit, gong, lantern, rain, silent
+//                                    music, mute, lock, sit, gong, lantern, rain, silent, eyes
 //   koi(x, ...)  lantern(x, ...)     the progress pictures
 import { drawBlossom, drawPetal } from './brand.js';
 export const W = 1024, H = 760;
@@ -129,6 +129,10 @@ export function icon(x, name, cx, cy, s, col, acc, lw = 3.2) {
     x.beginPath(); x.arc(0, -14, 6, 0, 7); x.stroke();
     x.beginPath(); x.moveTo(0, -7); x.lineTo(0, 6); x.moveTo(-14, 10); x.quadraticCurveTo(0, 0, 14, 10); x.moveTo(-10, -2); x.quadraticCurveTo(0, 6, 10, -2); x.stroke();
     x.beginPath(); x.ellipse(0, 15, 18, 4, 0, 0, 7); soft(0.5); x.stroke();
+  } else if (name === 'eyes') { // a closed eye with lashes, and a little note above it (Eyes Closed: follow the chimes)
+    x.beginPath(); x.moveTo(-20, 2); x.quadraticCurveTo(0, 18, 20, 2); x.quadraticCurveTo(0, 10, -20, 2); soft(0.5); x.stroke();
+    for (const a of [-12, -4, 4, 12]) { x.beginPath(); x.moveTo(a, 8 + (Math.abs(a) < 8 ? 2 : 0)); x.lineTo(a * 1.25, 16); x.stroke(); }
+    x.beginPath(); x.moveTo(4, -6); x.lineTo(4, -22); x.lineTo(12, -19); x.stroke(); x.beginPath(); x.ellipse(0, -6, 4.5, 3.5, -0.4, 0, 7); x.fill();
   } else if (name === 'silent') { // three balanced stones: stillness (Silent Sit)
     for (const [y, rx, ry] of [[14, 19, 7], [1, 14, 6], [-10, 9, 5]]) { x.beginPath(); x.ellipse(0, y, rx, ry, 0, 0, 7); soft(0.45); x.stroke(); }
     x.beginPath(); x.arc(0, -21, 2.2, 0, 7); x.fill();

@@ -6,7 +6,7 @@
 //
 //   import { PHONE, phonePanel } from './phone.js';
 //   const panel = phonePanel(createPanel(scene), { choose, vr: () => renderer.xr.isPresenting });
-//   awake(true | false)  keeps the screen from sleeping during a session (Screen Wake Lock)
+//   awake(true | false)  keeps the screen from sleeping during a session (Screen Wake Lock, plus a silent video on iPhone)
 //   breathPulse()  a gentle vibration on each breath in where the browser allows it (Android; iPhone Safari
 //                  only lets a page vibrate straight after a tap, so there it does nothing)
 //
@@ -168,6 +168,16 @@ export function phonePanel(panel, { choose, vr }) {
 let lock = null, want = false;
 async function grab() { try { if (want && !lock && navigator.wakeLock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) { lock = null; } }
 document.addEventListener('visibilitychange', grab); // the browser drops it when you switch away; take it back on return
-export function awake(on) { want = on; if (on) grab(); else if (lock) { lock.release().catch(() => {}); lock = null; } }
+// iPhone backup: some iOS versions say yes to the wake lock but let the screen sleep anyway (Home Screen apps
+// before iOS 18.4) or have none at all (before 16.4). A tiny silent, muted video playing in a loop keeps an
+// iPhone awake there too. It is started from the Begin tap, which iOS needs before a page may play video.
+let vid = null;
+function video(on) {
+  if (!IOS) return;
+  if (on && !vid) { vid = document.createElement('video'); Object.assign(vid, { muted: true, loop: true, playsInline: true, src: new URL('awake.mp4', import.meta.url).href }); vid.setAttribute('playsinline', ''); vid.setAttribute('muted', ''); vid.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0'; document.body.appendChild(vid); }
+  if (vid) { if (on) vid.play().catch(() => {}); else vid.pause(); }
+}
+document.addEventListener('visibilitychange', () => { if (want && document.visibilityState === 'visible') video(true); });
+export function awake(on) { want = on; video(on); if (on) grab(); else if (lock) { lock.release().catch(() => {}); lock = null; } }
 
 export function breathPulse() { try { navigator.vibrate?.(40); } catch (e) {} }

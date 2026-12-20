@@ -107,7 +107,7 @@ export function loadProgress({ minutes: forceMin = null, unlockAll = false, stre
 }
 
 export function loadPrefs() {
-  const p = Object.assign({ ex: 'calm', len: 3, place: 'spring', time: 'auto', rain: false, spot: 'path', track: 'koto', nature: 0.8, music: 0.6, gong: false, lantern: true }, Save.json('prefs', {}));
+  const p = Object.assign({ ex: 'calm', len: 3, place: 'spring', time: 'auto', rain: false, spot: 'path', track: 'koto', nature: 0.8, music: 0.6, gong: false, lantern: true, eyes: false }, Save.json('prefs', {}));
   if (!['auto', 'day', 'night'].includes(p.time)) p.time = 'auto';
   delete p.pocket; // Pocket Mode was removed (Matthew, 2026-12-17)
   delete p.night; // what shows now comes from time (and the clock): main.js keeps it in prefs.night while playing
