@@ -24,6 +24,7 @@ import { kindOf, drawPop, motion as popMotion, TINTS as POP_TINTS, fontsReady } 
 import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles.js';
 import { tankGeo, antennaGeo, stackGeo, pineGeo, ballTreeGeo, trunkGeo } from './props.js';
 import { Save } from './save.js';
+import { createAfterWin } from './afterwin.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -1736,12 +1737,13 @@ function drawStarPanel() {
   g.textBaseline = 'middle';
   goals.forEach((gl, i) => {
     const y = 62 + i * 70, show = i < starReveal;
-    panelText(g, show ? (gl.done ? '✔' : '✘') : '•', 50, y, 50, !show ? '#6b6f80' : gl.done ? '#69f0ae' : '#ff8a80');
+    panelText(g, show ? (gl.done ? '✔' : '○') : '•', 50, y, 50, !show ? '#6b6f80' : gl.done ? '#69f0ae' : '#9aa0b4'); // unfinished: grey, never a red cross
     const txt = `${gl.text}${show && !gl.done && gl.need > 1 ? `  ${gl.have}/${gl.need}` : ''}`;
     let fs = 46; g.font = `900 ${fs}px ${COMIC_FONT}`;
     while (g.measureText(txt).width > 640 && fs > 24) { fs -= 2; g.font = `900 ${fs}px ${COMIC_FONT}`; }
     panelText(g, txt, 110, y, fs, show ? (gl.done ? '#fff' : '#9aa0b4') : '#9aa0b4');
     if (show && gl.done) panelText(g, '+ GROW', 974, y, 42, '#ffd600', 'right');
+    else if (show) panelText(g, 'KEEP GOING!', 974, y, 34, '#80d8ff', 'right');
   });
   // the one progress bar: monster level
   const L = lvl.level, max = L >= MAX_LEVEL, f = max ? 1 : lvl.frac;
@@ -2703,11 +2705,34 @@ function startBoss(again) {
   for (const h of helis) { h.alive = false; h.g.visible = false; h.respawn = 1e9; }
   for (const b of balls) { b.life = 0; b.m.visible = false; }
   for (const sh of shells) { sh.life = 0; sh.m.visible = false; }
-  starPanel.visible = false; towerStar.visible = false;
+  starPanel.visible = false; towerStar.visible = false; afterWin.reset();
   state = 'play';
   if (!again) showBanner('WARNING!', '#ff1744', `${mechOf(M).name} IS COMING!`, '#ffffff', 3.2);
   boss.start(M, bossCtx(0));
   Music.stinger('level');
+}
+
+// after a city falls you keep smashing, then pick Next City or Victory Lap (afterwin.js)
+const afterWin = createAfterWin({
+  scene, camera, font: COMIC_FONT,
+  nextLabel: () => level % 3 === 0 && bossDoneLevel !== level ? 'A Mech Is Coming!' : `On to City ${level + 1}!`,
+  onNext() {
+    starPanel.visible = false; sfx.pop(); haptics.play('levelup');
+    if (level % 3 === 0 && bossDoneLevel !== level) startBoss(); // every third city: boss battle
+    else { startLevel(level + 1); state = 'play'; showBanner(`LEVEL ${level}`, '#ffd600', 'A BIGGER city! Smash it!'); }
+  },
+  onLap() {
+    starPanel.visible = false; sfx.fanfare(); haptics.play('win');
+    const c = camera.getWorldPosition(v3()), s = scale();
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; confetti(c.x + Math.cos(a) * 0.6 * s, c.y + 0.2 * s, c.z + Math.sin(a) * 0.6 * s, 14, 0.9); }
+    showBanner('VICTORY LAP!', '#ffd600', 'Smash all you want!', '#ffffff', 3);
+  },
+});
+// a fallen city goes quiet: the helicopters fly home, so the smashing after the win is just for fun
+function calmCity() {
+  for (const h of helis) { h.alive = false; h.g.visible = false; h.respawn = 1e9; }
+  for (const b of balls) { b.life = 0; b.m.visible = false; }
+  for (const sh of shells) { sh.life = 0; sh.m.visible = false; }
 }
 
 // ---------------------------------------------------------------- sandbox helpers
@@ -2729,7 +2754,7 @@ let orbTimer = 4;
 function startLevel(lv) {
   level = lv;
   clearBanners();
-  boss.clear();
+  boss.clear(); afterWin.reset();
   buildCity(level);
   for (const h of helis) { scene.remove(h.g); h.g.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); }
   helis.length = 0;
@@ -2766,6 +2791,7 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'KeyM') Music.toggle();
   if (state === 'menu' || mode !== 'desk') return;
+  if (afterWin.key(e.code)) return;
   if (e.code === 'Space') { e.preventDefault(); if (poundCD <= 0) { poundCD = 1; deskPound = 0.25; } }
   if (e.code === 'KeyR') roar();
   if (e.code === 'KeyQ') switchMonster(1);
@@ -3011,7 +3037,7 @@ function updateMusic(dt) {
   for (const b of balls) if (b.life > 0) shots++;
   for (const b of shells) if (b.life > 0) shots++;
   if (boss.active) { heli += 6; shots += Math.round(boss.threat * 3); } // boss battle: the score goes all out
-  Music.update(dt, { state, paused: $('pause').style.display === 'flex', combo, powers: active, helis: heli, shots, hit: splatT > 0, level });
+  Music.update(dt, { state: afterWin.celebrating ? 'celebrate' : state, paused: $('pause').style.display === 'flex', combo, powers: active, helis: heli, shots, hit: splatT > 0, level });
 }
 const lifeBody = v3(), lastBodyPos = v3();
 function loop() {
@@ -3030,6 +3056,7 @@ function loop() {
   citizens.update(dt, t, { hands, body: lifeBody, play: state === 'play', scale: scale() });
   extras.update(dt, t, { hands, body: lifeBody, lastBody: lastBodyPos, play: state === 'play', scale: scale() });
   lastBodyPos.copy(lifeBody);
+  afterWin.update(dt, { on: state === 'play', xr, s: scale(), hands, paused: $('pause').style.display === 'flex', keyHints: !Touch.active }); // Next City / Victory Lap buttons
 
   if (state === 'menu' && !xr) {
     menuT += dt * 0.12;
@@ -3141,13 +3168,12 @@ function loop() {
     if (boss.active) boss.update(bossCtx(dt)); // the gear pile settles
     if (celebrateT <= 0) {
       starPanel.visible = false;
-      if (level % 3 === 0 && bossDoneLevel !== level) startBoss(); // every third city: boss battle
-      else { startLevel(level + 1); state = 'play'; showBanner(`LEVEL ${level}`, '#ffd600', 'A BIGGER city! Smash it!'); }
+      state = 'play'; afterWin.offer(); // after a mech fight: keep smashing, then pick Next City or Victory Lap (afterwin.js)
     }
   }
 
   updateBody(rdt, xr);
-  persona.update(rdt, t, { state, M: monster, s: scale(), moving: !!move, busy: hands.some(h => h.trigger || h.speed > 1.2) });
+  persona.update(rdt, t, { state: afterWin.celebrating ? 'celebrate' : state, M: monster, s: scale(), moving: !!move, busy: hands.some(h => h.trigger || h.speed > 1.2) });
   camera.getWorldPosition(camW);
   for (const h of hands) trails[h.i].update(rdt, t, h.active ? Trophies.equip.trail : null, h.world, h.speed, scale(), camW);
   lvl.update(rdt, camW);
@@ -3318,14 +3344,15 @@ function playUpdate(dt, t, xr) {
   }
 
   // ---- win check
-  if (!SANDBOX && !boss.active && destroyedCells / totalCells >= WIN_PCT) {
-    state = 'celebrate'; celebrateT = 9; Music.stinger('win');
+  if (!SANDBOX && !boss.active && !afterWin.won && destroyedCells / totalCells >= WIN_PCT) {
+    // the city fell, but the smashing doesn't stop: afterwin.js offers Next City or Victory Lap in a moment
+    afterWin.win(); calmCity(); Music.stinger('win');
     sfx.fanfare(); persona.victory(monster, scale(), { beside: true, dur: 8.5 });
-    showBanner('CITY CRUSHED!', '#ff9100', '', '#ffffff', 8.5);
+    showBanner('CITY CRUSHED!', '#ff9100', 'Keep Smashing!', '#ffffff', 5);
     haptics.play('win');
     showStars();
-    for (const k of POWER_KEYS) active[k] = 0;
   }
+  if (afterWin.choosing && starPanel.visible) starPanel.visible = false; // the buttons take over from the goals panel
 }
 
 function knockTree(tr, d) {
@@ -3381,6 +3408,7 @@ window.__kaiju = {
   writeCar, get carMeshes() { return carMeshes; }, life, makeHeli, thrower, haptics, blastAt, wobble, checkSupport, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
 Object.assign(window.__kaiju, { bodyShadow });
+Object.assign(window.__kaiju, { afterWin });
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
 // test hooks for the pop-up / banner queue
 window.__kaiju.ui = { tick: updatePopups, showBanner, popup, bannerQ, popups, comboSp, banner, subBanner, get bannerLife() { return bannerLife; }, get bannerText() { return bannerText; } };

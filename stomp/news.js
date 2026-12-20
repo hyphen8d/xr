@@ -7,6 +7,22 @@
 // Open it any time with ?news=1.
 const NEWS = [
   {
+    id: '2026-12-20-keep-smashing',
+    version: 'Beta 2',
+    date: 'Dec 20, 2026',
+    title: 'Keep Smashing!',
+    new: [
+      ['🎉', 'Victory Lap', 'Crushed a city? Keep smashing as long as you want!'],
+      ['▶️', 'Next City Button', 'Ready for more? Punch Next City to go on.'],
+    ],
+    better: [
+      ['🏙️', 'No More Surprise Endings', 'The city never vanishes in the middle of your smash.'],
+      ['⭐', 'Goals Panel', 'Goals you haven\'t done yet just say Keep Going!'],
+    ],
+    fixed: [],
+    ask: 'Do you like picking when to go to the next city?',
+  },
+  {
     id: '2026-12-15-claws-out',
     version: 'Beta 2',
     date: 'Dec 15, 2026',
