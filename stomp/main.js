@@ -15,6 +15,7 @@ import { createPersonality } from './personality.js';
 import { createBoss, mechOf } from './boss.js';
 import { createFx } from './fx.js';
 import { planCity, createCityPlan } from './cityplan.js';
+import { pickCity, noteSize, cityLine, cityTheme } from './citythemes.js';
 import { Trophies, UNLOCKS, ClawTrail, wearHat, createTrophyRoom } from './trophies.js';
 import { createLevelUp, MAX_LEVEL, need as xpNeed } from './levelup.js';
 import { createThrower } from './throw.js';
@@ -419,7 +420,8 @@ function clearCity() {
 
 function newBuilding(R, type, cx, cz, nx, nz, ny, opts = {}) {
   const n = nx * ny * nz;
-  const pal = PALETTE[type === 'office' ? 'glass' : type === 'factory' ? 'metal' : type] || PALETTE.apt;
+  const key = type === 'office' ? 'glass' : type === 'factory' ? 'metal' : type;
+  const pal = cityTheme().palette?.[key] || PALETTE[key] || PALETTE.apt; // themed cities (citythemes.js)
   const style = { apt: ST.apt, office: ST.glass, brick: ST.brick, house: ST.house, factory: ST.metal }[type] ?? ST.apt;
   const b = {
     type, nx, ny, nz, n, style, shop: !!opts.shop,
@@ -452,10 +454,11 @@ function addCap(kind, b, px, py, pz, sx, sy, sz, color, support) {
 
 function buildCity(level) {
   clearCity(); fx.reset(); wobble.reset();
-  const R = mulberry32(level * 9973 + 17);
-  const N = Math.min(11 + level * 2, 17);
+  const { theme: T, seed } = pickCity(level); // a themed city with a fresh layout every visit (citythemes.js)
+  const R = mulberry32(seed), ROOFS = T.roofs || ROOF_COLORS;
+  const N = Math.min(11 + level * 2, 17); noteSize(N);
   citySize = N * CELL; cityHalf = citySize / 2;
-  const maxF = Math.min(12 + level * 2, 18); // tall enough to swat: most buildings reach a standing monster's chest
+  const maxF = Math.min(12 + level * 2, 18) + (T.taller || 0); // tall enough to swat: most buildings reach a standing monster's chest
   plate = new THREE.Mesh(new THREE.PlaneGeometry(citySize, citySize), new THREE.MeshLambertMaterial({ map: roadTex }));
   roadTex.repeat.set(N, N);
   plate.rotation.x = -Math.PI / 2; plate.position.y = 0.002;
@@ -468,7 +471,7 @@ function buildCity(level) {
     const nx = 2, nz = 2, ny = ri(1, 2);
     const b = newBuilding(R, 'house', cx, cz, nx, nz, ny);
     const sup = []; for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) sup.push(((ny - 1) * nz + z) * nx + x);
-    addCap('roof', b, cx, ny * CS, cz, nx * CS * 1.15, CS * 1.0, nz * CS * 1.15, ROOF_COLORS[(R() * ROOF_COLORS.length) | 0], sup);
+    addCap('roof', b, cx, ny * CS, cz, nx * CS * 1.15, CS * 1.0, nz * CS * 1.15, ROOFS[(R() * ROOFS.length) | 0], sup);
   };
   let rawF = 0; // the height hgt() rolled before the spawn cap: rolls below use it, so capping never shifts the random sequence
   const tall = (cx, cz, nx, nz, ny, type, opts = {}) => {
@@ -486,12 +489,12 @@ function buildCity(level) {
     return b;
   };
   // the plan: river, avenues, highway, parks, square, plant yards and which neighbourhood each block is in
-  const plan = cityPlan = planCity(level, N, CELL, cityHalf, mulberry32(level * 7717 + 3));
+  const plan = cityPlan = planCity(level, N, CELL, cityHalf, mulberry32(seed ^ 0x2f6b1d3), T);
   const roofOn = (b, color) => { // a pitched roof over a whole (narrow) building
     const sup = []; for (let z = 0; z < b.nz; z++) for (let x = 0; x < b.nx; x++) sup.push(((b.ny - 1) * b.nz + z) * b.nx + x);
     addCap('roof', b, b.x, b.ny * CS, b.z, b.nx * CS * 1.12, CS * 1.1, b.nz * CS * 1.12, color, sup);
   };
-  const OLD_ROOFS = [0x8d3b2f, 0x6d4c41, 0x5d4037, 0x9e4b35];
+  const OLD_ROOFS = T.oldRoofs || [0x8d3b2f, 0x6d4c41, 0x5d4037, 0x9e4b35];
   for (let gx = 0; gx < N; gx++) for (let gz = 0; gz < N; gz++) {
     const C = plan.at(gx, gz);
     const cx = C.x, cz = C.z, dist = C.d;
@@ -547,7 +550,7 @@ function buildCity(level) {
         const ox = (i % 2 ? 0.5 : -0.5) * q, oz = (i < 2 ? 0.5 : -0.5) * q;
         if (R() < 0.82) house(cx + ox, cz + oz); else treeSpots.push([cx + ox, cz + oz, 0.8 + R() * 0.4]);
       }
-    } else if (r < 0.36) { // factory with smokestacks
+    } else if (r < 0.36 + (T.factory || 0)) { // factory with smokestacks
       const nx = ri(4, 5), nz = ri(3, 4), ny = ri(2, 3);
       const b = newBuilding(R, 'factory', cx, cz, nx, nz, ny);
       const stacks = R() < 0.5 ? 1 : 2;
@@ -574,7 +577,7 @@ function buildCity(level) {
   }
 
   // facade variants, trim colours and rooftop / wall props (env.js), plus this level's sky
-  decorateCity(buildings, level, { addCap, topCell, CS, ST });
+  decorateCity(buildings, level, { addCap, topCell, CS, ST, schemes: T.schemes });
   world.setLevel(level, cityHalf, plan);
   life.setLevel(level, { cityHalf, CELL, buildings, layout: plan });
   citizens.setLevel({ plan, cityHalf, CELL });
@@ -3142,7 +3145,7 @@ function loop() {
     if (celebrateT <= 0) {
       starPanel.visible = false;
       if (level % 3 === 0 && bossDoneLevel !== level) startBoss(); // every third city: boss battle
-      else { startLevel(level + 1); state = 'play'; showBanner(`LEVEL ${level}`, '#ffd600', 'A BIGGER city! Smash it!'); }
+      else { startLevel(level + 1); state = 'play'; showBanner(`LEVEL ${level}`, '#ffd600', cityLine()); }
     }
   }
 
@@ -3381,6 +3384,7 @@ window.__kaiju = {
   writeCar, get carMeshes() { return carMeshes; }, life, makeHeli, thrower, haptics, blastAt, wobble, checkSupport, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
 Object.assign(window.__kaiju, { bodyShadow });
+Object.assign(window.__kaiju, { cityTheme }); // which themed city this is (citythemes.js)
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
 // test hooks for the pop-up / banner queue
 window.__kaiju.ui = { tick: updatePopups, showBanner, popup, bannerQ, popups, comboSp, banner, subBanner, get bannerLife() { return bannerLife; }, get bannerText() { return bannerText; } };
