@@ -381,7 +381,7 @@ const SCHEMES = {
 const AWNINGS = [0xe53935, 0x43a047, 0x1e88e5, 0xfdd835, 0x8e24aa, 0xff7043, 0x00acc1];
 
 // Give every building its own look: facade variant, trim colours and props.
-// api = { addCap, topCell, CS, ST }
+// api = { addCap, topCell, CS, ST, schemes } (schemes: the themed city's [wall, trim] colours by type, citythemes.js)
 export function decorateCity(buildings, level, api) {
   const { addCap, topCell, CS } = api;
   // one fireworks factory and one construction site per city
@@ -417,7 +417,7 @@ export function decorateCity(buildings, level, api) {
     const ok = (x, y, z) => x >= 0 && z >= 0 && y >= 0 && x < nx && z < nz && y < ny && b.alive[idx(x, y, z)];
     const vars = STYLE_VARIANTS[b.type]; if (vars) b.style = vars[(R() * vars.length) | 0];
     if (b.type !== 'house') {
-      const sc = b.fireworks ? [[0xff7043, 0xffee58]] : b.construction ? [[0xc9cdd1, 0xffc107]] : SCHEMES[b.type] || SCHEMES.apt, [wall, trim] = sc[(R() * sc.length) | 0];
+      const sc = b.fireworks ? [[0xff7043, 0xffee58]] : b.construction ? [[0xc9cdd1, 0xffc107]] : api.schemes?.[b.type] || SCHEMES[b.type] || SCHEMES.apt, [wall, trim] = sc[(R() * sc.length) | 0];
       b.color.set(wall);
       if (b.construction) b.style = 12;
       b.trim = new THREE.Color(trim);

@@ -7,6 +7,18 @@
 // Open it any time with ?news=1.
 const NEWS = [
   {
+    id: '2026-12-20-themed-cities',
+    version: 'Beta 2',
+    date: 'Dec 20, 2026',
+    title: 'New Cities Every Time!',
+    new: [
+      ['🏙️', 'Themed Cities', 'Skyscraper City, Brick Harbor, Garden Town, Factory Town, Candy Town and Busy City!'],
+      ['🗺️', 'Never The Same', 'Every city is built fresh, so the river, roads and parks move around each time.'],
+    ],
+    better: [],
+    fixed: ['The banner only says BIGGER city when the city really is bigger.'],
+  },
+  {
     id: '2026-12-15-claws-out',
     version: 'Beta 2',
     date: 'Dec 15, 2026',

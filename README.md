@@ -45,6 +45,7 @@ The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and 
 - **Wobble and crunch.** A punched building squashes, bulges and jiggles like jelly, with cracks spreading from your claw. Tall towers sway, and a big top you cut loose leans over its edge with a groan before it crashes down. Bigger collapses sound bigger: a deep thud, crunching concrete and raining glass, with the controllers buzzing in time.
 - **Lots of building types.** Apartments, glass office towers with setbacks, round towers, brick buildings, L-shaped blocks with shops on the ground floor, factories and little houses, with balconies, awnings and rooftop details. Colours come from matched wall and trim pairs so the city always looks good together.
 - **Neighborhoods.** A downtown of tall glass towers in the middle, an old town of brick shops with awnings and pitched roofs, and a suburb of little houses with lawns and hedges.
+- **Themed cities, new every time.** Every city gets a fresh random layout (river, highway, parks and neighborhoods move around) and one of six themes: Busy City, Skyscraper City (big glass downtown, taller towers), Brick Harbor (mostly old town), Garden Town (houses and extra parks), Factory Town (smokestacks and an extra power plant) and Candy Town (sweet pastel colours). You never get the same theme twice in a row, and Try Again keeps the same city.
 - **More than a grid.** A river winds through town into the harbor, with bridges you can smash (cars drive right into the water). Two diagonal avenues run out from the middle, and a curving highway on pillars sweeps around one corner with its own traffic. Knock out a pillar and the deck crashes down.
 - **Parks and a town square.** Parks have ponds, paths, benches and round trees. The town square has a fountain that bursts into a geyser and a bronze statue in a top hat that you can knock over.
 - **Power plants.** Each plant has a fenced yard with transformers, glowing turbines and pipes that spark and steam when you hit them. Pylons carry power lines into town and topple over with a shower of sparks. Smash all the transformers (or the cooling towers) to black out the district and get a health orb.
@@ -83,7 +84,7 @@ Glowing orbs float near you. Grab one for a power up:
 
 - Each level has **3 rampage goals**: topple the tallest tower (marked by a big floating star) plus two more that change each level, like stomping cars, knocking down buildings, swatting helicopters, smashing bridges, toppling the statue or pylons, wrecking the highway, sinking the boats, smashing the blimp, derailing the train, shattering ice, hitting a combo or grabbing power ups.
 - Each goal you finish gives your monster a big boost toward its next level. When the city falls, a panel ticks off the goals, shows your monster level bar and what the next level brings.
-- Smash half the city to win the level. The next city is bigger.
+- Smash half the city to win the level. The next city is a new theme, and bigger up to city 3 (then it stays that size so the Quest keeps up).
 - Each level has its own sky, mountains and time of day: morning, noon, golden hour, sunset and twilight (with lit windows).
 - In VR, a **wrist watch** on your left claw shows three big bars (health, breath, how much city is left) and the one goal you're on. Finish it and the next goal slides in.
 
@@ -339,6 +340,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - [`?news=1`](https://hyphen8d.github.io/xr/stomp/?news=1): open the What's New screen
 - [`?touch=1`](https://hyphen8d.github.io/xr/stomp/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/stomp/?touch=0): force touch controls on or off
 - [`?rumble=0.5`](https://hyphen8d.github.io/xr/stomp/?rumble=0.5): controller rumble strength, 0 (off) to 1
+- [`?city=candy`](https://hyphen8d.github.io/xr/stomp/?city=candy): force a city theme (busy, sky, brick, garden, factory, candy); add [`&seed=42`](https://hyphen8d.github.io/xr/stomp/?city=candy&seed=42) to get the same layout every time (neither saves)
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
 - Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start, [`?phone=1`](https://hyphen8d.github.io/xr/pond/?phone=1) the phone menu sheet on a computer (`?phone=0` turns it off on a phone), [`?stats=1`](https://hyphen8d.github.io/xr/pond/?stats=1) opens the Stats page with ten weeks of made-up practice. [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
 - **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
@@ -363,6 +365,7 @@ stomp/              Kaiju Stomp
   main.js           game loop, monsters, buildings, breath, power ups, goals
   env.js            sky, clouds, mountains, harbor, time of day, building looks and colours
   cityplan.js       city layout: districts, river and bridges, avenues, highway, parks, power plants
+  citythemes.js     city themes (Busy City, Candy Town...) and a fresh random layout seed for every city
   country.js        countryside: hills, farms, windmill, dam and river, lake, sea and lighthouse, volcano
   life.js           trains, boats, blimp, streetlights, signals, hydrants, birds, smoke
   citizens.js       tiny citizens: runners out of smashed buildings, cheering fans (one instanced mesh)
