@@ -205,7 +205,10 @@ The top of the menu shows your koi, a row of 7 streak lanterns and a bar to the 
 - **Phone menu (`phone.js`).** On a small touch screen the floating 3D menu would be too small to read, so the same menu shows as a touch sheet over the garden: along the bottom in portrait, down the right side in landscape. Big buttons, readable text, the same choices, and **Begin** always in reach at the bottom. Well Done, Paused and Test Tools show as a card. It leaves room for the notch and the home bar, and the breathing blossom and its words are drawn twice as big. `?phone=1` forces it on a computer, `?phone=0` turns it off.
 - **Add To Home Screen.** In Safari tap Share, then Add to Home Screen (the start card says so on iPhone and iPad). It opens full screen with no browser bars, with a blossom icon (`manifest.webmanifest`, `icons/`). Progress keeps: the page asks the browser to keep its saved data, and Home Screen apps are spared Safari's clean-up of sites you haven't visited for a week. iOS keeps a Home Screen app's saved data apart from Safari's, so a streak started in Safari doesn't carry over to the icon (and the Quest keeps its own).
 - **Sound with the silent switch on.** The page tells iOS it plays audio like a music app, so the ring/silent switch doesn't mute the garden.
-- **The screen stays awake** during a session (Screen Wake Lock), so a 20 minute sit doesn't lock the phone and stop the sound.
+- **The screen stays awake** during a session, through the Gratitude Lantern, so a 20 minute sit doesn't lock the phone and stop the sound. It uses Screen Wake Lock, and on iPhone and iPad also a tiny silent looping video (`awake.mp4`), because some iOS versions grant the wake lock but let the screen sleep anyway (Home Screen apps before iOS 18.4).
+- **Eyes Closed (`eyes.js`).** A switch in the Sound row. A soft chime marks each breath: two notes going up for breathe in, two going down for breathe out, one quiet touch for a hold (`snd.cue` in `audio.js`). The chimes have their own level, so they still play with Nature and Music turned down. On a phone or iPad the screen fades almost to black once the breathing starts, and the garden draws one frame in four under it (cooler, easier on the battery). Tap the dark screen to peek at the timer and Pause for a few seconds. In the headset only the chimes play.
+- **Pick up where you left off (`resume.js`).** A phone call, an app switch or locking the phone pauses the session (Keep Going or End Session). Every few seconds the session's place is saved (`pond:resume`), so if iOS closed the page while you were away, the next visit opens a Welcome Back card: Keep Going plays the rest of the session (the minutes add up as one session, koi included), End Session counts the minutes so far. It is offered for 3 hours.
+- **Thumb-sized controls.** During a session the timer and a big Pause button sit at the bottom middle, above the home bar. Buttons are at least 52 points tall on touch screens, and everything stays clear of the notch, the Dynamic Island and the home bar in both portrait and landscape.
 - **A pulse on each breath in** (`breathPulse` in `phone.js`) where the browser lets a page vibrate: Android phones do. iPhone and iPad Safari don't let a page vibrate on a timer (only straight after a tap), so there it stays silent and the soft bowl marks each breath in instead.
 
 ### Gratitude Lantern
@@ -455,7 +458,9 @@ pond/               Blossom Pond
   spots.js          the two sitting spots and the fade between them
   rain.js           the gentle rain: falling streaks (one draw), fades in and out
   daynight.js       Auto Day/Night from the real clock (rough sunrise and sunset)
-  phone.js          iPhone: the menu as a touch sheet, silent-switch audio, keep saved data, Add To Home Screen hint, screen wake lock, breath-in pulse
+  phone.js          iPhone: the menu as a touch sheet, silent-switch audio, keep saved data, Add To Home Screen hint, screen wake lock (plus awake.mp4 on iOS), breath-in pulse
+  eyes.js           Eyes Closed: the dark screen with tap-to-peek (the chimes are in audio.js)
+  resume.js         pick up a session that a call or app switch cut off (pond:resume)
   manifest.webmanifest, icons/   Add To Home Screen: full screen app with a blossom icon
   dev.js            Test Tools: Unlock All, Reset Progress, Undo Reset (?dev=1)
   tex/              CC0 photo textures, 512 px (credits in tex/README.md)

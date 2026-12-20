@@ -22,6 +22,8 @@ import { hideLoader } from './brand.js';
 import { createRain } from './rain.js';
 import { isNight } from './daynight.js';
 import { phonePanel, PHONE, awake, breathPulse } from './phone.js';
+import { createEyes } from './eyes.js';
+import { createResume } from './resume.js';
 import { createStats } from './stats.js';
 import { createCritters } from './critters.js';
 import { EXERCISES, PLACES, EXTRAS, TRACKS, LENGTHS, loadProgress, loadPrefs, savePrefs } from './progress.js';
@@ -93,7 +95,8 @@ const unmuteTo = { nature: 0.8, music: 0.6 };
 function toggleMute(k) { if (prefs[k] > 0) { unmuteTo[k] = prefs[k]; prefs[k] = 0; } else prefs[k] = unmuteTo[k]; snd.start(); snd.setMix(prefs.nature, prefs.music); savePrefs(prefs); panel.draw(menuView()); }
 
 // ---------------------------------------------------------------- menu views
-let state = 'menu', mode = 'screen', result = null, pauseT = 0, gongMin = 0;
+let state = 'menu', mode = 'screen', result = null, pauseT = 0, gongMin = 0, carry = 0; // carry: seconds already done before a resumed session (resume.js)
+const eyes = createEyes(), resume = createResume();
 const lockSub = (need) => `Opens At ${need} Min`;
 function menuView() {
   const items = [], s = prog.stats;
@@ -111,11 +114,13 @@ function menuView() {
   }, 500);
   // sound levels: tap the picture side to mute, − and + to change. (Only Koto music for now; if more TRACKS come back, they need a picker row.)
   const track = TRACKS.find(t => t.id === prefs.track) || TRACKS[0];
-  for (const [k, label, ic, x0] of [['nature', 'Nature', 'leaf', 46], ['music', `${track.name} Music`, 'music', 520]]) {
-    items.push({ id: k + ':info', kind: 'mix', icon: ic, x: x0, y: 518, w: 300, h: 76, label, value: prefs[k], state: 'off' });
-    items.push({ id: k + ':-', x: x0 + 310, y: 524, w: 64, h: 64, label: '−', state: 'off', big: 40 });
-    items.push({ id: k + ':+', x: x0 + 386, y: 524, w: 64, h: 64, label: '+', state: 'off', big: 40 });
+  for (const [k, label, ic, x0] of [['nature', 'Nature', 'leaf', 46], ['music', `${track.name} Music`, 'music', 412]]) {
+    items.push({ id: k + ':info', kind: 'mix', icon: ic, x: x0, y: 518, w: 210, h: 76, label, value: prefs[k], state: 'off' });
+    items.push({ id: k + ':-', x: x0 + 218, y: 524, w: 64, h: 64, label: '−', state: 'off', big: 40 });
+    items.push({ id: k + ':+', x: x0 + 290, y: 524, w: 64, h: 64, label: '+', state: 'off', big: 40 });
   }
+  // Eyes Closed (eyes.js): a chime on each breath in and out, and on a phone or iPad the screen fades dark
+  items.push({ id: 'eyes:toggle', icon: 'eyes', toggle: !!prefs.eyes, x: 778, y: 518, w: 200, h: 76, label: 'Eyes Closed', sub: prefs.eyes ? 'Chimes On' : 'Off', state: prefs.eyes ? 'on' : 'off', big: 22 });
   // move between sitting spots (spots.js); fades, no sliding
   items.push({ id: 'spot:next', icon: 'leaf', x: 788, y: 394, w: 190, h: 72, label: 'Move To', sub: spots.next.name, state: 'off', big: 24 });
   items.push({ id: 'sit', icon: 'sit', x: 46, y: 646, w: 200, h: 76, label: 'Just Sit Here', sub: mode === 'vr' ? 'Trigger For Menu' : 'Tap Menu To Return', state: 'off', big: 21 });
@@ -165,19 +170,19 @@ function placePanel() {
 function sitHere() { state = 'idle'; guide.show(false); panel.show(false); $('btnEnd').textContent = 'Menu'; $('left').textContent = ''; $('hud').style.display = mode === 'vr' ? 'none' : 'flex'; }
 function showMenu() { state = 'menu'; guide.show(false); panel.draw(menuView()); panel.show(true); placePanel(); $('hud').style.display = 'none'; }
 
-function begin() {
+function begin(done = 0) {
   snd.start(); savePrefs(prefs);
   const ex = EXERCISES.find(e => e.id === prefs.ex);
-  guide.start(ex, Q.has('fast') ? 0.05 : prefs.len);
-  state = 'breathe'; panel.show(false); gongMin = 0;
+  carry = done; guide.start(ex, Q.has('fast') ? 0.05 : prefs.len - carry / 60);
+  state = 'breathe'; panel.show(false); gongMin = Math.floor(carry / 60);
   snd.bell();
   $('btnEnd').textContent = 'Pause'; $('hud').style.display = mode === 'vr' ? 'none' : 'flex';
   if (mode !== 'vr') awake(true); // keep the screen on (phone.js)
 }
 function finish(early) {
   const f = guide.update(0);
-  const minutes = (f.elapsed || 0) / 60;
-  awake(false);
+  const minutes = ((f.elapsed || 0) + carry) / 60;
+  carry = 0; resume.clear(); eyes.set(false);
   result = prog.finish(early ? minutes : Math.max(minutes, Q.has('fast') ? 0 : prefs.len), !early);
   result.minutes = minutes;
   snd.bell(); guide.show(false);
@@ -186,6 +191,7 @@ function finish(early) {
   showEnd();
 }
 function showEnd() {
+  awake(false);
   showProgress(!!result.koi, result.grewIndex);
   state = 'end'; panel.draw(endView()); panel.show(true); placePanel(); $('hud').style.display = 'none';
 }
@@ -202,6 +208,7 @@ function choose(id) {
     else if (k === 'time' && (v !== 'night' || prog.unlocked('extra', 'night'))) { prefs.time = v; skyCheck(true); }
     else if (k === 'rain') { prefs.rain = !prefs.rain; rain.set(prefs.rain); }
     else if (k === 'lantern') prefs.lantern = !prefs.lantern;
+    else if (k === 'eyes') { prefs.eyes = !prefs.eyes; if (prefs.eyes) { snd.start(); snd.cue('Breathe In'); } } // a taste of the chime when switched on
     else if (k === 'gong') { prefs.gong = !prefs.gong; if (prefs.gong) { snd.start(); snd.gong(); } } // a taste of it when switched on
     else if ((k === 'nature' || k === 'music') && v !== 'info') { prefs[k] = Math.round(Math.max(0, Math.min(1, prefs[k] + (v === '+' ? 0.1 : -0.1))) * 10) / 10; snd.start(); snd.setMix(prefs.nature, prefs.music); }
     else if (k === 'begin') return begin();
@@ -225,7 +232,8 @@ function choose(id) {
   } else if (state === 'sound') { if (v === 'back') { state = 'tools'; return panel.draw(dev.view(prog.stats)); } snd.toggleLayer(v); panel.draw(snd.layersView()); // Test Tools > Sound Layers
   } else if (state === 'stats') { if (stats.act(v) === 'back') showMenu(); else panel.draw(stats.view());
   } else if (state === 'end') { if (k === 'again') begin(); else if (k === 'menu') showMenu(); }
-  else if (state === 'pause') { if (k === 'resume') { state = 'breathe'; panel.show(false); } else if (k === 'stop') finish(true); }
+  else if (state === 'pause') { if (k === 'resume') { state = 'breathe'; panel.show(false); snd.start(); if (mode !== 'vr') awake(true); } else if (k === 'stop') finish(true); } // snd.start wakes the sound after a call
+  else if (state === 'resume') { const r = resumeAt; prefs.ex = r.ex; prefs.len = r.len; if (k === 'go' || v === 'go') begin(r.done); else { carry = r.done; finish(true); } }
 }
 // Auto Day/Night: look at the clock now and then, and only change the sky while no session is running
 let skyT = 0;
@@ -308,10 +316,12 @@ function loop() {
       lastPhase = g.phase; snd.phase(g.phase);
       if (g.phase === 'Breathe Out') { garden.breeze(1); garden.ripple(4.2, -3.6, 1); }
       if (g.phase === 'Breathe In') { for (const p of pointers) buzz(p, 0.12, 60); if (mode !== 'vr') breathPulse(); }
+      if (prefs.eyes) snd.cue(g.phase); // Eyes Closed: a chime on each breath in, hold and breath out
     }
+    resume.note(prefs.ex, prefs.len, carry + g.elapsed); // written every few seconds, in case the session is cut off
     garden.setBreath(g.breath);
     // the minute gong: one soft ring as each whole minute of breathing passes (pauses don't count)
-    if (Math.floor(g.elapsed / 60) > gongMin) { gongMin = Math.floor(g.elapsed / 60); if (prefs.gong) snd.gong(); }
+    if (Math.floor((g.elapsed + carry) / 60) > gongMin) { gongMin = Math.floor((g.elapsed + carry) / 60); if (prefs.gong) snd.gong(); }
     if (mode !== 'vr') $('left').textContent = `${Math.floor(g.left / 60)}:${String(Math.floor(g.left % 60)).padStart(2, '0')}`;
     if (g.done) finish(false);
   } else garden.setBreath(0);
@@ -322,9 +332,15 @@ function loop() {
   critters.update(dt * slow);
   if ((skyT += dt) > 30) { skyT = 0; skyCheck(); }
   if (renderer.xr.isPresenting) { hands.update(); vrPointing(); } else { hands.hide(); for (const p of pointers) { p.line.visible = false; p.dot.visible = false; } }
-  renderer.render(scene, camera);
+  eyes.set(prefs.eyes && state === 'breathe' && mode !== 'vr' && g.phase !== 'intro');
+  if (!eyes.dark || (++dimFrame & 3) === 0) renderer.render(scene, camera); // under the dark screen, one frame in four
 }
+let dimFrame = 0;
 renderer.setAnimationLoop(loop);
+// a call, an app switch or the phone locking: pause the session and write down where it was (resume.js)
+function interrupted() { if (state !== 'breathe') return; resume.note(prefs.ex, prefs.len, carry + (guide.update(0).elapsed || 0), true); pause(); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') interrupted(); });
+addEventListener('pagehide', interrupted);
 
 function resize() {
   camera.aspect = innerWidth / innerHeight;
@@ -342,7 +358,7 @@ async function enterVR() {
     session.addEventListener('end', () => { mode = 'screen'; camera.position.set(0, EYE, 0); aimCamera(); $('start').style.display = 'flex'; if (state === 'breathe') pause(); });
     await renderer.xr.setSession(session);
     mode = 'vr'; snd.start(); $('start').style.display = 'none'; testLantern();
-    setTimeout(() => { if (state === 'menu' || state === 'pause' || state === 'end') { panel.draw(state === 'menu' ? menuView() : panel.view); placePanel(); } }, 400);
+    setTimeout(() => { if (state === 'menu' || state === 'pause' || state === 'end' || state === 'resume') { panel.draw(state === 'menu' ? menuView() : panel.view); placePanel(); } }, 400);
   } catch (e) { $('xrnote').textContent = 'Could not start VR: ' + e.message; }
 }
 $('btnVR').onclick = enterVR;
@@ -353,6 +369,9 @@ if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { i
 if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
 { const s = prog.stats; $('startStats').textContent = s.sessions ? `${s.streak} Day Streak · ${prog.pond().count} Koi · ${Math.round(s.minutes)} Minutes` : 'A calm place to breathe'; }
 showMenu();
+// a session cut off last time (resume.js): offer to pick it up instead of the menu
+let resumeAt = TEST ? null : resume.pending(id => EXERCISES.some(e => e.id === id && prog.unlocked('ex', id)));
+if (resumeAt) { state = 'resume'; panel.draw(resume.view(resumeAt, EXERCISES.find(e => e.id === resumeAt.ex).name)); }
 if (Q.has('stats')) choose('stats:open'); // ?stats=1: straight to the Stats page, with made-up practice
 
 spots.go(prefs.spot, true); // start where you sat last time
@@ -363,4 +382,5 @@ Object.assign(window.__pond, { hands }); // bare hands: hands.isHand(i), hands.r
 Object.assign(window.__pond, { lan }); // the Gratitude Lantern: lan.step, lan.tap(), lan.skip()
 Object.assign(window.__pond, { breathWorld }); // the garden breathing with you: breathWorld.slow, breathWorld.petals
 Object.assign(window.__pond, { rain, skyCheck }); // rain.set(true), rain.level; skyCheck(true) re-reads the clock
-Object.assign(window.__pond, { critters }); // moon, fireflies, butterflies: critters.setNight(true), critters.update(dt)
+Object.assign(window.__pond, { critters });
+Object.assign(window.__pond, { eyes, resume, interrupted }); // Eyes Closed dimming; resume.pending(), interrupted() pretends a call came in // moon, fireflies, butterflies: critters.setNight(true), critters.update(dt)

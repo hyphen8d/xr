@@ -13,11 +13,12 @@
 
 export const KEYS = {
   stats: 'pond:stats', // { minutes, sessions, streak, best, lastDay: 'YYYY-MM-DD' }
-  prefs: 'pond:prefs', // { ex, len, place: 'spring', time: 'auto' | 'day' | 'night', rain, spot, track, nature, music, gong, lantern } last choices on the menu (fields missing from older saves take their defaults; night is no longer saved since schema 5)
+  prefs: 'pond:prefs', // { ex, len, place: 'spring', time: 'auto' | 'day' | 'night', rain, spot, track, nature, music, gong, lantern, eyes } last choices on the menu (fields missing from older saves take their defaults; night is no longer saved since schema 5)
   dev: 'pond:dev',     // { tools, unlockAll } test tools (dev.js), opened with ?dev=1
   undo: 'pond:undo',   // stats as they were before the last Reset Progress (plus log, since schema 4, and days, since the Stats page), or null
   log: 'pond:log',     // ['YYYY-MM-DD', ...] one entry per finished session in the last 30 days (the koi in the pond)
   days: 'pond:days',   // { 'YYYY-MM-DD': [minutes, finished sessions] } every day you sat, kept for good (the Stats calendar, stats.js; filled in from log + streak the first time)
+  resume: 'pond:resume', // { ex, len, done (seconds), at (ms) } a session that was cut off (resume.js), or missing
 };
 
 export const SCHEMA = 5;
