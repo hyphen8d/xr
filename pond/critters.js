@@ -102,7 +102,10 @@ export function createCritters({ scene, pond, camera }) {
   fgeo.setAttribute('position', new THREE.Float32BufferAttribute(fpos, 3)); fgeo.setAttribute('seed', new THREE.Float32BufferAttribute(fseed, 4));
   const fU = { time: { value: 0 }, vh: { value: 800 }, fade: { value: 1 } };
   const fireflies = new THREE.Points(fgeo, new THREE.ShaderMaterial({
-    uniforms: fU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: fU, transparent: true, depthWrite: false,
+    // add light to the colour but leave the picture's alpha alone: plain additive also adds alpha over the whole
+    // point square, and the headset shows that as a pale square round each firefly
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     vertexShader: `uniform float time, vh; attribute vec4 seed; varying float glow;
       void main(){
         float ph = seed.x, sp = seed.y, amp = seed.w;
@@ -116,8 +119,9 @@ export function createCritters({ scene, pond, camera }) {
     fragmentShader: `uniform float fade; varying float glow;
       void main(){
         float d = length(gl_PointCoord - 0.5) * 2.0;
+        if (d >= 1.0) discard; // the sprite's corners: (1 - d) goes negative there and darkens what's behind into a square
         float a = (exp(-d * d * 9.0) * 0.7 + smoothstep(0.16, 0.0, d) * 1.2) * (1.0 - d) * glow * fade;
-        gl_FragColor = vec4(vec3(0.85, 1.0, 0.45) * a, 1.0);
+        gl_FragColor = vec4(vec3(0.85, 1.0, 0.45) * a, 0.0);
       }`,
   }));
   fireflies.frustumCulled = false; root.add(fireflies);
