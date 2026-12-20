@@ -85,7 +85,7 @@ Glowing orbs float near you. Grab one for a power up:
 
 - Each level has **3 rampage goals**: topple the tallest tower (marked by a big floating star) plus two more that change each level, like stomping cars, knocking down buildings, swatting helicopters, smashing bridges, toppling the statue or pylons, wrecking the highway, sinking the boats, smashing the blimp, derailing the train, shattering ice, hitting a combo or grabbing power ups.
 - Each goal you finish gives your monster a big boost toward its next level. When the city falls, a panel ticks off the goals, shows your monster level bar and what the next level brings.
-- Smash half the city to win the level. The next city is a new theme, and bigger up to city 3 (then it stays that size so the Quest keeps up).
+- Smash about half the city to win it. The city doesn't end on its own: "CITY CRUSHED!" pops up, the helicopters fly home, and you keep smashing (goals still count). After a few seconds two big buttons float in front of you: **Next City** and **Victory Lap** (`afterwin.js`). In VR, push a claw through a button to press it. On a screen, tap or click them (keys **N** and **V**). Victory Lap means no clock: smash all you like, and a small Next City button stays low on your left (top right on a screen) for when you're ready. Next City goes on to a new themed city, bigger up to city 3 (then it stays that size so the Quest keeps up), or the mech fight every third city. After a mech fight you get the same choice.
 - Each level has its own sky, mountains and time of day: morning, noon, golden hour, sunset and twilight (with lit windows).
 - In VR, a **wrist watch** on your left claw shows three big bars (health, breath, how much city is left) and the one goal you're on. Finish it and the next goal slides in.
 
@@ -388,6 +388,7 @@ stomp/              Kaiju Stomp
   monster.js        monster body and claws, arm-swing walking
   bodyshadow.js     your monster's shadow on the city (shader test against body spheres, no shadow maps)
   boss.js           mech boss battles every third city
+  afterwin.js       after a city falls: keep smashing, then Next City or Victory Lap buttons
   save.js           the one door to saved progress (localStorage keys, schema, backup)
   showcase.js       3D monster on the menu's pedestal
   personality.js    monster blinks, snorts, fidgets, victory poses and happy calls
