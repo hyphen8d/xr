@@ -138,6 +138,13 @@
   #goals .done { color: #ffd600; }
   #goals span { color: #ffd600; }
   #hudBreathName { font-size: 15px; margin-top: 6px; }
+  /* iPad: the HUD a little bigger, clear of rounded corners. */
+  @media (min-width: 700px) and (min-height: 700px) and (pointer: coarse) {
+    #hud { top: calc(18px + var(--st)); left: calc(20px + var(--sl)); font-size: 24px; }
+    #hud .bar { width: 260px; height: 18px; }
+    #hudHPName, #hudBreathName { font-size: 17px; }
+    #goals { font-size: 19px; }
+  }
   /* Phone held sideways (short and wide): a small HUD in the corner so the city shows, and no VR buttons a phone can't use. */
   @media (max-height: 500px) {
     #hud { top: calc(6px + var(--st)); left: calc(8px + var(--sl)); font-size: 13px; line-height: 1.2; text-shadow: 0 1px 0 #000, 0 0 4px #000; }

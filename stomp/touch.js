@@ -58,6 +58,23 @@ const CSS = `
   #touch .grab { width: 80px; height: 80px; right: 256px; bottom: 16px; }
   #touch .tb { font-size: 13px; }
 }
+/* iPad (both ways round): bigger buttons spread a little wider for bigger hands-and-screen, clear of the home bar. */
+@media (min-width: 700px) and (min-height: 700px) {
+  #touch .tb { font-size: 19px; border-width: 7px; box-shadow: 0 8px 0 #222; }
+  #touch .tb.down { transform: translateY(6px); box-shadow: 0 2px 0 #222; }
+  #touch .smash { width: 156px; height: 156px; right: calc(32px + var(--sr, 0px)); bottom: calc(30px + var(--sb, 0px)); font-size: 24px; }
+  #touch .breath { width: 128px; height: 128px; right: calc(212px + var(--sr, 0px)); bottom: calc(24px + var(--sb, 0px)); }
+  #touch .breath .ring { inset: -18px; }
+  #touch .breath .count { font-size: 52px; }
+  #touch .grab { width: 108px; height: 108px; right: calc(372px + var(--sr, 0px)); bottom: calc(28px + var(--sb, 0px)); }
+  #touch .roar { width: 106px; height: 106px; right: calc(46px + var(--sr, 0px)); bottom: calc(216px + var(--sb, 0px)); }
+  #touch .pound { width: 106px; height: 106px; right: calc(176px + var(--sr, 0px)); bottom: calc(190px + var(--sb, 0px)); }
+  #touch .swap { width: 94px; height: 94px; right: calc(298px + var(--sr, 0px)); bottom: calc(176px + var(--sb, 0px)); }
+  #touch .tb.pause { width: 76px; height: 76px; right: calc(22px + var(--sr, 0px)); top: calc(20px + var(--st, 0px)); }
+  #touch .tb.pause span { font-size: 32px; }
+  #touch .knob { width: 92px; height: 92px; margin: -46px 0 0 -46px; }
+  #touch .joyhint { font-size: 22px; }
+}
 /* Phone held sideways: smaller buttons hugging the bottom right corner (clear of the notch and home bar), so the city stays in view. */
 @media (max-height: 500px) {
   #touch .tb { border-width: 4px; box-shadow: 0 4px 0 #222; font-size: 11px; }
@@ -143,8 +160,10 @@ function build() {
   requestAnimationFrame(tick);
 }
 
+const big = () => innerWidth >= 700 && innerHeight >= 700;   // iPad-sized
+
 function sizeJoy() {
-  JOY_R = innerHeight <= 500 ? 44 : 64;
+  JOY_R = innerHeight <= 500 ? 44 : big() ? 80 : 64;
   const d = JOY_R * 2 + (innerHeight <= 500 ? 24 : 40);
   joy.style.width = joy.style.height = d + 'px'; joy.style.margin = `${-d / 2}px 0 0 ${-d / 2}px`;
 }
@@ -154,6 +173,9 @@ function idleJoy() {
   if (innerHeight <= 500) {   // phone sideways: rest low in the corner, just inside the notch, under the goals
     const cs = getComputedStyle(inset);
     joyX = (parseFloat(cs.paddingLeft) || 0) + 84; joyY = innerHeight - (parseFloat(cs.paddingBottom) || 0) - 76;
+  } else if (big()) {        // iPad: rests in the bottom left corner, above the home bar
+    const cs = getComputedStyle(inset);
+    joyX = (parseFloat(cs.paddingLeft) || 0) + 150; joyY = innerHeight - (parseFloat(cs.paddingBottom) || 0) - 160;
   } else { joyX = Math.max(130, innerWidth * 0.13); joyY = innerHeight - Math.max(130, innerHeight * 0.2); }
   joy.style.left = joyX + 'px'; joy.style.top = joyY + 'px';
   knob.style.transform = '';
@@ -175,7 +197,9 @@ function onDown(e) {
   e.preventDefault();
   try { root.setPointerCapture(e.pointerId); } catch (_) {}
   // Left side of the screen: the walk stick appears under your thumb.
-  if (joyId === null && e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.3) {
+  // On an iPad only the bottom left corner is the stick, so dragging anywhere else turns and looks.
+  const stickZone = big() ? e.clientX < Math.min(innerWidth * 0.4, 420) && e.clientY > innerHeight * 0.45 : e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.3;
+  if (joyId === null && stickZone) {
     joyId = e.pointerId; joyX = e.clientX; joyY = e.clientY;
     joy.style.left = joyX + 'px'; joy.style.top = joyY + 'px';
     joy.classList.remove('idle'); joyHint.style.display = 'none';

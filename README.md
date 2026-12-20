@@ -307,7 +307,7 @@ Open https://hyphen8d.github.io/xr/stomp/ and press **Play on Computer**. Click 
 
 ### On an iPad or iPhone
 
-Open the same link in Safari. Touch controls turn on automatically (add `?touch=1` to the address to force them on, or `?touch=0` to turn them off). On a phone held sideways the game fills the whole screen (behind the notch too), the buttons shrink into the bottom right corner, the scores and goals get small in the top left, the VR buttons a phone can't use are hidden, and the view doesn't stretch out at the edges.
+Open the same link in Safari. Touch controls turn on automatically (add `?touch=1` to the address to force them on, or `?touch=0` to turn them off). On a phone held sideways the game fills the whole screen (behind the notch too), the buttons shrink into the bottom right corner, the scores and goals get small in the top left, the VR buttons a phone can't use are hidden, and the view doesn't stretch out at the edges. On an iPad the buttons, walk stick and scores are bigger, and only the bottom left corner is the walk stick, so you can drag anywhere else on the screen to look around.
 
 - **Left thumb:** floating joystick to stomp around.
 - **Right thumb:** drag anywhere to look and turn. A quick tap smashes.
