@@ -20,7 +20,7 @@ export const RIVER_W = 0.42;     // water width in metres (a block is 0.11)
 export const DECK_H = 0.32;      // highway deck height: about three floors
 
 // ---------------------------------------------------------------- layout
-export function planCity(level, N, CELL, cityHalf, R) {
+export function planCity(level, N, CELL, cityHalf, R, theme = {}) { // theme: citythemes.js (district mix, parks, plants)
   const LOT = CELL * (1 - 60 / 256);
   const mid = (N - 1) / 2;
   const cc = (g) => -cityHalf + (g + 0.5) * CELL;   // cell centre
@@ -31,13 +31,14 @@ export function planCity(level, N, CELL, cityHalf, R) {
 
   // neighbourhoods: glass downtown in the middle, then three wedges around it
   const a0 = R() * Math.PI * 2;
+  const [wOld, wSub] = theme.wedges || [1.75, 2.85], downR = theme.downR ?? 0.42;
   for (let gx = 0; gx < N; gx++) for (let gz = 0; gz < N; gz++) {
     const x = cc(gx), z = cc(gz), d = Math.hypot(x, z);
     let district = 'mixed';
-    if (d < cityHalf * 0.42) district = 'downtown';
+    if (d < cityHalf * downR) district = 'downtown';
     else {
       const ang = ((Math.atan2(z, x) - a0) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-      district = ang < 1.75 ? 'oldtown' : ang < 2.85 ? 'suburb' : 'mixed';
+      district = ang < wOld ? 'oldtown' : ang < wSub ? 'suburb' : 'mixed';
     }
     cells[gx * N + gz] = { gx, gz, x, z, d, district, kind: d < 1.1 ? 'plaza' : 'build' };
   }
@@ -141,9 +142,9 @@ export function planCity(level, N, CELL, cityHalf, R) {
 
   // power plants, each with a fenced yard next door and a pylon line heading into town
   const plants = [];
-  const nPlants = 2 + (level > 2 ? 1 : 0);
+  const nPlants = 2 + (level > 2 ? 1 : 0) + (theme.plants || 0);
   const pool = cells.filter(c => c.kind === 'build' && c.district === 'mixed' && c.d > 2.2);
-  for (let tries = 0; tries < 60 && plants.length < nPlants && pool.length; tries++) {
+  for (let tries = 0; tries < 90 && plants.length < nPlants && pool.length; tries++) {
     const c = pool[(R() * pool.length) | 0];
     if (c.kind !== 'build') continue;
     const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([ox, oz]) => at(c.gx + ox, c.gz + oz)).filter(n => n && n.kind === 'build' && n.district !== 'downtown');
@@ -174,8 +175,8 @@ export function planCity(level, N, CELL, cityHalf, R) {
   // parks: lawns, a pond, paths, benches and round trees
   const parks = [];
   const parkPool = cells.filter(c => c.kind === 'build' && c.d > 1.6);
-  const nParks = N >= 15 ? 3 : 2;
-  for (let tries = 0; tries < 40 && parks.length < nParks && parkPool.length; tries++) {
+  const nParks = (N >= 15 ? 3 : 2) + (theme.parks || 0);
+  for (let tries = 0; tries < 60 && parks.length < nParks && parkPool.length; tries++) {
     const c = parkPool[(R() * parkPool.length) | 0];
     if (c.kind !== 'build' || parks.some(p => Math.hypot(p.x - c.x, p.z - c.z) < CELL * 2.2)) continue;
     c.kind = 'park';
@@ -194,7 +195,7 @@ export function planCity(level, N, CELL, cityHalf, R) {
   }
 
   return {
-    N, CELL, LOT, cityHalf, mid, cells, at, river, bridges, square, avenues, overpass, plants, parks, isWater,
+    N, CELL, LOT, cityHalf, mid, theme, cells, at, river, bridges, square, avenues, overpass, plants, parks, isWater,
     districtAt(x, z) { const c = at(Math.floor((x + cityHalf) / CELL), Math.floor((z + cityHalf) / CELL)); return c ? c.district : 'mixed'; },
   };
 }
