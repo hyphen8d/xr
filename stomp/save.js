@@ -27,6 +27,7 @@ export const KEYS = {
   equip: 'kaiju:equip',     // { trail, hat, skin } worn Trophy Room items
   mechs: 'kaiju:mechs',     // { mechId: timesBeaten }
   news: 'kaiju:news',       // id of the last What's New entry seen (news.js reads it directly: it's a classic script)
+  daily: 'kaiju:daily',     // { day, id, have, done, streak, best, last } Daily Challenge progress and streak (daily.js)
 };
 
 export const SCHEMA = 1;

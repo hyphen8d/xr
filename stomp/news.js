@@ -7,6 +7,19 @@
 // Open it any time with ?news=1.
 const NEWS = [
   {
+    id: '2026-12-21-daily-challenge',
+    version: 'Beta 3',
+    date: 'Dec 21, 2026',
+    title: 'Daily Challenge!',
+    new: [
+      ['📅', 'Daily Challenge', 'A new smash goal every day. It counts in every city you play!'],
+      ['🔥', 'Streaks', 'Finish it every day to grow your streak. How long can you go?'],
+    ],
+    better: [],
+    fixed: [],
+    ask: 'Which daily challenge was the most fun?',
+  },
+  {
     id: '2026-12-21-grab-everything',
     version: 'Beta 3',
     date: 'Dec 21, 2026',
