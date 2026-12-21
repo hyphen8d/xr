@@ -5,6 +5,7 @@
 //
 // Test flags (nothing is saved here): ?short=1 a short 120 m track with one drone, ?seed=N the same
 // track every run, ?drones=0 no drones, ?pipes=0 no pipes, ?climb=0 no crate walls,
+// ?ramps=0 no jump pads or slides,
 // ?touch=1 / ?touch=0 the on-screen Run pad on or off.
 //
 // For the other modules (window.__robot): on(name, fn) gets 'bolt', 'combo', 'catch', 'stageStart',
@@ -15,6 +16,7 @@ import { makeTrack, TRACK } from './track.js';
 import { createDrones, DRONES } from './drones.js';
 import { createPipes } from './pipes.js';
 import { createClimb, TOP } from './climb.js';
+import { createRamps, RAMPS } from './ramps.js';
 import { createCombo } from './combo.js';
 import { createBolts } from './bolts.js';
 import { createSwing, MAX } from './swing.js';
@@ -32,6 +34,7 @@ if (Q.get('drones') === '0') DRONES.on = false;
 if (SHORT) DRONES.count = 1;
 if (Q.get('pipes') === '0') TRACK.pipes = false;
 if (Q.get('climb') === '0') TRACK.climbing = false;
+if (Q.get('ramps') === '0') TRACK.jumpPads = TRACK.slides = false;
 const EYE = 1.3, DUCK = 0.72, PIPE = 1.0; // a small robot's eye height on a screen, ducking, and the pipes' clearance there
 
 // ---------------------------------------------------------------- renderer
@@ -65,7 +68,7 @@ let padTurn = 0;
 const extras = createExtras(scene, { camera, sfx, body, rumble }); // power-ups, near misses, best-run ghost
 
 // ---------------------------------------------------------------- the track (built again for every run)
-let track, yard, bolts, drones, pipes, climb, tall = 0, world = null, seed = FIXED || 7, stage = 1, youS = 0;
+let track, yard, bolts, drones, pipes, climb, ramps, tall = 0, world = null, seed = FIXED || 7, stage = 1, youS = 0;
 const combo = createCombo();
 const drop = (o) => { o.parent?.remove(o); o.traverse(x => { x.geometry?.dispose(); [].concat(x.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); }); };
 const spotOf = (e) => { const f = track.frame(e.s); return { m: f.m.clone(), d: f.d.clone(), n: f.n.clone(), w: track.half(e.s) * 2 }; };
@@ -74,11 +77,12 @@ function build(s) {
   seed = s; track = makeTrack({ rnd: seeded(s), stage, length: SHORT ? 120 : 0 });
   yard = buildYard(scene, { track, seed: s });
   world = new THREE.Group(); scene.add(world);
+  ramps = createRamps(world, { track });
   const pipeSpots = track.events.filter(e => e.kind === 'pipe').map(spotOf), wallSpots = track.events.filter(e => e.kind === 'climb').map(spotOf);
   bolts = createBolts(world, { rows: boltRows(seeded(s * 31 + 5)), rnd: seeded(s * 17 + 3) });
   pipes = createPipes(world, { spots: pipeSpots, width: TRACK.half * 2 });
   climb = createClimb(world, { spots: wallSpots, width: TRACK.half * 2, camera, dolly });
-  drones = createDrones(world, { track, camera, sfx, stage, walls: wallSpots });
+  drones = createDrones(world, { track, camera, sfx, stage, walls: wallSpots, ground: ramps.ground });
   drones.onCatch = carryBack;
   extras.build({ track, bolts, drones, rnd: seeded(s * 7 + 11) });
 }
@@ -87,9 +91,10 @@ function build(s) {
 function boltRows(rnd) {
   const rows = [], F = { m: new THREE.Vector3(), d: new THREE.Vector3(), n: new THREE.Vector3() }, G = { m: new THREE.Vector3(), d: new THREE.Vector3(), n: new THREE.Vector3() };
   const busy = track.events.filter(e => e.kind === 'pipe' || e.kind === 'climb');
+  const long = track.events.filter(e => e.kind === 'jump' || e.kind === 'slide').map(e => e.kind === 'jump' ? [e.s - 4, e.s + 9] : [e.s - 2, e.s + 28]);
   const phase = rnd() * 6;
   for (let s = 9; s < track.length - 6; s += 8.5 + rnd() * 2) {
-    if (busy.some(e => Math.abs(e.s - s) < 7 || Math.abs(e.s - (s + 5)) < 7)) continue;
+    if (busy.some(e => Math.abs(e.s - s) < 7 || Math.abs(e.s - (s + 5)) < 7) || long.some(([a, b]) => s + 5 > a && s < b)) continue;
     const sp = track.splits.find(e => s + 5 > e.s0 - 2 && s < e.s1 + 2);
     let lat0, lat1;
     if (sp) { const side = rnd() < 0.5 ? -1 : 1; lat0 = lat1 = side * (track.half(s) + track.island(s + 2.5)) / 2; }
@@ -98,13 +103,18 @@ function boltRows(rnd) {
     rows.push({ a: F.m.clone().addScaledVector(F.n, lat0), b: G.m.clone().addScaledVector(G.n, lat1) });
   }
   for (const e of busy) if (e.kind === 'climb') { track.frame(e.s, F); rows.push({ a: F.m.clone().addScaledVector(F.n, -1.4), b: F.m.clone().addScaledVector(F.n, 1.4), y: TOP + 0.35 }); }
+  // up in the air over every jump pad's tyre heap, and down every slide's chute
+  for (const e of track.events) {
+    if (e.kind === 'jump') { track.frame(e.s + 1.5, F); track.frame(e.s + 5.5, G); rows.push({ a: F.m.clone().setY(1.6), b: G.m.clone().setY(1.6), y: 1.0 }); }
+    if (e.kind === 'slide') { track.frame(e.s + 16, F); track.frame(e.s + 25, G); rows.push({ a: F.m.clone().setY(ramps.ground(e.s + 16)), b: G.m.clone().setY(ramps.ground(e.s + 25)), y: 1.0 }); }
+  }
   return rows;
 }
 // a drone caught you: back you go along the track (the view is black for this moment)
 function carryBack() {
   const f = track.frame(Math.max(0, youS - DRONES.back));
   camera.getWorldPosition(head); dolly.position.x += f.m.x - head.x; dolly.position.z += f.m.z - head.z; dolly.position.y = 0;
-  swing.reset(); combo.lose(); rumble(0, 0.8, 120); rumble(1, 0.8, 120); emit('catch', { s: youS });
+  ramps.reset(); swing.reset(); combo.lose(); rumble(0, 0.8, 120); rumble(1, 0.8, 120); emit('catch', { s: youS });
 }
 // little events hub for the other modules (power-ups, music, garage, dev mode)
 const listeners = {};
@@ -135,13 +145,14 @@ let doneSign = null;
 // ---------------------------------------------------------------- state
 let state = 'menu', mode = 'screen', time = 0, started = false;
 const head = new THREE.Vector3(), dir = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+const rF = { m: new THREE.Vector3(), d: new THREE.Vector3(), n: new THREE.Vector3() };
 const hp = [new THREE.Vector3(), new THREE.Vector3()], hw = [new THREE.Vector3(), new THREE.Vector3()];
 
 function reset() {
   dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0);
   yaw = 0; pitch = -0.05; aim();
   if (state !== 'menu') build(FIXED || (Math.random() * 1e9) | 0);
-  swing.reset(); bolts.reset(); drones.reset(); pipes.reset(); extras.reset(); climb.reset(); combo.reset(); tall = 0; body.setBolts(0);
+  swing.reset(); bolts.reset(); drones.reset(); pipes.reset(); extras.reset(); climb.reset(); ramps.reset(); combo.reset(); tall = 0; body.setBolts(0);
   time = 0; started = false; youS = 0; emit('reset', { stage });
   if (doneSign) { scene.remove(doneSign); doneSign = null; }
   startSign.visible = true;
@@ -213,12 +224,25 @@ function loop() {
     if (started) time += dt;
     // climbing (VR): squeezing a rung holds you; then arm moves climb instead of run
     if (mode === 'vr' && climb.holding) speed = 0;
-    // run where your head looks
-    camera.getWorldDirection(dir); dir.y = 0;
-    if (dir.lengthSq() > 1e-4) dolly.position.addScaledVector(dir.normalize(), speed * dt);
+    // jump pads and slides: in the air, or on a chute, you go along the track by yourself
+    camera.getWorldPosition(head);
+    const was = youS, rp = ramps.update(dt, youS, track.project(head, youS).lat, speed);
+    if (rp.ev === 'jump') { sfx.bonk(); sfx.whoosh(); rumble(0, 0.8, 120); rumble(1, 0.8, 120); }
+    else if (rp.ev === 'land') { sfx.step(3); rumble(0, 0.6, 70); rumble(1, 0.6, 70); }
+    else if (rp.ev === 'slide') { sfx.whoosh(); rumble(0, 0.4, 200); rumble(1, 0.4, 200); }
+    if (rp.along) { speed = rp.speed; track.frame(youS, rF); dolly.position.addScaledVector(rF.d, speed * dt); }
+    else {
+      // run where your head looks
+      camera.getWorldDirection(dir); dir.y = 0;
+      if (dir.lengthSq() > 1e-4) dolly.position.addScaledVector(dir.normalize(), speed * dt);
+    }
     // stay on the track: junk walls, islands, the start wall
     camera.getWorldPosition(head);
     let hx = head.x, hz = head.z; youS = track.collide(head, 0.5, youS).s; dolly.position.x += head.x - hx; dolly.position.z += head.z - hz;
+    // the tyre heap after a jump pad stops you unless you jumped
+    const stopAt = ramps.block(youS, was);
+    if (stopAt >= 0) { track.frame(stopAt, rF); const d = stopAt - youS; dolly.position.addScaledVector(rF.d, d); youS = stopAt; if (Math.abs(d) > 0.02 && speed > 2) { sfx.bonk(); swing.reset(); } }
+    if (!climb.active) dolly.position.y = ramps.height;
     // low pipes: duck under them (in the headset they sit at 4/5 of your own standing eye height)
     if (mode === 'vr') { tall = Math.max(tall - dt * 0.02, head.y - dolly.position.y); pipes.setClear(Math.max(0.7, Math.min(1.45, tall * 0.8))); } else pipes.setClear(PIPE);
     hx = head.x; hz = head.z; const hit = pipes.update(dt, head); dolly.position.x += head.x - hx; dolly.position.z += head.z - hz;
@@ -298,3 +322,4 @@ window.__robot = { renderer, scene, camera, dolly, swing, body, combo, begin, ag
 Object.assign(window.__robot, { extras }); Object.assign(window.__robot.tune ||= {}, extrasTune);
 // chase music (music.js): its live knobs go to the dev panel as tune.music
 Object.assign(window.__robot, { music }); (window.__robot.tune ??= {}).music = music.tune;
+Object.defineProperty(window.__robot, "ramps", { get: () => ramps }); (window.__robot.tune ??= {}).ramps = RAMPS;

@@ -21,6 +21,7 @@
       ['No Drones', 'robot/?drones=0'],
       ['Same Track Every Run', 'robot/?seed=42'],
       ['No Crate Walls', 'robot/?climb=0'],
+      ['No Jumps Or Slides', 'robot/?ramps=0'],
       ['Touch Pad', 'robot/?touch=1'],
     ]],
     ['Kaiju Stomp', [

@@ -45,7 +45,7 @@ function iconGeometry(kind) {
 
 // spots: [{ p: Vector3 on the floor, kind }]. main.js picks the spots along the way out.
 export function createPowerups(scene, { camera, sfx }) {
-  const N = 16;
+  const N = 32;
   const orbMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.38, depthWrite: false, fog: false });
   const orbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 14, 10), orbMat, N); orbs.frustumCulled = false; scene.add(orbs);
   const icons = {};
