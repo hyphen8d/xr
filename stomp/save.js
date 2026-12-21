@@ -49,7 +49,19 @@ export const Save = {
   json(name, fallback = null) { const v = raw(name); if (v == null) return fallback; try { return JSON.parse(v); } catch (e) { return fallback; } },
   set(name, value) { const k = full(name); if (!k || !ls || (TEST && !SETTINGS.includes(name.replace('kaiju:', '')))) return; try { ls.setItem(k, typeof value === 'string' ? value : JSON.stringify(value)); } catch (e) {} },
   remove(name) { const k = full(name); if (!k || !ls) return; try { ls.removeItem(k); } catch (e) {} },
+  // Reset Progress (menu, reset.js): copy every kaiju:* value to 'kaiju:backup' first, then clear the
+  // progress. Settings (monster pick, music, What's New seen) stay. New KEYS are progress unless listed in KEEP.
+  resetProgress() {
+    if (!ls) return;
+    try {
+      const snap = { schema: SCHEMA, at: new Date().toISOString(), reason: 'reset', data: {} };
+      for (const k of Object.values(KEYS)) { const v = ls.getItem(k); if (v != null) snap.data[k] = v; }
+      ls.setItem(BACKUP_KEY, JSON.stringify(snap));
+      for (const [name, k] of Object.entries(KEYS)) if (!KEEP.includes(name)) ls.removeItem(k);
+    } catch (e) { console.error('save.js: reset failed', e); }
+  },
 };
+const KEEP = ['monster', 'music', 'news'];
 
 // Bring an older save up to date once, on load.
 (function migrate() {

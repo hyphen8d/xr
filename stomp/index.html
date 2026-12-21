@@ -208,6 +208,19 @@
     #menu .trophy-room { flex: 0 1 auto; width: min(620px, 54vw); }
   }
   @media (max-width: 700px) { .trophy-pill { font-size: 18px; } .tr-grid { grid-template-columns: repeat(2, 1fr); } .tr-stars { flex-direction: column; text-align: center; } .trophy-room .back { position: static; display: inline-block; } .resume button { font-size: 16px; } }
+  /* Sandbox Mode button + Reset Progress (reset.js) */
+  .sandbox-pill { display: block; margin: 12px auto 0; font-family: "Lilita One", system-ui, sans-serif; font-size: 20px; letter-spacing: 1px; color: #222; cursor: pointer;
+    background: #7ee081; border: 5px solid #222; border-radius: 999px; padding: 5px 20px; box-shadow: 0 5px 0 #222; -webkit-tap-highlight-color: transparent; }
+  .sandbox-pill.on { background: #ffd166; }
+  .sandbox-pill em { display: block; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-style: normal; font-size: 12px; font-weight: 900; letter-spacing: 0; color: #1b4d1d; margin-top: 1px; }
+  .sandbox-pill.on em { color: #5a4300; }
+  .sandbox-pill:hover { filter: brightness(1.08); }
+  .sandbox-pill:active { transform: translateY(4px); box-shadow: 0 1px 0 #222; }
+  .reset-box { margin: 14px 0 4px; text-align: center; }
+  .reset-q { font-weight: 900; font-size: 15px; color: #222; margin: 0 0 10px; }
+  .reset-btn { font-family: "Lilita One", system-ui, sans-serif; font-size: 16px; letter-spacing: 1px; color: #222; cursor: pointer; background: #fff; border: 4px solid #222; border-radius: 999px; padding: 5px 16px; box-shadow: 0 4px 0 #222; margin: 0 6px; }
+  .reset-btn.keep { background: #7ee081; } .reset-btn.yes { background: #ff6b6b; }
+  .reset-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #222; }
   /* What's New (news.js): patch notes pop-up and its pill */
   .news-pill { font-family: "Lilita One", system-ui, sans-serif; font-size: 17px; letter-spacing: 1px; color: #222; cursor: pointer; background: #fff8e8; border: 5px solid #222; border-radius: 999px;
     padding: 5px 16px; box-shadow: 0 4px 0 #222; position: relative; display: block; margin: 14px auto 0; -webkit-tap-highlight-color: transparent; }
