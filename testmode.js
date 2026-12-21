@@ -21,6 +21,7 @@
       ['No Drones', 'robot/?drones=0'],
       ['Same Maze Every Run', 'robot/?seed=42'],
       ['Touch Pad', 'robot/?touch=1'],
+      ['Garage With 2000 Bolts', 'robot/?bolts=2000'],
     ]],
     ['Kaiju Stomp', [
       ['Max Monster Level', 'stomp/?lvl=20'],

@@ -14,6 +14,7 @@ import { createSwing } from './swing.js';
 import { createBody } from './body.js';
 import { createTouch } from './touch.js';
 import { createSfx } from './sfx.js';
+import { createGarage, loadWear } from './garage.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -40,7 +41,7 @@ const aim = () => camera.rotation.set(pitch, yaw, 0, 'YXZ');
 camera.position.set(0, EYE, 0); aim();
 
 const swing = createSwing();
-const body = createBody({ renderer, dolly, camera });
+const body = createBody({ renderer, dolly, camera, wear: loadWear() });
 const sfx = createSfx();
 const touch = createTouch({
   look: {
@@ -116,6 +117,7 @@ function begin(m) {
 }
 function finish() {
   if (state !== 'run') return;
+  garage.bank(bolts.count); if (mode === 'vr') setTimeout(() => { if (state === 'done') openGarage(); }, 2500);
   state = 'done'; swing.reset(); drones.stop(); sfx.escape();
   rumble(0, 0.6, 200); rumble(1, 0.6, 200);
   const t = clockText(time), sub = `Time ${t}  ·  Bolts ${bolts.count}  ·  Full Rows ${bolts.rowsDone} / ${bolts.rows}`;
@@ -127,7 +129,7 @@ function finish() {
   if (mode === 'screen') setTimeout(() => { if (state === 'done') $('done').style.display = 'flex'; }, 900);
 }
 function again() { state = 'run'; reset(); sfx.go(); }
-function menu() { state = 'menu'; reset(); sfx.hum(0); touch.show(false); $('hud').style.display = 'none'; $('start').style.display = 'flex'; }
+function menu() { garage.close(); state = 'menu'; reset(); sfx.hum(0); touch.show(false); $('hud').style.display = 'none'; $('start').style.display = 'flex'; }
 const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 function rumble(i, s, ms) { const a = body.sourceFor(i)?.gamepad?.hapticActuators?.[0]; if (a) try { a.pulse(s, ms); } catch (e) {} }
@@ -152,7 +154,7 @@ const clock = new THREE.Clock();
 let elapsed = 0;
 function loop() {
   const dt = Math.min(clock.getDelta(), 0.05); elapsed += dt;
-  yard.update(elapsed);
+  yard.update(elapsed); garage.update(dt);
   let speed = 0;
   if (state === 'run') {
     if (mode === 'vr') {
@@ -220,6 +222,10 @@ $('btnVR').onclick = enterVR;
 $('btnScreen').onclick = () => begin('screen');
 $('btnAgain').onclick = () => again();
 $('btnMenu').onclick = () => menu();
+// the Garage (garage.js): spend bolts on paint, stripes, antennas, stickers and parts; RUN! starts a run
+const garage = createGarage({ renderer, scene, camera, dolly, body, sfx, rumble, onRun: () => { garage.close(); begin(mode); }, onMenu: () => menu() });
+function openGarage() { if (state === 'run') return; sfx.start(); state = 'garage'; ['start', 'done', 'hud'].forEach(id => { $(id).style.display = 'none'; }); touch.show(false); garage.open(mode); }
+$('btnGarage').onclick = $('btnGarage2').onclick = () => openGarage();
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && state !== 'menu' && mode === 'screen') menu(); if ((e.code === 'Enter' || e.code === 'Space') && state === 'done') again(); });
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').disabled = false; $('xrnote').textContent = ''; } }).catch(() => {});
 if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
@@ -231,3 +237,4 @@ window.__robot = { renderer, scene, camera, dolly, swing, body, begin, again, fi
   face(a) { yaw = a; aim(); }, // turn to a heading on a screen (tests)
   // to (gate x, z): smoke tests jump to just before the gate this way
   teleport(z) { camera.getWorldPosition(head); dolly.position.z += z - head.z; dolly.position.x += maze.gate.x - head.x; } };
+Object.assign(window.__robot, { garage, openGarage }); // the Garage (garage.js)
