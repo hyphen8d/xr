@@ -34,6 +34,8 @@
   .right { display: flex; gap: 10px; align-items: flex-start; }
   #pad { position: fixed; left: max(28px, env(safe-area-inset-left)); bottom: max(28px, env(safe-area-inset-bottom)); width: 150px; height: 150px; border-radius: 50%; background: rgba(27,34,48,.35); border: 5px solid rgba(255,255,255,.75); display: none; z-index: 3; touch-action: none; }
   #pad .knob { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; background: #ff7a1a; border: 5px solid #222; box-shadow: 0 4px 0 #222; pointer-events: none; }
+  #duckBtn { position: fixed; right: max(28px, env(safe-area-inset-right)); bottom: max(40px, env(safe-area-inset-bottom)); width: 120px; height: 120px; border-radius: 50%; background: #ffd34a; border: 5px solid #222; box-shadow: 0 6px 0 #222; display: none; z-index: 3; touch-action: none; font: 28px/110px "Lilita One", system-ui, sans-serif; text-align: center; color: #222; user-select: none; -webkit-user-select: none; }
+  #duckBtn.on { transform: translateY(5px); box-shadow: 0 1px 0 #222; background: #ffb21a; }
   #pad .lbl { position: absolute; left: 0; right: 0; top: -34px; text-align: center; color: #fff; font-size: 22px; text-shadow: 0 2px 0 #222; pointer-events: none; }
   #done .big { font-size: 26px; color: #222; margin: 10px 0 14px; }
   .ver { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); color: rgba(27,34,48,.55); font-size: 14px; pointer-events: none; z-index: 6; }

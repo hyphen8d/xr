@@ -1,6 +1,7 @@
 // Screen controls for Runaway Robot (iPad, phone, computer). In the headset you run with your arms;
 // on a screen you push the thumb pad up (further = faster) and drag anywhere else to look around.
-// Keys: W or Up Arrow to run, Shift to sprint, A/D or Left/Right Arrows to turn.
+// Keys: W or Up Arrow to run, Shift to sprint, A/D or Left/Right Arrows to turn, C, Ctrl or Down Arrow to duck.
+// The Duck button (bottom right) ducks while you hold it.
 import { MAX } from './swing.js';
 
 export function createTouch({ look, el = document.body }) {
@@ -9,6 +10,11 @@ export function createTouch({ look, el = document.body }) {
   pad.innerHTML = '<div class="knob"></div><div class="lbl">Run</div>';
   el.appendChild(pad);
   const knob = pad.querySelector('.knob');
+  const duckBtn = document.createElement('div'); duckBtn.id = 'duckBtn'; duckBtn.textContent = 'Duck'; el.appendChild(duckBtn);
+  let duckId = null;
+  duckBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); duckId = e.pointerId; duckBtn.setPointerCapture(e.pointerId); duckBtn.classList.add('on'); });
+  const duckUp = (e) => { if (e.pointerId === duckId) { duckId = null; duckBtn.classList.remove('on'); } };
+  duckBtn.addEventListener('pointerup', duckUp); duckBtn.addEventListener('pointercancel', duckUp);
   let padId = null, cx = 0, cy = 0, push = 0, lookId = null, lx = 0, ly = 0;
   const keys = new Set();
   pad.addEventListener('pointerdown', (e) => {
@@ -25,7 +31,7 @@ export function createTouch({ look, el = document.body }) {
   const up = (e) => { if (e.pointerId === padId) { padId = null; push = 0; look.turn(0); knob.style.transform = ''; } };
   pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
   // drag to look (anywhere but the pad and buttons)
-  addEventListener('pointerdown', (e) => { if (lookId != null || e.target.closest('#pad, button, a, #start, #done')) return; lookId = e.pointerId; lx = e.clientX; ly = e.clientY; });
+  addEventListener('pointerdown', (e) => { if (lookId != null || e.target.closest('#pad, #duckBtn, button, a, #start, #done')) return; lookId = e.pointerId; lx = e.clientX; ly = e.clientY; });
   addEventListener('pointermove', (e) => { if (e.pointerId !== lookId) return; look.drag(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; });
   addEventListener('pointerup', (e) => { if (e.pointerId === lookId) lookId = null; });
   addEventListener('pointercancel', (e) => { if (e.pointerId === lookId) lookId = null; });
@@ -33,7 +39,8 @@ export function createTouch({ look, el = document.body }) {
   addEventListener('keyup', (e) => { keys.delete(e.code); });
   addEventListener('blur', () => keys.clear());
   return {
-    show(on) { pad.style.display = on ? 'block' : 'none'; },
+    show(on) { pad.style.display = duckBtn.style.display = on ? 'block' : 'none'; },
+    duck() { return duckId != null || keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight') || keys.has('ArrowDown'); },
     // the speed asked for right now, m/s
     speed() {
       const k = keys.has('KeyW') || keys.has('ArrowUp') ? (keys.has('ShiftLeft') || keys.has('ShiftRight') ? MAX : MAX * 0.62) : 0;
