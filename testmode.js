@@ -32,6 +32,7 @@
       ['Monster Level 1', 'stomp/?lvl=1'],
       ['Boss Fight', 'stomp/?boss=1'],
       ['Sandbox', 'stomp/?sb=1'],
+      ['Newspaper Page', 'stomp/?paper=1'],
     ]],
   ];
   const ver = document.querySelector('.ver');

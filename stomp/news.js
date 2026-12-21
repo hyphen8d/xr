@@ -7,6 +7,18 @@
 // Open it any time with ?news=1.
 const NEWS = [
   {
+    id: '2026-12-21-daily-stomp',
+    version: 'Beta 3',
+    date: 'Dec 21, 2026',
+    title: 'You Made The News!',
+    new: [
+      ['📰', 'The Daily Stomp', 'Leave a city and a newspaper spins in with a giant headline about YOU!'],
+      ['📸', 'Front Page Photo', 'News Copter 7 snaps your monster posing in the wreck.'],
+      ['👋', 'Swat It Away', 'Done reading? Swat the paper with your claw.'],
+    ],
+    ask: 'What was your funniest headline?',
+  },
+  {
     id: '2026-12-20-keep-smashing',
     version: 'Beta 2',
     date: 'Dec 20, 2026',

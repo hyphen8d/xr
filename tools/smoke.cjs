@@ -80,7 +80,7 @@ function check(name, t) {
     console.log('hub');
     { const t = await open(browser, base, ''); await settle(t.page, 1000); check('hub', t); if (!t.errs.length) ok('loads'); await t.page.close(); }
 
-    for (const q of ['', '?sb=1', '?boss=1', '?lvl=5', '?touch=1', '?news=1']) {
+    for (const q of ['', '?sb=1', '?boss=1', '?lvl=5', '?touch=1', '?news=1', '?paper=1']) {
       const name = 'stomp/' + q;
       console.log(name);
       const t = await open(browser, base, name);
