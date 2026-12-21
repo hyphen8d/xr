@@ -1,11 +1,12 @@
 // Chess Quest: picking pieces up and putting them down, the same way everywhere.
-// VR: reach out and squeeze the grip or trigger (or pinch) on a piece, carry it, let go over a square.
+// VR: reach out and pinch a piece with bare hands (hands.js), or squeeze the grip or trigger on it, carry it, let go over a square.
 //     From further away, point: trigger on a piece, then trigger on a square. Point at the card to press its buttons.
 // Screen: drag a piece, or tap it and then tap a square.
 // The game being played (set with use()) decides what is allowed:
 //   { canPick(sq), targets(sq) -> [squares], drop(from, to) -> true if it moved, hideTargets?, wrong?(from, to) }
 import * as THREE from 'three';
 import { SQ, Y0, sqX, sqZ } from './board.js';
+import { createFingers } from './hands.js';
 import { matte, group, limb, ball, ring, bake, V } from './kit.js';
 
 function makeGlove(side) { // the pinch point is the origin; -z is where the hand points
@@ -54,8 +55,9 @@ export function createControl({ renderer, scene, camera, dolly, board, ui, sfx }
 
   // ---- VR: two hands
   const beamMat = new THREE.LineBasicMaterial({ color: 0xfff2c4, transparent: true, opacity: 0.7 });
+  const fingers = createFingers({ renderer, dolly, scene });
   const hands = [0, 1].map(i => {
-    const h = { i, src: null, aimAt: renderer.xr.getController(i), grip: renderer.xr.getControllerGrip(i), glove: group(), tip: new THREE.Vector3(), q: new THREE.Quaternion(), near: null, over: null };
+    const h = { i, fingers: fingers[i], src: null, aimAt: renderer.xr.getController(i), grip: renderer.xr.getControllerGrip(i), glove: group(), tip: new THREE.Vector3(), q: new THREE.Quaternion(), near: null, over: null };
     dolly.add(h.aimAt, h.grip); scene.add(h.glove); h.glove.visible = false; h.models = [makeGlove(-1), makeGlove(1)]; h.glove.add(...h.models);
     h.beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, -1)]), beamMat); h.beam.visible = false; h.beam.frustumCulled = false; scene.add(h.beam);
     h.aimAt.addEventListener('connected', (e) => { h.src = e.data; h.models[0].visible = e.data.handedness === 'left'; h.models[1].visible = !h.models[0].visible; }); h.aimAt.addEventListener('disconnected', () => { h.src = null; if (held?.hand === h) putDown(null); });
@@ -69,14 +71,14 @@ export function createControl({ renderer, scene, camera, dolly, board, ui, sfx }
   function updateVR() {
     let heat = -1, spot = null;
     for (const h of hands) {
-      const on = !!h.src && h.aimAt.visible; h.glove.visible = on; h.beam.visible = false; h.near = null; h.over = null; h.sq = undefined; if (!on) continue;
-      h.aimAt.getWorldQuaternion(h.q); (h.grip.visible ? h.grip : h.aimAt).getWorldPosition(h.tip); const f = tmp.set(0, 0, -1).applyQuaternion(h.q).clone(); h.tip.addScaledVector(f, 0.075);
+      const bare = !!h.src?.hand, seen = bare ? h.fingers.update() : (h.fingers.hide(), false), on = !!h.src && (seen || h.aimAt.visible); h.glove.visible = on && !bare; h.beam.visible = false; h.near = null; h.over = null; h.sq = undefined; if (!on) continue;
+      h.aimAt.getWorldQuaternion(h.q); (h.grip.visible ? h.grip : h.aimAt).getWorldPosition(h.tip); const f = tmp.set(0, 0, -1).applyQuaternion(h.q).clone(); seen ? h.tip.copy(h.fingers.pinch) : h.tip.addScaledVector(f, 0.075);
       h.glove.position.copy(h.tip); h.glove.quaternion.copy(h.q);
       if (held?.hand === h) { // the piece hangs from your fingers, always upright
         const o = held.o; o.position.set(h.tip.x, Math.max(Y0, h.tip.y - board.height(held.from) * 0.8), h.tip.z); const s = board.at(o.position); if (s && o.position.y < Y0 + 0.16 && s !== held.from && (game.hideTargets || game.targets(held.from).includes(s))) spot = s; if (s !== h.last) { h.last = s; if (spot) buzz(h, 0.15, 12); } continue;
       }
       if (game && !held) { let bd = 0.05; for (const s in board.things) { if (!game.canPick(s)) continue; const y = h.tip.y - Y0, d = Math.hypot(h.tip.x - sqX(s), h.tip.z - sqZ(s)); if (y > -0.04 && y < board.height(s) + 0.05 && d < bd) { bd = d; h.near = s; } } if (h.near) spot = h.near; }
-      if (h.near) continue;
+      if (h.near || !h.aimAt.visible) continue; // no pointing while the headset has lost the direction
       ray.ray.origin.copy(h.tip); ray.ray.direction.copy(f); const c = ui.ray(ray.ray); let len = 0;
       if (c) { h.over = c; len = c.d; if (c.i >= 0) { heat = c.i; if (h.lastI !== c.i) buzz(h, 0.15, 12); } h.lastI = c.i; } else { h.lastI = -1; const overBoard = Math.abs(h.tip.x) < SQ * 4.6 && Math.abs(h.tip.z) < SQ * 4.6 && h.tip.y < Y0 + 0.18; if (game && !overBoard) { const s = aim(ray.ray); if (s) { h.sq = s; tmp.set(sqX(s), Y0, sqZ(s)); len = tmp.distanceTo(h.tip); if (game.canPick(s) || (sel && game.targets(sel).includes(s))) spot = s; } } }
       if (len) { h.beam.visible = true; h.beam.position.copy(h.tip); h.beam.quaternion.copy(h.q); h.beam.scale.set(1, 1, len); }
@@ -85,7 +87,7 @@ export function createControl({ renderer, scene, camera, dolly, board, ui, sfx }
   }
   const api = {
     use(g) { if (held) board.home(held.from); game = g; sel = held = null; board.unmark(); board.hover(null); },
-    setMode(m) { mode = m; down = null; if (held) board.home(held.from); sel = held = null; board.unmark(); board.hover(null); for (const h of hands) { h.by = null; if (m !== 'vr') h.glove.visible = h.beam.visible = false; } },
+    setMode(m) { mode = m; down = null; if (held) board.home(held.from); sel = held = null; board.unmark(); board.hover(null); for (const h of hands) { h.by = null; if (m !== 'vr') { h.glove.visible = h.beam.visible = false; h.fingers.hide(); } } },
     update() { if (mode === 'vr') updateVR(); },
     tap: tapSquare, hands, get held() { return held; }, get selected() { return sel; }, get game() { return game; }, onLift: null,
   };

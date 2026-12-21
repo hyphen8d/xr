@@ -20,7 +20,7 @@ const BUDGET = {            // per view, desktop camera at the start of a level.
 const BUSY = { tris: 450000, calls: 175 }; // city 3 in the thick of it: blasts, meteors and running citizens. Measured 2026-12-21 over 3 random cities: peaks 377k to 439k, up to 155 draws
 const POND_BUDGET = { tris: 240000, calls: 70 }; // Blossom Pond, per view. 2026-12-16: 174k/46 at v1; raised to 230k for 8 more cherry trees + fuller bushes (~200k), 2026-12-16 later: 240k/70 for the island, double grass and garden props (~215k/58); Kaiju Stomp allows 270k/160
 const ROBOT_BUDGET = { tris: 150000, calls: 100 }; // Runaway Robot, per view. 2026-12-20 first alley: ~60k/18 (the plan targets 150k/100 with drones and obstacles)
-const CHESS_BUDGET = { tris: 95000, calls: 75 }; // Chess Quest, per view. 2026-12-21 full board: 72k/58
+const CHESS_BUDGET = { tris: 95000, calls: 75 }; // Chess Quest, per view. 2026-12-21 full board: 72k/58, 80k/62 with both hands
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' };
 const fails = [];
@@ -277,6 +277,17 @@ function check(name, t) {
           h.aimAt.dispatchEvent({ type: 'selectstart' }); return { near, held, moved, hit, view: C.play.view };
         });
         vr.near === 'g1' && vr.held === 'g1' && vr.moved === 'n' && vr.hit && vr.view === 'menu' ? ok('VR hands: grab, carry, drop, press a button') : fail(`${name}: VR hands ${JSON.stringify(vr)}`);
+        // bare hands: the glove follows the tracked joints (faked), a piece is picked up where thumb and finger meet; the seat and Table Up
+        const bare = await t.page.evaluate(() => {
+          const C = window.__chess, K = C.control, h = K.hands[1], F = h.fingers, J = F.hand.joints, Group = C.dolly.constructor; C.play.free(); h.src = { hand: {}, handedness: 'right' }; F.hand.visible = true; h.aimAt.visible = false;
+          const names = ['wrist', ...['metacarpal', 'phalanx-proximal', 'phalanx-distal', 'tip'].map(n => 'thumb-' + n), ...['index', 'middle', 'ring', 'pinky'].flatMap(f => ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip'].map(n => `${f}-finger-${n}`))];
+          const at = (x, y, z) => { names.forEach((n, i) => { const j = J[n] ||= F.hand.add(new Group()).children.at(-1); j.matrixAutoUpdate = false; j.visible = true; j.jointRadius = 0.0098; const tip = n === 'thumb-tip' ? -0.004 : n === 'index-finger-tip' ? 0.004 : 0.02 + i * 0.002; j.matrix.makeTranslation(x + tip, y, z); }); F.hand.updateMatrixWorld(true); K.update(); }, X = (s) => ('abcdefgh'.indexOf(s[0]) - 3.5) * 0.06, Z = (s) => (4.5 - s[1]) * 0.06;
+          at(X('b1'), 0.86, Z('b1')); h.aimAt.dispatchEvent({ type: 'selectstart' }); at(X('c3'), 0.88, Z('c3')); const bones = F.mesh.skeleton.bones, wrist = Math.abs(bones[0].matrixWorld.elements[12] - X('c3') - 0.02) < 1e-6; h.aimAt.dispatchEvent({ type: 'selectend' });
+          const out = { moved: C.play.game.get('c3')?.type, glove: F.mesh.visible && !h.glove.visible, joints: bones.length, wrist };
+          C.play.menu(); C.camera.position.set(0.2, 0.7, 0.1); C.camera.updateMatrixWorld(); C.seat(); C.dolly.updateMatrixWorld(true); const y = () => C.camera.getWorldPosition(C.camera.position.clone()).y; const a = y(); C.ui.press(C.ui.model.buttons.findIndex(b => b.label === 'Table Up')); C.dolly.updateMatrixWorld(true);
+          out.up = Math.round((a - y()) * 100); C.seat(); C.dolly.updateMatrixWorld(true); out.kept = Math.round((a - y()) * 100); out.saved = localStorage.getItem('chess:table'); return out;
+        });
+        bare.moved === 'n' && bare.glove && bare.joints === 25 && bare.wrist && bare.up === 3 && bare.kept === 3 && bare.saved === '3' ? ok('bare hands: pinch and carry, glove follows the joints; Table Up kept after recentring') : fail(`${name}: bare hands ${JSON.stringify(bare)}`);
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t);
       await t.page.close();
