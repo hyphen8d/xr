@@ -1,11 +1,13 @@
 // Runaway Robot: you're a small robot escaping a junkyard. Pump your arms to run (faster arms, faster
-// robot), grab gold bolts and reach the Escape Gate. This first version is one straight alley, to try
-// out the arm-swing running. Drones, mazes, obstacles and saves come next (see the plan doc in the README).
+// robot), find your way through a junk maze that's new every run, grab gold bolts, keep away from the
+// goofy Crusher Drones and reach the Escape Gate. Obstacles, climbing and saves come next (see the README).
 //
-// Test flags (nothing is saved yet): ?short=1 a 40 m alley, ?seed=N a different junkyard,
-// ?touch=1 / ?touch=0 the on-screen Run pad on or off.
+// Test flags (nothing is saved yet): ?short=1 a small 3 x 3 maze, ?seed=N the same maze every run,
+// ?drones=0 no drones, ?touch=1 / ?touch=0 the on-screen Run pad on or off.
 import * as THREE from 'three';
-import { buildYard, makeSign, seeded, HALF } from './yard.js';
+import { buildYard, makeSign, seeded } from './yard.js';
+import { makeMaze } from './maze.js';
+import { createDrones } from './drones.js';
 import { createBolts } from './bolts.js';
 import { createSwing } from './swing.js';
 import { createBody } from './body.js';
@@ -14,8 +16,9 @@ import { createSfx } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
-const LENGTH = Q.has('short') ? 40 : 260; // longer as the top speed went up
-const SEED = +Q.get('seed') || 7;
+const SIZE = Q.has('short') ? { W: 3, H: 3 } : { W: 7, H: 8 }; // maze cells across and deep (W stays odd: the start is the middle)
+const FIXED = +Q.get('seed') || 0; // ?seed=N: the same maze every run; otherwise a new one each run
+const DRONES = Q.get('drones') === '0' ? 0 : Q.has('short') ? 1 : 2;
 const EYE = 1.3; // a small robot's eye height on a screen
 
 // ---------------------------------------------------------------- renderer
@@ -35,8 +38,6 @@ let yaw = 0, pitch = -0.05;
 const aim = () => camera.rotation.set(pitch, yaw, 0, 'YXZ');
 camera.position.set(0, EYE, 0); aim();
 
-const yard = buildYard(scene, { length: LENGTH, seed: SEED });
-const bolts = createBolts(scene, { length: LENGTH, rnd: seeded(SEED * 31 + 5) });
 const swing = createSwing();
 const body = createBody({ renderer, dolly, camera });
 const sfx = createSfx();
@@ -47,6 +48,41 @@ const touch = createTouch({
   },
 });
 let padTurn = 0;
+
+// ---------------------------------------------------------------- the maze (built again for every run)
+let maze, yard, bolts, drones, world = null, seed = FIXED || 7;
+const drop = (o) => { o.parent?.remove(o); o.traverse(x => { x.geometry?.dispose(); [].concat(x.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); }); };
+function build(s) {
+  if (world) { drop(yard.root); drop(world); drones.dispose(); }
+  seed = s; maze = makeMaze({ ...SIZE, C: 7, rnd: seeded(s) });
+  yard = buildYard(scene, { maze, seed: s });
+  world = new THREE.Group(); scene.add(world);
+  bolts = createBolts(world, { rows: boltRows(seeded(s * 31 + 5)), rnd: seeded(s * 17 + 3) });
+  drones = createDrones(world, { maze, camera, count: DRONES, delays: Q.has('short') ? [6] : [5, 16], sfx });
+  drones.onCatch = carryBack;
+}
+// a row of 5 bolts along every other step of the way out, and one tucked into every dead end
+function boltRows(rnd) {
+  const rows = [], a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let k = 1; k < maze.path.length; k += 2) {
+    maze.center(maze.path[k - 1], a); maze.center(maze.path[k], b); d.subVectors(b, a).normalize(); n.set(-d.z, 0, d.x).multiplyScalar((rnd() - 0.5) * 1.8);
+    rows.push({ a: a.clone().addScaledVector(d, 1.3).add(n), b: b.clone().addScaledVector(d, -1.3).add(n) });
+  }
+  const DIR = { 1: [0, -1], 2: [1, 0], 4: [0, 1], 8: [-1, 0] };
+  for (const c of maze.deadEnds) {
+    const [dx, dz] = DIR[[1, 2, 4, 8].find(x => maze.open[c] & x)]; maze.center(c, a);
+    rows.push({ a: a.clone().add(n.set(dx * 2.6, 0, dz * 2.6)), b: a.clone().add(n.set(-dx * 1.8, 0, -dz * 1.8)) });
+  }
+  return rows;
+}
+// a drone caught you: drop back to the cell you came from (the view is black for this moment)
+let trail = [];
+function carryBack() {
+  if (trail.length > 1) trail.pop();
+  const to = maze.center(trail[trail.length - 1] ?? maze.start, new THREE.Vector3());
+  camera.getWorldPosition(head); dolly.position.x += to.x - head.x; dolly.position.z += to.z - head.z;
+  swing.reset(); rumble(0, 0.8, 120); rumble(1, 0.8, 120);
+}
 
 // the sign at the start, and the one you see after the gate
 const startSign = makeSign('PUMP YOUR ARMS!', '#1b2230', '#ffd34a', 2.2, 'Run To The Escape Gate');
@@ -61,14 +97,15 @@ const hp = [new THREE.Vector3(), new THREE.Vector3()], hw = [new THREE.Vector3()
 function reset() {
   dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0);
   yaw = 0; pitch = -0.05; aim();
-  swing.reset(); bolts.reset(); body.setBolts(0);
-  time = 0; started = false;
+  if (!FIXED && state !== 'menu') build((Math.random() * 1e9) | 0);
+  swing.reset(); bolts.reset(); drones.reset(); body.setBolts(0);
+  time = 0; started = false; trail = [maze.start];
   if (doneSign) { scene.remove(doneSign); doneSign = null; }
   startSign.visible = true;
   $('done').style.display = 'none';
 }
 function begin(m) {
-  mode = m; sfx.start(); reset();
+  mode = m; sfx.start(); state = 'run'; reset();
   body.setMode(m);
   $('start').style.display = 'none';
   $('hud').style.display = m === 'screen' ? 'flex' : 'none';
@@ -77,7 +114,7 @@ function begin(m) {
 }
 function finish() {
   if (state !== 'run') return;
-  state = 'done'; swing.reset(); sfx.escape();
+  state = 'done'; swing.reset(); drones.stop(); sfx.escape();
   rumble(0, 0.6, 200); rumble(1, 0.6, 200);
   const t = clockText(time), sub = `Time ${t}  ·  Bolts ${bolts.count}  ·  Full Rows ${bolts.rowsDone} / ${bolts.rows}`;
   doneSign = makeSign('YOU ESCAPED!', '#1b2230', '#5aff8a', 2.6, mode === 'vr' ? sub + '  ·  Pull Trigger To Run Again' : sub);
@@ -87,8 +124,8 @@ function finish() {
   $('doneStats').textContent = sub;
   if (mode === 'screen') setTimeout(() => { if (state === 'done') $('done').style.display = 'flex'; }, 900);
 }
-function again() { reset(); state = 'run'; sfx.go(); }
-function menu() { state = 'menu'; reset(); touch.show(false); $('hud').style.display = 'none'; $('start').style.display = 'flex'; }
+function again() { state = 'run'; reset(); sfx.go(); }
+function menu() { state = 'menu'; reset(); sfx.hum(0); touch.show(false); $('hud').style.display = 'none'; $('start').style.display = 'flex'; }
 const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 function rumble(i, s, ms) { const a = body.sourceFor(i)?.gamepad?.hapticActuators?.[0]; if (a) try { a.pulse(s, ms); } catch (e) {} }
@@ -131,19 +168,19 @@ function loop() {
     // run where your head looks
     camera.getWorldDirection(dir); dir.y = 0;
     if (dir.lengthSq() > 1e-4) dolly.position.addScaledVector(dir.normalize(), speed * dt);
-    // stay in the alley: junk walls left and right, the start wall behind
+    // stay out of the junk walls
     camera.getWorldPosition(head);
-    if (head.x > HALF) dolly.position.x -= head.x - HALF; else if (head.x < -HALF) dolly.position.x += -HALF - head.x;
-    if (head.z > 3) dolly.position.z -= head.z - 3;
-    camera.getWorldPosition(head);
+    const hx = head.x, hz = head.z; maze.collide(head); dolly.position.x += head.x - hx; dolly.position.z += head.z - hz;
+    const cell = maze.cellAt(head.x, head.z); if (cell >= 0 && cell !== trail[trail.length - 1]) trail.push(cell);
+    drones.update(dt, head, started);
     const hands = mode === 'vr' ? [0, 1].map(i => body.gripWorld(i, hw[i])) : [];
     for (const g of bolts.update(dt, head, hands, camera)) {
       sfx.bolt(g.k); body.setBolts(bolts.count);
       if (g.row) { sfx.row(); rumble(0, 1, 260); rumble(1, 1, 260); flashRow(); } else { rumble(0, 0.5, 50); rumble(1, 0.5, 50); }
     }
-    if (head.z < -8) startSign.visible = false;
-    if (head.z < -LENGTH + 0.3) finish();
-  } else bolts.update(dt, { x: 1e9, z: 1e9 }, [], camera);
+    if (trail.length > 2) startSign.visible = false; // (and it stays hidden after a drone carries you back)
+    if (head.z < maze.gate.z + 0.3) finish();
+  } else { bolts.update(dt, { x: 1e9, z: 1e9 }, [], camera); camera.getWorldPosition(head); drones.update(dt, head, false); }
   body.update(dt, state === 'run' ? swing.step : 0, speed);
   if (mode === 'screen' && state !== 'menu') hud();
   renderer.render(scene, camera);
@@ -181,5 +218,8 @@ if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { i
 if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
 else $('xrnote').textContent += ' On a computer: hold W to run, Shift to sprint, drag to look.';
 
-window.__robot = { renderer, scene, camera, dolly, yard, bolts, swing, body, begin, again, finish, menu, get state() { return state; }, get time() { return time; },
-  teleport(z) { dolly.position.z += z - (camera.getWorldPosition(head).z); } };
+build(seed);
+window.__robot = { renderer, scene, camera, dolly, swing, body, begin, again, finish, menu, get state() { return state; }, get time() { return time; },
+  get maze() { return maze; }, get yard() { return yard; }, get bolts() { return bolts; }, get drones() { return drones; },
+  // to (gate x, z): smoke tests jump to just before the gate this way
+  teleport(z) { camera.getWorldPosition(head); dolly.position.z += z - head.z; dolly.position.x += maze.gate.x - head.x; } };
