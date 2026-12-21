@@ -29,6 +29,7 @@
     ]],
     ['Chess Quest', [
       ['Engine Speed Test', 'chess/?engine=1'],
+      ['Play Old Tock', 'chess/?game=1'],
       ['Free Board', 'chess/?free=1'],
       ['Knight Lesson', 'chess/?lesson=knight'],
       ['Special Moves Lesson', 'chess/?lesson=special'],

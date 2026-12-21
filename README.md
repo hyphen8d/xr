@@ -13,7 +13,7 @@ Everything runs in the browser, so there's nothing to install. The games also wo
 | Kaiju Stomp | [/xr/stomp/](https://hyphen8d.github.io/xr/stomp/) | Be a giant monster and smash a tiny city |
 | Blossom Pond | [/xr/pond/](https://hyphen8d.github.io/xr/pond/) | Breathe with a glowing blossom in a cherry blossom garden |
 | Runaway Robot | [/xr/robot/](https://hyphen8d.github.io/xr/robot/) | Pump your arms to run a winding chase track: duck, climb, combo, dodge goofy drones |
-| Chess Quest | [/xr/chess/](https://hyphen8d.github.io/xr/chess/) | Learn chess at a clockwork robot's table: a refresher on every piece, and a board to try things on |
+| Chess Quest | [/xr/chess/](https://hyphen8d.github.io/xr/chess/) | Learn chess at a clockwork robot's table: a refresher on every piece, and full games against him |
 
 ---
 
@@ -320,8 +320,9 @@ Open [`/xr/robot/?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) (or **Robo
 
 You sit at a wooden table in a clock tower hall at dusk. Across from you is **Old Tock**, a clockwork chess coach with a moustache and a real clock in his chest (it shows the right time). He nods, thinks, shakes his head and cheers as you play.
 
-This is the first step of a bigger chess trainer. "What move should you make here?" challenges, ranks and full games against Old Tock come next.
+More is on the way: "What move should you make here?" challenges, ranks, and a ladder of smarter robots to beat.
 
+- **Play Old Tock.** A full game with you as White. He plays on easy: he makes real mistakes, more of them when he's ahead, and doesn't always spot a checkmate. His last move stays lit, **Take Back** rewinds his move and yours, and the game waits for you if you leave (**Continue Game**). Your wins are counted.
 - **Piece Refresher.** Seven short lessons: Rook, Bishop, Queen, Knight, King, Pawn and Special Moves (castling, en passant, promotion). Most steps ask you to collect every coin with one piece, and tell you the fewest moves it can be done in. The rest ask for the right move in a real position, with a **Hint** button. Do them in any order and skip what you know.
 - **Free Board.** Move both sides by the real rules, with check, checkmate, draws, promotion and **Take Back**.
 - **Legal squares glow** when you pick up a piece. A move that isn't allowed goes back to where it came from.
@@ -330,7 +331,7 @@ This is the first step of a bigger chess trainer. "What move should you make her
 
 **On an iPad, iPhone or computer:** drag a piece, or tap it and then tap a square.
 
-**Saved:** the fewest moves you used on each lesson step, and your table height (`chess/save.js`, same rules as Kaiju Stomp's). Test links never save progress.
+**Saved:** the fewest moves you used on each lesson step, your table height, the game you're in the middle of and your wins (`chess/save.js`, same rules as Kaiju Stomp's). Test links never save progress.
 
 ## How to play Kaiju Stomp
 
@@ -409,7 +410,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
 - Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start, [`?phone=1`](https://hyphen8d.github.io/xr/pond/?phone=1) the phone menu sheet on a computer (`?phone=0` turns it off on a phone), [`?stats=1`](https://hyphen8d.github.io/xr/pond/?stats=1) opens the Stats page with ten weeks of made-up practice. [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
 - Runaway Robot (`?short`, `?seed`, `?drones`, `?pipes`, `?climb`, `?ramps`, `?bolts` and `?dev` never save): [`?short=1`](https://hyphen8d.github.io/xr/robot/?short=1) a short 120 m track with one drone, [`?seed=42`](https://hyphen8d.github.io/xr/robot/?seed=42) the same track every run, [`?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) the Dev panel (toggles and tuning sliders, see Dev mode above), [`?climb=0`](https://hyphen8d.github.io/xr/robot/?climb=0) no crate walls, [`?drones=0`](https://hyphen8d.github.io/xr/robot/?drones=0) no drones, [`?pipes=0`](https://hyphen8d.github.io/xr/robot/?pipes=0) no pipes, [`?ramps=0`](https://hyphen8d.github.io/xr/robot/?ramps=0) no jump pads or slides, [`?music=0`](https://hyphen8d.github.io/xr/robot/?music=0) chase music off (M key toggles it on a computer), [`?touch=1`](https://hyphen8d.github.io/xr/robot/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/robot/?touch=0) the Run pad on or off, [`?bolts=2000`](https://hyphen8d.github.io/xr/robot/?bolts=2000) start with 2000 bolts to try the Garage (nothing is saved)
-- Chess Quest (none of these save): [`?engine=1`](https://hyphen8d.github.io/xr/chess/?engine=1) times the chess engine on this device, [`?lesson=knight`](https://hyphen8d.github.io/xr/chess/?lesson=knight) opens one lesson (rook, bishop, queen, knight, king, pawn, special), [`?free=1`](https://hyphen8d.github.io/xr/chess/?free=1) opens the Free Board
+- Chess Quest (none of these save): [`?engine=1`](https://hyphen8d.github.io/xr/chess/?engine=1) times the chess engine on this device, [`?lesson=knight`](https://hyphen8d.github.io/xr/chess/?lesson=knight) opens one lesson (rook, bishop, queen, knight, king, pawn, special), [`?free=1`](https://hyphen8d.github.io/xr/chess/?free=1) opens the Free Board, [`?game=1`](https://hyphen8d.github.io/xr/chess/?game=1) starts a new game against Old Tock
 - **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
 
 ### Run it locally
@@ -533,6 +534,7 @@ chess/              Chess Quest (uses stomp/lib's Three.js)
   index.html        start card, screen card and speech bubble styles
   main.js           start, seat and recentre in VR, screen framing, loop, window.__chess
   play.js           the menu, lesson steps, Free Board, promotion card, engine speed test
+  match.js          full games against a robot: his turn, how he picks (and fluffs) moves, take back, saving, wins
   lessons.js        the seven lessons as data, and lessonCheck(), which proves each one can be solved
   board.js          the board: placing, moving and taking pieces, coins, glowing squares, shadows (no rules in here)
   control.js        picking up and placing: VR hands and pointer, mouse and touch; gloves and rumble
@@ -544,7 +546,7 @@ chess/              Chess Quest (uses stomp/lib's Three.js)
   kit.js            shape and texture helpers, bake() merges a model into a few draw calls
   engine.js         runs Stockfish in a worker: think(fen, { depth }), speedTest()
   sfx.js            WebAudio wood clicks, coins and chimes
-  save.js           the one door to saved chess progress (chess:learn, chess:table)
+  save.js           the one door to saved chess progress (chess:learn, chess:game, chess:wins, chess:table)
   lib/              chess.js (rules, BSD-2) and Stockfish 19 lite (engine, GPL-3.0), with licences; see lib/README.md
 ```
 

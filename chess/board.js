@@ -9,7 +9,7 @@ export const SQ = 0.06;                 // one square, metres
 export const Y0 = TOP + 0.034;          // where the pieces stand
 export const FILES = 'abcdefgh';
 export const sqX = (s) => (FILES.indexOf(s[0]) - 3.5) * SQ, sqZ = (s) => (4.5 - +s[1]) * SQ; // White sits on your side
-const MARK = { dot: [0xffffff, 1], ring: [0xffffff, 1], from: [0xffc93a, 0.75], good: [0x54f0dc, 0.55], bad: [0xff5b5b, 0.6], hover: [0xffffff, 0.95] };
+const MARK = { dot: [0xffffff, 1], ring: [0xffffff, 1], from: [0xffc93a, 0.75], good: [0x54f0dc, 0.55], bad: [0xff5b5b, 0.6], hover: [0xffffff, 0.95], last: [0xffc93a, 0.4] };
 
 export function createBoard(scene) {
   const root = new THREE.Group(); scene.add(root);
@@ -29,7 +29,7 @@ export function createBoard(scene) {
   const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-Math.PI / 2);
   const shade = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 40); shade.frustumCulled = false; shade.renderOrder = 1; root.add(shade);
 
-  const things = {}, coins = {}, tweens = [], leaving = [], marks = [], M = new THREE.Matrix4(), geos = { dot: merge([{ g: new THREE.CircleGeometry(SQ * 0.15, 20), color: 0x7dffee }, { g: new THREE.RingGeometry(SQ * 0.15, SQ * 0.2, 20), color: 0x0d2b33 }]), ring: merge([{ g: new THREE.RingGeometry(SQ * 0.39, SQ * 0.45, 32), color: 0x7dffee }, { g: new THREE.RingGeometry(SQ * 0.45, SQ * 0.485, 32), color: 0x0d2b33 }]), flat: new THREE.PlaneGeometry(SQ * 0.97, SQ * 0.97) };
+  const things = {}, coins = {}, tweens = [], leaving = [], marks = [], trail = [], M = new THREE.Matrix4(), geos = { dot: merge([{ g: new THREE.CircleGeometry(SQ * 0.15, 20), color: 0x7dffee }, { g: new THREE.RingGeometry(SQ * 0.15, SQ * 0.2, 20), color: 0x0d2b33 }]), ring: merge([{ g: new THREE.RingGeometry(SQ * 0.39, SQ * 0.45, 32), color: 0x7dffee }, { g: new THREE.RingGeometry(SQ * 0.45, SQ * 0.485, 32), color: 0x0d2b33 }]), flat: new THREE.PlaneGeometry(SQ * 0.97, SQ * 0.97) };
   geos.hover = new THREE.RingGeometry(SQ * 0.4, SQ * 0.48, 32); for (const g of new Set(Object.values(geos))) g.rotateX(-Math.PI / 2);
   const mats = Object.fromEntries(Object.entries(MARK).map(([k, [c, o]]) => [k, new THREE.MeshBasicMaterial({ color: c, vertexColors: k === 'dot' || k === 'ring', transparent: true, opacity: o, depthWrite: false, toneMapped: false })]));
   const put = (o, s, y = 0) => o.position.set(sqX(s), Y0 + y, sqZ(s));
@@ -42,7 +42,7 @@ export function createBoard(scene) {
   const api = {
     root, things, coins,
     height: (s) => things[s] ? HEIGHT[things[s].userData.type] * SQ : 0,
-    clear() { for (const o of [...Object.values(things), ...Object.values(coins), ...leaving.map(l => l.o)]) root.remove(o); for (const k in things) delete things[k]; for (const k in coins) delete coins[k]; leaving.length = tweens.length = 0; api.unmark(); },
+    clear() { for (const o of [...Object.values(things), ...Object.values(coins), ...leaving.map(l => l.o)]) root.remove(o); for (const k in things) delete things[k]; for (const k in coins) delete coins[k]; leaving.length = tweens.length = 0; api.unmark(); api.trail([]); },
     set(map, stars = []) { api.clear(); for (const s in map) addPiece(s, map[s]); for (const s of stars) { const c = makeCoin(); c.scale.setScalar(SQ * 1.15); c.rotation.x = -0.35; put(c, s, SQ * 0.42); root.add(c); coins[s] = c; } },
     // make the board match a chess.js game, keeping the pieces that are already right
     sync(game) { const want = {}; for (const row of game.board()) for (const q of row) if (q) want[q.square] = q.color === 'w' ? q.type.toUpperCase() : q.type; for (const s in things) { const u = things[s].userData; if (want[s] !== (u.color === 'w' ? u.type.toUpperCase() : u.type)) { root.remove(things[s]); delete things[s]; } } for (const s in want) if (!things[s]) addPiece(s, want[s]); },
@@ -54,6 +54,8 @@ export function createBoard(scene) {
     hold(o) { for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].o === o) tweens.splice(i, 1); },
     mark(s, kind = 'dot') { const m = new THREE.Mesh(geos[kind] || geos.flat, mats[kind]); put(m, s, 0.001); m.renderOrder = 2; root.add(m); marks.push(m); },
     unmark() { for (const m of marks) root.remove(m); marks.length = 0; },
+    // marks that stay while you pick up and put down: [['e7', 'last'], ['e5', 'last']], until the next call
+    trail(list) { for (const m of trail) root.remove(m); trail.length = 0; for (const [s, kind] of list) { const m = new THREE.Mesh(geos.flat, mats[kind]); put(m, s, 0.0007); m.renderOrder = 1; root.add(m); trail.push(m); } },
     hover(s) { hover.visible = !!s; if (s) put(hover, s, 0.0015); },
     // the square under a point (world), or null when it is off the board
     at(p) { const f = Math.floor(p.x / SQ + 4), r = Math.floor(4 - p.z / SQ); return f >= 0 && f < 8 && r >= 0 && r < 8 ? FILES[f] + (r + 1) : null; },

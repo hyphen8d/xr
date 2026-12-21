@@ -1,11 +1,11 @@
 // Chess Quest: learn chess across the board from Old Tock, a clockwork coach. Seated, VR first, iPad and
-// computer too. Step 1 of the plan: the hall, the board, the piece refresher and a Free Board.
+// computer too. So far: the piece refresher, a Free Board and full games against Old Tock.
 //
 // Who does what: room.js the hall and table, pieces.js the chess set, board.js the board, tock.js the coach,
 // ui.js the card and speech bubble, control.js picking up and placing, lessons.js the refresher's steps,
-// play.js the flow, engine.js Stockfish (only used by ?engine=1 so far), save.js saved progress.
+// play.js the flow, match.js full games, engine.js Stockfish, save.js saved progress.
 //
-// Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?engine=1 the engine speed test.
+// Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game, ?engine=1 the engine speed test.
 import * as THREE from 'three';
 import { buildRoom, reflections } from './room.js';
 import { createBoard } from './board.js';
@@ -19,7 +19,7 @@ import { LESSONS, lessonCheck } from './lessons.js';
 import { Save } from './save.js';
 
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search);
-if (['lesson', 'free', 'engine'].some(f => Q.has(f))) Save.off();
+if (['lesson', 'free', 'game', 'engine'].some(f => Q.has(f))) Save.off();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -54,7 +54,7 @@ addEventListener('resize', () => { if (!renderer.xr.isPresenting) frameScreen();
 let mode = 'menu', placed = false;
 function begin(m) {
   mode = m; sfx.start(); document.body.classList.toggle('playing', m === 'screen'); $('start').style.display = 'none'; ui.setVR(m === 'vr'); control.setMode(m); placed = false; if (m === 'screen') frameScreen();
-  const l = LESSONS.findIndex(x => x.id === Q.get('lesson')); if (Q.has('engine')) play.engineTest(); else if (Q.has('free')) play.free(); else if (l >= 0) play.lesson(l); else play.menu(true);
+  const l = LESSONS.findIndex(x => x.id === Q.get('lesson')); if (Q.has('engine')) play.engineTest(); else if (Q.has('free')) play.free(); else if (Q.has('game')) play.match.open(true); else if (l >= 0) play.lesson(l); else play.menu(true);
 }
 function leave() { mode = 'menu'; timers.length = 0; document.body.classList.remove('playing'); play.leave(); control.setMode('off'); ui.setVR(false); $('start').style.display = 'flex'; frameScreen(); }
 // sit the player at the table: head at EYE, facing Old Tock (at the start, and when they recentre)
