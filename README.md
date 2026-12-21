@@ -411,6 +411,7 @@ stomp/              Kaiju Stomp
   monster.js        monster body and claws, arm-swing walking
   bodyshadow.js     your monster's shadow on the city (shader test against body spheres, no shadow maps)
   boss.js           mech boss battles every third city
+  bossmerge.js      draws the whole mech as one skinned mesh (one draw call, Quest budget)
   afterwin.js       after a city falls: keep smashing, then Next City or Victory Lap buttons
   save.js           the one door to saved progress (localStorage keys, schema, backup)
   showcase.js       3D monster on the menu's pedestal
