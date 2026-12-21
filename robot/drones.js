@@ -1,12 +1,21 @@
-// Crusher Drones: round, yellow, googly-eyed flying junk-collectors that chase you through the maze.
+// Crusher Drones: round, yellow, googly-eyed flying junk-collectors that chase you down the track.
 // They are goofy, never scary: no damage, no crushing. If one catches you it goes BOING, the view
-// blinks, and you're dropped back one cell along the way you came. Then it bonks off home and tries again.
-// Each drone follows the maze towards you (breadth-first walk through the cells), and flies straight at
-// you once it's in your cell. Their buzz gets louder as one gets close, so you can hear one behind you.
+// blinks, and you're dropped back a little way along the track. Then it bonks off home and tries again.
+// Each drone follows the track towards you, and flies straight at you once it's close. Their buzz gets
+// louder as one gets close, so you can hear one behind you. They swoop in from behind, one after another.
 import * as THREE from 'three';
 import { makeSign } from './yard.js';
 
-const SPEED = 4.6;      // m/s: a medium arm swing (about 6.5 m/s) gets away, standing still does not
+// tuning (read every frame, so the dev mode can change it)
+export const DRONES = {
+  on: true,
+  speed: 4.6,       // m/s on stage 1: a medium arm swing (about 6.5 m/s) gets away, standing still does not
+  stageSpeed: 0.35, // m/s faster each stage
+  count: 2,
+  first: 6,         // s after you start running before the first one swoops in
+  every: 14,        // s between the others
+  back: 12,         // m a catch sends you back
+};
 const CATCH = 0.85;     // m from your head
 const SAFE = 3;         // s after a catch before anyone can catch you again
 const FLY = 1.55;       // flying height (m), a little above a small robot's eyes
@@ -34,11 +43,13 @@ function droneMesh() {
   return g;
 }
 
-export function createDrones(scene, { maze, camera, count = 2, delays = [5, 16], sfx }) {
-  const home = new THREE.Vector3(0, 4.5, maze.C / 2 + 4); // they take off from behind the start wall
+// walls: [{ m, d }] crate walls (from climb.js) they lift over
+export function createDrones(scene, { track, camera, sfx, stage = 1, walls = [] }) {
+  const count = DRONES.on ? Math.max(0, Math.round(DRONES.count)) : 0;
+  const home = new THREE.Vector3(), F = { m: new THREE.Vector3(), d: new THREE.Vector3(), n: new THREE.Vector3() }, pr = { s: 0, lat: 0 };
   const drones = Array.from({ length: count }, (_, k) => {
     const mesh = droneMesh(); mesh.visible = false; scene.add(mesh);
-    return { k, mesh, state: 'wait', t: 0, next: -1, aim: new THREE.Vector3(), think: 0 };
+    return { k, mesh, state: 'wait', t: 0, s: 0 };
   });
   // the blink and the pop-up for a catch: a black card right in front of the eyes, and a sign
   const fade = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
@@ -50,9 +61,14 @@ export function createDrones(scene, { maze, camera, count = 2, delays = [5, 16],
 
   function reset() {
     clock = 0; safe = 0; blink = 9; catches = 0; fade.visible = false; sign.visible = false;
-    for (const d of drones) { d.state = 'wait'; d.t = 0; d.mesh.visible = false; d.mesh.position.copy(home); d.next = -1; }
+    for (const d of drones) { d.state = 'wait'; d.t = 0; d.mesh.visible = false; d.s = 0; }
   }
-  function launch(d) { d.state = 'chase'; d.mesh.visible = true; d.mesh.position.copy(home).setX(home.x + (d.k ? 2 : -2)); d.next = maze.start; sfx?.honk(); }
+    // swoop in from high up, some way behind you
+  let youS = 0;
+  function launch(d) {
+    d.state = 'chase'; d.mesh.visible = true; d.s = Math.max(-2, youS - 22);
+    track.frame(d.s, F); d.mesh.position.copy(F.m).addScaledVector(F.n, d.k % 2 ? 1.5 : -1.5).setY(5); sfx?.honk();
+  }
   function goHome(d) { d.state = 'home'; d.t = 0; d.mesh.userData.stars.visible = true; }
 
   // head: your head in the world; running: the run has started (drones wait until you get going)
@@ -60,28 +76,28 @@ export function createDrones(scene, { maze, camera, count = 2, delays = [5, 16],
     let near = 99;
     if (running) clock += dt;
     safe = Math.max(0, safe - dt);
-    const myCell = maze.cellAt(head.x, head.z);
+    youS = track.project(head, youS, pr).s;
+    const speed = DRONES.speed + DRONES.stageSpeed * (stage - 1);
     for (const d of drones) {
       const m = d.mesh, u = m.userData; d.t += dt;
       u.prop.rotation.y += dt * 30;
       for (const e of u.eyes) { e.position.x += (Math.random() - 0.5) * 0.01; e.position.y += (Math.random() - 0.5) * 0.01; e.position.clampLength(0, 0.03); e.position.z = 0.075; }
-      if (d.state === 'wait') { if (running && clock > (delays[d.k] ?? 5 + d.k * 11)) launch(d); continue; }
+      if (d.state === 'wait') { if (running && clock > DRONES.first + d.k * DRONES.every) launch(d); continue; }
       if (d.state === 'home') {
-        // bonk off up and away, dizzy, then come back in from the start
+        // bonk off up and away, dizzy, then swoop back in later
         u.stars.rotation.y += dt * 6; m.rotation.y += dt * 5; m.position.y += dt * 2.2;
         if (d.t > 2.2) { u.stars.visible = false; m.visible = false; d.state = 'back'; d.t = 0; }
         continue;
       }
       if (d.state === 'back') { if (d.t > 4) launch(d); continue; }
-      // chase: think a few times a second about which cell to fly to next
-      const cell = maze.cellAt(m.position.x, m.position.z);
-      d.think -= dt;
-      if (d.think <= 0 || d.next < 0) { d.think = 0.3; d.next = cell < 0 ? maze.start : maze.stepToward(cell, myCell); }
-      if (cell === myCell || d.next === myCell && m.position.distanceTo(head) < maze.C * 0.6) to.copy(head); else maze.center(d.next, to);
-      to.y = FLY + Math.sin(d.t * 3 + d.k) * 0.12;
+      // chase: fly at you when close, otherwise follow the track towards you
+      if (m.position.distanceTo(head) < 7) to.copy(head); else { track.frame(Math.min(youS, d.s + 5), F); to.copy(F.m); }
+      let fly = FLY + Math.sin(d.t * 3 + d.k) * 0.12;
+      for (const w of walls) { v.subVectors(m.position, w.m); v.y = 0; if (Math.abs(v.dot(w.d)) < 2) fly = Math.max(fly, 2.6); } // up over crate walls
+      to.y = fly;
       v.subVectors(to, m.position); const dist = v.length();
-      if (dist > 1e-3) m.position.addScaledVector(v, Math.min(1, SPEED * dt / dist));
-      if (cell >= 0 && m.position.y < 2.4) maze.collide(m.position, 0.7); // (it flies in over the start wall)
+      if (dist > 1e-3) m.position.addScaledVector(v, Math.min(1, speed * dt / dist));
+      if (m.position.y < 3) d.s = track.collide(m.position, 0.7, d.s).s; else d.s = track.project(m.position, d.s, pr).s;
       // look where it's going, with a little bank, and keep the eyes on you
       m.lookAt(head.x, m.position.y, head.z); m.rotateZ(Math.sin(d.t * 2.3) * 0.12);
       const dh = Math.hypot(m.position.x - head.x, m.position.z - head.z);

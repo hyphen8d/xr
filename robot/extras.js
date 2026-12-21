@@ -1,10 +1,10 @@
 // Power-ups, near-miss bonus and the best-run ghost, wired together so main.js needs only a few hooks:
-//   extras.build({ maze, bolts, drones, rnd })   after each new maze
+//   extras.build({ track, bolts, drones, rnd })  after each new track
 //   extras.reset()                               at the start of every run
 //   speed = extras.speed(speed)                  Rocket Boost
 //   extras.update(dt, head, hands, time, started) each frame while running (before drones.update, so a Shield wins)
 //   extras.finish(time, doneSign) -> text for the screen's end card; in the world it hangs its own sign under doneSign
-// The only maze-specific part is build(): it turns the way out into a route and power-up spots.
+// The only track-specific part is build(): it turns the track into a route and power-up spots.
 import { makeSign } from './yard.js';
 import { createPowerups, KINDS, TUNE as powerups } from './powerups.js';
 import { createNearMiss, TUNE as nearmiss } from './nearmiss.js';
@@ -22,15 +22,16 @@ export function createExtras(scene, { camera, sfx, body, rumble }) {
 
   return {
     powerups: pu, nearmiss: nm, ghost: gh,
-    build({ maze, bolts: b, drones: d, rnd = Math.random }) {
+    build({ track, bolts: b, drones: d, rnd = Math.random }) {
       bolts = b; drones = d;
-      const route = maze.path.map(c => maze.center(c)); route.push(maze.gate.clone());
+      const route = track.pts.slice(0, Math.ceil(track.length / track.STEP) + 1);
       gh.setRoute(route);
-      // a power-up on every Nth cell of the way out (cell centres stay clear of bolt rows and pipes), kinds shuffled
-      const spots = [], every = Math.max(1, Math.round(powerups.every)), bag = [];
-      for (let k = 2; k < maze.path.length - 1; k += every) {
+      // a power-up every N x 7 m along the track (never at a pipe, crate wall or split), kinds shuffled
+      const spots = [], gap = Math.max(1, Math.round(powerups.every)) * 7, bag = [];
+      for (let s = 20; s < track.length - 10; s += gap) {
+        if (track.events.some(e => e.kind !== 'bolts' && Math.abs(e.s - s) < 8)) { s -= gap - 4; continue; }
         if (!bag.length) bag.push(...[...KINDS].sort(() => rnd() - 0.5));
-        spots.push({ p: maze.center(maze.path[k]), kind: bag.pop() });
+        spots.push({ p: track.frame(s).m.clone().addScaledVector(track.frame(s).n, (rnd() - 0.5) * 2), kind: bag.pop() });
       }
       pu.setSpots(spots);
     },
