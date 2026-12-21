@@ -103,6 +103,13 @@ function check(name, t) {
             if (s.tris > b.tris || s.calls > b.calls) fail(line); else ok(line);
           }
         }
+        if (q === '?boss=1') { // the mech in full view (it used to add ~75 draws, see stomp/bossmerge.js)
+          await t.page.waitForFunction(() => window.__kaiju.boss.rig.root.visible, null, { timeout: 30000 });
+          await settle(t.page, 3000);
+          const s = await stats(t.page), b = BUDGET[1];
+          const line = `boss fight: ${Math.round(s.tris / 1000)}k tris, ${s.calls} draws (budget ${b.tris / 1000}k, ${b.calls})`;
+          if (s.tris > b.tris || s.calls > b.calls) fail(line); else ok(line);
+        }
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t);
       await t.page.close();

@@ -19,6 +19,8 @@ import { pickCity, noteSize, cityLine, cityTheme } from './citythemes.js';
 import { Trophies, UNLOCKS, ClawTrail, wearHat, createTrophyRoom } from './trophies.js';
 import { createLevelUp, MAX_LEVEL, need as xpNeed } from './levelup.js';
 import { createThrower } from './throw.js';
+import { createHeliGrab } from './heligrab.js';
+import { createTrainGrab } from './traingrab.js';
 import { createHaptics } from './haptics.js';
 import { createWobble } from './wobble.js';
 import { kindOf, drawPop, motion as popMotion, TINTS as POP_TINTS, fontsReady } from './popstyle.js';
@@ -2164,7 +2166,7 @@ function shootBall(from, to) {
   flash(from, 0x76ff03, 0.12, 0.15);
 }
 function knockHeli(h, vel, word = 'SWAT!') {
-  if (!h.alive || h.falling) return;
+  if (!h.alive || h.falling || h.grabbed) return;
   h.falling = true; h.vel.copy(vel).multiplyScalar(0.6); h.vel.y = Math.max(h.vel.y, 0.6); h.spin = rnd(8, 14);
   sfx.heli(); addScore(300, h.g.position.clone(), word); goalEvent('helis');
 }
@@ -2350,6 +2352,20 @@ const thrower = createThrower({
   shatter: () => sfx.shatter(),
   trail(p, vel, ice) { streak(p.x, p.y, p.z, -vel.x * 0.15, -vel.y * 0.15, -vel.z * 0.15, 0.006 * scale(), 0.03, 0.35, ice ? ICE : WHITE, 0, 0.5); },
 });
+// grab helicopters out of the air (heligrab.js) and the whole train off its track (traingrab.js)
+const grabApi = {
+  scene, hands, camera, CS, bHeight, hitAt, scale, blastAt, buzz, popup, addScore, goalEvent, confetti, knockHeli,
+  helis: () => helis, buildings: () => buildings, touch: () => Touch.active, train: life.train,
+  bossHit: (p, r, power) => boss.active && boss.hitSphere(p, r, power),
+  hitHelis(p, r, vel) { for (const hl of helis) if (hl.alive && !hl.falling && !hl.grabbed && hl.g.position.distanceTo(p) < r) knockHeli(hl, vel, 'CHOO-POW!'); },
+  whoosh(k) { noiseHit(0.35, 'bandpass', 600, 2600, 0.15 + k * 0.25, 2); },
+  sputter() { tone('sawtooth', 160, 120, 0.12, 0.05); noiseHit(0.12, 'bandpass', 1800, 900, 0.08, 4); },
+  whistle: () => lifeSound('whistle'),
+  crash: () => { sfx.pop(); sfx.crash(1.2); },
+  trail(p, vel) { streak(p.x, p.y, p.z, -vel.x * 0.15, -vel.y * 0.15, -vel.z * 0.15, 0.006 * scale(), 0.03, 0.35, WHITE, 0, 0.5); },
+};
+const heliGrab = createHeliGrab(grabApi);
+const trainGrab = createTrainGrab(grabApi);
 
 // ---------------------------------------------------------------- power-up orbs & meteors
 const orbs = [];
@@ -2780,7 +2796,7 @@ function startLevel(lv) {
   for (const m of meteors) scene.remove(m.g); meteors.length = 0;
   for (const b of balls) { b.life = 0; b.m.visible = false; }
   dolly.position.set(0, 0, 0); dolly.updateMatrixWorld(true);
-  thrower.reset();
+  thrower.reset(); heliGrab.reset(); trainGrab.reset();
   buildCars(Math.min(18 + level * 6, 44));
   setupGoals(level);
   rig.snapFeet();
@@ -2970,7 +2986,7 @@ function backToMenu() {
   $('hud').style.display = 'none'; $('cross').style.display = 'none'; $('keys').style.display = 'none';
   if (SANDBOX) $('sbPanel').style.display = 'none';
   Touch.show(false);
-  thrower.reset();
+  thrower.reset(); heliGrab.reset(); trainGrab.reset();
   breathSoundOn(false);
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -3162,7 +3178,7 @@ function loop() {
     claw.scale.set((h.side === 'left' ? -1 : 1) * cs, cs, cs);
     // hand pose: talons curl round a held car (or follow the grip button), and clench into a fist on a fast swing or punch
     const punching = xr ? h.speed > 1.0 : (h.punch >= 0 || deskPound >= 0);
-    claw.userData.pose(rdt, thrower.holds(h) ? 1 : (h.squeeze || 0), punching || thunder ? 1 : 0);
+    claw.userData.pose(rdt, thrower.holds(h) || heliGrab.holds(h) || trainGrab.holds(h) ? 1 : (h.squeeze || 0), punching || thunder ? 1 : 0);
   }
   if (deskPound >= 0) { deskPound += rdt; if (deskPound > 0.25) { deskPound = -1; groundPound(); } }
   poundCD -= rdt; roarCD -= rdt; switchCD -= rdt;
@@ -3253,7 +3269,10 @@ function playUpdate(dt, t, xr) {
   // ---- signature breath
   updateBreath(dt, koT <= 0 && hands.some(h => h.trigger));
   updateTimers(dt);
-  thrower.update(dt, t, xr, (h) => h.squeeze && koT <= 0);
+  const grip = (h) => koT <= 0 ? h.squeeze : 0;
+  heliGrab.update(dt, t, xr, grip, (h) => thrower.holds(h) || trainGrab.holds(h));
+  trainGrab.update(dt, t, xr, grip, (h) => thrower.holds(h) || heliGrab.holds(h));
+  thrower.update(dt, t, xr, (h) => h.squeeze && koT <= 0 && !heliGrab.holds(h) && !trainGrab.holds(h));
   updateCars(dt);
 
   // ---- meteors
@@ -3284,6 +3303,7 @@ function playUpdate(dt, t, xr) {
   // ---- helicopters
   for (const h of helis) {
     if (!h.alive) { h.respawn -= dt; if (h.respawn <= 0) resetHeli(h); continue; }
+    if (h.grabbed) continue; // in a claw or thrown: heligrab.js moves it
     h.rotor.rotation.y += dt * 40; h.tail.rotation.x += dt * 70;
     if (h.falling) {
       h.vel.y += GRAV * 0.6 * dt; h.g.position.addScaledVector(h.vel, dt);
@@ -3423,6 +3443,7 @@ window.__kaiju = {
 Object.assign(window.__kaiju, { bodyShadow });
 Object.assign(window.__kaiju, { afterWin });
 Object.assign(window.__kaiju, { paper }); // newspaper front page (newspaper.js)
+Object.assign(window.__kaiju, { heliGrab, trainGrab, train: life.train });
 Object.assign(window.__kaiju, { cityTheme }); // which themed city this is (citythemes.js)
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
 // test hooks for the pop-up / banner queue
