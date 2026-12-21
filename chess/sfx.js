@@ -4,6 +4,7 @@ export function createSfx() {
   const tone = (f, t, len, vol, type = 'sine', to = f) => { if (!ctx) return; const o = ctx.createOscillator(), g = ctx.createGain(), s = ctx.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(to, s + len); g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, s + len); o.connect(g).connect(out); o.start(s); o.stop(s + len + 0.02); };
   const knock = (f, t, len, vol, q = 3) => { if (!ctx) return; const b = ctx.createBufferSource(), k = ctx.createBiquadFilter(), g = ctx.createGain(), s = ctx.currentTime + t; b.buffer = noise; k.type = 'bandpass'; k.frequency.value = f; k.Q.value = q; g.gain.setValueAtTime(vol, s); g.gain.exponentialRampToValueAtTime(0.0001, s + len); b.connect(k).connect(g).connect(out); b.start(s); b.stop(s + len); };
   return {
+    get ctx() { return ctx; }, // hall sounds share it (ambience.js)
     start() { // from a tap or click
       if (ctx) { ctx.resume?.(); return; }
       try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
