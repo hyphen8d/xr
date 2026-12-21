@@ -14,7 +14,7 @@ import { createSfx } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
-const LENGTH = Q.has('short') ? 40 : 220; // twice as long when the top speed doubled
+const LENGTH = Q.has('short') ? 40 : 260; // longer as the top speed went up
 const SEED = +Q.get('seed') || 7;
 const EYE = 1.3; // a small robot's eye height on a screen
 
@@ -79,7 +79,7 @@ function finish() {
   if (state !== 'run') return;
   state = 'done'; swing.reset(); sfx.escape();
   rumble(0, 0.6, 200); rumble(1, 0.6, 200);
-  const t = clockText(time), sub = `Time ${t}  ·  Bolts ${bolts.count} / ${bolts.total}`;
+  const t = clockText(time), sub = `Time ${t}  ·  Bolts ${bolts.count}  ·  Full Rows ${bolts.rowsDone} / ${bolts.rows}`;
   doneSign = makeSign('YOU ESCAPED!', '#1b2230', '#5aff8a', 2.6, mode === 'vr' ? sub + '  ·  Pull Trigger To Run Again' : sub);
   camera.getWorldPosition(head); camera.getWorldDirection(dir); dir.y = 0; dir.normalize();
   doneSign.position.copy(head).addScaledVector(dir, 3); doneSign.position.y = head.y + 0.2; doneSign.lookAt(head.x, doneSign.position.y, head.z);
@@ -137,8 +137,10 @@ function loop() {
     if (head.z > 3) dolly.position.z -= head.z - 3;
     camera.getWorldPosition(head);
     const hands = mode === 'vr' ? [0, 1].map(i => body.gripWorld(i, hw[i])) : [];
-    const got = bolts.update(dt, head, hands, camera);
-    if (got) { sfx.bolt(bolts.count); body.setBolts(bolts.count); rumble(0, 0.5, 50); rumble(1, 0.5, 50); }
+    for (const g of bolts.update(dt, head, hands, camera)) {
+      sfx.bolt(g.k); body.setBolts(bolts.count);
+      if (g.row) { sfx.row(); rumble(0, 1, 260); rumble(1, 1, 260); flashRow(); } else { rumble(0, 0.5, 50); rumble(1, 0.5, 50); }
+    }
     if (head.z < -8) startSign.visible = false;
     if (head.z < -LENGTH + 0.3) finish();
   } else bolts.update(dt, { x: 1e9, z: 1e9 }, [], camera);
@@ -147,6 +149,7 @@ function loop() {
   renderer.render(scene, camera);
 }
 let stepT = 1, hudKey = '';
+function flashRow() { if (mode !== 'screen') return; const e = $('bolts'); e.classList.remove('bonus'); void e.offsetWidth; e.classList.add('bonus'); }
 function hud() {
   const k = `${bolts.count}|${Math.floor(time)}|${swing.step}`; if (k === hudKey) return; hudKey = k;
   $('bolts').textContent = `Bolts ${bolts.count}`; $('time').textContent = clockText(time);

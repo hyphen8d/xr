@@ -24,7 +24,9 @@ export function createSfx() {
     start,
     // one robot footstep: a low thump and a little metal clink, brighter when running faster
     step(speed = 1) { if (!ctx) return; const t = ctx.currentTime; tone(95, t, 0.09, 'sine', 0.35, 0.6); noise(t, 0.06, 1800 + speed * 300, 0.12); tone(620 + Math.random() * 80, t + 0.01, 0.07, 'triangle', 0.05); },
-    bolt(n = 0) { if (!ctx) return; const t = ctx.currentTime, f = 1320 * Math.pow(2, (n % 5) / 12); tone(f, t, 0.12, 'square', 0.06); tone(f * 1.5, t + 0.06, 0.22, 'sine', 0.12); },
+    bolt(k = 0) { if (!ctx) return; const t = ctx.currentTime, f = 1046 * Math.pow(2, [0, 4, 7, 12, 16][k % 5] / 12); /* climbs a chord along each row */ tone(f, t, 0.12, 'square', 0.06); tone(f * 1.5, t + 0.06, 0.22, 'sine', 0.12); },
+    // a whole row of bolts: a quick rising arpeggio and a sparkly cash-register ding
+    row() { if (!ctx) return; const t = ctx.currentTime; [784, 988, 1175, 1568].forEach((f, i) => tone(f, t + i * 0.06, 0.25, 'square', 0.07)); tone(2093, t + 0.26, 0.6, 'sine', 0.16); tone(2637, t + 0.32, 0.5, 'sine', 0.1); noise(t + 0.26, 0.25, 6000, 0.08); },
     escape() { if (!ctx) return; const t = ctx.currentTime; [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, t + i * 0.09, 0.35, 'triangle', 0.16)); tone(1568, t + 0.5, 0.8, 'sine', 0.12); },
     go() { if (!ctx) return; const t = ctx.currentTime; tone(440, t, 0.15, 'square', 0.06); tone(660, t + 0.16, 0.15, 'square', 0.06); tone(880, t + 0.32, 0.3, 'square', 0.07); },
     get ctx() { return ctx; },
