@@ -28,6 +28,7 @@ import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles
 import { tankGeo, antennaGeo, stackGeo, pineGeo, ballTreeGeo, trunkGeo } from './props.js';
 import { Save } from './save.js';
 import { createAfterWin } from './afterwin.js';
+import { initMenuExtras } from './reset.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -2940,6 +2941,7 @@ const trophyRoom = createTrophyRoom({
   monsters: MONSTERS, mechOf, levelFrac: () => lvl.frac,
   onChange() { rebuildMonster(); showcaseBuild(monster, true); drawLevel(); paintPortraits(); initAudio(); sfx.roar(); },
 });
+initMenuExtras({ sandbox: SANDBOX }); // Sandbox Mode button + Reset Progress (reset.js)
 function beginPlay(m) {
   mode = m;
   initAudio();

@@ -93,7 +93,7 @@ Glowing orbs float near you. Grab one for a power up:
 
 ### Trophy Room and saved progress
 
-- **Saved progress.** The game remembers which city you reached. Next time, the menu shows **Continue City N** (picked) and **Start Fresh**, which goes back to city 1. Monster level and trophies are never wiped.
+- **Saved progress.** The game remembers which city you reached. Next time, the menu shows **Continue City N** (picked) and **Start Fresh**, which goes back to city 1. Monster level and trophies stay. To wipe everything and start from level 1, use **🗑️ Reset Progress** at the bottom of Advanced Info (it asks first, and keeps a backup in `kaiju:backup`).
 - **Trophy Room.** The 🏆 button on the menu shows your monster level and everything you've earned. Tap an unlocked trophy to wear it; tap it again to take it off.
 - **Level unlocks**, one per monster level: Fire Trail (Lv 2), Party Hat (3), Midnight colours (4), Rainbow Trail (5), Big Horns (6), Golden colours (7), Sparkle Trail (8), Royal Crown (9), Toxic colours (10), Lightning Trail (11), Viking Helmet (12), Candy colours (13). A new unlock is put on right away with a "NEW TROPHY!" banner. Anything earned with stars in older versions stays unlocked.
 - **Claw trails** glow behind your claws when you swing fast. **Colours** change your claws, legs and tail. **Hats and horns** show on your monster on the menu (you can't see your own head in VR).
@@ -119,7 +119,7 @@ Every third city, a robot copy of one of the other monsters (Mecha-Gronk, Mecha-
 
 ### Sandbox mode
 
-Add `?sb=1` to the address to just play around: nothing attacks you, breath never runs out and power orbs keep coming. On a computer, keys 5-8 give you each power up, N makes a new city and B rebuilds this one.
+Press **🧪 Sandbox Mode** on the menu (or add `?sb=1` to the address) to just play around. In sandbox the button reads **Leave Sandbox**. Sandbox never saves: nothing attacks you, breath never runs out and power orbs keep coming. On a computer, keys 5-8 give you each power up, N makes a new city and B rebuilds this one.
 
 ### Music and sound
 
@@ -427,6 +427,7 @@ stomp/              Kaiju Stomp
   popstyle.js       comic pop-up styles: shape, lettering and motion per kind of hit
   haptics.js        controller rumble: pulses, named patterns, breath hold (?rumble)
   trophies.js       Trophy Room, level unlocks, claw trails, hats, colours
+  reset.js          menu Sandbox Mode button and Reset Progress (with confirm)
   levelup.js        Monster Level Ups: XP, level powers, level-up pillar of light
   music.js          adaptive procedural soundtrack
   touch.js          iPad / tablet / phone controls

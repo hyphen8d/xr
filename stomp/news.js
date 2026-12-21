@@ -7,33 +7,26 @@
 // Open it any time with ?news=1.
 const NEWS = [
   {
-    id: '2026-12-21-grab-everything',
+    id: '2026-12-21-big-city-update',
     version: 'Beta 3',
     date: 'Dec 21, 2026',
-    title: 'Grab Helicopters and Trains!',
-    new: [
-      ['🚁', 'Grab Helicopters', 'Reach up and squeeze to catch one. Then throw it!'],
-      ['🚂', 'Grab The Train', 'Squeeze the train and the whole train comes along. Swing it around and smash!'],
-    ],
-    ask: 'What should you be able to grab next?',
-  },
-  {
-    id: '2026-12-20-keep-smashing',
-    version: 'Beta 2',
-    date: 'Dec 20, 2026',
-    title: 'New Cities and Victory Laps!',
+    title: 'New Cities, Victory Laps and Big Grabs!',
     new: [
       ['🏙️', 'Themed Cities', 'Skyscraper City, Brick Harbor, Garden Town, Factory Town, Candy Town and Busy City!'],
       ['🗺️', 'Never The Same', 'Every city is built fresh, so the river, roads and parks move around each time.'],
       ['🎉', 'Victory Lap', 'Crushed a city? Keep smashing as long as you want!'],
       ['▶️', 'Next City Button', 'Ready for more? Punch Next City to go on.'],
+      ['🚁', 'Grab Helicopters', 'Reach up and squeeze to catch one. Then throw it!'],
+      ['🚂', 'Grab The Train', 'Squeeze the train and the whole train comes along. Swing it around and smash!'],
+      ['🧪', 'Sandbox Button', 'Press Sandbox Mode on the menu: nothing attacks and every power is yours. Just smash!'],
     ],
     better: [
       ['🏙️', 'No More Surprise Endings', 'The city never vanishes in the middle of your smash.'],
       ['⭐', 'Goals Panel', 'Goals you haven\'t done yet just say Keep Going!'],
+      ['🗑️', 'Reset Progress', 'Want to start over from level 1? It\'s at the bottom of Advanced Info.'],
     ],
     fixed: ['The banner only says BIGGER city when the city really is bigger.'],
-    ask: 'Do you like picking when to go to the next city?',
+    ask: 'What should you be able to grab next?',
   },
   {
     id: '2026-12-15-claws-out',
