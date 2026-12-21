@@ -1,29 +1,36 @@
-// Chess Quest: what happens on the board. The hall's menu, the piece refresher (lessons.js) and the Free Board. Full games are in match.js.
+// Chess Quest: what happens on the board. The hall's menu, the piece refresher (lessons.js) and the Free Board. Full games are in match.js, challenges in quest.js.
 import { Chess } from './lib/chess.js';
 import { LESSONS, letterOf, reach, fewest, par } from './lessons.js';
 import { sqX, sqZ, Y0 } from './board.js';
 import { Save } from './save.js';
 import { speedTest } from './engine.js';
 import { createMatch } from './match.js';
+import { createQuest, questCheck } from './quest.js';
 
 const NICE = ['Tidy.', 'Like clockwork.', 'Smooth as oil.', 'My springs approve.', 'Precisely so.'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const PROMO = [['q', 'Queen'], ['r', 'Rook'], ['b', 'Bishop'], ['n', 'Knight']];
 
 export function createPlay({ board, ui, control, tock, sfx, engine, later, raise, inVR, V }) {
-  let match = null, learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
+  let match = null, quest = null, learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
   const stepsDone = (l) => l.steps.filter((_, i) => learn[l.id]?.[i] != null).length, done = (l) => stepsDone(l) === l.steps.length;
   const soon = (secs, fn) => { const r = run; later(secs, () => { if (r === run) fn(); }); };
-  const enter = (v) => { view = v; run++; match?.stop(); control.use(null); board.unmark(); };
+  const enter = (v) => { view = v; run++; match?.stop(); quest?.stop(); control.use(null); board.unmark(); };
   const glance = (s) => tock.lookAt(V(sqX(s), Y0, sqZ(s)));
   const START = () => { const m = {}; for (const row of new Chess().board()) for (const q of row) if (q) m[q.square] = q.color === 'w' ? q.type.toUpperCase() : q.type; return m; };
 
   // ---- the menu
   function menu(hello = false) {
-    enter('menu'); board.set(START()); const n = LESSONS.filter(done).length;
-    ui.show({ kicker: 'CHESS QUEST', title: 'What Shall We Do?', body: [n === LESSONS.length ? 'All seven piece lessons finished!' : n ? `${n} of ${LESSONS.length} piece lessons finished.` : 'Play a game, or warm up a piece.'],
-      buttons: [{ label: match.saved() ? 'Continue Game' : 'Play Old Tock', kind: 'gold', on: () => match.open() }, ...LESSONS.map((l, i) => ({ label: l.name, tick: done(l), kind: 'blue', on: () => lesson(i) })), { label: 'Free Board', kind: 'teal', on: () => free() }, ...(inVR() ? [{ label: 'Table Up', on: () => raise(3) }, { label: 'Table Down', on: () => raise(-3) }] : [])] });
-    ui.say(hello ? 'Good evening. I am Old Tock. No rush, I run on springs.' : n === LESSONS.length ? 'Every piece, wound and ready.' : 'What shall we practise?'); if (hello) tock.react('nod');
+    enter('menu'); board.set(START()); const n = LESSONS.filter(done).length, r = quest.earned(), body = [n && `${n} of ${LESSONS.length} piece lessons finished.`, r && `${r} of 3 ranks earned.`].filter(Boolean);
+    ui.show({ kicker: 'CHESS QUEST', title: 'What Shall We Do?', body: body.length ? body : ['Play a game, or solve some challenges.'],
+      buttons: [{ label: match.saved() ? 'Continue Game' : 'Play Old Tock', kind: 'gold', on: () => match.open() }, { label: 'Challenges', kind: 'gold', on: () => quest.open() }, { label: 'Piece Lessons', on: () => lessons() }, { label: 'Free Board', on: () => free() }, ...(inVR() ? [{ label: 'Table Up', kind: 'teal', on: () => raise(3) }, { label: 'Table Down', kind: 'teal', on: () => raise(-3) }] : [])] });
+    ui.say(hello ? 'Good evening. I am Old Tock. No rush, I run on springs.' : 'What shall we do next?'); if (hello) tock.react('nod');
+  }
+  function lessons() {
+    enter('lessons'); board.set(START()); const n = LESSONS.filter(done).length, next = LESSONS.findIndex(l => !done(l));
+    ui.show({ kicker: 'PIECE LESSONS', title: 'Pick A Piece', body: [n === LESSONS.length ? 'All seven finished. Play any of them again.' : n ? `${n} of ${LESSONS.length} finished. Pick any lesson.` : 'Quick lessons for every piece. Skip what you know.'],
+      buttons: [...LESSONS.map((l, i) => ({ label: l.name, tick: done(l), kind: i === next ? 'gold' : 'blue', on: () => lesson(i) })), { label: 'Menu', on: () => menu() }] });
+    ui.say(n === LESSONS.length ? 'Every piece, wound and ready.' : 'What shall we practise?');
   }
 
   // ---- a lesson step
@@ -32,13 +39,13 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
     at = { l: li, s: si }; const st = l.steps[si]; enter('lesson'); st.fen ? moveStep(l, st) : coinStep(l, st);
     ui.say(st.say || (si === 0 || st.fen == null ? l.say : st.body[0])); if (st.fen && si > 0 && !st.say) ui.say(['Take your time.', 'Look before you leap.', 'What does the board tell you?'][si % 3]);
   }
-  const card = (l, st, body, extra = []) => ui.show({ kicker: l.name.toUpperCase(), title: st.title, body, dots: { n: l.steps.length, done: at.s }, buttons: [...extra, { label: 'Start Over', on: () => lesson(at.l, at.s) }, { label: 'All Lessons', on: () => menu() }] });
+  const card = (l, st, body, extra = []) => ui.show({ kicker: l.name.toUpperCase(), title: st.title, body, dots: { n: l.steps.length, done: at.s }, buttons: [...extra, { label: 'Start Over', on: () => lesson(at.l, at.s) }, { label: 'All Lessons', on: () => lessons() }] });
   function stepDone(l, st, moves, best) {
     const old = learn[l.id]?.[at.s]; if (old == null || moves < old) { const a = l.steps.map((_, i) => learn[l.id]?.[i] ?? null); a[at.s] = moves; learn = { ...learn, [l.id]: a }; Save.set('learn', learn); }
     control.use(null); const last = at.s === l.steps.length - 1, all = LESSONS.every(done), li = at.l, si = at.s, nx = LESSONS.findIndex((x, i) => i > li && !done(x)), to = nx >= 0 ? nx : LESSONS.findIndex(x => !done(x));
     sfx.win(); tock.react(last ? 'cheer' : 'nod'); ui.say(st.done || (moves <= best ? pick(NICE) : 'You got there. There is a shorter way, if you like puzzles.'));
     const body = st.fen ? ['That\'s the one.'] : [moves <= best ? `${moves} moves. You can't do it in fewer.` : `${moves} moves. It can be done in ${best}.`]; if (last) body.push(all ? 'Every lesson is finished!' : `${l.name} finished.`);
-    ui.show({ kicker: l.name.toUpperCase(), title: last ? 'Lesson Done' : 'Got It', body, dots: { n: l.steps.length, done: si + 1 }, buttons: [last ? (to >= 0 ? { label: `Next: ${LESSONS[to].name}`, kind: 'gold', on: () => lesson(to) } : { label: 'Free Board', kind: 'gold', on: () => free() }) : { label: 'Next', kind: 'gold', on: () => lesson(li, si + 1) }, { label: 'Try Again', on: () => lesson(li, si) }, { label: 'All Lessons', on: () => menu() }] });
+    ui.show({ kicker: l.name.toUpperCase(), title: last ? 'Lesson Done' : 'Got It', body, dots: { n: l.steps.length, done: si + 1 }, buttons: [last ? (to >= 0 ? { label: `Next: ${LESSONS[to].name}`, kind: 'gold', on: () => lesson(to) } : { label: 'Free Board', kind: 'gold', on: () => free() }) : { label: 'Next', kind: 'gold', on: () => lesson(li, si + 1) }, { label: 'Try Again', on: () => lesson(li, si) }, { label: 'All Lessons', on: () => lessons() }] });
   }
   // collect every coin with one piece
   function coinStep(l, st) {
@@ -51,7 +58,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
         n++; board.move(a, b, { fast: this.fast }); s = b; sfx.place(); glance(b);
         if (coins.includes(b)) { coins = coins.filter(c => c !== b); board.coin(b); sfx.coin(st.coins.length - coins.length); }
         if (!coins.length) { soon(0.6, () => stepDone(l, st, n, best)); control.use(null); }
-        else if (!isFinite(fewest(ch, s, coins, own))) { control.use(null); sfx.no(); tock.react('no'); ui.say('Ah. Pawns never go back. Wind it up and try again.'); ui.show({ kicker: l.name.toUpperCase(), title: 'Stuck', body: ['No way to reach the last coin from here.'], dots: { n: l.steps.length, done: at.s }, buttons: [{ label: 'Try Again', kind: 'gold', on: () => lesson(at.l, at.s) }, { label: 'All Lessons', on: () => menu() }] }); }
+        else if (!isFinite(fewest(ch, s, coins, own))) { control.use(null); sfx.no(); tock.react('no'); ui.say('Ah. Pawns never go back. Wind it up and try again.'); ui.show({ kicker: l.name.toUpperCase(), title: 'Stuck', body: ['No way to reach the last coin from here.'], dots: { n: l.steps.length, done: at.s }, buttons: [{ label: 'Try Again', kind: 'gold', on: () => lesson(at.l, at.s) }, { label: 'All Lessons', on: () => lessons() }] }); }
         else show();
         return true;
       } });
@@ -98,7 +105,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
     const show = () => {
       const over = game.isGameOver(), side = game.turn() === 'w' ? 'White' : 'Black', title = game.isCheckmate() ? 'Checkmate!' : over ? 'Draw' : game.inCheck() ? `${side} Is In Check` : `${side} To Move`;
       ui.show({ kicker: 'FREE BOARD', title, body: [game.isCheckmate() ? `${side === 'White' ? 'Black' : 'White'} wins.` : over ? (game.isStalemate() ? 'Stalemate: no legal move, but no check.' : 'Nobody can win from here.') : 'Move both sides. I will mind the rules.'],
-        buttons: [{ label: 'Take Back', on: () => { if (game.undo()) { run++; board.sync(game); control.use(rules); sfx.click(); show(); } } }, { label: 'New Board', on: () => free() }, { label: 'All Lessons', on: () => menu() }] });
+        buttons: [{ label: 'Take Back', on: () => { if (game.undo()) { run++; board.sync(game); control.use(rules); sfx.click(); show(); } } }, { label: 'New Board', on: () => free() }, { label: 'Menu', on: () => menu() }] });
     };
     rules = rulesFor(game, { wrong: () => tock.react('no'), after(m) { control.use(game.isGameOver() ? null : rules); if (game.isCheckmate()) { sfx.win(); tock.react('cheer'); ui.say('Checkmate. Beautifully done.'); } else if (game.inCheck()) { tock.react('think'); ui.say('Check.'); } else ui.say(''); show(); } });
     control.use(rules); show(); ui.say('Your board. Try anything you like.'); play.game = game;
@@ -107,12 +114,12 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
   // ---- ?engine=1: the engine's speed on this device
   function engineTest() {
     enter('engine'); board.set(START()); let slow = 0, n = 0, sum = 0, busy = false; play.frame = (ms) => { if (busy) { slow = Math.max(slow, ms); sum += ms; n++; } };
-    const show = (rows, title) => ui.show({ kicker: 'ENGINE TEST', title, body: [`Loaded in ${(engine.loadMs / 1000).toFixed(1)} s`, ...rows.map(r => `Depth ${r.depth}: ${(r.avg / 1000).toFixed(2)} s, slowest ${(r.max / 1000).toFixed(2)} s`), n ? `Frames: ${(sum / n).toFixed(1)} ms, worst ${slow.toFixed(0)} ms` : ''].filter(Boolean), buttons: [{ label: 'Run Test', kind: 'gold', on: go }, { label: 'All Lessons', on: () => menu() }] });
-    async function go() { if (busy) return; slow = n = sum = 0; busy = true; const r = run; ui.say('Thinking. You should feel no stutter.'); try { const out = await speedTest(engine, (rows) => { if (r === run) show(rows, 'Running...'); }); busy = false; play.speed = out; if (r === run) { show(out, 'Done'); ui.say('There. Tell Matthew these numbers.'); } } catch (e) { busy = false; if (r === run) ui.show({ kicker: 'ENGINE TEST', title: 'It Failed', body: [e.message], buttons: [{ label: 'All Lessons', on: () => menu() }] }); } }
-    ui.show({ kicker: 'ENGINE TEST', title: 'Engine Speed', body: ['Measures how fast the chess engine thinks on this device. Takes under a minute.'], buttons: [{ label: 'Run Test', kind: 'gold', on: go }, { label: 'All Lessons', on: () => menu() }] }); ui.say('Shall we see how fast I think?');
+    const show = (rows, title) => ui.show({ kicker: 'ENGINE TEST', title, body: [`Loaded in ${(engine.loadMs / 1000).toFixed(1)} s`, ...rows.map(r => `Depth ${r.depth}: ${(r.avg / 1000).toFixed(2)} s, slowest ${(r.max / 1000).toFixed(2)} s`), n ? `Frames: ${(sum / n).toFixed(1)} ms, worst ${slow.toFixed(0)} ms` : ''].filter(Boolean), buttons: [{ label: 'Run Test', kind: 'gold', on: go }, { label: 'Menu', on: () => menu() }] });
+    async function go() { if (busy) return; slow = n = sum = 0; busy = true; const r = run; ui.say('Thinking. You should feel no stutter.'); try { const out = await speedTest(engine, (rows) => { if (r === run) show(rows, 'Running...'); }); busy = false; play.speed = out; if (r === run) { show(out, 'Done'); ui.say('There. Tell Matthew these numbers.'); } } catch (e) { busy = false; if (r === run) ui.show({ kicker: 'ENGINE TEST', title: 'It Failed', body: [e.message], buttons: [{ label: 'Menu', on: () => menu() }] }); } }
+    ui.show({ kicker: 'ENGINE TEST', title: 'Engine Speed', body: ['Measures how fast the chess engine thinks on this device. Takes under a minute.'], buttons: [{ label: 'Run Test', kind: 'gold', on: go }, { label: 'Menu', on: () => menu() }] }); ui.say('Shall we see how fast I think?');
   }
 
-  match = createMatch({ board, ui, control, tock, sfx, engine, later, save: Save, rulesFor, apply, enter, menu });
-  const play = { menu, lesson, free, match, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
+  const parts = { board, ui, control, tock, sfx, engine, later, save: Save, rulesFor, apply, enter, menu }; match = createMatch(parts); quest = createQuest(parts);
+  const play = { menu, lessons, lesson, free, match, quest, questCheck, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
   return play;
 }

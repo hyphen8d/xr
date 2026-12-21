@@ -256,7 +256,7 @@ function check(name, t) {
         lc.bad.length ? fail('lessons: ' + lc.bad.join('; ')) : ok('every lesson step can be solved');
         // first rook step: tap to a6, then drag to f6
         const spot = (sq) => t.page.evaluate((sq) => { const C = window.__chess, v = C.camera.position.clone().set(('abcdefgh'.indexOf(sq[0]) - 3.5) * 0.06, 0.82, (4.5 - sq[1]) * 0.06).project(C.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, sq);
-        await t.page.click('#card button >> text=Rook'); await settle(t.page, 200);
+        await t.page.click('#card button >> text=Piece Lessons'); await t.page.click('#card button >> text=Rook'); await settle(t.page, 200);
         await t.page.mouse.click(...await spot('a1')); await t.page.mouse.click(...await spot('a6')); await settle(t.page, 700);
         await t.page.mouse.move(...await spot('a6')); await t.page.mouse.down(); await t.page.mouse.move(...await spot('d6'), { steps: 4 }); await t.page.mouse.move(...await spot('f6'), { steps: 4 }); await t.page.mouse.up();
         await t.page.waitForFunction(() => /Got It/.test(document.getElementById('card').innerText), null, { timeout: 8000 });
@@ -265,16 +265,28 @@ function check(name, t) {
         await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 });
         (await t.page.evaluate(() => window.__chess.play.learn.rook?.[0])) === 2 ? ok('progress kept after reload') : fail(`${name}: progress lost on reload`);
         // a full game: your move, Old Tock's answer, Take Back, kept over a reload, and a win that counts once
-        await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Play Old Tock');
+        const quick = () => t.page.evaluate(() => { window.__chess.renderer.render = () => {}; }); // the picture was measured above; without it the game's clock runs at full speed here
+        await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Play Old Tock');
         const tap2 = (a, b) => t.page.evaluate(([a, b]) => { window.__chess.control.tap(a); window.__chess.control.tap(b); }, [a, b]), yours = (n) => t.page.waitForFunction((n) => { const m = window.__chess.play.match, g = m.game; return g?.history().length === n && window.__chess.control.game; }, n, { timeout: 20000 });
         await yours(0); await tap2('e2', 'e4'); await yours(2); await tap2('d2', 'd4'); await yours(4);
         await t.page.click('#card button >> text=Take Back'); await yours(2);
         const kept = await t.page.evaluate(() => JSON.parse(localStorage.getItem('chess:game')).moves.length);
         await t.page.evaluate(() => localStorage.setItem('chess:game', JSON.stringify({ robot: 'tock', moves: ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6'] })));
-        await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 }); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Continue Game');
+        await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 }); await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Continue Game');
         await yours(6); await tap2('h5', 'f7'); await t.page.waitForFunction(() => /You Won/.test(document.getElementById('card').innerText), null, { timeout: 20000 });
         const end = await t.page.evaluate(() => [localStorage.getItem('chess:game'), localStorage.getItem('chess:wins'), localStorage.getItem('chess:learn')].join(' '));
         kept === 2 && end === 'null {"tock":{"won":1,"lost":0,"drawn":0}} {"rook":[2,null,null]}' ? ok('full game: Old Tock answers, take back, kept after reload, win counted') : fail(`${name}: full game kept ${kept}, then ${end}`);
+        // challenges: every position checked, a slip shown and retried, hints, a whole set to earn the rank, all saved
+        const qc = await t.page.evaluate(() => window.__chess.play.questCheck()); qc.bad.length ? fail('challenges: ' + qc.bad.slice(0, 5).join('; ')) : ok(`${qc.n} challenge positions are sound`);
+        await t.page.click('#card button >> text=Menu'); await t.page.click('#card button >> text=Challenges'); await t.page.click('#card button >> text=Pawn');
+        const card = (re) => t.page.waitForFunction((re) => new RegExp(re).test(document.getElementById('card').innerText), re, { timeout: 20000 }), ready = () => t.page.waitForFunction(() => window.__chess.control.game, null, { timeout: 20000 });
+        const solve = (right) => t.page.evaluate((right) => { const C = window.__chess, Q = C.play.quest, a = Q.question.ans, m = right ? { from: a.slice(0, 2), to: a.slice(2, 4) } : Q.game.moves({ verbose: true }).find(m => m.lan !== a && !m.promotion); C.control.tap(m.from); C.control.tap(m.to); }, right);
+        for (let i = 0; i < 8; i++) {
+          await ready(); if (i === 0) { await solve(false); await card('Try Again'); await t.page.click('#card button >> text=Try Again'); await ready(); } if (i === 1) for (const b of ['Hint', 'Which Piece', 'Show Me']) await t.page.click(`#card button >> text=${b}`);
+          await solve(true); await card(i < 7 ? 'Next' : 'See How'); await t.page.click('#card button.gold');
+        }
+        await card('Rank Earned'); const qs = await t.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('chess:quest')); return [s.best.pawn, s.seen.length, s.set, s.skill].join(); });
+        qs === '6,8,,660' ? ok('a set of eight: slip and retry, hints, 6 on your own earns the rank, saved') : fail(`${name}: challenges saved ${qs}`);
         // VR hands: reach for the knight, squeeze, carry it, let go (controllers faked)
         const vr = await t.page.evaluate(() => {
           const C = window.__chess, K = C.control, h = K.hands[1], V = C.camera.position.constructor; C.renderer.setAnimationLoop(null);

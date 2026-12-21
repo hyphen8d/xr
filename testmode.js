@@ -30,6 +30,8 @@
     ['Chess Quest', [
       ['Engine Speed Test', 'chess/?engine=1'],
       ['Play Old Tock', 'chess/?game=1'],
+      ['Pawn Challenges', 'chess/?quest=pawn'],
+      ['Checkmate Challenges', 'chess/?quest=bishop'],
       ['Free Board', 'chess/?free=1'],
       ['Knight Lesson', 'chess/?lesson=knight'],
       ['Special Moves Lesson', 'chess/?lesson=special'],
