@@ -23,7 +23,7 @@ import { createHeliGrab } from './heligrab.js';
 import { createTrainGrab } from './traingrab.js';
 import { createHaptics } from './haptics.js';
 import { createWobble } from './wobble.js';
-import { kindOf, drawPop, motion as popMotion, TINTS as POP_TINTS, fontsReady } from './popstyle.js';
+import { kindOf, motion as popMotion } from './popstyle.js';
 import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles.js';
 import { tankGeo, antennaGeo, stackGeo, pineGeo, ballTreeGeo, trunkGeo } from './props.js';
 import { Save } from './save.js';
@@ -31,12 +31,12 @@ import { createAfterWin } from './afterwin.js';
 import { createNewspaper } from './newspaper.js';
 import { createDaily } from './daily.js';
 import { createTrophyBoard } from './trophyvr.js';
+import { clamp, rnd, pick, v3, mulberry32 } from './util.js';
+import { canvasTex, ST, atlasMaterial, blockMat, roadTex, COMIC_FONT, hintTex, textTex, burstTex, styledTex, emojiTex, wrapText, onScreen } from './textures.js';
+import { initParticles, setCrowded, debris, dust, fire, muzzle, GRAV, FIRE_A, emit, streak, flash, glowMat, puff, confetti, updateDebris, updateDust, updateFire, updateStreaks, updateFlashes } from './particles.js';
+import { actx, initAudio, connectSound, noiseHit, tone, sfx, breathSoundOn } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
-const clamp = THREE.MathUtils.clamp;
-const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
-const pick = (arr) => arr[(Math.random() * arr.length) | 0];
-const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = v3(), _v2 = v3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _e = new THREE.Euler(), _c = new THREE.Color();
 
 // ---------------------------------------------------------------- monsters
@@ -103,268 +103,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-// ---------------------------------------------------------------- textures
-function canvasTex(w, h, draw) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
-// Building block atlas: 4 x 2 tiles of 64px. Style ids:
-// 0 apartment window, 1 glass office, 2 brick, 3 house siding, 4 shop front, 5 roof, 6 factory metal, 7 plain
-const ST = { apt: 0, glass: 1, brick: 2, house: 3, shop: 4, roof: 5, metal: 6, plain: 7 };
-const atlasTex = canvasTex(256, 256, (g) => {
-  const T = 64;
-  const tile = (s, fn) => { g.save(); g.translate((s % 4) * T, (3 - Math.floor(s / 4)) * T); g.beginPath(); g.rect(0, 0, T, T); g.clip(); fn(); g.restore(); };
-  tile(0, () => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
-    g.fillStyle = '#dedede'; g.fillRect(0, T - 6, T, 6);
-    g.fillStyle = '#ececec'; g.fillRect(14, 14, 36, 36);
-    g.fillStyle = '#34405e'; g.fillRect(18, 17, 28, 30);
-    g.fillStyle = '#8fb3e8'; g.fillRect(21, 20, 8, 12);
-    g.fillStyle = '#ececec'; g.fillRect(31, 17, 2, 30);
-  });
-  tile(1, () => {
-    const gr = g.createLinearGradient(0, 0, T, T); gr.addColorStop(0, '#d6ecff'); gr.addColorStop(1, '#7fa6c9');
-    g.fillStyle = gr; g.fillRect(0, 0, T, T);
-    g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(8, T); g.lineTo(24, T); g.lineTo(56, 0); g.lineTo(40, 0); g.fill();
-    g.fillStyle = '#e8eef3'; g.fillRect(0, 0, T, 3); g.fillRect(0, T - 4, T, 4); g.fillRect(0, 0, 3, T); g.fillRect(T - 3, 0, 3, T); g.fillRect(31, 0, 2, T);
-  });
-  tile(2, () => {
-    g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, T, T);
-    g.fillStyle = '#c9c9c9';
-    for (let y = 0; y < T; y += 8) { g.fillRect(0, y, T, 2); for (let x = (y / 8) % 2 ? 0 : 8; x < T; x += 16) g.fillRect(x, y, 2, 8); }
-    g.fillStyle = '#ffffff'; g.fillRect(18, 16, 28, 32);
-    g.fillStyle = '#2f3542'; g.fillRect(21, 19, 22, 26);
-    g.fillStyle = '#ffffff'; g.fillRect(31, 19, 2, 26); g.fillRect(21, 31, 22, 2);
-  });
-  tile(3, () => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
-    g.fillStyle = '#d9d9d9'; for (let y = 4; y < T; y += 7) g.fillRect(0, y, T, 2);
-    g.fillStyle = '#6d4c41'; g.fillRect(12, 18, 8, 26); g.fillRect(44, 18, 8, 26);
-    g.fillStyle = '#ffffff'; g.fillRect(20, 18, 24, 26);
-    g.fillStyle = '#4a6fa5'; g.fillRect(23, 21, 18, 20);
-  });
-  tile(4, () => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
-    for (let x = 0; x < T; x += 16) { g.fillStyle = '#e53935'; g.fillRect(x, 0, 8, 14); g.fillStyle = '#ffffff'; g.fillRect(x + 8, 0, 8, 14); }
-    g.fillStyle = '#b0bec5'; g.fillRect(0, 14, T, 3);
-    g.fillStyle = '#263b55'; g.fillRect(6, 20, 52, 40);
-    g.fillStyle = '#ffe082'; g.fillRect(10, 26, 16, 30); g.fillRect(36, 26, 18, 30);
-    g.fillStyle = '#ffffff'; g.fillRect(30, 20, 3, 40);
-  });
-  tile(5, () => {
-    g.fillStyle = '#cfcfcf'; g.fillRect(0, 0, T, T);
-    for (let i = 0; i < 160; i++) { g.fillStyle = Math.random() < 0.5 ? '#b5b5b5' : '#e2e2e2'; g.fillRect(Math.random() * T, Math.random() * T, 2, 2); }
-    g.strokeStyle = '#a9a9a9'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, T - 3, T - 3);
-  });
-  tile(6, () => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
-    for (let x = 0; x < T; x += 8) { g.fillStyle = '#d0d0d0'; g.fillRect(x, 0, 3, T); }
-    g.fillStyle = '#9e9e9e'; g.fillRect(0, 0, T, 5); g.fillRect(0, T - 5, T, 5);
-    g.fillStyle = '#ffeb3b'; g.fillRect(0, 26, T, 6);
-  });
-  tile(7, () => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T); });
-  // facade variants (env.js picks one per building)
-  tile(8, () => { // apartment with shutters and a flower box
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
-    g.fillStyle = '#e0e0e0'; g.fillRect(0, T - 5, T, 5);
-    g.fillStyle = '#c4c4c4'; g.fillRect(10, 14, 9, 32); g.fillRect(45, 14, 9, 32); // shutters: a deeper shade of the wall colour
-    g.fillStyle = '#a8a8a8'; for (let y = 17; y < 46; y += 5) { g.fillRect(10, y, 9, 2); g.fillRect(45, y, 9, 2); }
-    g.fillStyle = '#2e3b55'; g.fillRect(21, 14, 22, 32);
-    g.fillStyle = '#9cc3f0'; g.fillRect(23, 16, 8, 12);
-    g.fillStyle = '#8d5a3b'; g.fillRect(18, 46, 28, 6);
-    g.fillStyle = '#ff5c8a'; for (let x = 20; x < 46; x += 6) g.fillRect(x, 42, 4, 4);
-  });
-  tile(9, () => { // office with ribbon windows
-    g.fillStyle = '#eef2f5'; g.fillRect(0, 0, T, T);
-    const gr = g.createLinearGradient(0, 0, T, 0); gr.addColorStop(0, '#3d6f8e'); gr.addColorStop(1, '#6fa3c2');
-    g.fillStyle = gr; g.fillRect(0, 14, T, 34);
-    g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(6, 18, 14, 4);
-    g.fillStyle = '#d5dde3'; g.fillRect(0, 31, T, 2);
-  });
-  tile(10, () => { // brick with an arched window
-    g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, T, T);
-    g.fillStyle = '#c9c9c9';
-    for (let y = 0; y < T; y += 8) { g.fillRect(0, y, T, 2); for (let x = (y / 8) % 2 ? 0 : 8; x < T; x += 16) g.fillRect(x, y, 2, 8); }
-    g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(17, 52); g.lineTo(17, 26); g.arc(32, 26, 15, Math.PI, 0); g.lineTo(47, 52); g.fill();
-    g.fillStyle = '#2f3542'; g.beginPath(); g.moveTo(20, 50); g.lineTo(20, 26); g.arc(32, 26, 12, Math.PI, 0); g.lineTo(44, 50); g.fill();
-    g.fillStyle = '#ffffff'; g.fillRect(31, 14, 2, 36);
-  });
-  tile(11, () => { // house with a round window
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
-    g.fillStyle = '#e3e3e3'; for (let x = 4; x < T; x += 8) g.fillRect(x, 0, 2, T);
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(32, 32, 16, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#4a6fa5'; g.beginPath(); g.arc(32, 32, 12, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#ffffff'; g.fillRect(31, 20, 2, 24); g.fillRect(20, 31, 24, 2);
-  });
-  tile(12, () => { // concrete grid of small windows
-    g.fillStyle = '#f5f5f5'; g.fillRect(0, 0, T, T);
-    g.fillStyle = '#303a52';
-    for (const [x, y] of [[8, 10], [36, 10], [8, 36], [36, 36]]) g.fillRect(x, y, 20, 18);
-    g.fillStyle = '#9cc3f0'; for (const [x, y] of [[10, 12], [38, 12], [10, 38], [38, 38]]) g.fillRect(x, y, 6, 6);
-  });
-  tile(13, () => { // art deco stripes
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, T, T);
-    g.fillStyle = '#26344a'; g.fillRect(10, 0, 16, T); g.fillRect(38, 0, 16, T);
-    g.fillStyle = '#e0c068'; g.fillRect(30, 0, 4, T);
-    g.fillStyle = 'rgba(160,200,255,.6)'; g.fillRect(12, 6, 5, 20); g.fillRect(40, 6, 5, 20);
-  });
-});
-function atlasMaterial(wob = false) {
-  const m = new THREE.MeshLambertMaterial({ map: atlasTex });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'attribute float aStyle;\nattribute float aSeed;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
-#ifdef USE_MAP
-  {
-    float st = mod(aStyle, 16.0);
-    if (abs(normal.y) > 0.5 && (st < 6.5 || st > 7.5)) st = 5.0;
-    vec2 tile = vec2(mod(st, 4.0), floor(st / 4.0 + 0.01));
-    vMapUv = (tile + 0.04 + uv * 0.92) / vec2(4.0, 4.0);
-  }
-#endif
-#ifdef USE_INSTANCING
-  { // about half the windows light up at dusk (a stable pick per block)
-    float hsh = fract(sin(aSeed * 12.9898) * 43758.5453); // aSeed: the block's index in the city (or the debris slot)
-    vLit = (abs(normal.y) < 0.5 && hsh < 0.5 && aStyle < 15.5) ? 0.6 + hsh : 0.0;
-  }
-#endif`);
-    sh.vertexShader = 'varying float vLit;\n' + sh.vertexShader;
-    sh.uniforms.uNight = nightUniform;
-    sh.fragmentShader = 'uniform float uNight;\nvarying float vLit;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-#ifdef USE_MAP
-  if (uNight > 0.0 && vLit > 0.0) {
-    vec3 sc = sampledDiffuseColor.rgb;
-    float win = step(dot(sc, vec3(0.3, 0.5, 0.2)), 0.12) * step(sc.r + 0.005, sc.b);
-    totalEmissiveRadiance += vec3(1.0, 0.78, 0.42) * win * vLit * uNight;
-  }
-#endif`);
-    if (wob) wobble.patch(sh); // city block faces bend when hit (wobble.js)
-  };
-  m.customProgramCacheKey = () => wob ? 'kaiju-atlas-wob' : 'kaiju-atlas';
-  return m;
-}
-const blockMat = atlasMaterial();
-
-const CELL = 0.8;
-const roadTex = canvasTex(256, 256, (g, w) => {
-  g.fillStyle = '#4b5059'; g.fillRect(0, 0, w, w);
-  g.fillStyle = '#d0c9bc'; g.fillRect(22, 22, w - 44, w - 44);
-  g.fillStyle = '#bdb5a6'; g.fillRect(30, 30, w - 60, w - 60);
-  g.fillStyle = '#ffd54f';
-  for (let i = 0; i < w; i += 32) { g.fillRect(i + 4, 0, 16, 2); g.fillRect(i + 4, w - 2, 16, 2); g.fillRect(0, i + 4, 2, 16); g.fillRect(w - 2, i + 4, 2, 16); }
-});
-roadTex.wrapS = roadTex.wrapT = THREE.RepeatWrapping;
-const LOT = CELL * (1 - 60 / 256);
-
-// Drawn words are kept for reuse, but only the latest TEXT_MAX: older ones not on screen are freed
-const textCache = new Map(), TEXT_MAX = 40;
-function cached(key) { const t = textCache.get(key); if (t) { textCache.delete(key); textCache.set(key, t); } return t; } // most recent last
-function keep(key, t) {
-  textCache.set(key, t);
-  if (textCache.size > TEXT_MAX) {
-    const used = new Set([banner, subBanner, comboSp, ...popups.map(p => p.sp)].map(s => s.material.map));
-    for (const [k, old] of textCache) if (old !== t && !used.has(old)) { old.dispose(); textCache.delete(k); break; }
-  }
-  return t;
-}
-// the hint line under a banner: big comic letters, on two lines when it's long, so it reads in the headset
-function hintTex(text, color) {
-  const key = 'hint' + text + color, W = 1024, H = 256;
-  return cached(key) || keep(key, canvasTex(W, H, (g) => {
-    let fs = 92, lines;
-    for (;; fs -= 4) {
-      g.font = `900 ${fs}px ${COMIC_FONT}`; lines = wrapText(g, text, W - 40);
-      if (fs <= 48 || lines.length * fs * 1.1 <= H - 24 && lines.every(l => g.measureText(l).width <= W - 40)) break;
-    }
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    g.lineWidth = fs * 0.24; g.strokeStyle = '#1a1a1a'; g.fillStyle = color;
-    lines.forEach((l, i) => { const y = fs * 0.6 + 12 + i * fs * 1.08; g.strokeText(l, W / 2, y); g.fillText(l, W / 2, y); });
-  }));
-}
-function textTex(text, color = '#ffffff', big = false) {
-  const key = text + color + big;
-  const old = cached(key); if (old) return old;
-  const W = big ? 1024 : 512, H = big ? 256 : 128;
-  const t = canvasTex(W, H, (g) => {
-    let size = big ? 150 : 84;
-    g.font = `900 ${size}px "Arial Black", Impact, system-ui, sans-serif`;
-    while (g.measureText(text).width > W - 40 && size > 20) { size -= 6; g.font = `900 ${size}px "Arial Black", Impact, system-ui, sans-serif`; }
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineJoin = 'round'; g.lineWidth = size * 0.22; g.strokeStyle = '#1a1a1a';
-    g.strokeText(text, W / 2, H / 2 + 4);
-    g.fillStyle = color; g.fillText(text, W / 2, H / 2 + 4);
-  });
-  return keep(key, t);
-}
-// Comic-book burst: jagged starburst with halftone dots behind chunky outlined text.
-const COMIC_FONT = '"Lilita One", "Arial Black", Impact, system-ui, sans-serif';
-document.fonts?.load?.('80px "Lilita One"').catch(() => {});
-function burstTex(text, color = '#ffea00') {
-  const key = 'burst' + text + color;
-  const old = cached(key); if (old) return old;
-  let h = 7; for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) | 0;
-  const R = mulberry32(h);
-  const W = 512, H = 256;
-  const t = canvasTex(W, H, (g) => {
-    const cx = W / 2, cy = H / 2, spikes = 13 + ((R() * 5) | 0);
-    const pts = [];
-    for (let i = 0; i < spikes * 2; i++) {
-      const a = (i / (spikes * 2)) * Math.PI * 2 + R() * 0.08;
-      const out = i % 2 === 0 ? 0.92 + R() * 0.08 : 0.62 + R() * 0.1;
-      pts.push([cx + Math.cos(a) * (W / 2 - 10) * out, cy + Math.sin(a) * (H / 2 - 8) * out]);
-    }
-    const path = () => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
-    g.save(); g.translate(8, 10); path(); g.fillStyle = '#222'; g.fill(); g.restore(); // drop shadow
-    path(); g.fillStyle = color; g.fill();
-    g.save(); path(); g.clip(); g.fillStyle = 'rgba(255,255,255,0.35)'; // halftone dots
-    for (let y = 6; y < H; y += 16) for (let x = (y / 16 % 2) * 8; x < W; x += 16) {
-      const d = 1 - Math.hypot((x - cx) / (W / 2), (y - cy) / (H / 2)); if (d <= 0) continue;
-      g.beginPath(); g.arc(x, y, 1.5 + d * 4, 0, Math.PI * 2); g.fill();
-    }
-    g.restore();
-    path(); g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#222'; g.stroke();
-    const c = new THREE.Color(color), lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
-    const ink = lum > 0.55 ? '#ff1744' : '#ffffff';
-    let size = 96;
-    const setF = () => { g.font = `900 ${size}px ${COMIC_FONT}`; };
-    setF(); while (g.measureText(text).width > W * 0.72 && size > 24) { size -= 4; setF(); }
-    g.save(); g.translate(cx, cy + 4); g.rotate(-0.06); g.transform(1, 0, -0.12, 1, 0, 0);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    g.lineWidth = size * 0.3; g.strokeStyle = '#222'; g.strokeText(text, 0, 0);
-    g.fillStyle = ink; g.fillText(text, 0, 0);
-    g.fillStyle = 'rgba(255,255,255,0.45)'; g.save(); g.beginPath(); g.rect(-W, -size * 0.5, W * 2, size * 0.32); g.clip(); g.fillText(text, 0, 0); g.restore();
-    g.restore();
-  });
-  return keep(key, t);
-}
-// Styled comic pop-ups (popstyle.js): a shape, lettering and motion for each kind of hit, the
-// monster's colour on the rim, bolder for bigger hits. Kept in a small cache of their own.
-const styledCache = new Map(), STYLED_MAX = 40;
-let popFontsOk = false;
-fontsReady().then(() => { popFontsOk = true; for (const [k, t] of [...styledCache]) if (!popups.some(p => p.sp.material.map === t)) { t.dispose(); styledCache.delete(k); } });
-const popTint = () => POP_TINTS[monster.id] || '#' + new THREE.Color(monster.glow || monster.skin).getHexString();
-function styledTex(text, kind, impact, color) {
-  const tint = popTint(), imp = impact > 0.6 ? 1 : impact > 0.25 ? 0.5 : 0; // three weights keep the cache small
-  const key = text + kind + tint + imp + (kind === 'punch' ? color : '') + popFontsOk;
-  let t = styledCache.get(key);
-  if (t) { styledCache.delete(key); styledCache.set(key, t); return t; } // most recent last
-  t = canvasTex(512, 256, (g, W, H) => drawPop(g, W, H, text, kind, tint, imp, kind === 'punch' ? color : null));
-  styledCache.set(key, t);
-  if (styledCache.size > STYLED_MAX) for (const [k, old] of styledCache) { // drop the oldest one not on screen
-    if (popups.some(p => p.life > 0 && p.sp.material.map === old)) continue;
-    old.dispose(); styledCache.delete(k); break;
-  }
-  return t;
-}
-const emojiCache = new Map(); // a handful of icons, drawn once each
-function emojiTex(emoji) {
-  if (!emojiCache.has(emoji)) emojiCache.set(emoji, drawEmoji(emoji));
-  return emojiCache.get(emoji);
-}
-function drawEmoji(emoji) {
-  return canvasTex(128, 128, (g) => { g.font = '96px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, 64, 72); });
-}
+const CELL = 0.8, LOT = CELL * (1 - 60 / 256); // a city cell, and the part of it that isn't road
 
 // ---------------------------------------------------------------- scenery (hidden in mixed reality): see env.js
 const world = createEnvironment(scene, { sun, hemi });
@@ -415,7 +154,7 @@ const extras = createCityPlan({
 });
 const CS = 0.11; // block size: one floor tall, one window wide
 const wobble = createWobble(THREE, { CS }); // hit buildings squash, jiggle, crack; towers sway and lean (wobble.js)
-const faceMat = atlasMaterial(true); // block faces: the atlas look plus the wobble (debris keeps the plain one)
+const faceMat = atlasMaterial(wobble); // block faces: the atlas look plus the wobble (debris keeps the plain one)
 const PALETTE = {
   apt: ['#f4a259', '#f7d6a0', '#ffafcc', '#cdb4db', '#a8dadc', '#e9c46a', '#ffd6a5', '#caffbf', '#fdffb6', '#90be6d', '#f28482'],
   glass: ['#9ecbff', '#a7e3e0', '#c3c8ff', '#b8f2e6', '#d0e1f9'],
@@ -442,7 +181,6 @@ const CAP_GEO = {
   cooling: new THREE.LatheGeometry([new THREE.Vector2(0.5, 0), new THREE.Vector2(0.42, 0.3), new THREE.Vector2(0.35, 0.62), new THREE.Vector2(0.37, 0.85), new THREE.Vector2(0.41, 1.0), new THREE.Vector2(0.001, 0.97)], 14),
 };
 
-function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 function clearCity() {
   for (const o of [blockMesh, treeTop, treeBall, treeTrunk, plate, ...Object.values(capMeshes)]) { if (o) { city.remove(o); o.dispose?.(); } }
@@ -889,191 +627,7 @@ const fx = createFx({
   rumble: (name, k) => haptics.play(name, k),
 });
 
-// ---------------------------------------------------------------- particles
-// Draw a particle pool only up to its last live slot (nothing at all when it's empty), and upload only that much.
-// Slots past the drawn count are always zero on the GPU: a slot is uploaded while it lives and on the frame it dies.
-function drawUpTo(mesh, hi, upload = true) {
-  const n = hi + 1, prev = mesh.count;
-  mesh.count = n; mesh.visible = n > 0;
-  if (upload && Math.max(n, prev)) { mesh.instanceMatrix.addUpdateRange(0, Math.max(n, prev) * 16); mesh.instanceMatrix.needsUpdate = true; }
-}
-function makePool(n, geo, mat, styled = false) {
-  if (styled) geo.setAttribute('aStyle', new THREE.InstancedBufferAttribute(new Float32Array(n).fill(ST.plain), 1));
-  if (styled) geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(Float32Array.from({ length: n }, (_, i) => i), 1)); // lit-window pick per slot
-  const mesh = new THREE.InstancedMesh(geo, mat, n);
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.frustumCulled = false;
-  for (let i = 0; i < n; i++) { mesh.setMatrixAt(i, ZERO); mesh.setColorAt(i, _c.set(0xffffff)); }
-  mesh.count = 0; mesh.visible = false; // drawUpTo() grows it as particles appear
-  scene.add(mesh);
-  return { mesh, n, next: 0, p: new Float32Array(n * 3), v: new Float32Array(n * 3), r: new Float32Array(n * 3), w: new Float32Array(n * 3), s: new Float32Array(n), life: new Float32Array(n), max: new Float32Array(n), kind: new Uint8Array(n), bounced: new Uint8Array(n), styled };
-}
-const debris = makePool(1400, new THREE.BoxGeometry(1, 1, 1), blockMat, true);
-const dust = makePool(260, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, flatShading: true }));
-const fire = makePool(420, new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-const GRAV = -4.0; // a little floaty, so things look BIG
-let styleDirty = false;
-
-// when the picture is already full (last frame near the triangle budget), sparks, flames and dust thin out by half
-let crowded = false, thin = 0;
-function emit(pool, x, y, z, vx, vy, vz, size, life, color, style = ST.plain, kind = 0, spin = 8) {
-  if (crowded && pool !== debris && (thin ^= 1)) return -1; // building chunks always fly
-  const i = pool.next; pool.next = (pool.next + 1) % pool.n;
-  const k = i * 3;
-  pool.p[k] = x; pool.p[k + 1] = y; pool.p[k + 2] = z;
-  pool.v[k] = vx; pool.v[k + 1] = vy; pool.v[k + 2] = vz;
-  pool.r[k] = spin ? rnd(0, 6) : 0; pool.r[k + 1] = spin ? rnd(0, 6) : 0; pool.r[k + 2] = spin ? rnd(0, 6) : 0;
-  pool.w[k] = rnd(-spin, spin); pool.w[k + 1] = rnd(-spin, spin); pool.w[k + 2] = rnd(-spin, spin);
-  pool.s[i] = size; pool.life[i] = life; pool.max[i] = life; pool.kind[i] = kind; pool.bounced[i] = 0;
-  pool.mesh.setColorAt(i, typeof color === 'number' ? _c.set(color) : color);
-  pool.mesh.instanceColor.needsUpdate = true;
-  if (pool.styled) { pool.mesh.geometry.attributes.aStyle.array[i] = style; styleDirty = true; }
-  return i;
-}
-
-function updateDebris(dt) {
-  const P = debris; let hi = -1;
-  for (let i = 0; i < P.n; i++) {
-    if (P.life[i] <= 0) continue;
-    const k = i * 3;
-    P.life[i] -= dt;
-    if (P.life[i] <= 0) { P.mesh.setMatrixAt(i, ZERO); continue; }
-    P.v[k + 1] += GRAV * dt;
-    P.p[k] += P.v[k] * dt; P.p[k + 1] += P.v[k + 1] * dt; P.p[k + 2] += P.v[k + 2] * dt;
-    const half = P.s[i] * 0.45;
-    if (P.p[k + 1] < half) {
-      P.p[k + 1] = half;
-      const vy = P.v[k + 1];
-      if (vy < -0.3) {
-        P.v[k + 1] = -vy * 0.3;
-        if (!P.bounced[i]) { // a falling chunk breaks loose on impact
-          P.bounced[i] = 1;
-          const kick = Math.min(-vy, 3) * 0.35;
-          P.v[k] += rnd(-kick, kick); P.v[k + 2] += rnd(-kick, kick);
-          P.w[k] = rnd(-6, 6); P.w[k + 1] = rnd(-6, 6); P.w[k + 2] = rnd(-6, 6);
-        }
-      } else P.v[k + 1] = 0;
-      P.v[k] *= 0.7; P.v[k + 2] *= 0.7; P.w[k] *= 0.6; P.w[k + 1] *= 0.6; P.w[k + 2] *= 0.6;
-    }
-    P.r[k] += P.w[k] * dt; P.r[k + 1] += P.w[k + 1] * dt; P.r[k + 2] += P.w[k + 2] * dt;
-    const sc = P.s[i] * Math.min(1, P.life[i] / 0.5);
-    _q.setFromEuler(_e.set(P.r[k], P.r[k + 1], P.r[k + 2]));
-    _m.compose(_v.set(P.p[k], P.p[k + 1], P.p[k + 2]), _q, _v2.set(sc, sc, sc));
-    P.mesh.setMatrixAt(i, _m); hi = i;
-  }
-  drawUpTo(P.mesh, hi); if (hi < 0) P.next = 0;
-  if (styleDirty) { P.mesh.geometry.attributes.aStyle.needsUpdate = true; styleDirty = false; }
-}
-function updateDust(dt) {
-  const P = dust; let hi = -1;
-  for (let i = 0; i < P.n; i++) {
-    if (P.life[i] <= 0) continue;
-    const k = i * 3;
-    P.life[i] -= dt;
-    if (P.life[i] <= 0) { P.mesh.setMatrixAt(i, ZERO); continue; }
-    P.p[k] += P.v[k] * dt; P.p[k + 1] += P.v[k + 1] * dt; P.p[k + 2] += P.v[k + 2] * dt;
-    P.v[k] *= 0.96; P.v[k + 2] *= 0.96;
-    const t = 1 - P.life[i] / P.max[i];
-    const sc = P.s[i] * (0.5 + t * 1.2) * Math.min(1, P.life[i] / 0.35);
-    _q.setFromEuler(_e.set(P.r[k], P.r[k + 1] + t, 0));
-    _m.compose(_v.set(P.p[k], P.p[k + 1], P.p[k + 2]), _q, _v2.set(sc, sc, sc));
-    P.mesh.setMatrixAt(i, _m); hi = i;
-  }
-  drawUpTo(P.mesh, hi); if (hi < 0) P.next = 0;
-}
-const FIRE_A = new THREE.Color(0xfff59d), FIRE_B = new THREE.Color(0xff6d00), FIRE_C = new THREE.Color(0xd50000);
-function updateFire(dt) {
-  const P = fire;
-  let colorDirty = false, hi = -1;
-  for (let i = 0; i < P.n; i++) {
-    if (P.life[i] <= 0) continue;
-    const k = i * 3;
-    P.life[i] -= dt;
-    if (P.life[i] <= 0) { P.mesh.setMatrixAt(i, ZERO); continue; }
-    P.v[k + 1] += 0.8 * dt;
-    P.p[k] += P.v[k] * dt; P.p[k + 1] += P.v[k + 1] * dt; P.p[k + 2] += P.v[k + 2] * dt;
-    if (P.p[k + 1] < 0.02) { P.p[k + 1] = 0.02; P.v[k + 1] = Math.abs(P.v[k + 1]) * 0.3; }
-    const t = 1 - P.life[i] / P.max[i];
-    if (P.kind[i] === 0) { // fire gradient; other kinds keep their color
-      if (t < 0.4) _c.copy(FIRE_A).lerp(FIRE_B, t / 0.4); else _c.copy(FIRE_B).lerp(FIRE_C, (t - 0.4) / 0.6);
-      P.mesh.setColorAt(i, _c); colorDirty = true;
-    }
-    const sc = P.s[i] * (0.6 + t * 1.4) * Math.min(1, P.life[i] / 0.2);
-    _q.setFromEuler(_e.set(P.r[k] + t * 3, P.r[k + 1], 0));
-    _m.compose(_v.set(P.p[k], P.p[k + 1], P.p[k + 2]), _q, _v2.set(sc, sc, sc));
-    P.mesh.setMatrixAt(i, _m); hi = i;
-  }
-  drawUpTo(P.mesh, hi); if (hi < 0) P.next = 0;
-  if (colorDirty) P.mesh.instanceColor.needsUpdate = true;
-}
-
-// Streaks: fast, stretched-out additive sparks (breath sparks, embers, droplets). One pool for all breaths.
-const streaks = makePool(700, new THREE.OctahedronGeometry(0.75, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-const ZAXIS = v3(0, 0, 1);
-function streak(x, y, z, vx, vy, vz, width, lenK, life, color, grav = 0, drag = 0) {
-  const i = emit(streaks, x, y, z, vx, vy, vz, width, life, color, ST.plain, 0, 0); if (i < 0) return;
-  const k = i * 3, c = typeof color === 'number' ? _c.set(color) : color;
-  streaks.r[k] = c.r; streaks.r[k + 1] = c.g; streaks.r[k + 2] = c.b;
-  streaks.w[k] = lenK; streaks.w[k + 1] = grav; streaks.w[k + 2] = drag;
-}
-function updateStreaks(dt) {
-  const P = streaks; let any = false, hi = -1;
-  for (let i = 0; i < P.n; i++) {
-    if (P.life[i] <= 0) continue;
-    const k = i * 3;
-    P.life[i] -= dt;
-    if (P.life[i] <= 0) { P.mesh.setMatrixAt(i, ZERO); any = true; continue; }
-    const drag = Math.max(0, 1 - P.w[k + 2] * dt);
-    P.v[k] *= drag; P.v[k + 1] = P.v[k + 1] * drag + P.w[k + 1] * dt; P.v[k + 2] *= drag;
-    P.p[k] += P.v[k] * dt; P.p[k + 1] += P.v[k + 1] * dt; P.p[k + 2] += P.v[k + 2] * dt;
-    if (P.p[k + 1] < 0.01) { P.p[k + 1] = 0.01; P.v[k + 1] = Math.abs(P.v[k + 1]) * 0.25; P.v[k] *= 0.5; P.v[k + 2] *= 0.5; }
-    const f = Math.min(1, P.life[i] / P.max[i] * 1.6);
-    const sp = Math.hypot(P.v[k], P.v[k + 1], P.v[k + 2]) || 1e-4;
-    _v2.set(P.v[k] / sp, P.v[k + 1] / sp, P.v[k + 2] / sp);
-    _q.setFromUnitVectors(ZAXIS, _v2);
-    const w = P.s[i] * (0.4 + 0.6 * f);
-    _m.compose(_v.set(P.p[k], P.p[k + 1], P.p[k + 2]), _q, _v2.set(w, w, Math.max(w, sp * P.w[k])));
-    P.mesh.setMatrixAt(i, _m);
-    P.mesh.setColorAt(i, _c.setRGB(P.r[k] * f, P.r[k + 1] * f, P.r[k + 2] * f));
-    any = true; hi = i;
-  }
-  drawUpTo(P.mesh, hi, any); if (hi < 0) P.next = 0;
-  if (any) P.mesh.instanceColor.needsUpdate = true;
-}
-// Soft glow sprites: muzzle flare, impact flashes, lava blob halos
-const glowTex = canvasTex(128, 128, (g) => {
-  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.85)');
-  gr.addColorStop(0.45, 'rgba(255,255,255,0.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-});
-const glowMat = (color, opacity = 1) => new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
-const flashes = [];
-for (let i = 0; i < 14; i++) { const sp = new THREE.Sprite(glowMat(0xffffff)); sp.visible = false; scene.add(sp); flashes.push({ sp, life: 0, max: 1, size: 1 }); }
-let flashIdx = 0;
-function flash(pos, color, size, life = 0.2) {
-  const f = flashes[flashIdx]; flashIdx = (flashIdx + 1) % flashes.length;
-  f.sp.position.copy(pos); f.sp.material.color.set(color); f.sp.visible = true;
-  f.life = f.max = life; f.size = size; f.sp.scale.setScalar(size);
-}
-function updateFlashes(dt) {
-  for (const f of flashes) {
-    if (f.life <= 0) continue;
-    f.life -= dt;
-    if (f.life <= 0) { f.sp.visible = false; continue; }
-    const t = f.life / f.max;
-    f.sp.material.opacity = t; f.sp.scale.setScalar(f.size * (1.25 - 0.25 * t));
-  }
-}
-const muzzle = new THREE.Sprite(glowMat(0xffffff, 0.9)); muzzle.visible = false; scene.add(muzzle);
-
-function puff(x, y, z, size, n = 4, color = 0xe8e2d6) {
-  for (let i = 0; i < n; i++) emit(dust, x + rnd(-size, size), y + rnd(0, size), z + rnd(-size, size), rnd(-0.3, 0.3), rnd(0.1, 0.35), rnd(-0.3, 0.3), size * rnd(0.6, 1.1), rnd(0.8, 1.4), color);
-}
-function confetti(x, y, z, n = 30, spread = 1.5) {
-  const cols = [0xff1744, 0xffea00, 0x00e676, 0x2979ff, 0xd500f9, 0xff9100];
-  for (let i = 0; i < n; i++) emit(debris, x, y, z, rnd(-spread, spread), rnd(0.5, spread * 1.6), rnd(-spread, spread), rnd(0.015, 0.03), rnd(1.5, 2.5), pick(cols));
-}
+initParticles(scene);
 
 // ---------------------------------------------------------------- popups & banners
 const popups = [];
@@ -1121,6 +675,7 @@ function comboPop(text, color) {
   comboSp.userData.s = s; comboSp.visible = true; comboLife = 1.8; comboPulse = 0;
 }
 // banners wait their turn instead of replacing each other (e.g. METEOR STORM then THUNDER FISTS in one frame)
+Object.assign(onScreen, { popups, sprites: [banner, subBanner, comboSp], monster: () => monster });
 const bannerQ = [], BANNER_Q_MAX = 3;
 function showBanner(text, color = '#ffd600', sub = '', subColor = '#ffffff', life = 2.8) {
   if (bannerLife <= 0 && !bannerQ.length) { displayBanner(text, color, sub, subColor, life); return; }
@@ -1194,172 +749,6 @@ function updatePopups(dt) {
   }
 }
 
-// ---------------------------------------------------------------- audio
-let actx = null, master = null, noiseBuf = null, distCurve = null;
-function initAudio() {
-  if (actx) { actx.resume(); return; }
-  try {
-    actx = new (window.AudioContext || window.webkitAudioContext)();
-    const comp = actx.createDynamicsCompressor();
-    master = actx.createGain(); master.gain.value = 0.8;
-    master.connect(comp); comp.connect(actx.destination);
-    Music.init(actx, comp); // adaptive soundtrack, its own bus
-    persona.initAudio(actx, master, (a, secs) => Music.duck(a, secs)); // snorts, happy grunts, victory calls
-    noiseBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
-    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    distCurve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; distCurve[i] = Math.tanh(x * 3.5); }
-  } catch (e) { actx = null; }
-}
-function noiseSrc(loop = false) { const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = loop; return s; }
-function noiseHit(dur, type, f0, f1, gain, q = 1, delay = 0) {
-  if (!actx) return;
-  const t = actx.currentTime + delay;
-  const src = noiseSrc(); src.playbackRate.value = rnd(0.8, 1.2);
-  const f = actx.createBiquadFilter(); f.type = type; f.Q.value = q;
-  f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(f1, 20), t + dur);
-  const g = actx.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  src.connect(f); f.connect(g); g.connect(master); src.start(t, rnd(0, 1)); src.stop(t + dur + 0.05);
-}
-function tone(type, f0, f1, dur, gain, delay = 0) {
-  if (!actx) return;
-  const t = actx.currentTime + delay;
-  const o = actx.createOscillator(); o.type = type;
-  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(f1, 20), t + dur);
-  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
-}
-function env(g, t, a, hold, rel, peak) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(0.001, t + a + hold + rel); return t + a + hold + rel + 0.1; }
-let lastCrash = 0, lastCollapse = 0;
-// glass shards: little bright pings scattered over a moment, falling in pitch as they land
-function tinkle(n, spread, gain = 0.05, delay = 0) {
-  if (!actx) return;
-  for (let i = 0; i < n; i++) { const f = rnd(2600, 5200), d = delay + Math.pow(Math.random(), 0.7) * spread; tone('sine', f, f * rnd(0.85, 0.97), rnd(0.06, 0.16), gain * rnd(0.5, 1), d); }
-  if (n > 3) noiseHit(Math.min(0.6, spread), 'highpass', 6000, 3500, gain * 1.6, 0.7, delay);
-}
-
-// Each monster has its own roar.
-const ROARS = {
-  growl() { // GRONK: deep, rough reptile growl
-    const t = actx.currentTime, base = 95;
-    const g = actx.createGain(); const end = env(g, t, 0.12, 0.8, 0.7, 0.5);
-    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 4;
-    lp.frequency.setValueAtTime(350, t); lp.frequency.linearRampToValueAtTime(1500, t + 0.3); lp.frequency.linearRampToValueAtTime(450, end);
-    const ws = actx.createWaveShaper(); ws.curve = distCurve;
-    lp.connect(ws); ws.connect(g); g.connect(master);
-    for (const det of [0, 7, -5]) {
-      const o = actx.createOscillator(); o.type = 'sawtooth';
-      o.frequency.setValueAtTime(base * 1.1 + det, t); o.frequency.linearRampToValueAtTime(base * 1.4 + det, t + 0.25); o.frequency.exponentialRampToValueAtTime(base * 0.6, end);
-      const lfo = actx.createOscillator(); lfo.frequency.value = 11 + det; const lg = actx.createGain(); lg.gain.value = base * 0.08;
-      lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(end);
-      o.connect(lp); o.start(t); o.stop(end);
-    }
-    noiseHit(1.4, 'bandpass', 900, 400, 0.3);
-  },
-  screech() { // ZAZZRA: alien screech with a warbling ring-mod shimmer
-    const t = actx.currentTime;
-    const g = actx.createGain(); const end = env(g, t, 0.05, 0.7, 0.6, 0.32);
-    const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2; bp.frequency.setValueAtTime(1200, t); bp.frequency.linearRampToValueAtTime(2600, t + 0.4); bp.frequency.linearRampToValueAtTime(900, end);
-    const ring = actx.createGain(); ring.gain.value = 0;
-    const carrier = actx.createOscillator(); carrier.type = 'sawtooth';
-    carrier.frequency.setValueAtTime(420, t); carrier.frequency.linearRampToValueAtTime(980, t + 0.3); carrier.frequency.exponentialRampToValueAtTime(260, end);
-    const vib = actx.createOscillator(); vib.frequency.value = 23; const vg = actx.createGain(); vg.gain.value = 60; vib.connect(vg); vg.connect(carrier.frequency);
-    const mod = actx.createOscillator(); mod.type = 'sine'; mod.frequency.setValueAtTime(330, t); mod.frequency.linearRampToValueAtTime(140, end);
-    mod.connect(ring.gain); carrier.connect(ring); ring.connect(bp); bp.connect(g); g.connect(master);
-    const dry = actx.createGain(); dry.gain.value = 0.35; carrier.connect(dry); dry.connect(bp);
-    for (const o of [carrier, vib, mod]) { o.start(t); o.stop(end); }
-    tone('square', 1800, 300, 0.5, 0.06, 0.9);
-  },
-  howl() { // BLIZZORAK: icy wolf-like howl over a gust of wind
-    const t = actx.currentTime;
-    const g = actx.createGain(); const end = env(g, t, 0.25, 0.9, 0.8, 0.3);
-    const o = actx.createOscillator(); o.type = 'triangle';
-    o.frequency.setValueAtTime(240, t); o.frequency.exponentialRampToValueAtTime(520, t + 0.5); o.frequency.setValueAtTime(520, t + 1.0); o.frequency.exponentialRampToValueAtTime(260, end);
-    const o2 = actx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.setValueAtTime(120, t); o2.frequency.exponentialRampToValueAtTime(262, t + 0.5); o2.frequency.exponentialRampToValueAtTime(130, end);
-    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200;
-    const vib = actx.createOscillator(); vib.frequency.value = 5.5; const vg = actx.createGain(); vg.gain.value = 14; vib.connect(vg); vg.connect(o.frequency);
-    o.connect(g); o2.connect(lp); lp.connect(g); g.connect(master);
-    for (const x of [o, o2, vib]) { x.start(t); x.stop(end); }
-    noiseHit(2.0, 'highpass', 900, 4000, 0.25, 0.7);
-    [2093, 2637, 3136, 2349].forEach((f, i) => tone('sine', f, f, 0.5, 0.05, 0.4 + i * 0.18));
-  },
-};
-const sfx = {
-  crash(power = 1, glassy = false) {
-    if (!actx || actx.currentTime - lastCrash < 0.05) return; lastCrash = actx.currentTime;
-    noiseHit(0.3 + power * 0.15, 'lowpass', 2400, 300, 0.4 * Math.min(power, 2));
-    tone('sine', 120, 40, 0.25, 0.45 * Math.min(power, 1.5));
-    noiseHit(0.14 + power * 0.05, 'bandpass', 1300, 500, 0.12 * Math.min(power, 2), 2.5); // concrete crunch
-    if (glassy || Math.random() < 0.5) tinkle(glassy ? 3 + Math.round(power * 2) : 2, 0.35, glassy ? 0.05 : 0.03);
-  },
-  // A building section coming down: the bigger it is, the more layers. size = blocks that fell.
-  collapse(size) {
-    if (!actx || actx.currentTime - lastCollapse < 0.15) return; lastCollapse = actx.currentTime;
-    const k = Math.min(1, size / 160);
-    Music.duck(0.6, 1.2 + k);
-    tone('sine', 75, 26, 0.8 + k * 0.8, 0.5 + k * 0.4);                 // deep thud
-    noiseHit(1.2 + k * 1.4, 'lowpass', 520, 45, 0.55 + k * 0.25);        // rolling rumble
-    const crunches = 3 + Math.round(k * 6);                             // concrete crunching apart
-    for (let i = 0; i < crunches; i++) noiseHit(rnd(0.12, 0.3), 'bandpass', rnd(900, 1700), rnd(250, 500), rnd(0.18, 0.3) * (1 - i / crunches * 0.5), 2, i * rnd(0.06, 0.14));
-    tinkle(5 + Math.round(k * 14), 0.5 + k * 1.1, 0.05, 0.15);          // glass raining down
-  },
-  creak() { // a steel tower groaning as it starts to go
-    if (!actx) return;
-    const t = actx.currentTime, end = t + 0.9;
-    const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 7; bp.frequency.setValueAtTime(380, t); bp.frequency.linearRampToValueAtTime(240, end);
-    const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.32, t + 0.12); g.gain.exponentialRampToValueAtTime(0.001, end);
-    bp.connect(g); g.connect(master);
-    for (const [f0, f1] of [[118, 72], [173, 101]]) {
-      const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, end);
-      const lfo = actx.createOscillator(); lfo.frequency.value = rnd(13, 19); const lg = actx.createGain(); lg.gain.value = f0 * 0.06;
-      lfo.connect(lg); lg.connect(o.frequency); o.connect(bp); for (const x of [o, lfo]) { x.start(t); x.stop(end + 0.05); }
-    }
-    noiseHit(0.5, 'bandpass', 700, 300, 0.12, 3, 0.25); // grinding
-  },
-  rumble() { Music.duck(0.6, 1.2); noiseHit(1.6, 'lowpass', 600, 60, 0.7); tone('sine', 60, 30, 1.2, 0.6); },
-  shatter() { if (!actx) return; noiseHit(0.3, 'highpass', 5000, 2500, 0.25); [2500, 3200, 4100].forEach((f, i) => tone('sine', f * rnd(0.9, 1.1), f, 0.25, 0.05, i * 0.04)); },
-  boom() { Music.duck(0.5, 1.0); noiseHit(1.3, 'lowpass', 900, 60, 0.9); tone('sine', 70, 28, 1.0, 0.9); },
-  step() { tone('sine', 70, 35, 0.18, 0.5); noiseHit(0.12, 'lowpass', 400, 100, 0.2); },
-  pop() { tone('sine', 500, 1300, 0.12, 0.3); },
-  blorp() { tone('sine', 180, 60, 0.25, 0.4); noiseHit(0.2, 'lowpass', 800, 200, 0.2); },
-  splat() { noiseHit(0.25, 'bandpass', 1400, 400, 0.6, 2); tone('sine', 300, 90, 0.25, 0.3); },
-  power() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.16, 0.25, i * 0.07)); },
-  fanfare() { [523, 523, 523, 698, 880, 1047].forEach((f, i) => tone('square', f, f, i === 5 ? 0.6 : 0.14, 0.12, [0, 0.12, 0.24, 0.36, 0.56, 0.72][i])); },
-  heli() { tone('sawtooth', 300, 60, 0.6, 0.15); noiseHit(0.4, 'bandpass', 2000, 300, 0.3, 3); },
-  goal() { [784, 988, 1175, 1568].forEach((f, i) => tone('triangle', f, f, 0.22, 0.28, i * 0.09)); tone('sine', 2093, 2093, 0.5, 0.12, 0.36); },
-  star(n) { const f = [880, 1109, 1319][n - 1] || 1319; tone('triangle', f, f, 0.35, 0.35); tone('sine', f * 2, f * 2, 0.5, 0.15, 0.05); tone('sine', f * 1.5, f * 1.5, 0.4, 0.1, 0.12); },
-  zap() { noiseHit(0.15, 'highpass', 4000, 1500, 0.25); tone('square', 1200, 200, 0.12, 0.08); },
-  roar() { if (actx) { Music.duck(0.4, 1.4); ROARS[monster.roar](); } },
-};
-// continuous breath sound, different per monster
-let breathSound = null;
-function breathSoundOn(on) {
-  if (!actx) return;
-  if (on && !breathSound) {
-    const g = actx.createGain(); g.gain.value = 0; g.connect(master);
-    const nodes = [];
-    const add = (n) => { nodes.push(n); n.start(); return n; };
-    const kind = monster.breath;
-    if (kind === 'fire') {
-      const s = add(noiseSrc(true)); const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.7; s.connect(f); f.connect(g);
-    } else if (kind === 'ice') {
-      const s = add(noiseSrc(true)); const f = actx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2500; s.connect(f); f.connect(g);
-      const o = add(actx.createOscillator()); o.frequency.value = 1760; const og = actx.createGain(); og.gain.value = 0.12; o.connect(og); og.connect(g);
-    } else { // laser
-      const o = add(actx.createOscillator()); o.type = 'sawtooth'; o.frequency.value = 210;
-      const o2 = add(actx.createOscillator()); o2.type = 'square'; o2.frequency.value = 316;
-      const lfo = add(actx.createOscillator()); lfo.frequency.value = 28; const lg = actx.createGain(); lg.gain.value = 40; lfo.connect(lg); lg.connect(o.frequency);
-      const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800; o.connect(f); o2.connect(f);
-      const fg = actx.createGain(); fg.gain.value = 0.35; f.connect(fg); fg.connect(g);
-    }
-    g.gain.setTargetAtTime(kind === 'laser' ? 0.25 : 0.35, actx.currentTime, 0.04);
-    breathSound = { g, nodes };
-  } else if (!on && breathSound) {
-    const b = breathSound; breathSound = null;
-    b.g.gain.setTargetAtTime(0, actx.currentTime, 0.05);
-    setTimeout(() => { for (const n of b.nodes) try { n.stop(); } catch (e) {} b.g.disconnect(); }, 400);
-  }
-}
-
 // ---------------------------------------------------------------- monster body: claws, feet, tail
 function lambert(color, emissive) { const m = new THREE.MeshLambertMaterial({ color, flatShading: true }); if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.9; } return m; }
 // your monster's body (belly, legs, feet, tail) lives in monster.js; it walks with planted feet
@@ -1377,6 +766,7 @@ function showcaseBuild(m, pop) { if (pop) showcase.pick(handDress(m)); else show
 showcaseBuild(monster);
 // personality: blinks, snorts, fidgets and a victory pose for each monster (personality.js)
 const persona = createPersonality({ scene, camera, dress: (m) => Trophies.dress(m), wearHat });
+connectSound({ monster: () => monster, onReady: (actx, master) => persona.initAudio(actx, master, (a, secs) => Music.duck(a, secs)) }); // snorts, happy grunts, victory calls
 showcase.onSnort = (m) => persona.snortSound(m);
 const armSwing = new ArmSwing();         // VR: pump your arms to walk
 rig.onStep = (p, i, strength) => {
@@ -1791,11 +1181,6 @@ function drawStarShape(g, x, y, r, fill) {
   g.beginPath();
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
   g.closePath(); g.lineJoin = 'round'; g.lineWidth = Math.max(4, r * 0.12); g.strokeStyle = '#222'; g.stroke(); g.fillStyle = fill; g.fill();
-}
-function wrapText(g, txt, maxW) { // split into lines that fit maxW with the current font
-  const words = txt.split(' '), lines = []; let line = '';
-  for (const w of words) { const t = line ? line + ' ' + w : w; if (line && g.measureText(t).width > maxW) { lines.push(line); line = w; } else line = t; }
-  if (line) lines.push(line); return lines;
 }
 function panelText(g, t, x, y, size, col, align = 'left') {
   g.font = `900 ${size}px ${COMIC_FONT}`; g.textAlign = align; g.lineWidth = 8; g.lineJoin = 'round'; g.strokeStyle = '#111';
@@ -3313,7 +2698,7 @@ function loop() {
   if (xr) { wristT -= dt; if (wristT <= 0) { wristT = 0.25; drawWrist(); } }
   else { hudT -= dt; if (hudT <= 0) { hudT = 0.12; updateHud(); } }
   renderer.render(scene, camera);
-  crowded = renderer.info.render.triangles > (xr ? 2 : 1) * 385000;
+  setCrowded(renderer.info.render.triangles > (xr ? 2 : 1) * 385000);
 }
 
 function playUpdate(dt, t, xr) {
