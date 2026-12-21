@@ -215,7 +215,7 @@ export function createLife(api) {
     bulbMat.color.setRGB(1, 0.93, 0.7).lerp(_c.set(0xb0bec5), 1 - night);
 
     // elevated track just outside the city edge
-    train.H = cityHalf + 0.32; train.wreck = 0; train.s = 0;
+    train.H = cityHalf + 0.32; train.wreck = 0; train.s = 0; train.grabbed = false;
     train.gone = false; buildTrack();
 
     // boats
@@ -345,7 +345,7 @@ export function createLife(api) {
   }
   function scareBirds(p, r) { for (const fl of flocks) if (fl.flee <= 0 && fl.c.distanceTo(p) < r) { fl.flee = 5; api.sound?.('tweet'); } }
   function derail(vx, vy, vz, at) {
-    if (train.wreck > 0) return;
+    if (train.wreck > 0 || train.grabbed) return;
     train.wreck = 7;
     api.sound?.('crash');
     for (let i = 0; i < 10; i++) emit(smoke, at.x + rnd(-0.2, 0.2), at.y, at.z + rnd(-0.2, 0.2), rnd(-0.1, 0.1), rnd(0.1, 0.3), rnd(-0.1, 0.1), rnd(1.5, 2.5), 0.05, 0.16, 0.02, 0x9e9e9e);
@@ -488,7 +488,8 @@ export function createLife(api) {
 
     // train
     const total = pathLen();
-    if (train.wreck > 0) {
+    if (train.grabbed) { /* in a claw or flying: traingrab.js moves the cars */ }
+    else if (train.wreck > 0) {
       train.wreck -= dt;
       for (const c of train.cars) {
         c.v.y -= 4 * dt; c.p.addScaledVector(c.v, dt);

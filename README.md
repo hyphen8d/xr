@@ -61,6 +61,8 @@ The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and 
 - **Comic pop-up words.** SMASH! CRUNCH! TOASTED! FROZEN! SPLOOSH! Each kind of hit has its own shape, lettering and motion (punches, collapses, fire, laser, ice, ground pound), with your monster's colour on the rim and bigger words for bigger hits. At most 3 show at once, and combos count up in one COMBO counter.
 - **Ground pound.** Slam both fists down to send a shockwave through the streets.
 - **Grab and throw.** Squeeze the grip near a car or bus (a yellow ring shows which one) and it zips into your claw. Swing and let go to throw it: the faster your swing, the harder the throw, and a little aim help steers it toward the building you were aiming at. Thrown cars smash buildings, helicopters and even mech bosses. Buses make bigger booms.
+- **Grab helicopters.** Reach up and squeeze near a helicopter. It sputters and wriggles in your claw. Swing and let go to throw it into a building, another helicopter or the boss (that counts as a swat). Let go slowly and it flies off, dizzy.
+- **Grab the train.** Squeeze near any car of the elevated train and the whole train comes with it: that car is in your claw and the rest dangle like a chain. Swing it around to smash buildings with the dangling cars, then let go to throw the whole train. Let go slowly and it just drops, then goes back on its track.
 
 ### Your monster up close
 
@@ -294,7 +296,7 @@ You're a small robot escaping a junkyard. **Pump your arms like you're running**
 
 **Power-ups** float in glowing bubbles along the track: run through one or grab it. **Rocket Boost** (orange rocket) gives a few seconds of extra speed with orange streaks flying past. **Magnet** (red horseshoe) pulls nearby bolts to you for a few seconds. **Shield** (blue badge) puts a blue bubble around you, and the next drone that reaches you bounces off it, dizzy (it blinks when it's about to pop on its own). When a drone swoops in close and you slip away, it's a **CLOSE ONE!**: a whistle, a purple pop-up and +3 bolts. After your first escape a glowing see-through **best-run ghost** robot races you: it replays how far along the track you got at each moment of your best run (the track changes, so it follows the new one), and the end screen says whether you beat it. The best run is saved (key `robot:ghost`), but not under test flags.
 
-**The Garage.** Every bolt you bring through the Escape Gate goes into your bolt bank, which is saved. In the Garage you spend them on your robot hands: **Paint** (8 colours, Gold is the priciest), **Stripes** (8 trim colours), **Antenna** (Ball Top, Lightning, Springy, Radar Dish, Twin Lights), **Sticker** (Star, Lightning, Flame, Heart, Crown, Smiley) and **Parts** (Speed Fins, Spikes, Armor Plates, Jet Cuffs). Tap an item to try it on (your hands and the turntable show it straight away), then tap **Buy**. Things you own are worn with one tap; anything you tried on but didn't buy comes off when you leave. Prices run from 30 to 220 bolts. Big green **RUN!** starts the next run in your new look. In the headset the Garage opens by itself a couple of seconds after each escape (point a controller at the board and pull the trigger; pull the trigger at the gate right away to skip it). On a screen there's a yellow **Garage** button on the start card and the escape card.
+**The Garage.** Every bolt you bring through the Escape Gate goes into your bolt bank, which is saved. In the Garage you spend them on your robot hands: **Paint** (8 colours, Gold is the priciest), **Stripes** (8 trim colours), **Antenna** (Ball Top, Lightning, Springy, Radar Dish, Twin Lights), **Sticker** (Star, Lightning, Flame, Heart, Crown, Smiley) and **Parts** (Speed Fins, Spikes, Armor Plates, Jet Cuffs). Tap an item to try it on (your hands and the turntable show it straight away), then tap **Buy**. Things you own are worn with one tap; anything you tried on but didn't buy comes off when you leave. Prices run from 30 to 220 bolts. Big green **RUN!** starts the next run in your new look. In the headset the Garage opens by itself a couple of seconds after each escape (point a controller at the board and pull the trigger: it picks the moment the trigger goes down; pull the trigger at the gate right away to skip it). On a screen there's a yellow **Garage** button on the start card and the escape card.
 
 - **In the headset:** tap **Enter VR**, then swing your arms. Speed follows how fast your hands pump and how big each swing is (long, wide swings go up to about 12.5 m/s; little quick flaps barely move you), measured against your head, and only counts when your arms take turns (one up, one down). You run where you look. Flick either thumbstick left or right to snap-turn 45 degrees. Every arm pump clanks and buzzes the controller. The speed gauge and bolt count are on your left wrist. At top speed the edge of the view darkens a little, for comfort; the camera never shakes. Pull the trigger at the end for the next stage.
 - **On an iPad or phone:** push the orange Run pad up (further = faster), push it sideways to turn, hold the yellow **Duck** button to duck, and drag anywhere else to look.
@@ -329,7 +331,7 @@ Open [`/xr/robot/?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) (or **Robo
 | A / X | Roar |
 | B / Y | Switch monster |
 | Slam both fists down | Ground pound |
-| Squeeze grip near a car | Grab it; swing and let go to throw |
+| Squeeze grip near a car, helicopter or the train | Grab it; swing and let go to throw |
 | Look at your left wrist | Watch HUD with meter, power ups and goals |
 
 ### On a computer
@@ -425,6 +427,8 @@ stomp/              Kaiju Stomp
   showcase.js       3D monster on the menu's pedestal
   personality.js    monster blinks, snorts, fidgets, victory poses and happy calls
   throw.js          grab cars and buses and throw them
+  heligrab.js       grab helicopters out of the air and throw them
+  traingrab.js      grab the whole train (cars dangle like a chain), swing it, throw it
   vehicles.js       detailed cars, buses, trucks, helicopters and the train (one instanced mesh per kind)
   props.js          close-up props: rooftop bits, street trees and lights, statue, fountain, pylons
   wobble.js         wobble and crunch: hit jiggle, cracks, tower lean (vertex shader)
