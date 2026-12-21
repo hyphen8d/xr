@@ -14,6 +14,7 @@ import { createSwing } from './swing.js';
 import { createBody } from './body.js';
 import { createTouch } from './touch.js';
 import { createSfx } from './sfx.js';
+import { createExtras, TUNE as extrasTune } from './extras.js';
 import { createMusic } from './music.js';
 
 const $ = (id) => document.getElementById(id);
@@ -51,6 +52,7 @@ const touch = createTouch({
   },
 });
 let padTurn = 0;
+const extras = createExtras(scene, { camera, sfx, body, rumble }); // power-ups, near misses, best-run ghost
 
 // ---------------------------------------------------------------- the maze (built again for every run)
 let maze, yard, bolts, drones, pipes, tall = 0, world = null, seed = FIXED || 7;
@@ -64,6 +66,7 @@ function build(s) {
   drones = createDrones(world, { maze, camera, count: DRONES, delays: Q.has('short') ? [6] : [5, 16], sfx });
   drones.onCatch = carryBack;
   pipes = createPipes(world, { maze, rnd: seeded(s * 13 + 1), on: Q.get('pipes') !== '0' });
+  extras.build({ maze, bolts, drones, rnd: seeded(s * 7 + 11) });
 }
 // a row of 5 bolts along every other step of the way out, and one tucked into every dead end
 function boltRows(rnd) {
@@ -102,7 +105,7 @@ function reset() {
   dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0);
   yaw = 0; pitch = -0.05; aim();
   if (!FIXED && state !== 'menu') build((Math.random() * 1e9) | 0);
-  swing.reset(); bolts.reset(); drones.reset(); pipes.reset(); tall = 0; body.setBolts(0);
+  swing.reset(); bolts.reset(); drones.reset(); pipes.reset(); extras.reset(); tall = 0; body.setBolts(0);
   time = 0; started = false; trail = [maze.start];
   if (doneSign) { scene.remove(doneSign); doneSign = null; }
   startSign.visible = true;
@@ -118,14 +121,14 @@ function begin(m) {
 }
 function finish() {
   if (state !== 'run') return;
-  state = 'done'; swing.reset(); drones.stop(); sfx.escape(); music.sting('finish');
+  state = 'done'; swing.reset(); drones.stop(); sfx.escape(); music.sting('finish'); extras.stop();
   rumble(0, 0.6, 200); rumble(1, 0.6, 200);
   const t = clockText(time), sub = `Time ${t}  ·  Bolts ${bolts.count}  ·  Full Rows ${bolts.rowsDone} / ${bolts.rows}`;
   doneSign = makeSign('YOU ESCAPED!', '#1b2230', '#5aff8a', 2.6, mode === 'vr' ? sub + '  ·  Pull Trigger To Run Again' : sub);
   camera.getWorldPosition(head); camera.getWorldDirection(dir); dir.y = 0; dir.normalize();
   doneSign.position.copy(head).addScaledVector(dir, 3); doneSign.position.y = head.y + 0.2; doneSign.lookAt(head.x, doneSign.position.y, head.z);
   scene.add(doneSign);
-  $('doneStats').textContent = sub;
+  $('doneStats').textContent = sub + '  ·  ' + extras.finish(time, doneSign);
   if (mode === 'screen') setTimeout(() => { if (state === 'done') $('done').style.display = 'flex'; }, 900);
 }
 function again() { state = 'run'; reset(); sfx.go(); }
@@ -168,6 +171,7 @@ function loop() {
       yaw -= (padTurn + touch.keyTurn()) * 1.8 * dt; aim();
       if (speed > 0.3) { stepT -= dt * (1.4 + speed * 0.25); if (stepT <= 0) { stepT = 1; sfx.step(speed); } }
     }
+    speed = extras.speed(speed);
     if (speed > 0.4 && !started) { started = true; sfx.go(); music.sting('start'); }
     if (started) time += dt;
     // run where your head looks
@@ -181,8 +185,9 @@ function loop() {
     const px = head.x, pz = head.z, hit = pipes.update(dt, head); dolly.position.x += head.x - px; dolly.position.z += head.z - pz;
     if (hit === 'bonk') { sfx.bonk(); music.duck(); swing.reset(); rumble(0, 0.9, 90); rumble(1, 0.9, 90); } else if (hit === 'whoosh') { sfx.whoosh(); rumble(0, 0.3, 40); rumble(1, 0.3, 40); }
     const cell = maze.cellAt(head.x, head.z); if (cell >= 0 && cell !== trail[trail.length - 1]) trail.push(cell);
-    drones.update(dt, head, started);
     const hands = mode === 'vr' ? [0, 1].map(i => body.gripWorld(i, hw[i])) : [];
+    extras.update(dt, head, hands, time, started);
+    drones.update(dt, head, started);
     for (const g of bolts.update(dt, head, hands, camera)) {
       sfx.bolt(g.k); body.setBolts(bolts.count);
       if (g.row) { sfx.row(); rumble(0, 1, 260); rumble(1, 1, 260); flashRow(); } else { rumble(0, 0.5, 50); rumble(1, 0.5, 50); }
@@ -234,5 +239,6 @@ window.__robot = { renderer, scene, camera, dolly, swing, body, begin, again, fi
   face(a) { yaw = a; aim(); }, // turn to a heading on a screen (tests)
   // to (gate x, z): smoke tests jump to just before the gate this way
   teleport(z) { camera.getWorldPosition(head); dolly.position.z += z - head.z; dolly.position.x += maze.gate.x - head.x; } };
+Object.assign(window.__robot, { extras }); Object.assign(window.__robot.tune ||= {}, extrasTune);
 // chase music (music.js): its live knobs go to the dev panel as tune.music
 Object.assign(window.__robot, { music }); (window.__robot.tune ??= {}).music = music.tune;
