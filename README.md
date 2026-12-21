@@ -13,6 +13,7 @@ Everything runs in the browser, so there's nothing to install. The games also wo
 | Kaiju Stomp | [/xr/stomp/](https://hyphen8d.github.io/xr/stomp/) | Be a giant monster and smash a tiny city |
 | Blossom Pond | [/xr/pond/](https://hyphen8d.github.io/xr/pond/) | Breathe with a glowing blossom in a cherry blossom garden |
 | Runaway Robot | [/xr/robot/](https://hyphen8d.github.io/xr/robot/) | Pump your arms to run a winding chase track: duck, climb, combo, dodge goofy drones |
+| Chess Quest | [/xr/chess/](https://hyphen8d.github.io/xr/chess/) | Learn chess at a clockwork robot's table: a refresher on every piece, and a board to try things on |
 
 ---
 
@@ -315,6 +316,22 @@ Open [`/xr/robot/?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) (or **Robo
 - **Reset To Defaults** puts everything back. Your settings are kept on that device (localStorage `robot:dev`) for the next `?dev=1` visit, and are never used without `?dev=1`, so normal play always uses the defaults. The panel lists what you changed, so you can read the numbers out to be baked in.
 - For code: `robot/tune.js` holds the live values; a module registers its own group with `tune('name', { defaults }, { key: [min, max, step, 'Label', 'run'] })` and reads the values live. A plain object on `window.__robot.tune` shows up too.
 
+## Chess Quest
+
+You sit at a wooden table in a clock tower hall at dusk. Across from you is **Old Tock**, a clockwork chess coach with a moustache and a real clock in his chest (it shows the right time). He nods, thinks, shakes his head and cheers as you play.
+
+This is the first step of a bigger chess trainer. "What move should you make here?" challenges, ranks and full games against Old Tock come next.
+
+- **Piece Refresher.** Seven short lessons: Rook, Bishop, Queen, Knight, King, Pawn and Special Moves (castling, en passant, promotion). Most steps ask you to collect every coin with one piece, and tell you the fewest moves it can be done in. The rest ask for the right move in a real position, with a **Hint** button. Do them in any order and skip what you know.
+- **Free Board.** Move both sides by the real rules, with check, checkmate, draws, promotion and **Take Back**.
+- **Legal squares glow** when you pick up a piece. A move that isn't allowed goes back to where it came from.
+
+**On the Quest:** tap **Enter VR** and stay seated. Reach out and squeeze the grip or trigger to pick up a piece, then let go over a square. You can also point at a piece from further away. Point at the card and pull the trigger to press a button. Hold the Quest button to recentre if the table is in the wrong place.
+
+**On an iPad, iPhone or computer:** drag a piece, or tap it and then tap a square.
+
+**Saved:** the fewest moves you used on each lesson step (`chess/save.js`, same rules as Kaiju Stomp's). Test links never save progress.
+
 ## How to play Kaiju Stomp
 
 ### On the Quest 3S
@@ -365,7 +382,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 
 ## The hub
 
-The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big tile per game under a twinkling night sky. The Kaiju Stomp tile shows your monster level, the Blossom Pond tile shows your streak (or koi), and the Runaway Robot tile has a little robot running from a drone. The version label sits bottom-right; tap it 5 times for the Test Mode panel (see [Test links](#test-links)).
+The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big tile per game under a twinkling night sky. The Kaiju Stomp tile shows your monster level, the Blossom Pond tile shows your streak (or koi), and the Runaway Robot tile has a little robot running from a drone, and the Chess Quest tile has Old Tock at his board. The version label sits bottom-right; tap it 5 times for the Test Mode panel (see [Test links](#test-links)).
 
 ## For developers
 
@@ -375,7 +392,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - **Version:** lives in one place, [`version.js`](version.js). The hub and the Kaiju Stomp menu show it in the bottom-right corner. Bump it there for a new release.
 - **Cache busting is automatic.** Never write `?v=` numbers by hand. On deploy, [`tools/stamp.cjs`](tools/stamp.cjs) adds `?v=<commit>` to every script link, so browsers always load fresh, matching code.
 - **Checks:** every pull request runs [`tools/smoke.cjs`](tools/smoke.cjs) headless. It loads every test link, fails on errors, duplicate modules or lost saves, and keeps triangles and draw calls under a budget, both at the start of a city and while smashing it. Run it yourself with `node tools/smoke.cjs`.
-- **Saved progress** goes through each game's own `save.js` only ([`stomp/save.js`](stomp/save.js), [`pond/save.js`](pond/save.js)). It has a schema number and makes a backup before migrating.
+- **Saved progress** goes through each game's own `save.js` only ([`stomp/save.js`](stomp/save.js), [`pond/save.js`](pond/save.js), [`robot/save.js`](robot/save.js), [`chess/save.js`](chess/save.js)). It has a schema number and makes a backup before migrating.
 - **For Claude threads:** see [`CLAUDE.md`](CLAUDE.md).
 - **What's New:** kid-friendly patch notes live in [`stomp/news.js`](stomp/news.js). Add a new entry at the top of `NEWS` (new `id`, the `version` it ships in, NEW / BETTER / FIXED lines) and it pops up once on the Kaiju Stomp menu for everyone who hasn't seen it. The ✨ What's New button opens it again.
 
@@ -392,6 +409,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
 - Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start, [`?phone=1`](https://hyphen8d.github.io/xr/pond/?phone=1) the phone menu sheet on a computer (`?phone=0` turns it off on a phone), [`?stats=1`](https://hyphen8d.github.io/xr/pond/?stats=1) opens the Stats page with ten weeks of made-up practice. [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
 - Runaway Robot (`?short`, `?seed`, `?drones`, `?pipes`, `?climb`, `?ramps`, `?bolts` and `?dev` never save): [`?short=1`](https://hyphen8d.github.io/xr/robot/?short=1) a short 120 m track with one drone, [`?seed=42`](https://hyphen8d.github.io/xr/robot/?seed=42) the same track every run, [`?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) the Dev panel (toggles and tuning sliders, see Dev mode above), [`?climb=0`](https://hyphen8d.github.io/xr/robot/?climb=0) no crate walls, [`?drones=0`](https://hyphen8d.github.io/xr/robot/?drones=0) no drones, [`?pipes=0`](https://hyphen8d.github.io/xr/robot/?pipes=0) no pipes, [`?ramps=0`](https://hyphen8d.github.io/xr/robot/?ramps=0) no jump pads or slides, [`?music=0`](https://hyphen8d.github.io/xr/robot/?music=0) chase music off (M key toggles it on a computer), [`?touch=1`](https://hyphen8d.github.io/xr/robot/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/robot/?touch=0) the Run pad on or off, [`?bolts=2000`](https://hyphen8d.github.io/xr/robot/?bolts=2000) start with 2000 bolts to try the Garage (nothing is saved)
+- Chess Quest (none of these save): [`?engine=1`](https://hyphen8d.github.io/xr/chess/?engine=1) times the chess engine on this device, [`?lesson=knight`](https://hyphen8d.github.io/xr/chess/?lesson=knight) opens one lesson (rook, bishop, queen, knight, king, pawn, special), [`?free=1`](https://hyphen8d.github.io/xr/chess/?free=1) opens the Free Board
 - **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
 
 ### Run it locally
@@ -510,6 +528,22 @@ robot/              Runaway Robot (uses stomp/lib's Three.js)
   sfx.js            WebAudio clanks, bolt dings, drone horn, buzz and BOING, pipe BONK and WHOOSH, escape jingle
   music.js          upbeat chase music that follows your running speed, start and finish stings
   ui.js             the look of every floating sign and pop-up (cartoon cards in Lilita One), the headset Stage Clear board, the screen stat tiles
+chess/              Chess Quest (uses stomp/lib's Three.js)
+  index.html        start card, screen card and speech bubble styles
+  main.js           start, seat and recentre in VR, screen framing, loop, window.__chess
+  play.js           the menu, lesson steps, Free Board, promotion card, engine speed test
+  lessons.js        the seven lessons as data, and lessonCheck(), which proves each one can be solved
+  board.js          the board: placing, moving and taking pieces, coins, glowing squares, shadows (no rules in here)
+  control.js        picking up and placing: VR hands and pointer, mouse and touch; gloves and rumble
+  ui.js             the card and Old Tock's speech bubble: canvas signs in VR, HTML on a screen
+  tock.js           Old Tock: model, clock, reactions
+  pieces.js         the chess pieces and coins
+  room.js           the hall, table, windows and lights
+  kit.js            shape and texture helpers, bake() merges a model into a few draw calls
+  engine.js         runs Stockfish in a worker: think(fen, { depth }), speedTest()
+  sfx.js            WebAudio wood clicks, coins and chimes
+  save.js           the one door to saved chess progress (chess:learn)
+  lib/              chess.js (rules, BSD-2) and Stockfish 19 lite (engine, GPL-3.0), with licences; see lib/README.md
 ```
 
 To add a game, make a new folder next to `stomp/` and add a tile for it in the root `index.html`.

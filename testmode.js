@@ -27,6 +27,12 @@
       ['Touch Pad', 'robot/?touch=1'],
       ['Garage With 2000 Bolts', 'robot/?bolts=2000'],
     ]],
+    ['Chess Quest', [
+      ['Engine Speed Test', 'chess/?engine=1'],
+      ['Free Board', 'chess/?free=1'],
+      ['Knight Lesson', 'chess/?lesson=knight'],
+      ['Special Moves Lesson', 'chess/?lesson=special'],
+    ]],
     ['Kaiju Stomp', [
       ['Max Monster Level', 'stomp/?lvl=20'],
       ['Monster Level 1', 'stomp/?lvl=1'],

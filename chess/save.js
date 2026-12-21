@@ -1,0 +1,31 @@
+// Chess Quest: the one door to saved progress, built the same way as stomp/save.js.
+//   Save.json('learn', {})   Save.set('learn', {...})
+// Rules: add new keys to KEYS. Never change what an existing key holds in place: bump SCHEMA and add a step
+// to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?engine) call Save.off().
+export const KEYS = {
+  learn: 'chess:learn', // { rook: [2, 4, null], ... } fewest moves used on each step of each lesson (lessons.js); null = not done yet
+};
+export const SCHEMA = 1;
+const SCHEMA_KEY = 'chess:schema', BACKUP_KEY = 'chess:backup';
+const MIGRATE = { 1: () => {} }; // 1 is the first layout: nothing to convert
+
+const ls = (() => { try { return window.localStorage; } catch (e) { return null; } })();
+let writes = true;
+const full = (name) => { const k = KEYS[name]; if (!k) console.error(`chess save.js: unknown save key "${name}" (add it to KEYS)`); return k; };
+export const Save = {
+  json(name, fallback = null) { const k = full(name); if (!k || !ls) return fallback; try { const v = ls.getItem(k); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
+  set(name, value) { const k = full(name); if (!k || !ls || !writes) return; try { ls.setItem(k, JSON.stringify(value)); } catch (e) {} },
+  off() { writes = false; },
+  get writing() { return writes; },
+};
+
+(function migrate() {
+  if (!ls) return;
+  try {
+    const from = +ls.getItem(SCHEMA_KEY) || 0; if (from >= SCHEMA) return;
+    const data = {}; for (const k of Object.values(KEYS)) { const v = ls.getItem(k); if (v != null) data[k] = v; }
+    if (Object.keys(data).length) ls.setItem(BACKUP_KEY, JSON.stringify({ schema: from, at: new Date().toISOString(), data }));
+    for (let n = from + 1; n <= SCHEMA; n++) MIGRATE[n]?.();
+    ls.setItem(SCHEMA_KEY, String(SCHEMA));
+  } catch (e) { console.error('chess save.js: migration failed, old save left as it was', e); }
+})();

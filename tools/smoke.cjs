@@ -1,4 +1,4 @@
-// Smoke test + perf budget for the hub, Kaiju Stomp, Blossom Pond and Runaway Robot. Runs headless (no headset, no GPU) in
+// Smoke test + perf budget for the hub, Kaiju Stomp, Blossom Pond, Runaway Robot and Chess Quest. Runs headless (no headset, no GPU) in
 // about a minute, locally or on every pull request (.github/workflows/check.yml).
 //
 //   node tools/smoke.cjs            (needs Playwright: npm i playwright && npx playwright install chromium)
@@ -20,8 +20,9 @@ const BUDGET = {            // per view, desktop camera at the start of a level.
 const BUSY = { tris: 450000, calls: 175 }; // city 3 in the thick of it: blasts, meteors and running citizens. Measured 2026-12-21 over 3 random cities: peaks 377k to 439k, up to 155 draws
 const POND_BUDGET = { tris: 240000, calls: 70 }; // Blossom Pond, per view. 2026-12-16: 174k/46 at v1; raised to 230k for 8 more cherry trees + fuller bushes (~200k), 2026-12-16 later: 240k/70 for the island, double grass and garden props (~215k/58); Kaiju Stomp allows 270k/160
 const ROBOT_BUDGET = { tris: 150000, calls: 100 }; // Runaway Robot, per view. 2026-12-20 first alley: ~60k/18 (the plan targets 150k/100 with drones and obstacles)
+const CHESS_BUDGET = { tris: 95000, calls: 75 }; // Chess Quest, per view. 2026-12-21 full board: 72k/58
 const ROOT = path.resolve(__dirname, '..');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' };
 const fails = [];
 const fail = (msg) => { fails.push(msg); console.log('  FAIL ' + msg); };
 const ok = (msg) => console.log('  ok   ' + msg);
@@ -235,6 +236,68 @@ function check(name, t) {
         g.ls.length ? fail(`${name}: test flag wrote saves ${g.ls}`) : ok('test flags save nothing');
         await tap(860, 630); await settle(t.page, 300);
         (await t.page.evaluate(() => window.__robot.state)) === 'run' ? ok('RUN! starts a run') : fail(`${name}: RUN! did not start a run`);
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t);
+      await t.page.close();
+    }
+
+    {
+      // Chess Quest: a lesson by tapping, dragging with a mouse, VR hands, a whole game by the rules, saves
+      const name = 'chess/';
+      console.log(name);
+      const t = await open(browser, base, name);
+      try {
+        await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 });
+        await t.page.click('#btnScreen'); await settle(t.page, 500);
+        const s = await t.page.evaluate(() => { const i = window.__chess.renderer.info.render; return { tris: i.triangles, calls: i.calls }; });
+        const line = `full board: ${Math.round(s.tris / 1000)}k tris, ${s.calls} draws (budget ${CHESS_BUDGET.tris / 1000}k, ${CHESS_BUDGET.calls})`;
+        if (s.tris > CHESS_BUDGET.tris || s.calls > CHESS_BUDGET.calls) fail(line); else ok(line);
+        const lc = await t.page.evaluate(() => window.__chess.lessonCheck());
+        lc.bad.length ? fail('lessons: ' + lc.bad.join('; ')) : ok('every lesson step can be solved');
+        // first rook step: tap to a6, then drag to f6
+        const spot = (sq) => t.page.evaluate((sq) => { const C = window.__chess, v = C.camera.position.clone().set(('abcdefgh'.indexOf(sq[0]) - 3.5) * 0.06, 0.82, (4.5 - sq[1]) * 0.06).project(C.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, sq);
+        await t.page.click('#card button >> text=Rook'); await settle(t.page, 200);
+        await t.page.mouse.click(...await spot('a1')); await t.page.mouse.click(...await spot('a6')); await settle(t.page, 700);
+        await t.page.mouse.move(...await spot('a6')); await t.page.mouse.down(); await t.page.mouse.move(...await spot('d6'), { steps: 4 }); await t.page.mouse.move(...await spot('f6'), { steps: 4 }); await t.page.mouse.up();
+        await t.page.waitForFunction(() => /Got It/.test(document.getElementById('card').innerText), null, { timeout: 8000 });
+        const sv = await t.page.evaluate(() => localStorage.getItem('chess:learn'));
+        sv === '{"rook":[2,null,null]}' ? ok('tap and drag finish a step, saved') : fail(`${name}: chess:learn is ${sv}`);
+        await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 });
+        (await t.page.evaluate(() => window.__chess.play.learn.rook?.[0])) === 2 ? ok('progress kept after reload') : fail(`${name}: progress lost on reload`);
+        // VR hands: reach for the knight, squeeze, carry it, let go (controllers faked)
+        const vr = await t.page.evaluate(() => {
+          const C = window.__chess, K = C.control, h = K.hands[1], V = C.camera.position.constructor; C.renderer.setAnimationLoop(null);
+          C.begin('vr'); C.play.free(); C.dolly.position.set(0, 0, 0); C.dolly.rotation.set(0, 0, 0); h.aimAt.dispatchEvent({ type: 'connected', data: { handedness: 'right' } }); h.aimAt.visible = h.grip.visible = true;
+          const at = (x, y, z) => { for (const o of [h.aimAt, h.grip]) { o.matrix.makeTranslation(x, y, z + 0.075); o.matrixWorldNeedsUpdate = true; } K.update(); }, X = (s) => ('abcdefgh'.indexOf(s[0]) - 3.5) * 0.06, Z = (s) => (4.5 - s[1]) * 0.06;
+          at(X('g1'), 0.86, Z('g1')); const near = h.near; h.aimAt.dispatchEvent({ type: 'squeezestart' }); at(X('f2'), 0.95, Z('f2')); const held = K.held?.from; at(X('f3'), 0.88, Z('f3')); h.aimAt.dispatchEvent({ type: 'squeezeend' });
+          const moved = C.play.game.get('f3')?.type; h.aimAt.dispatchEvent({ type: 'selectstart' }); h.aimAt.dispatchEvent({ type: 'selectend' });
+          // point at the card's last button (All Lessons) and pull the trigger
+          const i = C.ui.model.buttons.length - 1, p = new V(); let hit = false;
+          for (let u = -0.29; u < 0.3 && !hit; u += 0.02) for (let v = -0.22; v < 0.23; v += 0.02) { p.set(u, v, 0); C.ui.card.localToWorld(p); const o = new V(0.1, 1.1, 0.2), m = h.aimAt.matrix; m.lookAt(o, p, C.camera.up); m.setPosition(o); h.grip.matrix.copy(m); h.aimAt.matrixWorldNeedsUpdate = h.grip.matrixWorldNeedsUpdate = true; K.update(); if (h.over?.i === i) { hit = true; break; } }
+          h.aimAt.dispatchEvent({ type: 'selectstart' }); return { near, held, moved, hit, view: C.play.view };
+        });
+        vr.near === 'g1' && vr.held === 'g1' && vr.moved === 'n' && vr.hit && vr.view === 'menu' ? ok('VR hands: grab, carry, drop, press a button') : fail(`${name}: VR hands ${JSON.stringify(vr)}`);
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t);
+      await t.page.close();
+    }
+    {
+      // Chess Quest rules on the Free Board (castling, en passant, promotion, checkmate), and the engine
+      const name = 'chess/?engine=1';
+      console.log(name);
+      const t = await open(browser, base, name);
+      try {
+        await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 });
+        await t.page.click('#btnScreen');
+        const e = await t.page.evaluate(async () => { const r = await window.__chess.engine.think('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', { depth: 6 }); return [r.best, r.lines[0].mate]; });
+        e[0] === 'd1d8' && e[1] === 1 ? ok('engine finds mate in one') : fail(`${name}: engine said ${JSON.stringify(e)}`);
+        const g = await t.page.evaluate(async () => {
+          const C = window.__chess, wait = (ms) => new Promise(r => setTimeout(r, ms)), go = async (list) => { for (const m of list.split(' ')) { C.control.tap(m.slice(0, 2)); C.control.tap(m.slice(2, 4)); if (m[4]) { C.ui.press('qrbn'.indexOf(m[4])); await wait(50); } } };
+          const same = () => { const G = C.play.game, a = {}; for (const r of G.board()) for (const q of r) if (q) a[q.square] = q.color + q.type; const b = {}; for (const s in C.board.things) b[s] = C.board.things[s].userData.color + C.board.things[s].userData.type; return Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => a[k] === b[k]); };
+          const out = {}; C.play.free(); await go('e2e4 a7a6 e4e5 d7d5 e5d6 a6a5 g1f3 a5a4 f1c4 a4a3 e1g1 a3b2 d6c7 b2a1n c7b8q'); out.ep = !C.play.game.get('d5'); out.castled = C.play.game.get('g1')?.type === 'k' && C.play.game.get('f1')?.type === 'r'; out.promo = C.play.game.get('b8')?.type === 'q' && C.play.game.get('a1')?.type === 'n'; out.same = same();
+          C.play.free(); await go('f2f3 e7e5 g2g4 d8h4'); out.mate = C.ui.model.title; out.same2 = same(); out.saves = Object.keys(localStorage).filter(k => k === 'chess:learn').length; return out;
+        });
+        g.ep && g.castled && g.promo && g.same && g.same2 && g.mate === 'Checkmate!' && !g.saves ? ok('en passant, castling, promotion and checkmate') : fail(`${name}: rules ${JSON.stringify(g)}`);
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t);
       await t.page.close();
