@@ -92,6 +92,14 @@ Glowing orbs float near you. Grab one for a power up:
 - Each level has its own sky, mountains and time of day: morning, noon, golden hour, sunset and twilight (with lit windows).
 - In VR, a **wrist watch** on your left claw shows three big bars (health, breath, how much city is left) and the one goal you're on. Finish it and the next goal slides in.
 
+### Daily Challenge
+
+- Every day brings one new **Daily Challenge**, the same all day, like "Stomp 30 cars", "Swat 6 helicopters" or "Topple 2 star towers" (`daily.js`). It counts in **every city you play that day**, so getting knocked out or stopping for dinner never loses it. It's never the same one two days in a row.
+- The menu shows today's challenge under the play buttons, with a progress bar and your **🔥 streak** (days in a row). Finish it to grow the streak; miss a day and it starts again from 1.
+- In VR the watch's goal box shows the daily one for a few seconds after it moves, now and then while you play, and all the time once the city's goals are done. On a screen it's the 📅 line under the city goals.
+- Finishing it gives a big boost to your monster level (twice a city goal), confetti and a banner. Streaks of 3, 7, 14, 30, 50 and 100 days get a special banner.
+- Saved in `kaiju:daily`. Test links (`?sb`, `?lvl`, `?boss`) never save it. To try it from the console: `__kaiju.daily.today()` and `__kaiju.daily.event('cars')`.
+
 ### Trophy Room and saved progress
 
 - **Saved progress.** The game remembers which city you reached. Next time, the menu shows **Continue City N** (picked) and **Start Fresh**, which goes back to city 1. Monster level and trophies are never wiped.
@@ -418,6 +426,7 @@ stomp/              Kaiju Stomp
   bossmerge.js      draws the whole mech as one skinned mesh (one draw call, Quest budget)
   afterwin.js       after a city falls: keep smashing, then Next City or Victory Lap buttons
   newspaper.js      The Daily Stomp: newspaper front page with a photo of your rampage when you leave a city
+  daily.js          Daily Challenge: one smash goal a day across all cities, streak, menu card
   save.js           the one door to saved progress (localStorage keys, schema, backup)
   showcase.js       3D monster on the menu's pedestal
   personality.js    monster blinks, snorts, fidgets, victory poses and happy calls

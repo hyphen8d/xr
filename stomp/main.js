@@ -29,6 +29,7 @@ import { tankGeo, antennaGeo, stackGeo, pineGeo, ballTreeGeo, trunkGeo } from '.
 import { Save } from './save.js';
 import { createAfterWin } from './afterwin.js';
 import { createNewspaper } from './newspaper.js';
+import { createDaily } from './daily.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -1618,6 +1619,8 @@ function drawWrist() {
   g.fillStyle = '#232637'; g.beginPath(); g.roundRect(24, 352, 464, 130, 28); g.fill();
   const gl = goals.find(x => !x.done);
   const left = goals.filter(x => !x.done).length;
+  const dw = daily.wrist(left); // now and then the Daily Challenge takes the goal box (daily.js)
+  if (dw) { g.font = `72px ${COMIC_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(dw.icon, 78, 420); g.textAlign = 'left'; wristGoalText(g, dw.text, dw.sub, '#ffb74d'); wristTex.needsUpdate = true; return; }
   drawStarShape(g, 78, 417, 36, gl ? '#3b3f50' : '#ffd600');
   if (!gl) { wristGoalText(g, goals.length ? 'All goals done! Smash the city!' : 'Smash the city!', '', '#ffd600'); }
   else wristGoalText(g, `${gl.icon} ${gl.text}`, gl.need > 1 ? `${gl.have} of ${gl.need}` : left > 1 ? `${goals.length - left + 1} of ${goals.length} goals` : 'Last goal!', '#fff');
@@ -1693,6 +1696,7 @@ function setupGoals(lv) {
 function goalDone(id) { const g = goals.find(x => x.id === id); return !g || g.done; }
 function goalEvent(id, val) {
   if (state !== 'play') return;
+  daily.event(id, val); // the Daily Challenge counts in every city (daily.js)
   const g = goals.find(x => x.id === id); if (!g || g.done) return;
   g.have = val != null ? Math.max(g.have, val) : g.have + 1;
   if (g.have >= g.need) {
@@ -1704,6 +1708,13 @@ function goalEvent(id, val) {
     camera.getWorldPosition(camW); confetti(camW.x, camW.y + 0.4 * scale(), camW.z, 30, 1);
   }
 }
+// Daily Challenge: one goal a day across all cities, with a streak (daily.js)
+const daily = createDaily({ onDone: (d) => {
+  if (!SANDBOX) lvl.gain(goalBonus() * 2);
+  sfx.goal(); citizens.cheer(3); persona.cheer(monster, scale());
+  showBanner(d.milestone ? `🔥 ${d.streak} DAY STREAK! 🔥` : '📅 DAILY CHALLENGE! 📅', '#ff9100', d.streak > 1 ? `${d.text} · ${d.streak} days in a row!` : `${d.text} · Come back tomorrow!`, '#ffffff', 3.2);
+  camera.getWorldPosition(camW); confetti(camW.x, camW.y + 0.4 * scale(), camW.z, 50, 1);
+} });
 let starT = 0;
 function updateTowerStar(dt, t) {
   if (!towerStar.visible || !tallest) return;
@@ -2976,12 +2987,13 @@ function beginPlay(m) {
   setTimeout(() => showBanner(`LEVEL ${level}`, '#ffd600', `${monster.breathName}: ${monster.breathHint}`), 400);
   if (SANDBOX) setTimeout(() => { if (state === 'play') showBanner('SANDBOX MODE', '#00e676', m === 'desk' ? 'Nothing attacks. Powers: 5-8 or the buttons' : 'Nothing attacks. Grab any orb!', '#ffffff', 3); }, 2000);
   setTimeout(() => { if (state === 'play') showBanner('SWITCH MONSTERS', '#80d8ff', m === 'desk' ? (Touch.active ? 'Tap 🔄 anytime' : 'Press Q or 1-3 anytime') : 'Press B or Y anytime', '#ffffff', 2.4); }, 3600);
+  setTimeout(() => { const d = daily.today(); if (state === 'play' && !d.done) showBanner('📅 DAILY CHALLENGE', '#ff9100', `${d.text} (${d.have}/${d.need})`, '#ffffff', 2.6); }, 6200);
 }
 function backToMenu() {
   state = 'menu';
   haptics.stop();
   for (const tr of trails) tr.hide();
-  drawResume(); trophyRoom.refresh(); drawLevel();
+  drawResume(); trophyRoom.refresh(); drawLevel(); daily.refresh();
   $('menu').style.display = 'flex'; $('pause').style.display = 'none';
   $('hud').style.display = 'none'; $('cross').style.display = 'none'; $('keys').style.display = 'none';
   if (SANDBOX) $('sbPanel').style.display = 'none';
@@ -3022,7 +3034,7 @@ function updateHud() {
   $('hudBar').style.width = Math.min(100, destroyedCells / totalCells / WIN_PCT * 100) + '%';
   $('hudBreath').style.width = (active.super > 0 ? 100 : energy * 100) + '%';
   $('hudBreathName').textContent = overheat > 0 ? `${monster.emoji} RECHARGING... ${Math.ceil(overheat)}` : `${monster.emoji} ${active.super > 0 ? 'SUPER ' : ''}${monster.breathName} ${Touch.active ? '' : '(hold F)'}`;
-  $('goals').innerHTML = goals.map(g => `<div class="${g.done ? 'done' : ''}">${g.done ? '⭐' : '☆'} ${g.text}${g.done || g.need === 1 ? '' : ` <span>${g.have}/${g.need}</span>`}</div>`).join('');
+  $('goals').innerHTML = goals.map(g => `<div class="${g.done ? 'done' : ''}">${g.done ? '⭐' : '☆'} ${g.text}${g.done || g.need === 1 ? '' : ` <span>${g.have}/${g.need}</span>`}</div>`).join('') + daily.hudLine();
   $('powers').textContent = POWER_KEYS.filter(k => active[k] > 0).map(k => `${k === 'super' ? monster.emoji : POWERS[k].emoji} ${POWERS[k].name} ${Math.ceil(active[k])}`).join('   ');
 }
 
@@ -3444,6 +3456,7 @@ Object.assign(window.__kaiju, { bodyShadow });
 Object.assign(window.__kaiju, { afterWin });
 Object.assign(window.__kaiju, { paper }); // newspaper front page (newspaper.js)
 Object.assign(window.__kaiju, { heliGrab, trainGrab, train: life.train });
+Object.assign(window.__kaiju, { daily }); // Daily Challenge (daily.js)
 Object.assign(window.__kaiju, { cityTheme }); // which themed city this is (citythemes.js)
 Object.assign(window.__kaiju, { dirtyAll() { for (const b of buildings) dirtyM.add(b); }, packFaces, flushCity, blockMesh: () => blockMesh, faceMeshes: () => faceBufs.map(F => F.mesh) });
 // test hooks for the pop-up / banner queue
