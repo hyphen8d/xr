@@ -2,6 +2,7 @@
 // The junk (crushed cars, tyres, barrels, crates, fridges, dirt mounds, crane beams) is one InstancedMesh
 // per kind for every 40 m chunk of track; only chunks near you are drawn. Seeded, so a seed gives the same yard.
 import * as THREE from 'three';
+import { addScenery, carGeometry, grimeTexture, moundTexture } from './scenery.js';
 
 const CAR = [0xd24a3a, 0x3a7ad2, 0x4aa65a, 0xe8b23a, 0x8a5ad2, 0x9aa6b2, 0x2ab8b0];
 
@@ -34,7 +35,8 @@ export function buildYard(scene, { track, seed = 7 } = {}) {
   const sky = skyDome(0x6aa0e8, 0xffcf9a); sky.renderOrder = -1; root.add(sky);
 
   // ground: plain dirt everywhere, and a textured ribbon under the track (tyre tracks run along it)
-  const outer = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshLambertMaterial({ color: 0x8a7458 }));
+  const outerTex = moundTexture(); outerTex.repeat.set(800, 800);
+  const outer = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshLambertMaterial({ color: 0x9a8262, map: outerTex }));
   outer.rotation.x = -Math.PI / 2; outer.position.y = -0.01; root.add(outer);
   const F = { m: new THREE.Vector3(), d: new THREE.Vector3(), n: new THREE.Vector3() };
   {
@@ -51,12 +53,12 @@ export function buildYard(scene, { track, seed = 7 } = {}) {
   // junk kit: collect a matrix (and colour) per piece into the chunk of track it belongs to; each chunk
   // gets one InstancedMesh per kind, so far-away chunks can be skipped (fog hides them anyway)
   const GEO = {
-    car: new THREE.BoxGeometry(1.9, 0.45, 0.95), glass: new THREE.BoxGeometry(0.62, 0.12, 0.9), tyre: new THREE.TorusGeometry(0.32, 0.13, 5, 10),
+    car: carGeometry(), tyre: new THREE.TorusGeometry(0.32, 0.13, 5, 10),
     barrel: new THREE.CylinderGeometry(0.3, 0.3, 0.85, 8), crate: new THREE.BoxGeometry(0.8, 0.8, 0.8), fridge: new THREE.BoxGeometry(0.7, 1.4, 0.6),
     mound: new THREE.IcosahedronGeometry(1, 1), beam: new THREE.BoxGeometry(1, 1, 1),
   };
-  const FIXED = { glass: 0x6fa8c8, tyre: 0x24242a, fridge: 0xe8eef2 };
-  const MAT = {}; for (const k in GEO) MAT[k] = new THREE.MeshLambertMaterial({ color: FIXED[k] ?? 0xffffff, flatShading: k === 'mound' });
+  const FIXED = { tyre: 0x24242a, fridge: 0xe8eef2 };
+  const grime = grimeTexture(), MAT = {}; for (const k in GEO) MAT[k] = new THREE.MeshLambertMaterial({ color: FIXED[k] ?? 0xffffff, flatShading: k === 'mound', map: k === 'mound' ? moundTexture() : grime, vertexColors: k === 'car' });
   const CHUNK = 40, chunks = [];
   let cur = null;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
@@ -64,10 +66,9 @@ export function buildYard(scene, { track, seed = 7 } = {}) {
     M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(sx, sy, sz));
     (cur[k] ||= []).push({ m: M.clone(), c: color }); return M.clone();
   };
-  const OFF = new THREE.Matrix4().makeTranslation(0.2, 0.25, 0);
   function junk(x, y, z) {
     const k = rnd(), s = 0.75 + rnd() * 0.55, ry = rnd() * 6.28, rz = (rnd() - 0.5) * 0.5;
-    if (k < 0.4) { const m = put('car', x, y, z, 0, ry, rz, s, s, s, CAR[rnd() * CAR.length | 0]); (cur.glass ||= []).push({ m: m.multiply(OFF) }); }
+    if (k < 0.4) put('car', x, y, z, 0, ry, rz, s, s, s, CAR[rnd() * CAR.length | 0]);
     else if (k < 0.6) put('tyre', x, y, z, Math.PI / 2 + (rnd() - 0.5) * 0.9, ry, 0, s);
     else if (k < 0.75) put('barrel', x, y, z, 0, ry, rz, s, s, s, [0x2a6ad2, 0xd24a3a, 0x3a9a5a][rnd() * 3 | 0]);
     else if (k < 0.92) put('crate', x, y, z, 0, ry, rz, s, s, s, [0xb8864a, 0xa8763a, 0xc89a5a][rnd() * 3 | 0]);
@@ -113,6 +114,9 @@ export function buildYard(scene, { track, seed = 7 } = {}) {
     }
   }
 
+  // the detail: props along the track, big junk in the piles, tall stuff behind, the horizon, birds, steam, sparks, dust (scenery.js)
+  const scenery = addScenery(root, { track, rnd: seeded(seed * 13 + 1), chunks, CHUNK, grime });
+
   // start pad and the Escape Gate
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.06, 32), new THREE.MeshBasicMaterial({ color: 0x3a8aff }));
   pad.position.set(0, 0.02, 0); root.add(pad);
@@ -125,10 +129,11 @@ export function buildYard(scene, { track, seed = 7 } = {}) {
   curtain.position.y = 2.5; gate.add(curtain);
   const sign = makeSign('ESCAPE GATE', '#1b2230', '#5aff8a', 4.4); sign.position.set(0, 6.3, 0); gate.add(sign);
 
-  return { root, length, gate, curtain, chunks,
+  return { root, length, gate, curtain, chunks, scenery,
     // show only the chunks near you (s: how far along the track you are)
     update(t, s = 0) {
       curtain.material.opacity = 0.18 + 0.1 * Math.sin(t * 3);
+      scenery.update(t, s, sky);
       for (const ch of chunks) if (ch) ch.group.visible = Math.abs(ch.s - s) < 85;
     } };
 }
