@@ -25,7 +25,7 @@ export function createSites(ctx) {
 
   // ---------------------------------------------------------------- fireworks
   const FW = 900;
-  const fwMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), FW);
+  const fwMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), FW);
   fwMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); fwMesh.frustumCulled = false;
   for (let i = 0; i < FW; i++) { fwMesh.setMatrixAt(i, ZERO); fwMesh.setColorAt(i, _c.set(0xffffff)); }
   fwMesh.count = 0; fwMesh.visible = false;

@@ -93,7 +93,7 @@ export function createFx(api) {
   const closeup = new URLSearchParams(location.search).get('closeup') === '0' ? NO_CLOSEUP : createCloseup({ scene: root, CS, eye: api.eye, cellColor: api.cellColor });
 
   // ---- pools
-  const flames = makePool(root, 300, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const flames = makePool(root, 300, new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
   const smoke = makePool(root, 260, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, flatShading: true }));
   const RUBBLE_N = 700;
   const rubbleMesh = inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ flatShading: true }), RUBBLE_N, root);

@@ -75,8 +75,8 @@ const CSS = `
   #touch .knob { width: 92px; height: 92px; margin: -46px 0 0 -46px; }
   #touch .joyhint { font-size: 22px; }
 }
-/* Phone held sideways: smaller buttons hugging the bottom right corner (clear of the notch and home bar), so the city stays in view. */
-@media (max-height: 500px) {
+/* A phone (either way up): smaller buttons hugging the bottom right corner (clear of the notch and home bar), so the city stays in view. */
+@media (max-height: 500px), (max-width: 500px) {
   #touch .tb { border-width: 4px; box-shadow: 0 4px 0 #222; font-size: 11px; }
   #touch .tb span { font-size: 1.7em; }
   #touch .tb.down { transform: translateY(3px); box-shadow: 0 1px 0 #222; }
@@ -94,6 +94,11 @@ const CSS = `
   #touch .knob { width: 54px; height: 54px; margin: -27px 0 0 -27px; border-width: 4px; box-shadow: 0 3px 0 #222; }
   #touch .joyhint { font-size: 13px; margin-top: 4px; }
 }
+#turn { position: fixed; inset: 0; z-index: 3; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center;
+  background: rgba(20,12,70,.82); color: #fff; font: 400 30px/1.15 "Lilita One", system-ui, sans-serif; letter-spacing: 1px; }
+#turn i { width: 64px; height: 108px; border: 8px solid #ffd23f; border-radius: 16px; animation: turn 2.2s ease-in-out infinite; }
+@keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+#turn button { font: inherit; font-size: 20px; color: #222; background: #fff8e8; border: 5px solid #222; border-radius: 999px; padding: 8px 20px; box-shadow: 0 5px 0 #222; }
 `;
 
 function btn(cls, emoji, label) {
@@ -157,14 +162,28 @@ function build() {
   root.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   addEventListener('resize', () => { if (joyId === null) idleJoy(); });
 
+  turnCard = document.createElement('div'); turnCard.id = 'turn';
+  turnCard.innerHTML = '<i></i><div>Turn your phone sideways to stomp!</div><button type="button">Keep It Upright</button>';
+  turnCard.querySelector('button').addEventListener('click', () => { upright = true; showTurn(); });
+  document.body.appendChild(turnCard);
+  addEventListener('resize', showTurn);
+
   requestAnimationFrame(tick);
 }
 
+// a phone held upright: ask for sideways, and hold the game still until it turns (or they say no)
+let turnCard = null, upright = false;
+function showTurn() {
+  Touch.held = shown && !upright && innerWidth <= 500 && innerHeight > innerWidth;
+  if (turnCard) turnCard.style.display = Touch.held ? 'flex' : 'none';
+}
+
+const small = () => innerHeight <= 500 || innerWidth <= 500;  // a phone, either way up
 const big = () => innerWidth >= 700 && innerHeight >= 700;   // iPad-sized
 
 function sizeJoy() {
-  JOY_R = innerHeight <= 500 ? 44 : big() ? 80 : 64;
-  const d = JOY_R * 2 + (innerHeight <= 500 ? 24 : 40);
+  JOY_R = small() ? 44 : big() ? 80 : 64;
+  const d = JOY_R * 2 + (small() ? 24 : 40);
   joy.style.width = joy.style.height = d + 'px'; joy.style.margin = `${-d / 2}px 0 0 ${-d / 2}px`;
 }
 
@@ -173,6 +192,8 @@ function idleJoy() {
   if (innerHeight <= 500) {   // phone sideways: rest low in the corner, just inside the notch, under the goals
     const cs = getComputedStyle(inset);
     joyX = (parseFloat(cs.paddingLeft) || 0) + 84; joyY = innerHeight - (parseFloat(cs.paddingBottom) || 0) - 76;
+  } else if (small()) {      // phone upright: above the buttons, so nothing sits on the stick
+    joyX = 76; joyY = innerHeight - (parseFloat(getComputedStyle(inset).paddingBottom) || 0) - 190;
   } else if (big()) {        // iPad: rests in the bottom left corner, above the home bar
     const cs = getComputedStyle(inset);
     joyX = (parseFloat(cs.paddingLeft) || 0) + 150; joyY = innerHeight - (parseFloat(cs.paddingBottom) || 0) - 160;
@@ -253,6 +274,7 @@ export const Touch = {
   active: forced === '1' || (forced !== '0' && detected),
   breath: false,
   grab: false,
+  held: false, // true while the turn-your-phone card is up: main.js pauses
   init(h) {
     hooks = h;
     if (!Touch.active) {
@@ -265,6 +287,7 @@ export const Touch = {
     shown = !!on;
     if (root) root.style.display = shown ? 'block' : 'none';
     if (!shown) { Touch.breath = false; Touch.grab = false; smashHeld = false; joyId = null; looks.clear(); moveVec[0] = moveVec[1] = 0; if (root) idleJoy(); }
+    showTurn();
   },
   move() { return shown && (moveVec[0] || moveVec[1]) ? moveVec : null; },
 };
