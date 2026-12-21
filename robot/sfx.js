@@ -1,5 +1,5 @@
 // Runaway Robot sounds, all made with WebAudio (no files): a metal clank on each arm pump,
-// a ding for every bolt, and a happy jingle at the Escape Gate. Starts on the first button press.
+// a ding for every bolt, drone horns and buzz, and a happy jingle at the Escape Gate. Starts on the first button press.
 export function createSfx() {
   let ctx = null, out = null;
   function start() {
@@ -12,7 +12,7 @@ export function createSfx() {
     g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     o.connect(g).connect(out); o.start(t0); o.stop(t0 + dur + 0.02);
   }
-  let noiseBuf = null;
+  let noiseBuf = null, buzz = null;
   function noise(t0, dur, freq, vol) {
     if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -29,6 +29,15 @@ export function createSfx() {
     row() { if (!ctx) return; const t = ctx.currentTime; [784, 988, 1175, 1568].forEach((f, i) => tone(f, t + i * 0.06, 0.25, 'square', 0.07)); tone(2093, t + 0.26, 0.6, 'sine', 0.16); tone(2637, t + 0.32, 0.5, 'sine', 0.1); noise(t + 0.26, 0.25, 6000, 0.08); },
     escape() { if (!ctx) return; const t = ctx.currentTime; [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, t + i * 0.09, 0.35, 'triangle', 0.16)); tone(1568, t + 0.5, 0.8, 'sine', 0.12); },
     go() { if (!ctx) return; const t = ctx.currentTime; tone(440, t, 0.15, 'square', 0.06); tone(660, t + 0.16, 0.15, 'square', 0.06); tone(880, t + 0.32, 0.3, 'square', 0.07); },
+    // Crusher Drones: a goofy two-tone horn when one takes off, a slide-whistle BOING when it catches you,
+    // and a propeller buzz that gets louder the closer the nearest drone is (0 = far away, 1 = right here)
+    honk() { if (!ctx) return; const t = ctx.currentTime; tone(330, t, 0.16, 'sawtooth', 0.08); tone(262, t + 0.18, 0.24, 'sawtooth', 0.08); },
+    boing() { if (!ctx) return; const t = ctx.currentTime; tone(900, t, 0.5, 'triangle', 0.2, 0.25); tone(180, t + 0.05, 0.25, 'sine', 0.3, 2.2); noise(t, 0.12, 900, 0.15); },
+    hum(level) {
+      if (!ctx) return;
+      if (!buzz) { const o = ctx.createOscillator(), f = ctx.createBiquadFilter(); buzz = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 95; f.type = 'lowpass'; f.frequency.value = 700; buzz.gain.value = 0; o.connect(f).connect(buzz).connect(out); o.start(); buzz.osc = o; }
+      buzz.gain.setTargetAtTime(level * 0.09, ctx.currentTime, 0.1); buzz.osc.frequency.setTargetAtTime(90 + level * 40, ctx.currentTime, 0.1);
+    },
     get ctx() { return ctx; },
   };
 }

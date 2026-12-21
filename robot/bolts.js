@@ -1,4 +1,4 @@
-// Gold bolts to grab: rows of 5 that weave down the alley. Run through one, or reach out and touch it.
+// Gold bolts to grab: rows of 5 along the maze. Run through one, or reach out and touch it.
 // Each bolt is a real hex-head bolt with a threaded shank (so it reads as a bolt, not a coin), all in
 // one InstancedMesh. Grab a whole row and you get a ROW BONUS: a gold burst, a pop-up, +5 bolts.
 import * as THREE from 'three';
@@ -24,13 +24,14 @@ function boltGeometry() {
   return g;
 }
 
-export function createBolts(scene, { length = 110, rnd = Math.random } = {}) {
+// rows: [{ a, b }] start and end points on the floor for each row of 5 (main.js lays them along the maze)
+export function createBolts(scene, { rows: lines = [], rnd = Math.random } = {}) {
   const spots = [], rowOf = [];
-  // a row of 5 every ~9 m, swinging from side to side; some high (reach up), some low
-  for (let z = -7, r = 0; z > -length + 4; z -= 8 + rnd() * 3, r++) {
-    const x0 = (rnd() - 0.5) * 3.2, x1 = (rnd() - 0.5) * 3.2, y = rnd() < 0.25 ? 1.55 : 1.0;
-    for (let i = 0; i < ROW; i++) { spots.push(new THREE.Vector3(x0 + (x1 - x0) * i / 4, y + Math.sin(i / 4 * Math.PI) * 0.18, z - i * 1.1)); rowOf.push(r); }
-  }
+  // some rows hang high (reach up), most at hand height, with a little hump in the middle
+  lines.forEach(({ a, b }, r) => {
+    const y = rnd() < 0.25 ? 1.55 : 1.0;
+    for (let i = 0; i < ROW; i++) { spots.push(new THREE.Vector3().lerpVectors(a, b, i / (ROW - 1)).setY(y + Math.sin(i / 4 * Math.PI) * 0.18)); rowOf.push(r); }
+  });
   const rows = rowOf.length ? rowOf[rowOf.length - 1] + 1 : 0;
   const mat = new THREE.MeshLambertMaterial({ color: 0xffcf4a, emissive: 0x9a5a00, emissiveIntensity: 0.55, flatShading: true });
   const mesh = new THREE.InstancedMesh(boltGeometry(), mat, spots.length); mesh.frustumCulled = false; scene.add(mesh);

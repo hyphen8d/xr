@@ -17,8 +17,9 @@
       ['Pond Stats Page', 'pond/?stats=1'],
     ]],
     ['Runaway Robot', [
-      ['Short Alley', 'robot/?short=1'],
-      ['Different Junkyard', 'robot/?seed=42'],
+      ['Small Maze', 'robot/?short=1'],
+      ['No Drones', 'robot/?drones=0'],
+      ['Same Maze Every Run', 'robot/?seed=42'],
       ['Touch Pad', 'robot/?touch=1'],
     ]],
     ['Kaiju Stomp', [
