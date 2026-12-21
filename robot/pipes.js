@@ -4,9 +4,13 @@
 // you, nothing more. Duck under and you get a WHOOSH.
 import * as THREE from 'three';
 import { makeSign } from './yard.js';
+import { tune } from './tune.js';
 
 const R = 0.17;       // pipe radius (m)
 const HIT = 0.45;     // how close (across the floor) your head can get to a pipe while standing
+// live value for the Dev panel (?dev=1): the pipe's height in the headset as a share of your standing eye height
+// (whether there are pipes, and how often, is in track.js)
+export const PIPES = tune('pipes', { clear: 0.8 }, { clear: [0.5, 1, 0.02, 'Pipe Height (x Eye Height)'] });
 
 function stripes() {
   const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d');

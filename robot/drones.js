@@ -5,9 +5,13 @@
 // louder as one gets close, so you can hear one behind you. They swoop in from behind, one after another.
 import * as THREE from 'three';
 import { makeSign } from './yard.js';
+import { tune } from './tune.js';
 
-// tuning (read every frame, so the dev mode can change it)
-export const DRONES = {
+const CATCH = 0.85;     // m from your head
+const SAFE = 3;         // s after a catch before anyone can catch you again
+const FLY = 1.55;       // flying height (m), a little above a small robot's eyes
+// tuning (read every frame, so the Dev panel, ?dev=1, can change it; on and count apply on the next run)
+export const DRONES = tune('drones', {
   on: true,
   speed: 4.6,       // m/s on stage 1: a medium arm swing (about 6.5 m/s) gets away, standing still does not
   stageSpeed: 0.35, // m/s faster each stage
@@ -15,10 +19,12 @@ export const DRONES = {
   first: 6,         // s after you start running before the first one swoops in
   every: 14,        // s between the others
   back: 12,         // m a catch sends you back
-};
-const CATCH = 0.85;     // m from your head
-const SAFE = 3;         // s after a catch before anyone can catch you again
-const FLY = 1.55;       // flying height (m), a little above a small robot's eyes
+  catch: CATCH, safe: SAFE,
+}, {
+  on: [0, 1, 1, 'Drones', 'run'], count: [1, 5, 1, 'How Many Drones', 'run'], speed: [1, 10, 0.1, 'Drone Speed (m/s)'], stageSpeed: [0, 2, 0.05, 'Faster Each Stage (m/s)'],
+  first: [0, 30, 1, 'First Drone After (s)'], every: [2, 40, 1, 'Next Drones Every (s)'], back: [0, 40, 1, 'Catch Sends You Back (m)'],
+  catch: [0.3, 2, 0.05, 'Catch Reach (m)'], safe: [0, 10, 0.5, 'Safe Time After Catch (s)'],
+});
 
 function droneMesh() {
   const g = new THREE.Group();
@@ -102,8 +108,8 @@ export function createDrones(scene, { track, camera, sfx, stage = 1, walls = [] 
       m.lookAt(head.x, m.position.y, head.z); m.rotateZ(Math.sin(d.t * 2.3) * 0.12);
       const dh = Math.hypot(m.position.x - head.x, m.position.z - head.z);
       near = Math.min(near, dh);
-      if (dh < CATCH && Math.abs(m.position.y - head.y) < 0.9 && safe <= 0 && blink > 1) {
-        catches++; safe = SAFE; blink = 0; sfx?.boing(); goHome(d);
+      if (dh < DRONES.catch && Math.abs(m.position.y - head.y) < 0.9 && safe <= 0 && blink > 1) {
+        catches++; safe = DRONES.safe; blink = 0; sfx?.boing(); goHome(d);
       }
     }
     sfx?.hum(running ? Math.max(0, Math.min(1, 1 - (near - 1) / 9)) : 0);

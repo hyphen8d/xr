@@ -3,14 +3,17 @@
 // Slow right down for more than COMBO.drop seconds, or get caught by a drone, and it drops back to x1.
 // It only ever adds: nothing is taken away.
 
+import { tune } from './tune.js';
 // tuning (read every frame, so the dev mode can change it)
-export const COMBO = {
+export const COMBO = tune('combo', {
   on: true,
   speed: 4.5,   // m/s you need to keep above
   every: 6,     // s of keeping it up for each step
   max: 5,
   drop: 1.2,    // s of going slow before it's lost
-};
+}, {
+  on: [0, 1, 1, 'Combo Meter'], speed: [1, 12, 0.5, 'Keep Above (m/s)'], every: [1, 20, 0.5, 'Seconds Per Step'], max: [2, 10, 1, 'Top Combo (x)'], drop: [0.2, 5, 0.1, 'Slow Before Lost (s)'],
+});
 
 export function createCombo() {
   let mult = 1, best = 1, fill = 0, slow = 0;

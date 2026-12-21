@@ -1,10 +1,14 @@
 // Runaway Robot sounds, all made with WebAudio (no files): a metal clank on each arm pump,
 // a ding for every bolt, drone horns and buzz, and a happy jingle at the Escape Gate. Starts on the first button press.
+import { tune, onChange } from './tune.js';
+const SOUND = tune('sound', { on: true, volume: 0.6 }, { on: [0, 1, 1, 'Sound Effects'], volume: [0, 1, 0.05, 'Effects Volume'] });
+
 export function createSfx() {
   let ctx = null, out = null;
+  onChange(() => { if (out) out.gain.value = SOUND.on ? SOUND.volume : 0; });
   function start() {
     if (ctx) { ctx.resume?.(); return; }
-    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = 0.6; out.connect(ctx.destination); } catch (e) { ctx = null; }
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = SOUND.on ? SOUND.volume : 0; out.connect(ctx.destination); } catch (e) { ctx = null; }
   }
   function tone(freq, t0, dur, type = 'sine', vol = 0.3, slide = 0) {
     const o = ctx.createOscillator(), g = ctx.createGain();
