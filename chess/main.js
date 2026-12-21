@@ -2,8 +2,9 @@
 // computer too. So far: the piece refresher, a Free Board and full games against Old Tock.
 //
 // Who does what: room.js the hall and table, pieces.js the chess set, board.js the board, tock.js the coach,
-// ui.js the card and speech bubble, icons.js its pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces, control.js picking up and placing, lessons.js the refresher's steps,
+// ui.js the card and speech bubble, control.js picking up and placing, lessons.js the refresher's steps,
 // play.js the flow, match.js full games, quest.js the challenges (positions in puzzles.js), engine.js Stockfish, save.js saved progress.
+// icons.js the card's pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces.
 //
 // Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game, ?quest=pawn (knight, bishop) a set of challenges,
 // ?engine=1 the engine speed test.
@@ -79,11 +80,12 @@ if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play 
 const you = new THREE.Vector3(); let last = 0, time = 0, since = 0;
 renderer.setAnimationLoop((now) => {
   const raw = now - last; last = now; const dt = Math.min(raw / 1000, 0.05); time += dt; play.frame?.(raw);
+  clock.update(dt); play.tray.update(dt);
   if (mode === 'vr' && !placed && camera.position.lengthSq() > 0.01 && ++since > 3) { since = 0; placed = true; seat(); }
   for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
-  dolly.updateMatrixWorld(); control.update(); board.update(dt, time); clock.update(dt); play.tray.update(dt); camera.getWorldPosition(you); tock.update(dt, you);
+  dolly.updateMatrixWorld(); control.update(); board.update(dt, time); camera.getWorldPosition(you); tock.update(dt, you);
   renderer.render(scene, camera);
 });
 frameScreen(); board.set({ a1: 'R', b1: 'N', c1: 'B', d1: 'Q', e1: 'K', f1: 'B', g1: 'N', h1: 'R', a2: 'P', b2: 'P', c2: 'P', d2: 'P', e2: 'P', f2: 'P', g2: 'P', h2: 'P', a8: 'r', b8: 'n', c8: 'b', d8: 'q', e8: 'k', f8: 'b', g8: 'n', h8: 'r', a7: 'p', b7: 'p', c7: 'p', d7: 'p', e7: 'p', f7: 'p', g7: 'p', h7: 'p' });
 
-window.__chess = { clock, renderer, scene, camera, dolly, board, tock, ui, control, play, engine, LESSONS, lessonCheck, begin, leave, seat, get lift() { return lift; }, get mode() { return mode; } };
+window.__chess = { renderer, scene, camera, dolly, board, tock, ui, control, play, engine, LESSONS, lessonCheck, begin, leave, seat, get lift() { return lift; }, get mode() { return mode; } };

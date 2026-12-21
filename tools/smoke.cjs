@@ -284,9 +284,9 @@ function check(name, t) {
         kept === 2 && end === 'null {"tock":{"won":1,"lost":0,"drawn":0}} {"rook":[2,null,null]}' ? ok('full game: Old Tock answers, take back, kept after reload, win counted') : fail(`${name}: full game kept ${kept}, then ${end}`);
         // the chess clock: a fingertip pushes Take Back, once per push; captured pieces stand beside the board and go back with an undo
         const clk = await t.page.evaluate(() => {
-          const C = window.__chess, K = C.control, T = C.play.tray, h = K.hands[1], key = C.clock.keys[1], G = () => C.play.game.history().length; C.begin('vr'); C.play.free(); for (const m of ['e2e4', 'd7d5', 'e4d5', 'd8d5']) { K.tap(m.slice(0, 2)); K.tap(m.slice(2)); }
-          const out = { lined: T.sides.w.map(p => p.type).join('') + '/' + T.sides.b.map(p => p.type).join('') }; C.clock.update(1); C.scene.updateMatrixWorld(true); h.src = { hand: {}, handedness: 'right' }; const real = h.fingers.update; h.fingers.update = () => true; h.aimAt.visible = false;
-          const push = (y) => { h.fingers.point.set(key.m.position.x, 0.116 + y, 0); C.clock.root.localToWorld(h.fingers.point); K.update(); }; push(0.04); push(0.015); push(-0.002); push(-0.004); out.once = G(); push(0.03); push(-0.004); out.twice = G(); push(0.2); out.after = T.sides.w.length + T.sides.b.length;
+          const C = window.__chess, K = C.control, T = C.play.tray, h = K.hands[1], clock = K.panels[1], key = clock.keys[1], G = () => C.play.game.history().length; C.begin('vr'); C.play.free(); for (const m of ['e2e4', 'd7d5', 'e4d5', 'd8d5']) { K.tap(m.slice(0, 2)); K.tap(m.slice(2)); }
+          const out = { lined: T.sides.w.map(p => p.type).join('') + '/' + T.sides.b.map(p => p.type).join('') }; clock.update(1); C.scene.updateMatrixWorld(true); h.src = { hand: {}, handedness: 'right' }; const real = h.fingers.update; h.fingers.update = () => true; h.aimAt.visible = false;
+          const push = (y) => { h.fingers.point.set(key.m.position.x, 0.116 + y, 0); clock.root.localToWorld(h.fingers.point); K.update(); }; push(0.04); push(0.015); push(-0.002); push(-0.004); out.once = G(); push(0.03); push(-0.004); out.twice = G(); push(0.2); out.after = T.sides.w.length + T.sides.b.length;
           h.fingers.update = real; h.src = null; C.begin('screen'); return out;
         });
         clk.lined === 'p/p' && clk.once === 3 && clk.twice === 2 && clk.after === 0 ? ok('chess clock: a finger push takes back once; captured pieces line up and go back') : fail(`${name}: chess clock ${JSON.stringify(clk)}`);
