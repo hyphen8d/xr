@@ -16,7 +16,8 @@
   button { min-height: 50px; padding: 10px 22px; border: 0; border-radius: 999px; background: #33507f; color: #fbf4e4; }
   button:active { transform: translateY(2px); }
   button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-  button.gold { background: #f2b84b; color: #152033; } button.teal { background: #3fd0c0; color: #152033; }
+  button { --behind: #33507f; } button.gold { --behind: #f2b84b; background: #f2b84b; color: #152033; } button.teal { background: #3fd0c0; color: #152033; }
+  .ic { display: inline-block; width: 1.05em; height: 1.05em; } .ic svg, .bd svg, .tick svg { display: block; width: 100%; height: 100%; }
   button:disabled { background: #39435c; color: #8c97b0; cursor: default; }
   #start { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; background: radial-gradient(ellipse at 50% 45%, rgba(18,20,40,.35), rgba(18,20,40,.72)); }
   .box { width: 100%; max-width: 430px; margin: auto; padding: 26px 28px 18px; text-align: center; background: rgba(18,27,46,.94); border: 3px solid #f2b84b; border-radius: 26px; }
@@ -31,13 +32,20 @@
   #card .dots { display: flex; gap: 7px; } #card .dots i { width: 11px; height: 11px; border-radius: 50%; }
   #card h2 { margin: 8px 0 6px; font: 400 32px/1.05 "Lilita One", system-ui, sans-serif; }
   #card p { margin: 0 0 6px; font-size: 17px; line-height: 1.35; color: #d3dcee; }
-  .btns { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; } .btns button { flex: 1 1 auto; padding: 10px 16px; font-size: 19px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; } .btns button { flex: 1 1 auto; padding: 10px 16px; font-size: 19px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 12px; } .tiles.many { grid-template-columns: repeat(12, 1fr); } .tiles.many .tile { grid-column: span 3; } .tiles.many .tile:nth-child(n+5) { grid-column: span 4; }
+  .tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 12px 4px 10px; border-radius: 18px; } .tile b { font-weight: 400; font-size: 19px; } .tile small { font: 700 12px/1.2 system-ui, sans-serif; letter-spacing: 0; }
+  .tile .ic { width: 50px; height: 50px; } .tile .bd { width: 74px; height: 78px; } .many .tile b { font-size: 16px; } .many .tile .ic { width: 34px; height: 34px; } .tile:disabled { background: #1e2a45; color: #8794b3; }
+  .tile .tick { position: absolute; right: 6px; top: 6px; width: 20px; height: 20px; padding: 4px; border-radius: 50%; background: #3fd0c0; color: #152033; }
+  .row { margin-top: 12px; --behind: #121b2e; } .row .what { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; font: 400 18px/1 "Lilita One", system-ui, sans-serif; } .row .what .ic { color: #f2b84b; font-size: 21px; }
+  .opts, .step { display: flex; align-items: center; gap: 7px; } .opts button { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 6px 4px; border-radius: 14px; font-size: 16px; } .step button { flex: 0 0 62px; min-height: 46px; padding: 0; border-radius: 14px; font-size: 26px; }
+  .step .val, .pips { flex: 1; text-align: center; font: 400 18px/1 "Lilita One", system-ui, sans-serif; } .pips { display: flex; gap: 6px; } .pips i { flex: 1; height: 16px; border-radius: 6px; background: #33405e; } .pips i.on { background: #3fd0c0; }
   #say { display: none; position: fixed; z-index: 2; left: max(16px, env(safe-area-inset-left)); top: max(66px, calc(env(safe-area-inset-top) + 58px)); max-width: min(290px, 28vw); padding: 13px 18px; background: #fbf4e4; color: #152033; font-size: 18px; font-weight: 700; line-height: 1.35; border-radius: 20px 20px 4px 20px; pointer-events: none; }
   #btnMenu { display: none; position: fixed; z-index: 4; left: max(14px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); min-height: 44px; padding: 8px 18px; font-size: 18px; background: rgba(18,27,46,.9); border: 2px solid #f2b84b; }
   .playing #btnMenu { display: block; } .playing .ver { display: none; }
   .ver { position: fixed; right: 12px; bottom: 8px; z-index: 6; color: rgba(255,255,255,.55); font-size: 13px; pointer-events: none; }
-  @media (max-aspect-ratio: 95/100) { #card { left: 10px; right: 10px; top: auto; bottom: max(10px, env(safe-area-inset-bottom)); transform: none; width: auto; max-height: 40vh; } #say { left: 12px; right: auto; top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--card, 0px) + 10px); max-width: calc(100vw - 24px); font-size: 16px; padding: 10px 14px; border-radius: 16px; } .btns button { min-height: 46px; } }
-  @media (max-height: 480px) { #card { padding: 10px 14px 12px; } #card h2 { font-size: 24px; margin: 4px 0; } #card p { font-size: 14px; margin: 0 0 3px; } .btns { gap: 6px; margin-top: 8px; } .btns button { min-height: 44px; font-size: 16px; padding: 6px 12px; } #say { font-size: 14px; padding: 8px 12px; } .box { padding: 14px 22px 8px; } h1 { font-size: 38px; } .box p { margin-bottom: 10px; font-size: 15px; } .box button { min-height: 46px; margin-bottom: 8px; font-size: 20px; } }
+  @media (max-aspect-ratio: 95/100) { #card { left: 10px; right: 10px; top: auto; bottom: max(10px, env(safe-area-inset-bottom)); transform: none; width: auto; max-height: 40vh; } #say { left: 12px; right: auto; top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--card, 0px) + 10px); max-width: calc(100vw - 24px); font-size: 16px; padding: 10px 14px; border-radius: 16px; } .btns button { min-height: 46px; } #card.long { max-height: 62vh; } .tile { padding: 8px 4px; } .tile .ic { width: 40px; height: 40px; } .tile .bd { width: 58px; height: 61px; } }
+  @media (max-height: 480px) { #card { padding: 10px 14px 12px; } #card h2 { font-size: 24px; margin: 4px 0; } #card p { font-size: 14px; margin: 0 0 3px; } .btns { gap: 6px; margin-top: 8px; } .btns button { min-height: 44px; font-size: 16px; padding: 6px 12px; } #say { font-size: 14px; padding: 8px 12px; } .tiles { gap: 6px; margin-top: 6px; } .tile { padding: 6px 2px; } .tile b { font-size: 15px; } .tile small { display: none; } .tile .ic { width: 28px; height: 28px; } .tile .bd { width: 42px; height: 44px; } .box { padding: 14px 22px 8px; } h1 { font-size: 38px; } .box p { margin-bottom: 10px; font-size: 15px; } .box button { min-height: 46px; margin-bottom: 8px; font-size: 20px; } }
 </style>
 <script type="importmap">{ "imports": { "three": "../stomp/lib/three.module.js" } }</script>
 </head>

@@ -322,14 +322,20 @@ You sit at a wooden table in a clock tower hall at dusk. Across from you is **Ol
 
 More is on the way: harder ranks and a ladder of smarter robots to beat.
 
-- **Play Old Tock.** A full game with you as White. He plays on easy: he makes real mistakes, more of them when he's ahead, and doesn't always spot a checkmate. His last move stays lit, **Take Back** rewinds his move and yours, and the game waits for you if you leave (**Continue Game**). Your wins are counted.
+The home menu has three big choices, **Play**, **Challenges** and **Lessons**, with **Free Board** and **Settings** below.
+
+- **Play.** A full game against Old Tock, with you as White. He plays on easy: he makes real mistakes, more of them when he's ahead, and doesn't always spot a checkmate. His last move stays lit, **Take Back** rewinds his move and yours, and the game waits for you if you leave (**Continue**). Stuck? **Hint** points out a good piece to move, then where. Your wins are counted.
+- **The chess clock.** The clock beside the board has two real buttons: **Hint** (gold) and **Take Back** (blue). Push them with a finger, or point at them. They light up whenever they can be used, in games, challenges, lessons and on the Free Board.
+- **Captured pieces** line up beside the board: yours to the right, Old Tock's to the left.
+- **Rank badges.** Six clockwork badges, Pawn to King. Earning a rank lights up its badge and adds a ribbon. The Rook, Queen and King ranks are still to come.
+- **Settings.** Table height (in the headset) and Old Tock's coaching, plus the hall's time of day and volumes and the choice of chess set when those are there.
 - **Coach.** In a full game, Old Tock stops you before a big mistake, tells you why ("Black's bishop can take your queen on g4") and lets you **Take Back** or **Keep It**. He also points out good finds, like a fork. **Coach Off** keeps him quiet.
 - **Challenges.** "What move should you make here?" Sets of eight positions in three ranks: **Pawn** (free pieces, getting out of check), **Knight** (bait or free, saving a piece) and **Bishop** (checkmate in one). A wrong move plays out what Black does next, then you try again. Hints come in three steps: a question, the piece, the square. Solve 6 of 8 on your own to earn the rank, and it's yours for good. The positions follow how well you're doing, and a set you leave waits for you.
-- **Piece Lessons.** Seven short lessons: Rook, Bishop, Queen, Knight, King, Pawn and Special Moves (castling, en passant, promotion). Most steps ask you to collect every coin with one piece, and tell you the fewest moves it can be done in. The rest ask for the right move in a real position, with a **Hint** button. Do them in any order and skip what you know.
+- **Lessons.** Seven short lessons: Rook, Bishop, Queen, Knight, King, Pawn and Special Moves (castling, en passant, promotion). Most steps ask you to collect every coin with one piece, and tell you the fewest moves it can be done in. The rest ask for the right move in a real position, with a **Hint** button. Do them in any order and skip what you know.
 - **Free Board.** Move both sides by the real rules, with check, checkmate, draws, promotion and **Take Back**.
 - **Legal squares glow** when you pick up a piece. A move that isn't allowed goes back to where it came from.
 
-**On the Quest:** tap **Enter VR** and stay seated. Bare hands work best: pinch a piece with your thumb and pointer finger, then let go over a square. The gloves bend with your real fingers. With controllers, squeeze the grip or trigger instead. You can also point at a piece from further away. Point at the card and pinch (or pull the trigger) to press a button. Hold the Quest button to recentre if the table is in the wrong place. **Table Up** and **Table Down** on the menu move the table a little each time, and your height is remembered.
+**On the Quest:** tap **Enter VR** and stay seated. Bare hands work best: pinch a piece with your thumb and pointer finger, then let go over a square. The gloves bend with your real fingers. With controllers, squeeze the grip or trigger instead. You can also point at a piece from further away. Point at the card and pinch (or pull the trigger) to press a button, or push it with your finger. Hold the Quest button to recentre if the table is in the wrong place. **Table Height** in Settings moves the table a little each time, and your height is remembered.
 
 **On an iPad, iPhone or computer:** drag a piece, or tap it and then tap a square.
 
@@ -544,7 +550,10 @@ chess/              Chess Quest (uses stomp/lib's Three.js)
   board.js          the board: placing, moving and taking pieces, coins, glowing squares, shadows (no rules in here)
   control.js        picking up and placing: VR hands and pointer, mouse and touch; gloves and rumble
   hands.js          bare hands: one skinned glove per hand that follows the 25 tracked finger joints
-  ui.js             the card and Old Tock's speech bubble: canvas signs in VR, HTML on a screen
+  ui.js             the card (buttons, picture tiles, settings rows) and Old Tock's speech bubble: canvas signs in VR, HTML on a screen
+  icons.js          every icon and the six rank badges, as paths drawn on canvas or as SVG
+  clock.js          the chess clock on the table: Hint and Take Back buttons you can push
+  tray.js           captured pieces lined up beside the board
   tock.js           Old Tock: model, clock, reactions
   pieces.js         the chess pieces and coins
   room.js           the hall, table, windows and lights

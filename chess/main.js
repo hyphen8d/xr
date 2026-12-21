@@ -2,7 +2,7 @@
 // computer too. So far: the piece refresher, a Free Board and full games against Old Tock.
 //
 // Who does what: room.js the hall and table, pieces.js the chess set, board.js the board, tock.js the coach,
-// ui.js the card and speech bubble, control.js picking up and placing, lessons.js the refresher's steps,
+// ui.js the card and speech bubble, icons.js its pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces, control.js picking up and placing, lessons.js the refresher's steps,
 // play.js the flow, match.js full games, quest.js the challenges (positions in puzzles.js), engine.js Stockfish, save.js saved progress.
 //
 // Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game, ?quest=pawn (knight, bishop) a set of challenges,
@@ -13,6 +13,7 @@ import { createBoard } from './board.js';
 import { createTock } from './tock.js';
 import { createUI } from './ui.js';
 import { createControl } from './control.js';
+import { createClock } from './clock.js';
 import { createPlay } from './play.js';
 import { createSfx } from './sfx.js';
 import { createEngine } from './engine.js';
@@ -33,6 +34,7 @@ const sfx = createSfx(), engine = createEngine();
 buildRoom(scene); const board = createBoard(scene), tock = createTock(scene);
 const ui = createUI({ scene, card: $('card'), bubble: $('say'), onPress: () => sfx.click(), onSay: (s) => sfx.say(Math.ceil(s.length / 9)) });
 const control = createControl({ renderer, scene, camera, dolly, board, ui, sfx });
+const clock = createClock({ scene, ui }); control.panels.push(clock); // its Hint and Take Back buttons can be pressed like the card's
 const timers = [], later = (secs, fn) => timers.push({ t: secs, fn });
 const play = createPlay({ board, ui, control, tock, sfx, engine, later, raise: (cm) => raise(cm), inVR: () => mode === 'vr', V: (x, y, z) => new THREE.Vector3(x, y, z) });
 
@@ -61,7 +63,7 @@ function leave() { mode = 'menu'; timers.length = 0; document.body.classList.rem
 // sit the player at the table: head at EYE, facing Old Tock (at the start, and when they recentre)
 const p = new THREE.Vector3(), f = new THREE.Vector3();
 function seat() { camera.getWorldDirection(f); const yaw = Math.atan2(-f.x, -f.z) - dolly.rotation.y; dolly.rotation.y = -yaw; p.copy(camera.position).applyAxisAngle(dolly.up, -yaw); dolly.position.copy(EYE).sub(p); dolly.position.y -= lift / 100; }
-function raise(cm) { const was = lift; lift = THREE.MathUtils.clamp(lift + cm, -20, 20); dolly.position.y -= (lift - was) / 100; Save.set('table', lift); }
+function raise(cm) { const was = lift; lift = THREE.MathUtils.clamp(lift + cm, -20, 20); dolly.position.y -= (lift - was) / 100; if (cm) Save.set('table', lift); return lift; }
 async function enterVR() {
   try {
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
@@ -79,9 +81,9 @@ renderer.setAnimationLoop((now) => {
   const raw = now - last; last = now; const dt = Math.min(raw / 1000, 0.05); time += dt; play.frame?.(raw);
   if (mode === 'vr' && !placed && camera.position.lengthSq() > 0.01 && ++since > 3) { since = 0; placed = true; seat(); }
   for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
-  dolly.updateMatrixWorld(); control.update(); board.update(dt, time); camera.getWorldPosition(you); tock.update(dt, you);
+  dolly.updateMatrixWorld(); control.update(); board.update(dt, time); clock.update(dt); play.tray.update(dt); camera.getWorldPosition(you); tock.update(dt, you);
   renderer.render(scene, camera);
 });
 frameScreen(); board.set({ a1: 'R', b1: 'N', c1: 'B', d1: 'Q', e1: 'K', f1: 'B', g1: 'N', h1: 'R', a2: 'P', b2: 'P', c2: 'P', d2: 'P', e2: 'P', f2: 'P', g2: 'P', h2: 'P', a8: 'r', b8: 'n', c8: 'b', d8: 'q', e8: 'k', f8: 'b', g8: 'n', h8: 'r', a7: 'p', b7: 'p', c7: 'p', d7: 'p', e7: 'p', f7: 'p', g7: 'p', h7: 'p' });
 
-window.__chess = { renderer, scene, camera, dolly, board, tock, ui, control, play, engine, LESSONS, lessonCheck, begin, leave, seat, get lift() { return lift; }, get mode() { return mode; } };
+window.__chess = { clock, renderer, scene, camera, dolly, board, tock, ui, control, play, engine, LESSONS, lessonCheck, begin, leave, seat, get lift() { return lift; }, get mode() { return mode; } };

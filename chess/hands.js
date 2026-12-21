@@ -2,6 +2,7 @@
 //   const fingers = createFingers({ renderer, dolly, scene });
 //   fingers[i].update()  -> true while input i is a tracked hand (call after dolly.updateMatrixWorld())
 //   fingers[i].pinch     where thumb and pointer finger meet (world): pieces hang from here
+//   fingers[i].point     the tip of the pointer finger (world): it pushes buttons
 //   fingers[i].hide()
 // Each glove is one skinned mesh (1 draw call, about 4.3k triangles): every ring of points belongs to one tracked
 // joint, and the skin between two joints stretches from one ring to the next. Its size follows your own hand.
@@ -41,12 +42,12 @@ export function createFingers({ renderer, dolly, scene }) {
     const bones = JOINTS.map(() => new THREE.Bone()), mesh = new THREE.SkinnedMesh(geo, mat); mesh.bindMode = THREE.DetachedBindMode; mesh.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
     mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh); let size = 1;
     const api = {
-      hand, mesh, pinch: new THREE.Vector3(), hide() { mesh.visible = false; },
+      hand, mesh, pinch: new THREE.Vector3(), point: new THREE.Vector3(), hide() { mesh.visible = false; },
       update() {
         const J = hand.joints, on = !!J.wrist?.visible && !!J['thumb-tip']?.visible && !!J['index-finger-tip']?.visible; mesh.visible = on; if (!on) return false;
         const k = J['middle-finger-phalanx-proximal']?.jointRadius; if (k) size += (THREE.MathUtils.clamp(k / KNUCKLE, 0.75, 1.15) - size) * 0.1;
         JOINTS.forEach((n, x) => { if (J[n]) { const m = bones[x].matrixWorld.copy(J[n].matrixWorld); m.scale(a.setScalar(size)); } });
-        api.pinch.copy(a.setFromMatrixPosition(J['thumb-tip'].matrixWorld)).lerp(b.setFromMatrixPosition(J['index-finger-tip'].matrixWorld), 0.5); return true;
+        api.pinch.copy(a.setFromMatrixPosition(J['thumb-tip'].matrixWorld)).lerp(b.setFromMatrixPosition(J['index-finger-tip'].matrixWorld), 0.5); api.point.copy(b); return true;
       },
     };
     return api;

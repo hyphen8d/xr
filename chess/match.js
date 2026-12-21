@@ -32,12 +32,19 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
   const points = () => { let n = 0; for (const r of game.board()) for (const q of r) if (q) n += q.color === 'w' ? WORTH[q.type] : -WORTH[q.type]; return n; };
   const tell = (m) => m.san === 'O-O' || m.san === 'O-O-O' ? 'castles' : `${NAME[m.piece]} ${m.captured ? `takes ${NAME[m.captured]} on` : 'to'} ${m.to}${m.promotion ? `, now a ${NAME[m.promotion]}` : ''}`;
   const kingOf = (c) => game.findPiece({ type: 'k', color: c })[0];
-  function trail() { const m = game.history({ verbose: true }).at(-1), t = m ? [[m.from, 'last'], [m.to, 'last']] : []; if (game.inCheck()) t.push([kingOf(game.turn()), 'bad']); board.trail(t); }
+  function trail(more = []) { const m = game.history({ verbose: true }).at(-1), t = m ? [[m.from, 'last'], [m.to, 'last']] : []; if (game.inCheck()) t.push([kingOf(game.turn()), 'bad']); board.trail([...t, ...more]); }
 
+  // Hint: first which piece, then where. Asked of the engine only when you want it.
+  let tips = 0, asked = null;
+  function hint() {
+    const t = turn; tock.react('think'); asked ||= before || look(game.fen());
+    asked.then(a => { if (t !== turn || !game) return; const b = a?.r.best; if (!b) { asked = null; ui.say('Hmm. No idea just yet.'); return; } const nm = NAME[game.get(b.slice(0, 2)).type];
+      if (++tips === 1) ui.say(`I like your ${nm} on ${b.slice(0, 2)}. Where could it go?`); else ui.say(`Try your ${nm} to ${b.slice(2, 4)}.`); trail([[b.slice(0, 2), 'good'], ...(tips > 1 ? [[b.slice(2, 4), 'good']] : [])]); if (tips === 1) card(); });
+  }
   function card() {
     const mine = game.turn() === 'w', p = points(), n = game.history().length;
     ui.show({ kicker: `YOU VS ${robot.name.toUpperCase()}`, title: !mine ? `${robot.name} Is Thinking` : game.inCheck() ? 'You Are In Check' : 'Your Move', body: [note || 'You play White. White goes first.', p > 0 ? `You are ${p} ahead on pieces.` : p < 0 ? `He is ${-p} ahead on pieces.` : 'Pieces are even.'],
-      buttons: [...(n > 1 || (n && mine) ? [{ label: 'Take Back', on: back }] : []), ...(n ? [{ label: 'New Game', on: sure }] : []), { label: coaching() ? 'Coach Off' : 'Coach On', on: () => { save.set('coach', !coaching()); sfx.click(); ui.say(coaching() ? 'I will speak up before a big mistake.' : 'Not a word from me, then. Good luck.'); if (mine) { before = coaching() ? look(game.fen()) : null; } card(); } }, { label: 'Menu', on: () => menu() }] });
+      buttons: [...(mine && !game.isGameOver() ? [{ label: tips ? 'Show Me' : 'Hint', kind: 'gold', on: hint }] : []), ...(n > 1 || (n && mine) ? [{ label: 'Take Back', on: back }] : []), ...(n ? [{ label: 'New Game', on: sure }] : []), { label: coaching() ? 'Coach Off' : 'Coach On', on: () => { save.set('coach', !coaching()); sfx.click(); ui.say(coaching() ? 'I will speak up before a big mistake.' : 'Not a word from me, then. Good luck.'); if (mine) { before = coaching() ? look(game.fen()) : null; } card(); } }, { label: 'Menu', on: () => menu() }] });
   }
   function sure() { // never throw a game away on one press
     const t = ++turn; control.use(null); ui.show({ kicker: 'NEW GAME', title: 'Start Over?', body: ['This game will be gone.'], buttons: [{ label: 'Keep Playing', kind: 'gold', on: () => { if (t === turn) go(); } }, { label: 'Start Over', on: () => open(true) }] });
@@ -47,7 +54,7 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
   }
   // whoever's turn it is, get them going
   function go() {
-    turn++; trail(); if (game.isGameOver()) return over(); card();
+    turn++; tips = 0; asked = null; trail(); if (game.isGameOver()) return over(); card();
     if (game.turn() === 'w') { before = coaching() ? look(game.fen()) : null; control.use(rules); return; } // he studies your position while you do
     control.use(null); const t = turn, fen = game.fen(), at = performance.now(), n = game.moves().length, ply = game.history().length; tock.react('think');
     engine.think(fen, { depth: robot.depth, lines: n }).then(r => choose(robot, r.lines, ply)).catch(() => null).then(move => {

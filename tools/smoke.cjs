@@ -256,7 +256,7 @@ function check(name, t) {
         lc.bad.length ? fail('lessons: ' + lc.bad.join('; ')) : ok('every lesson step can be solved');
         // first rook step: tap to a6, then drag to f6
         const spot = (sq) => t.page.evaluate((sq) => { const C = window.__chess, v = C.camera.position.clone().set(('abcdefgh'.indexOf(sq[0]) - 3.5) * 0.06, 0.82, (4.5 - sq[1]) * 0.06).project(C.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, sq);
-        await t.page.click('#card button >> text=Piece Lessons'); await t.page.click('#card button >> text=Rook'); await settle(t.page, 200);
+        await t.page.click('#card button >> text=Lessons'); await t.page.click('#card button >> text=Rook'); await settle(t.page, 200);
         await t.page.mouse.click(...await spot('a1')); await t.page.mouse.click(...await spot('a6')); await settle(t.page, 700);
         await t.page.mouse.move(...await spot('a6')); await t.page.mouse.down(); await t.page.mouse.move(...await spot('d6'), { steps: 4 }); await t.page.mouse.move(...await spot('f6'), { steps: 4 }); await t.page.mouse.up();
         await t.page.waitForFunction(() => /Got It/.test(document.getElementById('card').innerText), null, { timeout: 8000 });
@@ -266,13 +266,13 @@ function check(name, t) {
         (await t.page.evaluate(() => window.__chess.play.learn.rook?.[0])) === 2 ? ok('progress kept after reload') : fail(`${name}: progress lost on reload`);
         // a full game: your move, Old Tock's answer, Take Back, kept over a reload, and a win that counts once
         const quick = () => t.page.evaluate(() => { window.__chess.renderer.render = () => {}; }); // the picture was measured above; without it the game's clock runs at full speed here
-        await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Play Old Tock');
+        await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Old Tock');
         const tap2 = (a, b) => t.page.evaluate(([a, b]) => { window.__chess.control.tap(a); window.__chess.control.tap(b); }, [a, b]), yours = (n) => t.page.waitForFunction((n) => { const m = window.__chess.play.match, g = m.game; return g?.history().length === n && window.__chess.control.game; }, n, { timeout: 20000 });
         await yours(0); await t.page.click('#card button >> text=Coach Off'); await tap2('e2', 'e4'); await yours(2); await tap2('d2', 'd4'); await yours(4);
         await t.page.click('#card button >> text=Take Back'); await yours(2);
         const kept = await t.page.evaluate(() => JSON.parse(localStorage.getItem('chess:game')).moves.length);
         await t.page.evaluate(() => localStorage.setItem('chess:game', JSON.stringify({ robot: 'tock', moves: ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6'] })));
-        await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 }); await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Continue Game');
+        await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 }); await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Continue');
         await yours(6); await tap2('h5', 'f7'); await t.page.waitForFunction(() => /You Won/.test(document.getElementById('card').innerText), null, { timeout: 20000 });
         const end = await t.page.evaluate(() => [localStorage.getItem('chess:game'), localStorage.getItem('chess:wins'), localStorage.getItem('chess:learn')].join(' '));
         // the coach: stops a hung queen, says why, and takes it back
@@ -282,6 +282,14 @@ function check(name, t) {
         /bishop can take your queen on g4/.test(said) ? ok('coach warns before a big mistake and says why') : fail(`${name}: coach said ${said}`);
         await t.page.click('#card button >> text=Menu');
         kept === 2 && end === 'null {"tock":{"won":1,"lost":0,"drawn":0}} {"rook":[2,null,null]}' ? ok('full game: Old Tock answers, take back, kept after reload, win counted') : fail(`${name}: full game kept ${kept}, then ${end}`);
+        // the chess clock: a fingertip pushes Take Back, once per push; captured pieces stand beside the board and go back with an undo
+        const clk = await t.page.evaluate(() => {
+          const C = window.__chess, K = C.control, T = C.play.tray, h = K.hands[1], key = C.clock.keys[1], G = () => C.play.game.history().length; C.begin('vr'); C.play.free(); for (const m of ['e2e4', 'd7d5', 'e4d5', 'd8d5']) { K.tap(m.slice(0, 2)); K.tap(m.slice(2)); }
+          const out = { lined: T.sides.w.map(p => p.type).join('') + '/' + T.sides.b.map(p => p.type).join('') }; C.clock.update(1); C.scene.updateMatrixWorld(true); h.src = { hand: {}, handedness: 'right' }; const real = h.fingers.update; h.fingers.update = () => true; h.aimAt.visible = false;
+          const push = (y) => { h.fingers.point.set(key.m.position.x, 0.116 + y, 0); C.clock.root.localToWorld(h.fingers.point); K.update(); }; push(0.04); push(0.015); push(-0.002); push(-0.004); out.once = G(); push(0.03); push(-0.004); out.twice = G(); push(0.2); out.after = T.sides.w.length + T.sides.b.length;
+          h.fingers.update = real; h.src = null; C.begin('screen'); return out;
+        });
+        clk.lined === 'p/p' && clk.once === 3 && clk.twice === 2 && clk.after === 0 ? ok('chess clock: a finger push takes back once; captured pieces line up and go back') : fail(`${name}: chess clock ${JSON.stringify(clk)}`);
         // challenges: every position checked, a slip shown and retried, hints, a whole set to earn the rank, all saved
         const qc = await t.page.evaluate(() => window.__chess.play.questCheck()); qc.bad.length ? fail('challenges: ' + qc.bad.slice(0, 5).join('; ')) : ok(`${qc.n} challenge positions are sound`);
         await t.page.click('#card button >> text=Challenges'); await t.page.click('#card button >> text=Pawn');
@@ -302,21 +310,21 @@ function check(name, t) {
           const moved = C.play.game.get('f3')?.type; h.aimAt.dispatchEvent({ type: 'selectstart' }); h.aimAt.dispatchEvent({ type: 'selectend' });
           // point at the card's last button (All Lessons) and pull the trigger
           const i = C.ui.model.buttons.length - 1, p = new V(); let hit = false;
-          for (let u = -0.29; u < 0.3 && !hit; u += 0.02) for (let v = -0.22; v < 0.23; v += 0.02) { p.set(u, v, 0); C.ui.card.localToWorld(p); const o = new V(0.1, 1.1, 0.2), m = h.aimAt.matrix; m.lookAt(o, p, C.camera.up); m.setPosition(o); h.grip.matrix.copy(m); h.aimAt.matrixWorldNeedsUpdate = h.grip.matrixWorldNeedsUpdate = true; K.update(); if (h.over?.i === i) { hit = true; break; } }
+          for (let u = -0.29; u < 0.3 && !hit; u += 0.02) for (let v = -0.28; v < 0.29; v += 0.02) { p.set(u, v, 0); C.ui.card.localToWorld(p); const o = new V(0.1, 1.1, 0.2), m = h.aimAt.matrix; m.lookAt(o, p, C.camera.up); m.setPosition(o); h.grip.matrix.copy(m); h.aimAt.matrixWorldNeedsUpdate = h.grip.matrixWorldNeedsUpdate = true; K.update(); if (h.over?.i === i) { hit = true; break; } }
           h.aimAt.dispatchEvent({ type: 'selectstart' }); return { near, held, moved, hit, view: C.play.view };
         });
         vr.near === 'g1' && vr.held === 'g1' && vr.moved === 'n' && vr.hit && vr.view === 'menu' ? ok('VR hands: grab, carry, drop, press a button') : fail(`${name}: VR hands ${JSON.stringify(vr)}`);
-        // bare hands: the glove follows the tracked joints (faked), a piece is picked up where thumb and finger meet; the seat and Table Up
+        // bare hands: the glove follows the tracked joints (faked), a piece is picked up where thumb and finger meet; the seat and Table Height
         const bare = await t.page.evaluate(() => {
           const C = window.__chess, K = C.control, h = K.hands[1], F = h.fingers, J = F.hand.joints, Group = C.dolly.constructor; C.play.free(); h.src = { hand: {}, handedness: 'right' }; F.hand.visible = true; h.aimAt.visible = false;
           const names = ['wrist', ...['metacarpal', 'phalanx-proximal', 'phalanx-distal', 'tip'].map(n => 'thumb-' + n), ...['index', 'middle', 'ring', 'pinky'].flatMap(f => ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip'].map(n => `${f}-finger-${n}`))];
           const at = (x, y, z) => { names.forEach((n, i) => { const j = J[n] ||= F.hand.add(new Group()).children.at(-1); j.matrixAutoUpdate = false; j.visible = true; j.jointRadius = 0.0098; const tip = n === 'thumb-tip' ? -0.004 : n === 'index-finger-tip' ? 0.004 : 0.02 + i * 0.002; j.matrix.makeTranslation(x + tip, y, z); }); F.hand.updateMatrixWorld(true); K.update(); }, X = (s) => ('abcdefgh'.indexOf(s[0]) - 3.5) * 0.06, Z = (s) => (4.5 - s[1]) * 0.06;
           at(X('b1'), 0.86, Z('b1')); h.aimAt.dispatchEvent({ type: 'selectstart' }); at(X('c3'), 0.88, Z('c3')); const bones = F.mesh.skeleton.bones, wrist = Math.abs(bones[0].matrixWorld.elements[12] - X('c3') - 0.02) < 1e-6; h.aimAt.dispatchEvent({ type: 'selectend' });
           const out = { moved: C.play.game.get('c3')?.type, glove: F.mesh.visible && !h.glove.visible, joints: bones.length, wrist };
-          C.play.menu(); C.camera.position.set(0.2, 0.7, 0.1); C.camera.updateMatrixWorld(); C.seat(); C.dolly.updateMatrixWorld(true); const y = () => C.camera.getWorldPosition(C.camera.position.clone()).y; const a = y(); C.ui.press(C.ui.model.buttons.findIndex(b => b.label === 'Table Up')); C.dolly.updateMatrixWorld(true);
+          C.play.settings(); C.camera.position.set(0.2, 0.7, 0.1); C.camera.updateMatrixWorld(); C.seat(); C.dolly.updateMatrixWorld(true); const y = () => C.camera.getWorldPosition(C.camera.position.clone()).y; const a = y(); C.ui.press(C.ui.model.buttons.length + 1); C.dolly.updateMatrixWorld(true);
           out.up = Math.round((a - y()) * 100); C.seat(); C.dolly.updateMatrixWorld(true); out.kept = Math.round((a - y()) * 100); out.saved = localStorage.getItem('chess:table'); return out;
         });
-        bare.moved === 'n' && bare.glove && bare.joints === 25 && bare.wrist && bare.up === 3 && bare.kept === 3 && bare.saved === '3' ? ok('bare hands: pinch and carry, glove follows the joints; Table Up kept after recentring') : fail(`${name}: bare hands ${JSON.stringify(bare)}`);
+        bare.moved === 'n' && bare.glove && bare.joints === 25 && bare.wrist && bare.up === 3 && bare.kept === 3 && bare.saved === '3' ? ok('bare hands: pinch and carry, glove follows the joints; Table Height kept after recentring') : fail(`${name}: bare hands ${JSON.stringify(bare)}`);
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t);
       await t.page.close();

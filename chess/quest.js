@@ -14,6 +14,7 @@ const KINDS = {
   save: { title: 'Save Your Piece', body: 'One of your pieces is in danger.', ask: 'Which of your pieces is under attack?', done: (m) => `Your ${NAME[m.piece]} steps out of trouble.` },
   mate: { title: 'Checkmate In One', body: 'One move ends the game. Find it.', ask: 'Where can the black king still run? Cover it all with one check.', done: () => 'Checkmate. The king has nowhere to go.' },
 };
+export const LATER = [['rook', 'Rook'], ['queen', 'Queen'], ['king', 'King']]; // ranks still to be built: their badges show what is coming
 export const RANKS = [ // mix: the eight kinds of question in a set. from, to: Lichess ratings used
   { id: 'pawn', name: 'Pawn', about: 'Free pieces and getting out of check.', mix: ['free', 'free', 'escape', 'free', 'free', 'escape', 'free', 'free'], from: 400, to: 800 },
   { id: 'knight', name: 'Knight', about: 'Traps, and pieces that need saving.', mix: ['bait', 'save', 'free', 'bait', 'save', 'bait', 'free', 'save'], from: 600, to: 1050 },
@@ -48,7 +49,8 @@ export function createQuest({ board, ui, control, tock, sfx, engine, later, save
   function open() { // the ranks
     start('quest'); S = state(); const next = RANKS.find(r => !earned(r)), on = going() ? rankOf(S.set.rank) : null;
     ui.show({ kicker: 'CHALLENGES', title: 'Pick A Rank', body: [`Eight positions in a set. Solve ${PASS} on your own to earn the rank.`],
-      buttons: [...(on ? [{ label: `Continue ${on.name} Set`, kind: 'gold', on: ask }] : []), ...RANKS.map(r => ({ label: r.name, tick: earned(r), kind: !on && r === next ? 'gold' : 'blue', on: () => begin(r) })), { label: 'Menu', on: () => menu() }] });
+      tiles: [...RANKS.map(r => ({ label: r.name, badge: r.id, state: earned(r) ? 'earned' : 'open', sub: S.best[r.id] ? `Best ${S.best[r.id]} Of ${SET}` : 'New', on: () => begin(r) })), ...LATER.map(([id, label]) => ({ label, badge: id, state: 'soon', sub: 'Coming Later' }))],
+      buttons: [...(on ? [{ label: `Continue ${on.name} Set`, kind: 'gold', on: ask }] : []), { label: 'Menu', on: () => menu() }] });
     ui.say(next ? 'One question each time: what would you play?' : 'Three ranks earned. My gears are glowing.');
   }
   function begin(r) { S.set = { rank: r.id, ids: makeSet(r, S.skill, S.seen), marks: [] }; keep(); ui.say(r.about); ask(true); }
