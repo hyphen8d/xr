@@ -95,7 +95,7 @@ const unmuteTo = { nature: 0.8, music: 0.6 };
 function toggleMute(k) { if (prefs[k] > 0) { unmuteTo[k] = prefs[k]; prefs[k] = 0; } else prefs[k] = unmuteTo[k]; snd.start(); snd.setMix(prefs.nature, prefs.music); savePrefs(prefs); panel.draw(menuView()); }
 
 // ---------------------------------------------------------------- menu views
-let state = 'menu', mode = 'screen', result = null, pauseT = 0, gongMin = 0, carry = 0; // carry: seconds already done before a resumed session (resume.js)
+let state = 'menu', mode = 'screen', result = null, pauseT = 0, gongMin = 0, timeLeft = 0, carry = 0; // carry: seconds already done before a resumed session (resume.js)
 const eyes = createEyes(), resume = createResume();
 const lockSub = (need) => `Opens At ${need} Min`;
 function menuView() {
@@ -124,7 +124,7 @@ function menuView() {
   // move between sitting spots (spots.js); fades, no sliding
   items.push({ id: 'spot:next', icon: 'leaf', x: 788, y: 394, w: 190, h: 72, label: 'Move To', sub: spots.next.name, state: 'off', big: 24 });
   items.push({ id: 'sit', icon: 'sit', x: 46, y: 646, w: 200, h: 76, label: 'Just Sit Here', sub: mode === 'vr' ? 'Trigger For Menu' : 'Tap Menu To Return', state: 'off', big: 21 });
-  items.push({ id: 'begin', x: 258, y: 638, w: 180, h: 86, label: 'Begin', state: 'go', big: 40 });
+  items.push({ id: 'begin', x: 258, y: 638, w: 180, h: 86, label: 'Begin', phoneSub: `${EXERCISES.find(e => e.id === prefs.ex).name} · ${prefs.len} Min`, state: 'go', big: 40 });
   // a soft gong at every minute of a session (a switch; off unless picked)
   items.push({ id: 'gong:toggle', icon: 'gong', toggle: !!prefs.gong, x: 450, y: 646, w: 166, h: 76, label: 'Gong', sub: prefs.gong ? 'On' : 'Off', state: prefs.gong ? 'on' : 'off', big: 24 });
   items.push({ id: 'rain:toggle', icon: 'rain', toggle: !!prefs.rain, x: 628, y: 646, w: 166, h: 76, label: 'Rain', sub: prefs.rain ? 'On' : 'Off', state: prefs.rain ? 'on' : 'off', big: 24 });
@@ -153,7 +153,8 @@ function endView() {
   ] };
 }
 const W2 = 512; // the middle of the panel canvas
-const pauseView = () => ({ title: 'Paused', top: 180, bottom: 560, items: [
+const clockText = (s) => (s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : 'Last Breath'); // a session ends with the breath, a little after 0:00
+const pauseView = () => ({ title: 'Paused', top: 180, bottom: 560, lines: [[timeLeft > 0 ? `${clockText(timeLeft)} Left` : clockText(0), 306, 26]], items: [
   { id: 'resume', x: 200, y: 340, w: 300, h: 84, label: 'Keep Going', state: 'go', big: 34 },
   { id: 'stop', x: 524, y: 340, w: 300, h: 84, label: 'End Session', state: 'off', big: 32 },
 ] });
@@ -167,16 +168,18 @@ function placePanel() {
   panel.place(p, new THREE.Vector3(head.x, p.y, head.z));
 }
 // just sit in the garden, no exercise: the menu hides until you press the trigger (VR) or Menu (screen)
-function sitHere() { state = 'idle'; guide.show(false); panel.show(false); $('btnEnd').textContent = 'Menu'; $('left').textContent = ''; $('hud').style.display = mode === 'vr' ? 'none' : 'flex'; }
-function showMenu() { state = 'menu'; guide.show(false); panel.draw(menuView()); panel.show(true); placePanel(); $('hud').style.display = 'none'; }
+function sitHere() { state = 'idle'; guide.show(false); panel.show(false); $('left').textContent = ''; showHud('Menu'); if (mode !== 'vr') awake(true); }
+// the screen's Pause / Menu / Skip button and timer (never in the headset)
+function showHud(label) { if (label) $('btnEnd').textContent = label; $('hud').style.display = mode === 'vr' ? 'none' : 'flex'; }
+function showMenu() { state = 'menu'; awake(false); if (prog.newDay()) showProgress(); guide.show(false); panel.draw(menuView()); panel.show(true); placePanel(); $('hud').style.display = 'none'; }
 
 function begin(done = 0) {
   snd.start(); savePrefs(prefs);
   const ex = EXERCISES.find(e => e.id === prefs.ex);
-  carry = done; guide.start(ex, Q.has('fast') ? 0.05 : prefs.len - carry / 60);
+  carry = done; guide.start(ex, Q.has('fast') ? 0.05 : prefs.len - carry / 60, carry);
   state = 'breathe'; panel.show(false); gongMin = Math.floor(carry / 60);
-  snd.bell();
-  $('btnEnd').textContent = 'Pause'; $('hud').style.display = mode === 'vr' ? 'none' : 'flex';
+  snd.mark(); // the soft gong opens the session
+  showHud('Pause');
   if (mode !== 'vr') awake(true); // keep the screen on (phone.js)
 }
 function finish(early) {
@@ -185,9 +188,10 @@ function finish(early) {
   carry = 0; resume.clear(); eyes.set(false);
   result = prog.finish(early ? minutes : Math.max(minutes, Q.has('fast') ? 0 : prefs.len), !early);
   result.minutes = minutes;
-  snd.bell(); guide.show(false);
+  if (!early) snd.mark(); // and closes it, so you know with your eyes shut
+  guide.show(false);
   // the Gratitude Lantern (lantern.js): a quiet moment after a whole session, then the Well Done card
-  if (!early && prefs.lantern) { state = 'lantern'; panel.show(false); $('btnEnd').textContent = 'Skip'; $('left').textContent = ''; return lan.start({ stars: prog.pond().recent - 1, vr: mode === 'vr', onDone: showEnd }); }
+  if (!early && prefs.lantern) { state = 'lantern'; panel.show(false); $('left').textContent = ''; showHud('Skip'); return lan.start({ stars: prog.pond().recent - 1, vr: mode === 'vr', onDone: showEnd }); }
   showEnd();
 }
 function showEnd() {
@@ -232,12 +236,13 @@ function choose(id) {
   } else if (state === 'sound') { if (v === 'back') { state = 'tools'; return panel.draw(dev.view(prog.stats)); } snd.toggleLayer(v); panel.draw(snd.layersView()); // Test Tools > Sound Layers
   } else if (state === 'stats') { if (stats.act(v) === 'back') showMenu(); else panel.draw(stats.view());
   } else if (state === 'end') { if (k === 'again') begin(); else if (k === 'menu') showMenu(); }
-  else if (state === 'pause') { if (k === 'resume') { state = 'breathe'; panel.show(false); snd.start(); if (mode !== 'vr') awake(true); } else if (k === 'stop') finish(true); } // snd.start wakes the sound after a call
+  else if (state === 'pause') { if (k === 'resume') { state = 'breathe'; guide.resume(); panel.show(false); showHud('Pause'); snd.start(); if (mode !== 'vr') awake(true); } else if (k === 'stop') finish(true); } // snd.start wakes the sound after a call
   else if (state === 'resume') { const r = resumeAt; prefs.ex = r.ex; prefs.len = r.len; if (k === 'go' || v === 'go') begin(r.done); else { carry = r.done; finish(true); } }
 }
 // Auto Day/Night: look at the clock now and then, and only change the sky while no session is running
 let skyT = 0;
 function skyCheck(force = false) {
+  if (state !== 'breathe' && state !== 'pause' && prog.newDay()) showProgress(); // left open past midnight: a missed day clears the streak
   const n = isNight(prefs.time) && prog.unlocked('extra', 'night');
   if (n !== prefs.night && (force || state === 'menu' || state === 'idle' || state === 'end')) { prefs.night = n; garden.setSeason(prefs.place, n); }
   if (state === 'menu') panel.draw(menuView());
@@ -256,7 +261,7 @@ for (let i = 0; i < 2; i++) {
   const p = { c, line, dot, item: null, src: null };
   c.addEventListener('connected', (e) => { p.src = e.data; });
   c.addEventListener('disconnected', () => { p.src = null; });
-  c.addEventListener('select', () => { if (p.src?.hand && !panel.visible && (state === 'breathe' || state === 'idle') && !hands.raised(i, camera)) return; // bare hands: resting fingers in your lap never pause, raise a hand and pinch
+  c.addEventListener('select', () => { if (p.src?.hand && !panel.visible && (state === 'breathe' || state === 'idle' || state === 'lantern') && !hands.raised(i, camera)) return; // bare hands: resting fingers in your lap never pause, raise a hand and pinch
     if (panel.visible) { if (p.item) { buzz(p, 0.3, 40); choose(p.item.id); } } else if (state === 'breathe') pause(); else if (state === 'idle') showMenu(); else if (state === 'lantern') lan.tap(); });
   pointers.push(p);
 }
@@ -288,11 +293,12 @@ function screenHit(e) {
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera); return panel.hit(ray);
 }
-let drag = null;
+let drag = null, press = null; // press: the menu button under the finger
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (renderer.xr.isPresenting) return;
   const h = screenHit(e);
-  if (h && h.item) { choose(h.item.id); return; }
+  // the button acts when the finger lifts: browsers only let a page start sound (again) from there
+  if (h && h.item) { press = { id: h.item.id, x: e.clientX, y: e.clientY }; return; }
   drag = { x: e.clientX, y: e.clientY, yaw, pitch };
 });
 addEventListener('pointermove', (e) => {
@@ -301,7 +307,11 @@ addEventListener('pointermove', (e) => {
     yaw = drag.yaw + (e.clientX - drag.x) * 0.004; pitch = Math.max(-0.6, Math.min(0.7, drag.pitch + (e.clientY - drag.y) * 0.004)); aimCamera();
   } else if (e.pointerType === 'mouse') { const h = screenHit(e); panel.hover(h && h.item ? h.item.id : null); renderer.domElement.style.cursor = h && h.item ? 'pointer' : 'grab'; }
 });
-addEventListener('pointerup', (e) => { if (drag && state === 'lantern' && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10) lan.tap(); drag = null; });
+addEventListener('pointercancel', () => { drag = press = null; });
+addEventListener('pointerup', (e) => {
+  if (snd.started) snd.start(); // any tap wakes the sound if a call or the lock screen stopped it
+  if (press) { const p = press; press = null; const h = !renderer.xr.isPresenting && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 30 && screenHit(e); if (h && h.item && h.item.id === p.id) choose(p.id); }
+  if (drag && state === 'lantern' && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10) lan.tap(); drag = null; });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && state === 'lantern') lan.skip(); else if (e.code === 'Escape' && state === 'breathe') pause(); else if (e.code === 'Escape' && state === 'idle') showMenu(); });
 
 // ---------------------------------------------------------------- loop
@@ -320,9 +330,11 @@ function loop() {
     }
     resume.note(prefs.ex, prefs.len, carry + g.elapsed); // written every few seconds, in case the session is cut off
     garden.setBreath(g.breath);
-    // the minute gong: one soft ring as each whole minute of breathing passes (pauses don't count)
-    if (Math.floor((g.elapsed + carry) / 60) > gongMin) { gongMin = Math.floor((g.elapsed + carry) / 60); if (prefs.gong) snd.gong(); }
-    if (mode !== 'vr') $('left').textContent = `${Math.floor(g.left / 60)}:${String(Math.floor(g.left % 60)).padStart(2, '0')}`;
+    timeLeft = g.left;
+    // the minute gong: one soft ring as each whole minute of breathing passes (pauses don't count).
+    // The last minute is left to the closing gong in finish(), so they never ring on top of each other
+    if (Math.floor((g.elapsed + carry) / 60) > gongMin) { gongMin = Math.floor((g.elapsed + carry) / 60); if (prefs.gong && gongMin < prefs.len) snd.gong(); }
+    if (mode !== 'vr') $('left').textContent = clockText(g.left);
     if (g.done) finish(false);
   } else garden.setBreath(0);
   if (state === 'lantern') lan.update(dt);
@@ -339,7 +351,7 @@ let dimFrame = 0;
 renderer.setAnimationLoop(loop);
 // a call, an app switch or the phone locking: pause the session and write down where it was (resume.js)
 function interrupted() { if (state !== 'breathe') return; resume.note(prefs.ex, prefs.len, carry + (guide.update(0).elapsed || 0), true); pause(); }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') interrupted(); });
+document.addEventListener('visibilitychange', () => { const hid = document.visibilityState === 'hidden'; if (hid) interrupted(); else if (state === 'menu') skyCheck(); snd.sleep(hid); });
 addEventListener('pagehide', interrupted);
 
 function resize() {
@@ -355,9 +367,15 @@ addEventListener('resize', resize); resize();
 async function enterVR() {
   try {
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
-    session.addEventListener('end', () => { mode = 'screen'; camera.position.set(0, EYE, 0); aimCamera(); $('start').style.display = 'flex'; if (state === 'breathe') pause(); });
+    // the Quest menu opening over the garden pauses a session; headset asleep also holds the sound
+    let asleep = false;
+    session.addEventListener('visibilitychange', () => {
+      const v = session.visibilityState; if (v !== 'visible') interrupted();
+      if ((v === 'hidden') !== asleep) { asleep = !asleep; snd.sleep(asleep); if (!asleep && panel.visible) setTimeout(placePanel, 300); }
+    });
+    session.addEventListener('end', () => { mode = 'screen'; if (asleep) { asleep = false; snd.sleep(false); } camera.position.set(0, EYE, 0); aimCamera(); $('start').style.display = 'flex'; if (state === 'breathe') pause(); else if (state === 'idle' || state === 'lantern') { showHud(); awake(true); } });
     await renderer.xr.setSession(session);
-    mode = 'vr'; snd.start(); $('start').style.display = 'none'; testLantern();
+    mode = 'vr'; $('hud').style.display = 'none'; snd.start(); $('start').style.display = 'none'; testLantern();
     setTimeout(() => { if (state === 'menu' || state === 'pause' || state === 'end' || state === 'resume') { panel.draw(state === 'menu' ? menuView() : panel.view); placePanel(); } }, 400);
   } catch (e) { $('xrnote').textContent = 'Could not start VR: ' + e.message; }
 }

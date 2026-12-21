@@ -5,10 +5,13 @@
 //   p.pond()                           -> { count, sizes: [scale per koi], golden, recent }
 //   p.rewards()                        -> { golden, petals, festival } streak rewards earned
 //   p.nextMilestone()                  -> { name, days } or null
+//   p.newDay()                         -> true when the date has changed since last asked (a missed day clears the streak)
 //   p.finish(minutes, completed)       -> { koi: 'new' | 'grew' | false, grewIndex, streak, newRewards: [names] }   (saves)
 //
 // Matthew (2026-12-17): no minute unlocks. Every exercise, length and Night are open from the start
 // (Colson already sits for 20 minutes). Progress is the daily streak (floating lanterns) and koi:
+//   - a day counts for the streak with a finished session (any length), or with STREAK_MIN minutes in
+//     all even if you ended early (Matthew, 2026-12-21). Koi still need a finished session.
 //   - each finished session brings a koi, and each koi stays in the pond for 30 days (KOI_DAYS),
 //     so the pond shows the last month of practice and never fills up forever
 //   - the pond holds at most MAX_KOI. Once full, each session makes one koi grow a little bigger
@@ -47,6 +50,7 @@ export const MILESTONES = [
   { id: 'festival', days: 30, name: 'Lantern Festival' },
 ];
 export const MAX_KOI = 12, KOI_DAYS = 30, START_KOI = 2, GROW_MAX = 4, GROW_STEP = 0.15;
+export const STREAK_MIN = 5; // minutes in a day that keep the streak without a finished session
 
 const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return day(d); };
@@ -64,7 +68,11 @@ export function loadProgress({ minutes: forceMin = null, unlockAll = false, stre
   const def = { minutes: 0, sessions: 0, streak: 0, best: 0, lastDay: '' };
   const stats = Object.assign(def, Save.json('stats', {}));
   // a streak that was broken (no session yesterday or today) shows as 0 until the next session
-  if (stats.lastDay !== day() && stats.lastDay !== yesterday()) stats.streak = 0;
+  const dropBroken = () => { if (stats.lastDay !== day() && stats.lastDay !== yesterday()) stats.streak = 0; };
+  dropBroken();
+  // the page can stay open for days (a Home Screen app, the headset asleep): the menu asks this now and then
+  let seenDay = day();
+  const newDay = () => { if (seenDay === day()) return false; seenDay = day(); dropBroken(); return true; };
   if (forceMin != null) stats.minutes = forceMin;
   if (forceStreak != null) { stats.streak = forceStreak; stats.best = Math.max(stats.best, forceStreak); stats.lastDay = day(); }
   // the days of finished sessions (one entry each), only the last KOI_DAYS kept
@@ -87,11 +95,14 @@ export function loadProgress({ minutes: forceMin = null, unlockAll = false, stre
     const before = rewards(), was = pond();
     stats.minutes = Math.round((stats.minutes + minutes) * 10) / 10;
     let koi = false, grewIndex = -1;
-    if (completed) {
-      stats.sessions += 1;
-      const today = day();
+    // minutes sat earlier today come from the Stats calendar (stats.js adds this session to it right after)
+    const today = day(), sofar = +(Save.json('days', null)?.[today]?.[0]) || 0;
+    if (completed || sofar + minutes >= STREAK_MIN) {
       if (stats.lastDay !== today) { stats.streak = stats.lastDay === yesterday() ? stats.streak + 1 : 1; stats.lastDay = today; }
       stats.best = Math.max(stats.best, stats.streak);
+    }
+    if (completed) {
+      stats.sessions += 1;
       const from = daysAgo(KOI_DAYS - 1);
       log = log.filter(d => d >= from); log.push(today); Save.set('log', log);
       const now = pond();
@@ -103,7 +114,7 @@ export function loadProgress({ minutes: forceMin = null, unlockAll = false, stre
     const newRewards = MILESTONES.filter(m => after[m.id] && !before[m.id]).map(m => m.name);
     return { koi, grewIndex, streak: stats.streak, newRewards, newUnlocks: [] };
   }
-  return { stats, unlocked, finish, nextUnlock, setUnlockAll, pond, rewards, nextMilestone, reloadLog: readLog };
+  return { stats, unlocked, finish, newDay, nextUnlock, setUnlockAll, pond, rewards, nextMilestone, reloadLog: readLog };
 }
 
 export function loadPrefs() {
