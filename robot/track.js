@@ -6,9 +6,10 @@
 // sideways from it, + is to your right). frame(s) gives the point m, the forward direction d and the
 // sideways direction n there. The start is at the world origin, facing -z.
 import * as THREE from 'three';
+import { tune } from './tune.js';
 
 // tuning (read every run, so the dev mode can change it between runs)
-export const TRACK = {
+export const TRACK = tune('track', {
   stageLength: 380,   // m, stage 1
   stageGrow: 60,      // m more each stage
   maxLength: 700,
@@ -19,7 +20,12 @@ export const TRACK = {
   splits: true,
   jumpPads: true,
   slides: true,
-};
+}, {
+  stageLength: [100, 800, 10, 'Stage Length (m)', 'run'], stageGrow: [0, 200, 10, 'Longer Each Stage (m)', 'run'], maxLength: [200, 1500, 50, 'Longest Stage (m)', 'run'],
+  half: [1.5, 5, 0.1, 'Half Track Width (m)', 'run'], obstacleGap: [10, 80, 2, 'Obstacle Gap (m)', 'run'],
+  pipes: [0, 1, 1, 'Low Pipes', 'run'], climbing: [0, 1, 1, 'Crate Walls', 'run'], splits: [0, 1, 1, 'Splits', 'run'],
+  jumpPads: [0, 1, 1, 'Jump Pads', 'run'], slides: [0, 1, 1, 'Slides', 'run'],
+});
 
 const STEP = 2; // m between points of the middle line
 

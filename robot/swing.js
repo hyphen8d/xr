@@ -4,6 +4,7 @@
 // doesn't count. Arms have to alternate (one up while the other goes down) for full speed, so
 // shaking one controller doesn't cheat. On a screen (touch pad or keys) setManual() sets the speed.
 import * as THREE from 'three';
+import { tune } from './tune.js';
 
 export const MAX = 12.5;  // m/s at a full, wide pump (doubled, then +20%, 2026-12-20)
 export const STEPS = 5;   // speed steps on the wrist gauge
@@ -11,6 +12,11 @@ const DEAD = 0.15;        // hand speed (m/s) that counts as standing still
 const GAIN = 5.4;         // m/s of running per m/s of hand pump over DEAD, at a normal swing size
 const STROKE = 0.4;       // m: a normal swing (hand travel from one turn to the next). Bigger swings multiply speed, up to 2x
 const UP = 8, DOWN = 6;   // m/s² speeding up and slowing down (under two seconds to stop)
+// the same numbers, live, for the Dev panel (?dev=1); the consts above are the defaults
+export const RUN = tune('run', { max: MAX, gain: GAIN, stroke: STROKE, dead: DEAD, sizeMax: 2, oneArm: 0.25, up: UP, down: DOWN }, {
+  max: [4, 20, 0.5, 'Top Speed (m/s)'], gain: [1, 10, 0.1, 'Swing Gain'], stroke: [0.15, 0.9, 0.05, 'Normal Swing Size (m)'], dead: [0, 0.6, 0.05, 'Dead Zone (m/s)'],
+  sizeMax: [1, 3, 0.1, 'Big Swing Bonus (x)'], oneArm: [0, 1, 0.05, 'Same-Way Arms (x)'], up: [2, 20, 1, 'Speed Up (m/s²)'], down: [2, 20, 1, 'Slow Down (m/s²)'],
+});
 
 export function createSwing() {
   const rel = [new THREE.Vector3(), new THREE.Vector3()], has = [false, false];
@@ -41,23 +47,23 @@ export function createSwing() {
         dir[i] = d;
       }
       let a = 0;
-      if (n === 2) a = (v[0].length() + v[1].length()) / 2 * (v[0].y * v[1].y < 0 ? 1 : 0.25);
+      if (n === 2) a = (v[0].length() + v[1].length()) / 2 * (v[0].y * v[1].y < 0 ? 1 : RUN.oneArm);
       else if (n === 1) a = (has[0] ? v[0] : v[1]).length() * 0.6;
       pump += (a - pump) * (1 - Math.exp(-dt / 0.25));
-      const size = Math.max(0.4, Math.min(2, stroke / STROKE));
-      target = Math.max(0, Math.min(MAX, (pump - DEAD) * GAIN * size));
+      const size = Math.max(0.4, Math.min(RUN.sizeMax, stroke / RUN.stroke));
+      target = Math.max(0, Math.min(RUN.max, (pump - RUN.dead) * RUN.gain * size));
     }
-    speed += Math.max(-DOWN * dt, Math.min(UP * dt, target - speed));
+    speed += Math.max(-RUN.down * dt, Math.min(RUN.up * dt, target - speed));
     if (speed < 0.02 && target === 0) speed = 0;
     return speed;
   }
   return {
     update,
-    setManual(s) { manual = s == null ? null : Math.max(0, Math.min(MAX, s)); },
-    reset() { speed = 0; pump = 0; stroke = STROKE; has[0] = has[1] = false; dir[0] = dir[1] = 0; },
+    setManual(s) { manual = s == null ? null : Math.max(0, Math.min(RUN.max, s)); },
+    reset() { speed = 0; pump = 0; stroke = RUN.stroke; has[0] = has[1] = false; dir[0] = dir[1] = 0; },
     get speed() { return speed; },
     get pump() { return pump; },
     get stroke() { return stroke; },
-    get step() { return speed < 0.2 ? 0 : Math.min(STEPS, Math.ceil(speed / MAX * STEPS)); },
+    get step() { return speed < 0.2 ? 0 : Math.min(STEPS, Math.ceil(speed / RUN.max * STEPS)); },
   };
 }

@@ -132,7 +132,7 @@ function check(name, t) {
       await t.page.close();
     }
 
-    for (const q of ['', '?touch=1&short=1']) {
+    for (const q of ['', '?touch=1&short=1', '?dev=1&short=1']) {
       const name = 'robot/' + q;
       console.log(name);
       const t = await open(browser, base, name);
@@ -148,6 +148,20 @@ function check(name, t) {
         await t.page.evaluate(() => window.__robot.teleport(window.__robot.yard.length * -1 + 3));
         await t.page.waitForFunction(() => window.__robot.state === 'done', null, { timeout: 10000 }).then(() => ok('reaches the Escape Gate'), () => fail(`${name}: never reached the Escape Gate`));
         await t.page.keyboard.up('KeyW');
+        if (q.includes('dev')) { // the Dev panel: opens, pauses the run, a slider sticks across a reload, Reset puts it back
+          await t.page.evaluate(() => window.__robot.again());
+          await t.page.click('#devBtn');
+          const d = await t.page.evaluate(async () => { const R = window.__robot, z = R.dolly.position.z; R.swing.setManual(8); await new Promise(r => setTimeout(r, 600));
+            const range = document.querySelector('#dev input[type=range]'); return { open: R.dev.open, moved: Math.abs(R.dolly.position.z - z), tabs: document.querySelectorAll('#dev .tabs button').length, range: !!range }; });
+          d.open && d.moved < 0.01 && d.tabs >= 4 && d.range ? ok(`dev panel opens and pauses (${d.tabs} tabs)`) : fail(`${name}: dev panel ${JSON.stringify(d)}`);
+          await t.page.evaluate(() => { const i = document.querySelector('#dev input[type=range]'); i.value = i.max; i.dispatchEvent(new Event('input')); });
+          await t.page.reload(); await t.page.waitForFunction(() => window.__robot && window.__robot.state === 'menu', null, { timeout: 60000 });
+          const kept = await t.page.evaluate(() => ({ max: window.__robot.tune.run.max, ls: localStorage.getItem('robot:dev') }));
+          kept.max === 20 ? ok('dev slider kept after reload') : fail(`${name}: dev slider not kept ${JSON.stringify(kept)}`);
+          await t.page.click('#devBtn'); await t.page.click('#dev .rs');
+          const back = await t.page.evaluate(() => ({ max: window.__robot.tune.run.max, ls: localStorage.getItem('robot:dev') }));
+          back.max === 12.5 && back.ls === '{}' ? ok('Reset To Defaults') : fail(`${name}: reset left ${JSON.stringify(back)}`);
+        }
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t);
       await t.page.close();

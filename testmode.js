@@ -1,7 +1,8 @@
 // Hidden Test Mode panel on the hub, for grown-ups checking progression without typing URLs
 // on the Quest. Tap the version label (bottom right) 5 times quickly to open it.
 // Every link uses a test flag that never writes saves, except Pond Tools (?dev=1), which opens
-// Blossom Pond's own Tools button (Unlock All, Reset Progress with Undo).
+// Blossom Pond's own Tools button (Unlock All, Reset Progress with Undo). Robot Dev Mode (?dev=1) keeps
+// only its own slider settings (robot:dev), never game progress.
 // Add a link here when a game gets a new test flag (and list the flag in the README).
 (function () {
   const LINKS = [
@@ -17,6 +18,7 @@
       ['Pond Stats Page', 'pond/?stats=1'],
     ]],
     ['Runaway Robot', [
+      ['Robot Dev Mode', 'robot/?dev=1'],
       ['Short Track', 'robot/?short=1'],
       ['No Drones', 'robot/?drones=0'],
       ['Same Track Every Run', 'robot/?seed=42'],

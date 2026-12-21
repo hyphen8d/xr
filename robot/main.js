@@ -6,7 +6,8 @@
 // Test flags (nothing is saved here): ?short=1 a short 120 m track with one drone, ?seed=N the same
 // track every run, ?drones=0 no drones, ?pipes=0 no pipes, ?climb=0 no crate walls,
 // ?ramps=0 no jump pads or slides,
-// ?touch=1 / ?touch=0 the on-screen Run pad on or off.
+// ?touch=1 / ?touch=0 the on-screen Run pad on or off, ?dev=1 the Dev panel (devpanel.js: toggles and
+// tuning sliders from tune.js; B or Y opens it in VR).
 //
 // For the other modules (window.__robot): on(name, fn) gets 'bolt', 'combo', 'catch', 'stageStart',
 // 'stageEnd', 'reset' events; track, bolts, drones, pipes, climb, combo, speed, stage are live getters.
@@ -14,10 +15,12 @@ import * as THREE from 'three';
 import { buildYard, makeSign, seeded } from './yard.js';
 import { makeTrack, TRACK } from './track.js';
 import { createDrones, DRONES } from './drones.js';
-import { createPipes } from './pipes.js';
+import { createPipes, PIPES } from './pipes.js';
 import { createClimb, TOP } from './climb.js';
-import { createRamps, RAMPS } from './ramps.js';
+import { createRamps } from './ramps.js';
 import { createCombo } from './combo.js';
+import { DEV, TUNE } from './tune.js';
+import { createDevPanel } from './devpanel.js';
 import { createBolts } from './bolts.js';
 import { createSwing, MAX } from './swing.js';
 import { createBody } from './body.js';
@@ -189,7 +192,7 @@ const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).pad
 function rumble(i, s, ms) { const a = body.sourceFor(i)?.gamepad?.hapticActuators?.[0]; if (a) try { a.pulse(s, ms); } catch (e) {} }
 
 // controllers: trigger to run again after the gate
-for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i); dolly.add(c); c.addEventListener('select', () => { if (state === 'done') again(); }); }
+for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i); dolly.add(c); c.addEventListener('select', () => { if (state === 'done' && !dev?.busy) again(); }); }
 
 // snap turn on either thumbstick (45 degrees), turning around your head
 const snapLatch = [false, false];
@@ -208,6 +211,7 @@ const clock = new THREE.Clock();
 let elapsed = 0;
 function loop() {
   const dt = Math.min(clock.getDelta(), 0.05); elapsed += dt;
+  if (dev?.update(dt)) { body.update(dt, 0, 0); renderer.render(scene, camera); return; } // the Dev panel pauses the game
   let speed = 0;
   if (state === 'run') {
     if (mode === 'vr') {
@@ -246,7 +250,7 @@ function loop() {
     if (stopAt >= 0) { track.frame(stopAt, rF); const d = stopAt - youS; dolly.position.addScaledVector(rF.d, d); youS = stopAt; if (Math.abs(d) > 0.02 && speed > 2) { sfx.bonk(); swing.reset(); } }
     if (!climb.active) dolly.position.y = ramps.height;
     // low pipes: duck under them (in the headset they sit at 4/5 of your own standing eye height)
-    if (mode === 'vr') { tall = Math.max(tall - dt * 0.02, head.y - dolly.position.y); pipes.setClear(Math.max(0.7, Math.min(1.45, tall * 0.8))); } else pipes.setClear(PIPE);
+    if (mode === 'vr') { tall = Math.max(tall - dt * 0.02, head.y - dolly.position.y); pipes.setClear(Math.max(0.7, Math.min(1.45, tall * PIPES.clear))); } else pipes.setClear(PIPE);
     hx = head.x; hz = head.z; const hit = pipes.update(dt, head); dolly.position.x += head.x - hx; dolly.position.z += head.z - hz;
     if (hit === 'bonk') { sfx.bonk(); music.duck(); swing.reset(); rumble(0, 0.9, 90); rumble(1, 0.9, 90); } else if (hit === 'whoosh') { sfx.whoosh(); rumble(0, 0.3, 40); rumble(1, 0.3, 40); }
     // crate walls: climb hand over hand (VR) or keep running into them (screen)
@@ -319,6 +323,7 @@ if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { i
 if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
 else $('xrnote').textContent += ' On a computer: hold W to run, Shift to sprint, C to duck, drag to look.';
 
+const dev = DEV ? createDevPanel({ renderer, scene, camera, source: (i) => body.sourceFor(i), again: () => state === 'menu' ? begin('screen') : again() }) : null;
 build(seed);
 window.__robot = { renderer, scene, camera, dolly, swing, body, combo, begin, again, finish, menu, on, emit,
   get state() { return state; }, get time() { return time; }, get stage() { return stage; }, get speed() { return speedNow; }, get s() { return youS; },
@@ -326,8 +331,9 @@ window.__robot = { renderer, scene, camera, dolly, swing, body, combo, begin, ag
   face(a) { yaw = a; aim(); }, // turn to a heading on a screen (tests)
   // jump to s = -z along the track, facing along it (smoke tests jump to just before the gate this way)
   teleport(z) { const f = track.frame(-z); camera.getWorldPosition(head); dolly.position.x += f.m.x - head.x; dolly.position.z += f.m.z - head.z; youS = -z; yaw = Math.atan2(-f.d.x, -f.d.z); aim(); } };
+Object.assign(window.__robot, { tune: TUNE, dev }); // live tuning groups (tune.js) and the Dev panel (?dev=1)
 Object.assign(window.__robot, { garage, openGarage }); // the Garage (garage.js)
 Object.assign(window.__robot, { extras }); Object.assign(window.__robot.tune ||= {}, extrasTune);
 // chase music (music.js): its live knobs go to the dev panel as tune.music
 Object.assign(window.__robot, { music }); (window.__robot.tune ??= {}).music = music.tune;
-Object.defineProperty(window.__robot, "ramps", { get: () => ramps }); (window.__robot.tune ??= {}).ramps = RAMPS;
+Object.defineProperty(window.__robot, "ramps", { get: () => ramps });

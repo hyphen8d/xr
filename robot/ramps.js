@@ -7,15 +7,19 @@
 // Heights here are added to your robot's height (dolly.y) by main.js; crate walls take over near them.
 import * as THREE from 'three';
 import { makeSign } from './yard.js';
+import { tune } from './tune.js';
 
 // tuning (read every frame, so the dev mode can change it)
-export const RAMPS = {
+export const RAMPS = tune('ramps', {
   jumpUp: 6.5,      // m/s straight up off a pad (about 1.8 m of air)
   gravity: 12,      // m/s² (a little floaty, for fun)
   airSpeed: 6.5,    // m/s at least, forward along the track while in the air
   slideTop: 2.2,    // m, height of the slide platform
   slideSpeed: 11,   // m/s down the chute
-};
+}, {
+  jumpUp: [3, 10, 0.1, 'Jump Pad Launch (m/s)'], gravity: [5, 20, 0.5, 'Gravity (m/s²)'], airSpeed: [3, 14, 0.5, 'Least Air Speed (m/s)'],
+  slideTop: [1, 3.5, 0.1, 'Slide Height (m)', 'run'], slideSpeed: [5, 16, 0.5, 'Chute Speed (m/s)'],
+});
 const PAD = 1.0, HEAP_AT = 4.2, HEAP_D = 1.4, HEAP_H = 1.1;
 const UP = 12, TOPLEN = 3, CHUTE = 11; // slide: ramp up, platform, chute (m)
 const smooth = (k) => k * k * (3 - 2 * k);
@@ -25,12 +29,12 @@ export function createRamps(scene, { track }) {
   const jumps = track.events.filter(e => e.kind === 'jump').map(e => ({ s: e.s }));
   const slides = track.events.filter(e => e.kind === 'slide').map(e => ({ s: e.s }));
   const F = { m: new THREE.Vector3(), d: new THREE.Vector3(), n: new THREE.Vector3() };
+  const top = RAMPS.slideTop; // fixed for this run (the slide is built at this height)
 
   // the floor height at s (0 except on a slide)
   function ground(s) {
     for (const e of slides) {
       const u = s - e.s; if (u <= 0 || u >= UP + TOPLEN + CHUTE) continue;
-      const top = RAMPS.slideTop;
       return u < UP ? top * smooth(u / UP) : u < UP + TOPLEN ? top : top * (1 - smooth((u - UP - TOPLEN) / CHUTE));
     }
     return 0;
@@ -75,7 +79,7 @@ export function createRamps(scene, { track }) {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     group.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
-    const sg = makeSign('SLIDE!', '#3ab0e8', '#ffffff', 1.1); sg.position.copy(P(UP + TOPLEN - 0.5, 0, RAMPS.slideTop + 2.0)); track.frame(e.s + UP, F); sg.lookAt(T.copy(sg.position).sub(F.d)); group.add(sg);
+    const sg = makeSign('SLIDE!', '#3ab0e8', '#ffffff', 1.1); sg.position.copy(P(UP + TOPLEN - 0.5, 0, top + 2.0)); track.frame(e.s + UP, F); sg.lookAt(T.copy(sg.position).sub(F.d)); group.add(sg);
   }
 
   // ---- moving
