@@ -9,6 +9,9 @@ import * as THREE from 'three';
 import { vehicleGeo } from './vehicles.js';
 
 const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+// a box without its top and bottom (sides), or without its bottom (lid): for faces something else always hides
+const cut = (g, from, to) => { const i = [...g.index.array]; i.splice(from, to - from); g.setIndex(i); return g; };
+const sides = (...a) => cut(box(...a), 12, 24), lid = (...a) => cut(box(...a), 18, 24);
 const cyl = (rt, rb, h, seg, x = 0, y = 0, z = 0) => new THREE.CylinderGeometry(rt, rb, h, seg).translate(x, y, z);
 const ico = (r, d, x = 0, y = 0, z = 0) => new THREE.IcosahedronGeometry(r, d).translate(x, y, z);
 const oct = (r, x = 0, y = 0, z = 0) => new THREE.OctahedronGeometry(r, 0).translate(x, y, z);
@@ -62,8 +65,8 @@ export const stackGeo = (() => {
 // AC unit: painted cabinet, big round fan on top, side louvres, feet
 export const acGeo = (() => {
   const P = [];
-  P.push([box(1, 0.8, 1, 0, 0.48, 0), 0xffffff, 1]);
-  P.push([box(0.9, 0.08, 0.9, 0, 0.04, 0), DARK]);                                  // base rail
+  P.push([lid(1, 0.8, 1, 0, 0.48, 0), 0xffffff, 1]);
+  P.push([sides(0.9, 0.08, 0.9, 0, 0.04, 0), DARK]);                                  // base rail
   P.push([new THREE.CircleGeometry(0.36, 8).rotateX(-Math.PI / 2).translate(0, 0.885, 0), 0x2b3035]); // fan well
   for (let i = 0; i < 2; i++) P.push([quad(0.6, 0.11).rotateX(-Math.PI / 2).rotateY(i * Math.PI / 2 + 0.4).translate(0, 0.89, 0), 0x78909c]); // blades
   for (const s of [-1, 1]) P.push([quad(0.8, 0.5).rotateY(s > 0 ? 0 : Math.PI).translate(0, 0.45, s * 0.502), 0x607d8b]); // louvre panels
@@ -83,10 +86,10 @@ export const hutGeo = (() => {
 // house chimney: brick (instance colour), light cap, dark flue
 export const chimneyGeo = (() => {
   const P = [];
-  P.push([box(1, 0.9, 1, 0, 0.45, 0), 0xffffff, 1]);
-  for (const y of [0.25, 0.5, 0.75]) P.push([box(1.02, 0.03, 1.02, 0, y, 0), 0xd8c8b8, 1]); // mortar lines
+  P.push([sides(1, 0.9, 1, 0, 0.45, 0), 0xffffff, 1]);
+  for (const y of [0.25, 0.5, 0.75]) P.push([sides(1.02, 0.03, 1.02, 0, y, 0), 0xd8c8b8, 1]); // mortar lines
   P.push([box(1.25, 0.12, 1.25, 0, 0.94, 0), 0xd7ccc8]);
-  P.push([box(0.6, 0.02, 0.6, 0, 1.0, 0), 0x1b1b1b]);
+  P.push([quad(0.6, 0.6).rotateX(-Math.PI / 2).translate(0, 1.005, 0), 0x1b1b1b]);
   return vehicleGeo(P);
 })();
 // rooftop garden: deck, planter boxes with bushes and flowers, a little tree, a bench (unit 1 x 1 footprint)

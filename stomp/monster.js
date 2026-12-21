@@ -342,7 +342,7 @@ export class MonsterRig {
   }
   build(M) {
     const ro = this.opts.renderOrder;
-    if (this.parts) this.root.remove(this.parts);
+    if (this.parts) { this.root.remove(this.parts); this.parts.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); }
     const g = this.parts = new THREE.Group(); this.root.add(g);
     this.torso = buildTorso(M, { shoulders: this.opts.arms }); g.add(this.torso);
     this.thighs = [buildThigh(M), buildThigh(M)]; this.shins = [buildShin(M), buildShin(M)];
