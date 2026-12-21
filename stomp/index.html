@@ -137,20 +137,20 @@
   #goals { margin-top: 8px; font-size: 16px; line-height: 1.5; }
   #goals .done { color: #ffd600; }
   #goals span { color: #ffd600; }
-  #hudBreathName { font-size: 15px; margin-top: 6px; }
+  #hudBreathName, #hudCityName { font-size: 15px; margin-top: 6px; }
   /* iPad: the HUD a little bigger, clear of rounded corners. */
   @media (min-width: 700px) and (min-height: 700px) and (pointer: coarse) {
     #hud { top: calc(18px + var(--st)); left: calc(20px + var(--sl)); font-size: 24px; }
     #hud .bar { width: 260px; height: 18px; }
-    #hudHPName, #hudBreathName { font-size: 17px; }
+    #hudHPName, #hudBreathName, #hudCityName { font-size: 17px; }
     #goals { font-size: 19px; }
   }
   /* Phone held sideways (short and wide): a small HUD in the corner so the city shows, and no VR buttons a phone can't use. */
-  @media (max-height: 500px) {
+  @media (max-height: 500px), (max-width: 500px) {
     #hud { top: calc(6px + var(--st)); left: calc(8px + var(--sl)); font-size: 13px; line-height: 1.2; text-shadow: 0 1px 0 #000, 0 0 4px #000; }
     #hud .bar { width: 130px; height: 9px; border-width: 2px; margin-top: 2px; }
     #hud .bar.breath { height: 8px; }
-    #hudHPName, #hudBreathName { font-size: 11px; margin-top: 3px; }
+    #hudHPName, #hudBreathName, #hudCityName { font-size: 11px; margin-top: 3px; }
     #powers { font-size: 12px; margin-top: 3px; }
     #goals { font-size: 11px; line-height: 1.35; margin-top: 4px; }
     #sbPanel { top: calc(8px + var(--st)); right: calc(66px + var(--sr)); gap: 3px; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 46vw; font-size: 11px; }
@@ -328,6 +328,7 @@
   <div>SCORE <span id="hudScore">0</span> · LEVEL <span id="hudLevel">1</span></div>
   <div id="hudHPName"></div>
   <div class="bar hp"><div id="hudHP"></div></div>
+  <div id="hudCityName"></div>
   <div class="bar"><div id="hudBar"></div></div>
   <div id="hudBreathName"></div>
   <div class="bar breath"><div id="hudBreath"></div></div>

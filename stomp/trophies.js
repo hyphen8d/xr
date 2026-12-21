@@ -21,8 +21,10 @@ export const SKINS = {
   golden: { skin: 0xffc107, belly: 0xfff3c4, spike: 0xff6f00 },
   toxic: { skin: 0x9ccc00, belly: 0xf4ff81, spike: 0x6200ea },
   candy: { skin: 0xff80ab, belly: 0xfff0f6, spike: 0x7c4dff },
+  magma: { skin: 0x3a2a2a, belly: 0xff7043, spike: 0xffab00 },
+  steel: { skin: 0x90a4ae, belly: 0xeceff1, spike: 0x00b8d4 },
 };
-// the monster level that unlocks each one (one per level from 2 to 13, next to that level's new power).
+// the monster level that unlocks each one (one per level from 2 to 20, next to that level's new power).
 // `stars` is the old star price: saves from before stars were folded into monster levels keep what they had.
 export const UNLOCKS = [
   { id: 'fire', level: 2, kind: 'trail', stars: 3, name: 'Fire Trail', icon: '🔥' },
@@ -37,6 +39,14 @@ export const UNLOCKS = [
   { id: 'lightning', level: 11, kind: 'trail', stars: 46, name: 'Lightning Trail', icon: '⚡' },
   { id: 'viking', level: 12, kind: 'hat', stars: 53, name: 'Viking Helmet', icon: '🪖' },
   { id: 'candy', level: 13, kind: 'skin', stars: 60, name: 'Candy', icon: '🍬' },
+  // 14 to 20 came after the stars were retired, so no star total opens them
+  { id: 'frost', level: 14, kind: 'trail', stars: Infinity, name: 'Frost Trail', icon: '❄️' },
+  { id: 'wizard', level: 15, kind: 'hat', stars: Infinity, name: 'Wizard Hat', icon: '🧙' },
+  { id: 'magma', level: 16, kind: 'skin', stars: Infinity, name: 'Magma', icon: '🌋' },
+  { id: 'galaxy', level: 17, kind: 'trail', stars: Infinity, name: 'Galaxy Trail', icon: '🌌' },
+  { id: 'tophat', level: 18, kind: 'hat', stars: Infinity, name: 'Top Hat', icon: '🎩' },
+  { id: 'steel', level: 19, kind: 'skin', stars: Infinity, name: 'Steel', icon: '⚙️' },
+  { id: 'cosmic', level: 20, kind: 'hat', stars: Infinity, name: 'Cosmic Crown', icon: '💫' },
 ];
 const KINDS = { trail: 'Claw Trails', hat: 'Hats and Horns', skin: 'Monster Colors' };
 const NONE = { trail: null, hat: null, skin: 'classic' };
@@ -104,13 +114,30 @@ export function makeHat(id) {
     part(g, new THREE.TorusGeometry(0.15, 0.015, 6, 20), 0xffb300, 0, 0.265, -0.03, Math.PI / 2);
     part(g, new THREE.BoxGeometry(0.03, 0.02, 0.3), 0xffb300, 0, 0.39, -0.03);
     for (const s of [-1, 1]) horn(g, s, 0xfff8e1, 0.33, 0.13, 0.15);
+  } else if (id === 'wizard') {
+    part(g, new THREE.CylinderGeometry(0.19, 0.2, 0.018, 16), 0x3949ab, 0, 0.31, -0.03);
+    part(g, new THREE.ConeGeometry(0.115, 0.3, 14), 0x3949ab, 0, 0.46, -0.03, 0.12);
+    part(g, new THREE.CylinderGeometry(0.112, 0.118, 0.035, 14), 0xffd600, 0, 0.337, -0.03);
+    for (const [x, y, z] of [[0.05, 0.42, -0.105], [-0.045, 0.48, -0.085], [0.01, 0.54, -0.06]]) part(g, new THREE.OctahedronGeometry(0.018), 0xffeb3b, x, y, z, 0, 0, 0, true);
+  } else if (id === 'tophat') {
+    part(g, new THREE.CylinderGeometry(0.18, 0.18, 0.016, 18), 0x263238, 0, 0.31, -0.03);
+    part(g, new THREE.CylinderGeometry(0.12, 0.105, 0.2, 18), 0x263238, 0, 0.415, -0.03);
+    part(g, new THREE.CylinderGeometry(0.109, 0.108, 0.04, 18), 0xff1744, 0, 0.343, -0.03);
+  } else if (id === 'cosmic') {
+    part(g, new THREE.CylinderGeometry(0.115, 0.1, 0.06, 12, 1, true), 0x7c4dff, 0, 0.33, -0.03).material.side = THREE.DoubleSide;
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2, x = Math.sin(a) * 0.112, z = -0.03 + Math.cos(a) * 0.112;
+      part(g, new THREE.ConeGeometry(0.022, i % 2 ? 0.08 : 0.13, 4), 0x7c4dff, x, i % 2 ? 0.395 : 0.42, z);
+      part(g, new THREE.OctahedronGeometry(0.018), i % 2 ? 0x18ffff : 0xff4081, x, i % 2 ? 0.45 : 0.5, z, 0, 0, 0, true);
+    }
+    part(g, new THREE.TorusGeometry(0.19, 0.008, 5, 28), 0x18ffff, 0, 0.42, -0.03, Math.PI / 2 - 0.3, 0, 0, true);
   }
   return g.children.length ? g : null;
 }
 // put the equipped hat on a head group (removes any old one)
 export function wearHat(head) {
   if (!head) return;
-  const old = head.getObjectByName('hat'); if (old) head.remove(old);
+  const old = head.getObjectByName('hat'); if (old) { head.remove(old); old.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
   const h = Trophies.equip.hat && makeHat(Trophies.equip.hat); if (h) head.add(h);
 }
 
@@ -122,6 +149,8 @@ function trailColor(kind, f, t, i, out) { // f: 0 newest .. 1 oldest
   if (kind === 'rainbow') return out.setHSL((f * 0.9 + t * 0.6) % 1, 1, 0.58);
   if (kind === 'sparkle') return (i * 7 + Math.floor(t * 20)) % 3 ? out.setHex(0xffd740) : out.setHex(0xffffff);
   if (kind === 'lightning') return (i + Math.floor(t * 30)) % 4 ? out.setHex(0x40c4ff) : out.setHex(0xffffff);
+  if (kind === 'frost') return (i * 5 + Math.floor(t * 12)) % 4 ? out.setHSL(0.53, 0.9, 0.6 + f * 0.2) : out.setHex(0xffffff);
+  if (kind === 'galaxy') return (i * 7 + Math.floor(t * 14)) % 6 ? out.setHSL(0.68 + 0.2 * Math.sin(t * 2 + f * 5), 1, 0.55) : out.setHex(0xffffff);
   return out.setHex(0xffffff);
 }
 export class ClawTrail {

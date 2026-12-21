@@ -23,6 +23,8 @@ const cfg = { SKIN: process.env.SKIN || '', EYE: +(process.env.EYE || 1.35), LVL
   p.on('console', (m) => { if (['error','log'].includes(m.type())) console.log('PAGE', m.text()); });
   await p.goto('http://localhost:8123/stomp/?sb=1&touch=0');
   await p.waitForFunction(() => window.__kaiju);
+  await p.waitForTimeout(1200); // What's New pops up on a fresh browser: close it like a player would
+  const news = p.locator('.wn-go'); if (await news.isVisible()) await news.click();
   await p.click('#btnDesk');
   await p.waitForTimeout(1500);
   const tiles = await p.evaluate(async (cfg) => {

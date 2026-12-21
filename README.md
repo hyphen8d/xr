@@ -52,7 +52,7 @@ The menu shows your monster in 3D on a pedestal. Pick a card and it pops in and 
 - **Power plants.** Each plant has a fenced yard with transformers, glowing turbines and pipes that spark and steam when you hit them. Pylons carry power lines into town and topple over with a shower of sparks. Smash all the transformers (or the cooling towers) to black out the district and get a health orb.
 - **A living city.** Chunky cars, yellow school buses and box trucks drive the streets (pick one up and look: they have lights, grilles, mirrors and tyres), an elevated train loops around town, boats sail in the harbor, a blimp floats overhead, and there are streetlights, traffic signals, fire hydrants (they spray water), birds, smoke and sparks. Most of it can be smashed. Up close, rooftops have water tanks, antennas, smokestacks, AC units and rooftop gardens, and the streets have trees, benches and bins.
 - **The railway is the edge of the city.** The elevated train track rings the town and you can't walk past it, but your claws and breath can still smash it.
-- **Tiny citizens.** Little Bean Peeps run out of buildings when you smash them, waving their arms and yelling "EEK!", and dash off down the streets. Fans crowd the plaza and parks with signs, cheering louder as your combo grows. Fire gives them hot feet, ice freezes them in a cube until they pop free, Zazzra's laser bumps them into a startled hop and they run off, and a ground pound boings them into the air. Nobody ever gets hurt: any hit just makes them hop, scatter or run away, and they dodge your claws and feet.
+- **Tiny citizens.** Little Bean Peeps run out of buildings when you smash them, waving their arms and yelling "EEK!", and dash off down the streets. Onlookers crowd the plaza and parks like in an old monster movie: they gasp and point, duck and cover when you come close, jump with fright at big combos, and shake their fists at you from a safe distance ("HEY!", "MY CAR!"). Nobody in town cheers for the monster. A roar sends everyone running. Fire gives them hot feet, ice freezes them in a cube until they pop free, Zazzra's laser bumps them into a startled hop and they run off, and a ground pound boings them into the air. Nobody ever gets hurt: any hit just makes them hop, scatter or run away, and they dodge your claws and feet.
 - **Helicopters fight back.** They shoot sticky goo that slows you down. Wave your claws hard, punch, or roar to shake it off. Gunship helicopters fire cannon shells instead: watch for the red aim light and beeps, then dodge or punch the shell away.
 - **Damage that sticks around.** Gronk's fire keeps burning and creeps to the building next door. Blizzorak leaves icy streets (cars skid and spin) and frost on frozen walls, and hitting any frozen block shatters every frozen block connected to it in one big chain. Zazzra's laser leaves glowing purple scorch lines. Big collapses roll dust clouds down the streets and leave rubble piles, smashed power plants black out their part of town, and the tallest tower topples in slow motion.
 - **Big booms.** Hold fire on a building and the heat bursts into a fireball. Slice a building with the laser and the top slides off and lands with a purple shockwave.
@@ -87,8 +87,8 @@ Glowing orbs float near you. Grab one for a power up:
 
 - Each level has **3 rampage goals**: topple the tallest tower (marked by a big floating star) plus two more that change each level, like stomping cars, knocking down buildings, swatting helicopters, smashing bridges, toppling the statue or pylons, wrecking the highway, sinking the boats, smashing the blimp, derailing the train, shattering ice, hitting a combo or grabbing power ups.
 - Each goal you finish gives your monster a big boost toward its next level. When the city falls, a panel ticks off the goals, shows your monster level bar and what the next level brings.
-- Smash about half the city to win it. The city doesn't end on its own: "CITY CRUSHED!" pops up, the helicopters fly home, and you keep smashing (goals still count). After a few seconds two big buttons float in front of you: **Next City** and **Victory Lap** (`afterwin.js`). In VR, push a claw through a button to press it. On a screen, tap or click them (keys **N** and **V**). Victory Lap means no clock: smash all you like, and a small Next City button stays low on your left (top right on a screen) for when you're ready. Next City goes on to a new themed city, bigger up to city 3 (then it stays that size so the Quest keeps up), or the mech fight every third city. After a mech fight you get the same choice.
-- **The Daily Stomp.** When you press Next City, a newspaper front page spins in (`newspaper.js`): a goofy headline about your rampage ("GRONK GRILLS CANDY TOWN!", "ZAZZRA BEATS MECHA-GRONK!"), a photo of your monster striking its victory pose in the wreck, snapped by News Copter 7 the moment you leave, and little stories: how much you smashed, your points and goals, what the citizens said (they're all fine and cheering), the weather and what's coming next. It floats in front of you and flies off by itself after a few seconds; swat it with a claw (VR), or tap, click or press a key to toss it sooner.
+- Smash about half the city to win it. The city doesn't end on its own: "CITY CRUSHED!" pops up, the helicopters fly home, and you keep smashing (goals still count). After a few seconds two big buttons float in front of you: **Next City** and **Victory Lap** (`afterwin.js`). In VR, push a claw through a button to press it. On a screen, tap or click them (keys **N** and **V**). Victory Lap means no clock: smash all you like, and a small Next City button stays low on your left (top right on a screen) for when you're ready. Next City goes on to a new themed city, bigger up to city 3 (then it stays that size so the Quest keeps up), or the mech fight every third city. After a mech fight you get the same choice. The win is saved the moment the city falls, so stopping there never loses it. In VR a third button, **Trophy Room**, opens a board you can poke to try on trophies (`trophyvr.js`).
+- **The Daily Stomp.** When you press Next City, a newspaper front page spins in (`newspaper.js`): a goofy headline about your rampage ("GRONK GRILLS CANDY TOWN!", "ZAZZRA BEATS MECHA-GRONK!"), a photo of your monster striking its victory pose in the wreck, snapped by News Copter 7 the moment you leave, and little stories: how much you smashed, your points and goals, what the grumpy citizens said ("I JUST washed that car!"; they're all fine, just very annoyed), a flustered mayor, the weather and what's coming next. It floats in front of you and flies off by itself after a few seconds; swat it with a claw (VR), or tap, click or press a key to toss it sooner.
 - Each level has its own sky, mountains and time of day: morning, noon, golden hour, sunset and twilight (with lit windows).
 - In VR, a **wrist watch** on your left claw shows three big bars (health, breath, how much city is left) and the one goal you're on. Finish it and the next goal slides in.
 
@@ -104,7 +104,7 @@ Glowing orbs float near you. Grab one for a power up:
 
 - **Saved progress.** The game remembers which city you reached. Next time, the menu shows **Continue City N** (picked) and **Start Fresh**, which goes back to city 1. Monster level and trophies stay. To wipe everything and start from level 1, use **🗑️ Reset Progress** at the bottom of Advanced Info (it asks first, and keeps a backup in `kaiju:backup`).
 - **Trophy Room.** The 🏆 button on the menu shows your monster level and everything you've earned. Tap an unlocked trophy to wear it; tap it again to take it off.
-- **Level unlocks**, one per monster level: Fire Trail (Lv 2), Party Hat (3), Midnight colours (4), Rainbow Trail (5), Big Horns (6), Golden colours (7), Sparkle Trail (8), Royal Crown (9), Toxic colours (10), Lightning Trail (11), Viking Helmet (12), Candy colours (13). A new unlock is put on right away with a "NEW TROPHY!" banner. Anything earned with stars in older versions stays unlocked.
+- **Level unlocks**, one per monster level: Fire Trail (Lv 2), Party Hat (3), Midnight colours (4), Rainbow Trail (5), Big Horns (6), Golden colours (7), Sparkle Trail (8), Royal Crown (9), Toxic colours (10), Lightning Trail (11), Viking Helmet (12), Candy colours (13), Frost Trail (14), Wizard Hat (15), Magma colours (16), Galaxy Trail (17), Top Hat (18), Steel colours (19), Cosmic Crown (20). A new unlock is put on right away with a "NEW TROPHY!" banner. Anything earned with stars in older versions stays unlocked.
 - **Claw trails** glow behind your claws when you swing fast. **Colours** change your claws, legs and tail. **Hats and horns** show on your monster on the menu (you can't see your own head in VR).
 - **Mech gears.** Beating each mech boss adds its gear to the Trophy Room, with how many times you've beaten it.
 
@@ -112,7 +112,7 @@ Glowing orbs float near you. Grab one for a power up:
 
 - Everything you smash, and every goal you finish, fills your monster's **level bar** (shown at the end of each city, on the menu, and top-left on a computer). It's shared by all your monsters and saved between visits. This is the game's one kind of progress: each level brings a new power, a Trophy Room unlock, or both.
 - Each level up shows a golden pillar of light, a banner, a fanfare, and heals you all the way. Your claws also get a little bigger every level.
-- New powers: 2 Bigger Punch 👊, 3 Longer Breath 💨, 4 Tough Hide 🛡️ (helicopters hurt less), 5 Mega Roar 📣, 6 Quick Recharge 🔋, 7 Longer Power-Ups ⏱️, 8 Huge Punch 💪, 9 Giant Ground Pound 💥, 10 Kaiju King 👑. Levels 11 to 20 each make punches and breath a bit stronger.
+- New powers: 2 Bigger Punch 👊, 3 Longer Breath 💨, 4 Tough Hide 🛡️ (helicopters hurt less), 5 Mega Roar 📣, 6 Quick Recharge 🔋, 7 Longer Power-Ups ⏱️, 8 Huge Punch 💪, 9 Giant Ground Pound 💥, 10 Kaiju King 👑. Then 11 Rapid Roar, 12 Rocky Hide, 13 Giant Lungs, 14 Power Magnet, 15 Meteor Master, 16 Turbo Recharge, 17 Earthquake Pound, 18 Endless Power, 19 Colossal Punch and 20 Kaiju Legend. Each of those also makes punches and breath a bit stronger.
 - The first level up comes about a quarter of the way through city 1, then about one level per city.
 
 ### Mech boss battles
@@ -181,9 +181,10 @@ A session with no breathing pattern (`sits.js`). It works with every length, the
 ### Session length and the Gong
 
 - **Lengths:** 1, 3, 5, 10, 15 or 20 minutes, all open from the start.
-- **Gong:** a soft singing-bowl gong (felt mallet, long fade) at every whole minute of breathing, the last one as time runs out. It has its own level, so it still rings with Nature and Music turned off. Off by default; the Gong switch on the menu turns it on.
+- **Gong:** a soft singing-bowl gong (felt mallet, long fade) at every whole minute of breathing in between. It has its own level, so it still rings with Nature and Music turned off. Off by default; the Gong switch on the menu turns it on.
 - **Long sessions get quieter.** In sessions of 10 minutes or more the count goes away after 3 minutes and the words fade to a whisper by 5, while the blossom and its ring keep leading the breath.
-- The temple bell starts and ends each session.
+- **The soft gong opens and closes every session**, so you know when it is over with your eyes shut. It has its own level, so it rings with Nature and Music turned off. (If Temple Bell is switched on in Test Tools > Sound Layers, that rings instead.)
+- **Keep Going** after a pause gives you three seconds to settle, then starts on a fresh breath in. The Paused card shows the time left. A session always finishes its last breath, so the timer ends on "Last Breath".
 
 ### The menu
 
@@ -235,7 +236,7 @@ A light, gentle rain by day or night (`rain.js`). Thin soft streaks fall all aro
 
 Nothing is locked. Every exercise, every length and Night are open from the start. Progress is your daily streak and your koi:
 
-- **Streak lanterns.** A floating lantern lights on the pond for each day in a row (up to 7).
+- **Streak lanterns.** A floating lantern lights on the pond for each day in a row (up to 7). A day counts when you finish a session of any length, or sit for 5 minutes or more in all, even if you end early. Koi always need a finished session.
 - **Koi.** Each finished session brings a koi, and each koi stays in the pond for 30 days, so the pond shows your last month of practice. A new koi glows by the dock after a session.
 - **A full pond.** The pond holds 12 koi. Once it is full, each session makes one koi grow a little bigger and brighter instead (up to four steps each).
 - **Streak rewards** stay once earned:
@@ -350,7 +351,7 @@ Open https://hyphen8d.github.io/xr/stomp/ and press **Play on Computer**. Click 
 | R | Roar |
 | Q or 1-3 | Switch monster |
 | M | Music on / off |
-| Esc | Pause |
+| Esc | Pause (the whole city waits for you) |
 
 ### On an iPad or iPhone
 
@@ -358,7 +359,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 
 - **Left thumb:** floating joystick to stomp around.
 - **Right thumb:** drag anywhere to look and turn. A quick tap smashes.
-- **Buttons:** Smash (hold to keep punching), Breath (hold, with a meter), Roar, Pound, Grab (hold to pick up a car, let go to throw), Switch monster, and Pause.
+- **Buttons:** Smash (hold to keep punching), Breath (hold, with a meter), Roar, Pound, Grab (hold to pick up a car, let go to throw), Switch monster, and Pause. Held upright, a phone asks you to turn it sideways, or you can tap **Keep It Upright**.
 
 ---
 
@@ -373,7 +374,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - **Hosting:** GitHub Pages at https://hyphen8d.github.io/xr/. Merging to `main` runs the Deploy to Pages action ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)), which publishes the site.
 - **Version:** lives in one place, [`version.js`](version.js). The hub and the Kaiju Stomp menu show it in the bottom-right corner. Bump it there for a new release.
 - **Cache busting is automatic.** Never write `?v=` numbers by hand. On deploy, [`tools/stamp.cjs`](tools/stamp.cjs) adds `?v=<commit>` to every script link, so browsers always load fresh, matching code.
-- **Checks:** every pull request runs [`tools/smoke.cjs`](tools/smoke.cjs) headless. It loads every test link, fails on errors, duplicate modules or lost saves, and keeps triangles and draw calls under a budget. Run it yourself with `node tools/smoke.cjs`.
+- **Checks:** every pull request runs [`tools/smoke.cjs`](tools/smoke.cjs) headless. It loads every test link, fails on errors, duplicate modules or lost saves, and keeps triangles and draw calls under a budget, both at the start of a city and while smashing it. Run it yourself with `node tools/smoke.cjs`.
 - **Saved progress** goes through each game's own `save.js` only ([`stomp/save.js`](stomp/save.js), [`pond/save.js`](pond/save.js)). It has a schema number and makes a backup before migrating.
 - **For Claude threads:** see [`CLAUDE.md`](CLAUDE.md).
 - **What's New:** kid-friendly patch notes live in [`stomp/news.js`](stomp/news.js). Add a new entry at the top of `NEWS` (new `id`, the `version` it ships in, NEW / BETTER / FIXED lines) and it pops up once on the Kaiju Stomp menu for everyone who hasn't seen it. The ✨ What's New button opens it again.
@@ -416,7 +417,7 @@ stomp/              Kaiju Stomp
   citythemes.js     city themes (Busy City, Candy Town...) and a fresh random layout seed for every city
   country.js        countryside: hills, farms, windmill, dam and river, lake, sea and lighthouse, volcano
   life.js           trains, boats, blimp, streetlights, signals, hydrants, birds, smoke
-  citizens.js       tiny citizens: runners out of smashed buildings, cheering fans (one instanced mesh)
+  citizens.js       tiny citizens: runners out of smashed buildings, onlookers who duck and shake fists (one instanced mesh)
   sites.js          fireworks factory, construction site, rooftop pools, water towers
   fx.js             lasting damage: fire, ice, scorch lines, dust, rubble, blackouts, slow-mo topple
   closeup.js        close-up bits: crumbs riding your knuckles, smoke wisps and embers drifting past your face
@@ -425,6 +426,7 @@ stomp/              Kaiju Stomp
   boss.js           mech boss battles every third city
   bossmerge.js      draws the whole mech as one skinned mesh (one draw call, Quest budget)
   afterwin.js       after a city falls: keep smashing, then Next City or Victory Lap buttons
+  trophyvr.js       the Trophy Room board in the headset (poke a trophy to wear it)
   newspaper.js      The Daily Stomp: newspaper front page with a photo of your rampage when you leave a city
   daily.js          Daily Challenge: one smash goal a day across all cities, streak, menu card
   save.js           the one door to saved progress (localStorage keys, schema, backup)

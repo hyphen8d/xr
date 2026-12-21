@@ -104,7 +104,7 @@ export function createLife(api) {
 
   const sparks = makePool(root, 160, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   const smoke = makePool(root, 220, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }));
-  const water = makePool(root, 420, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, emissive: 0x2a6fa8, emissiveIntensity: 0.4 }));
+  const water = makePool(root, 420, new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, emissive: 0x2a6fa8, emissiveIntensity: 0.4 }));
 
   // ---- street furniture
   const propMat = vehicleMaterial(); // props.js: streetlights and signals with bases, arms, hoods and visors

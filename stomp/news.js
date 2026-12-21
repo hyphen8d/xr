@@ -7,11 +7,14 @@
 // Open it any time with ?news=1.
 const NEWS = [
   {
-    id: '2026-12-21-big-city-update',
+    id: '2026-12-21-big-day',
     version: 'Beta 3',
     date: 'Dec 21, 2026',
-    title: 'Daily Challenges, Big Grabs and You Made The News!',
+    title: 'Daily Challenges, New Trophies and You Made The News!',
     new: [
+      ['🏆', 'Trophy Room In VR', 'Crush a city in the headset, then push the Trophy Room button to try things on!'],
+      ['🌌', 'New Trophies', 'Frost Trail, Wizard Hat, Magma, Galaxy Trail, Top Hat, Steel and Cosmic Crown: one for every level from 14 to 20.'],
+      ['🌟', 'New Powers', 'Levels 11 to 20 each have their own power now. Can you become a KAIJU LEGEND?'],
       ['📅', 'Daily Challenge', 'A new smash goal every day. It counts in every city you play!'],
       ['🔥', 'Streaks', 'Finish it every day to grow your streak. How long can you go?'],
       ['📰', 'The Daily Stomp', 'Leave a city and a newspaper spins in with a giant headline about YOU!'],
@@ -28,9 +31,12 @@ const NEWS = [
     better: [
       ['🏙️', 'No More Surprise Endings', 'The city never vanishes in the middle of your smash.'],
       ['⭐', 'Goals Panel', 'Goals you haven\'t done yet just say Keep Going!'],
+      ['💾', 'Wins Save Right Away', 'Crushed the city and have to go? Your win is already safe.'],
+      ['⏸️', 'Pause Really Pauses', 'The helicopters wait for you now.'],
+      ['❄️', 'Goal Hints', 'An ice goal tells you to switch to Blizzorak.'],
       ['🗑️', 'Reset Progress', 'Want to start over from level 1? It\'s at the bottom of Advanced Info.'],
     ],
-    fixed: ['The banner only says BIGGER city when the city really is bigger.'],
+    fixed: ['The banner only says BIGGER city when the city really is bigger.', 'Next City always shows up after you beat a mech.', 'A knockout can no longer spoil a win.', 'The red warning stops once you win.'],
     ask: 'What should you be able to grab next?',
   },
   {

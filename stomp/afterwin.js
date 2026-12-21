@@ -2,6 +2,7 @@
 // The city doesn't end on its own any more. You keep smashing, and when you're ready you pick:
 //   Next City    on to the next city (or the mech fight, every third city)
 //   Victory Lap  stay and smash all you like, no clock. A small Next City button stays close by.
+//   Trophy Room  (headset only) opens the trophy board (trophyvr.js), then comes back to these buttons.
 // In VR the buttons float in front of you at arm's length: push a claw through one to press it.
 // They drift after you if you walk off or turn away. On a screen they are HTML buttons (keys N and V on a keyboard).
 //
@@ -10,7 +11,7 @@
 //   aw.offer(s)      offer the choice right away (after a mech fight)
 //   aw.reset()       a new city or a boss fight started
 //   aw.key(code)     desktop keys: 'KeyN' Next City, 'KeyV' Victory Lap. Returns true if it used the key
-//   aw.update(dt, { on, xr, s, hands, paused, keyHints })
+//   aw.update(dt, { on, xr, s, hands, paused, keyHints, busy })   busy: hide the headset buttons for now
 //   aw.won / aw.lap / aw.celebrating
 import * as THREE from 'three';
 
@@ -31,6 +32,7 @@ const CSS = `
 #afterWin.mini button { font-size: 19px; padding: 8px 16px 6px; border-width: 5px; box-shadow: 0 5px 0 #222; border-radius: 18px; }
 #afterWin.mini button small { display: none; }
 @media (max-height: 560px) { #afterWin { top: 24%; } #afterWin button { font-size: 22px; padding: 10px 18px 8px; } #afterWin button small { font-size: 14px; } }
+@media (max-width: 500px) { #afterWin:not(.mini) { flex-direction: column; align-items: center; gap: 12px; } #afterWin button { font-size: 24px; } }
 `;
 
 function drawButton(cv, font, title, sub, fill) {
@@ -46,7 +48,7 @@ function drawButton(cv, font, title, sub, fill) {
   if (sub) { g.font = `900 44px ${font}`; g.globalAlpha = 0.75; g.fillText(sub, W / 2, H * 0.7); g.globalAlpha = 1; }
 }
 
-export function createAfterWin({ scene, camera, font, onNext, onLap, nextLabel = () => '' }) {
+export function createAfterWin({ scene, camera, font, onNext, onLap, onTrophies, nextLabel = () => '' }) {
   // ---- VR buttons
   const group = new THREE.Group(); group.visible = false; scene.add(group);
   function makeBtn(fill) {
@@ -54,9 +56,9 @@ export function createAfterWin({ scene, camera, font, onNext, onLap, nextLabel =
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 330 / 640), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
     m.renderOrder = 1003; group.add(m);
-    return { m, cv, tex, fill, prev: [1, 1], hover: 0, title: '', sub: '' };
+    return { m, cv, tex, fill, prev: [-1, -1], hover: 0, title: '', sub: '' };
   }
-  const next = makeBtn('#7ee081'), lap = makeBtn('#ffd166');
+  const next = makeBtn('#7ee081'), lap = makeBtn('#ffd166'), room = makeBtn('#8ecae6');
   function label(b, title, sub) {
     if (b.title === title && b.sub === sub) return;
     b.title = title; b.sub = sub; drawButton(b.cv, font, title, sub, b.fill); b.tex.needsUpdate = true;
@@ -79,9 +81,10 @@ export function createAfterWin({ scene, camera, font, onNext, onLap, nextLabel =
   function pick(which) {
     if (!A.choosing) return;
     if (which === 'next') { A.choosing = false; A.lap = false; onNext(); }
+    else if (which === 'room') onTrophies?.();
     else if (!A.lap) { A.lap = true; anchor.set = false; onLap(); }
   }
-  function show() { A.choosing = true; anchor.set = false; next.prev = [1, 1]; lap.prev = [1, 1]; }
+  function show() { A.choosing = true; anchor.set = false; next.prev = [-1, -1]; lap.prev = [-1, -1]; room.prev = [-1, -1]; }
 
   // keep the buttons where you can reach them: they only move once you walk or turn away, then glide over
   function place(dt, s, snap) {
@@ -105,12 +108,12 @@ export function createAfterWin({ scene, camera, font, onNext, onLap, nextLabel =
     b.m.updateMatrixWorld(true);
     let hit = false, near = 0;
     hands.forEach((h, i) => {
-      if (!h.active) { b.prev[i] = 1; return; }
+      if (!h.active) { b.prev[i] = -1; return; }
       loc.copy(h.world); b.m.worldToLocal(loc);
       const inside = Math.abs(loc.x) < 0.6 && Math.abs(loc.y) < 0.36;
       if (inside && loc.z < 0.35) near = 1;
       if (inside && b.prev[i] > 0 && loc.z <= 0.02) hit = true;
-      b.prev[i] = inside ? loc.z : 1;
+      b.prev[i] = loc.z; // it has to start in front: a claw already past the button when it appears doesn't press it
     });
     b.hover += (near - b.hover) * 0.25;
     return hit;
@@ -130,7 +133,7 @@ export function createAfterWin({ scene, camera, font, onNext, onLap, nextLabel =
       if (code === 'KeyV') { pick('lap'); return true; }
       return false;
     },
-    update(dt, { on, xr, s, hands, paused, keyHints }) {
+    update(dt, { on, xr, s, hands, paused, keyHints, busy }) {
       if (!on || !A.won) { group.visible = false; bar.style.display = 'none'; return; }
       if (A.party > 0) A.party -= dt;
       if (!A.choosing && A.offerAt > 0) { A.offerAt -= dt; if (A.offerAt <= 0) show(); }
@@ -144,17 +147,19 @@ export function createAfterWin({ scene, camera, font, onNext, onLap, nextLabel =
       htmlLap.firstChild.textContent = `🎉 Victory Lap${keyHints ? ' (V)' : ''}`;
       htmlNext.querySelector('small').textContent = sub;
       // the headset version
-      group.visible = xr;
-      if (!xr) return;
+      group.visible = xr && !busy; // the Trophy Room board takes over while it's open
+      if (!group.visible) { next.prev = [-1, -1]; lap.prev = [-1, -1]; room.prev = [-1, -1]; return; }
       label(next, 'Next City', A.lap ? '' : sub);
       label(lap, 'Victory Lap', 'Keep Smashing!');
-      lap.m.visible = !A.lap;
+      label(room, 'Trophy Room', 'Try On Your Trophies!');
+      lap.m.visible = room.m.visible = !A.lap;
       const w = A.lap ? 0.2 : 0.3;
-      next.m.position.set(A.lap ? 0 : -GAP, 0, 0); lap.m.position.set(GAP, 0, 0); // Next City on the left, as on screen
+      next.m.position.set(A.lap ? 0 : -GAP, 0, 0); lap.m.position.set(GAP, 0, 0); room.m.position.set(0, -0.155, 0.02); // Next City on the left, as on screen
       place(dt, s, false);
       if (pressed(next, hands)) pick('next');
       else if (pressed(lap, hands)) pick('lap');
-      next.m.scale.setScalar(w * (1 + next.hover * 0.1)); lap.m.scale.setScalar(0.3 * (1 + lap.hover * 0.1));
+      else if (pressed(room, hands)) pick('room');
+      next.m.scale.setScalar(w * (1 + next.hover * 0.1)); lap.m.scale.setScalar(0.3 * (1 + lap.hover * 0.1)); room.m.scale.setScalar(0.24 * (1 + room.hover * 0.1));
     },
   };
 }

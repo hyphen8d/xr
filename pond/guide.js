@@ -3,7 +3,7 @@
 // blossom over the plain light, 2026-12-17). A thin ring fills around it to show how
 // long each part lasts, and calm words with a count sit under it.
 //
-//   const g = createGuide(scene);  g.start(exercise, minutes)  g.update(dt) -> { breath, phase, k (0..1 through the phase), changed, done }
+//   const g = createGuide(scene);  g.start(exercise, minutes, secondsAlreadyDone)  g.resume()  g.update(dt) -> { breath, phase, k (0..1 through the phase), changed, done }
 //   g.place(x, y, z)  g.show(bool)
 import * as THREE from 'three';
 import { glowSprite } from './scene.js';
@@ -69,23 +69,31 @@ export function createGuide(scene) {
     tex.needsUpdate = true;
   }
 
+  // a session picked up again after a reload: before = seconds already done, so long sessions stay quiet and the silent ring carries on
+  let before = 0, introLen = 4;
   let ex = null, total = 0, t = 0, step = 0, stepT = 0, from = 0, breath = 0, done = false, intro = 0;
-  function start(exercise, minutes) {
-    ex = exercise; total = minutes * 60; t = 0; step = 0; stepT = 0; from = 0; breath = 0; done = false; intro = 4;
+  function start(exercise, minutes, done0 = 0) {
+    ex = exercise; before = done0; introLen = 4; total = minutes * 60; t = 0; step = 0; stepT = 0; from = 0; breath = 0; done = false; intro = 4;
     root.visible = true; shown = ''; label.material.opacity = 1;
+  }
+  // Keep Going after a pause: a moment to settle, then a fresh breath in (never halfway through a hold).
+  // Silent Sit has no breath to restart, so it just carries on.
+  function resume() {
+    if (!ex || done || ex.cue) return;
+    step = 0; stepT = 0; from = 0; introLen = intro = 3; label.material.opacity = 1;
   }
   function update(dt, cam) {
     if (cam) { ring.quaternion.copy(cam.quaternion); flower.quaternion.copy(cam.quaternion); }
     if (!ex || !root.visible) return { breath: 0, phase: '', changed: false, done };
     let changed = false;
     if (intro > 0) {
-      intro -= dt; breath = 0.15 + 0.05 * Math.sin(intro * 2);
-      words(...(ex.intro || ['Relax', 'Breathe With The Light']));
-      ringU.prog.value = 1 - intro / 4;
-      if (intro <= 0) changed = true;
+      intro -= dt; breath += (0.15 + 0.05 * Math.sin(intro * 2) - breath) * Math.min(1, dt * 3);
+      words(...(ex.intro || ['Relax', 'Breathe With The Blossom']));
+      ringU.prog.value = 1 - intro / introLen;
+      if (intro <= 0) { changed = true; from = breath; } // the first breath in opens from where the blossom is
     } else if (!done && ex.cue) { // Silent Sit (sits.js): no breath pattern, the session asks what to show
       t += dt;
-      const c = ex.cue(t, total);
+      const c = ex.cue(t + before, total + before);
       breath = c.breath; ringU.prog.value = c.k; label.material.opacity = c.fade;
       if (t >= total) { done = true; label.material.opacity = 1; words('Well Done', ''); changed = true; } else words(c.big, c.small);
     } else if (!done) {
@@ -102,7 +110,7 @@ export function createGuide(scene) {
       ringU.prog.value = stepT / l2;
       // long sessions (10 minutes or more) get quieter: after 3 minutes the count goes, and by
       // 5 minutes the words have faded to a whisper. The blossom and ring keep leading the breath.
-      const quiet = total >= 600 ? Math.min(1, Math.max(0, (t - 180) / 120)) : 0;
+      const quiet = total + before >= 600 ? Math.min(1, Math.max(0, (t + before - 180) / 120)) : 0;
       label.material.opacity = 1 - 0.7 * quiet;
       if (!done) words(n2, quiet > 0 ? '' : String(Math.min(l2, Math.floor(stepT) + 1)));
       void name; void len; void target;
@@ -115,7 +123,7 @@ export function createGuide(scene) {
     return { breath, phase, k: intro > 0 || done ? 0 : ringU.prog.value, changed, done, left: Math.max(0, total - t), elapsed: t };
   }
   return {
-    root, label, start, update,
+    root, label, start, resume, update,
     place: (x, y, z) => root.position.set(x, y, z),
     show: (v) => { root.visible = v; },
     get running() { return root.visible && !!ex && !done; },

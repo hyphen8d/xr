@@ -18,7 +18,7 @@ export const need = (L) => Math.round(10000 * Math.pow(L, 1.25) / 500) * 500;
 // total XP at the start of level L
 export const xpFor = (L) => { let t = 0; for (let i = 1; i < L; i++) t += need(i); return t; };
 
-// a new power at each level; after 10 every level makes punches and breath a bit stronger
+// a new power at each level; after 10 every level also makes punches and breath a bit stronger
 export const PERKS = {
   2: { id: 'punch', icon: '👊', name: 'BIGGER PUNCH', text: 'Your claws smash a wider area!' },
   3: { id: 'breath', icon: '💨', name: 'LONGER BREATH', text: 'Your breath lasts longer!' },
@@ -29,9 +29,18 @@ export const PERKS = {
   8: { id: 'punch2', icon: '💪', name: 'HUGE PUNCH', text: 'Even BIGGER smashes!' },
   9: { id: 'pound', icon: '💥', name: 'GIANT GROUND POUND', text: 'Your ground pound is enormous!' },
   10: { id: 'king', icon: '👑', name: 'KAIJU KING', text: 'Golden claws! Everything is stronger!' },
+  11: { id: 'roar2', icon: '🔊', name: 'RAPID ROAR', text: 'Roar again much sooner!' },
+  12: { id: 'hide2', icon: '🪨', name: 'ROCKY HIDE', text: 'Everything hurts you less!' },
+  13: { id: 'breath2', icon: '🌪️', name: 'GIANT LUNGS', text: 'Your breath lasts even longer!' },
+  14: { id: 'grab', icon: '🧲', name: 'POWER MAGNET', text: 'Grab power-ups from farther away!' },
+  15: { id: 'meteor', icon: '☄️', name: 'METEOR MASTER', text: 'Meteor Storm rains twice as hard!' },
+  16: { id: 'recharge2', icon: '⚡', name: 'TURBO RECHARGE', text: 'Out of breath? Back in a flash!' },
+  17: { id: 'pound2', icon: '🌍', name: 'EARTHQUAKE POUND', text: 'Your ground pound reaches even farther!' },
+  18: { id: 'power2', icon: '⏳', name: 'ENDLESS POWER', text: 'Power-ups last even longer!' },
+  19: { id: 'punch3', icon: '🦾', name: 'COLOSSAL PUNCH', text: 'Your biggest smashes ever!' },
+  20: { id: 'legend', icon: '🌟', name: 'KAIJU LEGEND', text: 'The top! Everything is stronger!' },
 };
-const EXTRA = { id: 'more', icon: '⭐', name: 'STRONGER!', text: 'Punches and breath got even stronger!' };
-export const perkAt = (L) => PERKS[L] || (L > 10 ? EXTRA : null);
+export const perkAt = (L) => PERKS[L] || null;
 
 const load = () => Math.max(0, Save.num(KEY, 0));
 
@@ -44,16 +53,19 @@ export function createLevelUp(scene, { onLevel } = {}) {
   const mods = {};
   function computeMods() {
     const L = api.level, extra = Math.max(0, L - 10);
-    mods.punch = 1 + (has(2) ? 0.2 : 0) + (has(8) ? 0.25 : 0) + (has(10) ? 0.1 : 0) + extra * 0.03; // claw hit radius
+    mods.punch = 1 + (has(2) ? 0.2 : 0) + (has(8) ? 0.25 : 0) + (has(10) ? 0.1 : 0) + (has(19) ? 0.12 : 0) + (has(20) ? 0.08 : 0) + extra * 0.03; // claw hit radius
     mods.claw = Math.min(1.4, 1 + (L - 1) * 0.03); // claws look bigger every level
     const K = has(10); // Kaiju King: a little of everything
-    mods.drain = (has(3) ? 0.7 : 1) * (K ? 0.9 : 1) * Math.pow(0.97, extra); // breath used per second (x)
+    mods.drain = (has(3) ? 0.7 : 1) * (K ? 0.9 : 1) * Math.pow(0.97, extra) * (has(13) ? 0.85 : 1) * (has(20) ? 0.9 : 1); // breath used per second (x)
     mods.regen = (has(6) ? 1.6 : 1) * (K ? 1.1 : 1); // breath refill speed (x)
-    mods.cooldown = has(6) ? 0.65 : 1; // out-of-breath wait (x)
-    mods.hurt = (has(4) ? 0.7 : 1) * (K ? 0.9 : 1); // damage taken (x)
+    mods.cooldown = (has(6) ? 0.65 : 1) * (has(16) ? 0.6 : 1); // out-of-breath wait (x)
+    mods.hurt = (has(4) ? 0.7 : 1) * (K ? 0.9 : 1) * (has(12) ? 0.8 : 1) * (has(20) ? 0.9 : 1); // damage taken (x)
     mods.roar = (has(5) ? 1.5 : 1) * (K ? 1.1 : 1); // roar reach (x)
-    mods.powerDur = (has(7) ? 1.35 : 1) * (K ? 1.1 : 1); // power-up time (x)
-    mods.pound = (has(9) ? 1.4 : 1) * (has(10) ? 1.1 : 1); // ground pound reach (x)
+    mods.powerDur = (has(7) ? 1.35 : 1) * (K ? 1.1 : 1) * (has(18) ? 1.25 : 1); // power-up time (x)
+    mods.roarWait = has(11) ? 0.55 : 1; // wait between roars (x)
+    mods.grab = has(14) ? 2.2 : 1; // power-up grab reach (x)
+    mods.meteor = has(15) ? 0.5 : 1; // time between meteors (x)
+    mods.pound = (has(17) ? 1.2 : 1) * (has(9) ? 1.4 : 1) * (has(10) ? 1.1 : 1); // ground pound reach (x)
   }
 
   // ---- the level-up pillar of light (one open cylinder, additive, no lights)
@@ -79,7 +91,7 @@ export function createLevelUp(scene, { onLevel } = {}) {
     level: 1,
     // 0..1 through the current level
     get frac() { return this.level >= MAX_LEVEL ? 1 : (xp - xpFor(this.level)) / need(this.level); },
-    perks() { const out = []; for (let L = 2; L <= Math.min(this.level, 10); L++) out.push(PERKS[L]); return out; },
+    perks() { const out = []; for (let L = 2; L <= this.level; L++) out.push(PERKS[L]); return out; },
     next() { return this.level < MAX_LEVEL ? perkAt(this.level + 1) : null; },
     gain(pts) {
       if (!(pts > 0) || this.level >= MAX_LEVEL) return;

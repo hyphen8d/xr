@@ -31,6 +31,7 @@ import { createAfterWin } from './afterwin.js';
 import { initMenuExtras } from './reset.js';
 import { createNewspaper } from './newspaper.js';
 import { createDaily } from './daily.js';
+import { createTrophyBoard } from './trophyvr.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -257,10 +258,34 @@ const roadTex = canvasTex(256, 256, (g, w) => {
 roadTex.wrapS = roadTex.wrapT = THREE.RepeatWrapping;
 const LOT = CELL * (1 - 60 / 256);
 
-const textCache = new Map();
+// Drawn words are kept for reuse, but only the latest TEXT_MAX: older ones not on screen are freed
+const textCache = new Map(), TEXT_MAX = 40;
+function cached(key) { const t = textCache.get(key); if (t) { textCache.delete(key); textCache.set(key, t); } return t; } // most recent last
+function keep(key, t) {
+  textCache.set(key, t);
+  if (textCache.size > TEXT_MAX) {
+    const used = new Set([banner, subBanner, comboSp, ...popups.map(p => p.sp)].map(s => s.material.map));
+    for (const [k, old] of textCache) if (old !== t && !used.has(old)) { old.dispose(); textCache.delete(k); break; }
+  }
+  return t;
+}
+// the hint line under a banner: big comic letters, on two lines when it's long, so it reads in the headset
+function hintTex(text, color) {
+  const key = 'hint' + text + color, W = 1024, H = 256;
+  return cached(key) || keep(key, canvasTex(W, H, (g) => {
+    let fs = 92, lines;
+    for (;; fs -= 4) {
+      g.font = `900 ${fs}px ${COMIC_FONT}`; lines = wrapText(g, text, W - 40);
+      if (fs <= 48 || lines.length * fs * 1.1 <= H - 24 && lines.every(l => g.measureText(l).width <= W - 40)) break;
+    }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = fs * 0.24; g.strokeStyle = '#1a1a1a'; g.fillStyle = color;
+    lines.forEach((l, i) => { const y = fs * 0.6 + 12 + i * fs * 1.08; g.strokeText(l, W / 2, y); g.fillText(l, W / 2, y); });
+  }));
+}
 function textTex(text, color = '#ffffff', big = false) {
   const key = text + color + big;
-  if (textCache.has(key)) return textCache.get(key);
+  const old = cached(key); if (old) return old;
   const W = big ? 1024 : 512, H = big ? 256 : 128;
   const t = canvasTex(W, H, (g) => {
     let size = big ? 150 : 84;
@@ -271,15 +296,14 @@ function textTex(text, color = '#ffffff', big = false) {
     g.strokeText(text, W / 2, H / 2 + 4);
     g.fillStyle = color; g.fillText(text, W / 2, H / 2 + 4);
   });
-  textCache.set(key, t);
-  return t;
+  return keep(key, t);
 }
 // Comic-book burst: jagged starburst with halftone dots behind chunky outlined text.
 const COMIC_FONT = '"Lilita One", "Arial Black", Impact, system-ui, sans-serif';
 document.fonts?.load?.('80px "Lilita One"').catch(() => {});
 function burstTex(text, color = '#ffea00') {
   const key = 'burst' + text + color;
-  if (textCache.has(key)) return textCache.get(key);
+  const old = cached(key); if (old) return old;
   let h = 7; for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) | 0;
   const R = mulberry32(h);
   const W = 512, H = 256;
@@ -313,8 +337,7 @@ function burstTex(text, color = '#ffea00') {
     g.fillStyle = 'rgba(255,255,255,0.45)'; g.save(); g.beginPath(); g.rect(-W, -size * 0.5, W * 2, size * 0.32); g.clip(); g.fillText(text, 0, 0); g.restore();
     g.restore();
   });
-  textCache.set(key, t);
-  return t;
+  return keep(key, t);
 }
 // Styled comic pop-ups (popstyle.js): a shape, lettering and motion for each kind of hit, the
 // monster's colour on the rim, bolder for bigger hits. Kept in a small cache of their own.
@@ -335,7 +358,12 @@ function styledTex(text, kind, impact, color) {
   }
   return t;
 }
+const emojiCache = new Map(); // a handful of icons, drawn once each
 function emojiTex(emoji) {
+  if (!emojiCache.has(emoji)) emojiCache.set(emoji, drawEmoji(emoji));
+  return emojiCache.get(emoji);
+}
+function drawEmoji(emoji) {
   return canvasTex(128, 128, (g) => { g.font = '96px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, 64, 72); });
 }
 
@@ -357,7 +385,7 @@ function lifeSound(name) { if (name === 'whistle') { tone('sine', 900, 2400, 0.7
 // ---------------------------------------------------------------- city: buildings made of blocks
 const city = new THREE.Group();
 scene.add(city);
-// tiny citizens: people who run out of smashed buildings, and fans who cheer you on (citizens.js)
+// tiny citizens: people who run out of smashed buildings, and onlookers who gasp, duck and shake their fists (citizens.js)
 const citizens = createCitizens(city, {
   popup: (text, pos, size, color, life) => { // only when there's room: never pushes a game word off screen
     let n = 0; for (const q of popups) if (q.life > 0 && !q.dying) n++;
@@ -368,7 +396,7 @@ const citizens = createCitizens(city, {
 });
 function citizenSound(name) {
   if (name === 'yelp' || name === 'zapyelp') { const f = rnd(950, 1400); tone('sine', f, f * rnd(1.5, 1.9), 0.13, 0.035); tone('triangle', f * 1.2, f * 2, 0.1, 0.02, 0.06); if (name === 'zapyelp') tone('square', 1800, 500, 0.1, 0.015); }
-  else if (name === 'cheer') { for (let k = 0; k < 6; k++) tone('triangle', rnd(520, 900), rnd(900, 1500), rnd(0.22, 0.38), 0.018, rnd(0, 0.18)); noiseHit(0.45, 'bandpass', 1400, 2200, 0.05, 2); }
+  else if (name === 'gasp') { for (let k = 0; k < 5; k++) { const f = rnd(420, 700); tone('triangle', f, f * rnd(0.55, 0.7), rnd(0.25, 0.4), 0.016, rnd(0, 0.15)); } noiseHit(0.3, 'bandpass', 900, 500, 0.04, 2); } // crowd "ohhh!"
   else if (name === 'boing') { tone('sine', 220, 760, 0.22, 0.06); tone('sine', 330, 990, 0.18, 0.03, 0.05); }
   else if (name === 'pop') sfx.pop();
 }
@@ -883,11 +911,14 @@ function makePool(n, geo, mat, styled = false) {
 }
 const debris = makePool(1400, new THREE.BoxGeometry(1, 1, 1), blockMat, true);
 const dust = makePool(260, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, flatShading: true }));
-const fire = makePool(420, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+const fire = makePool(420, new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
 const GRAV = -4.0; // a little floaty, so things look BIG
 let styleDirty = false;
 
+// when the picture is already full (last frame near the triangle budget), sparks, flames and dust thin out by half
+let crowded = false, thin = 0;
 function emit(pool, x, y, z, vx, vy, vz, size, life, color, style = ST.plain, kind = 0, spin = 8) {
+  if (crowded && pool !== debris && (thin ^= 1)) return -1; // building chunks always fly
   const i = pool.next; pool.next = (pool.next + 1) % pool.n;
   const k = i * 3;
   pool.p[k] = x; pool.p[k + 1] = y; pool.p[k + 2] = z;
@@ -978,10 +1009,10 @@ function updateFire(dt) {
 }
 
 // Streaks: fast, stretched-out additive sparks (breath sparks, embers, droplets). One pool for all breaths.
-const streaks = makePool(700, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+const streaks = makePool(700, new THREE.OctahedronGeometry(0.75, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
 const ZAXIS = v3(0, 0, 1);
 function streak(x, y, z, vx, vy, vz, width, lenK, life, color, grav = 0, drag = 0) {
-  const i = emit(streaks, x, y, z, vx, vy, vz, width, life, color, ST.plain, 0, 0);
+  const i = emit(streaks, x, y, z, vx, vy, vz, width, life, color, ST.plain, 0, 0); if (i < 0) return;
   const k = i * 3, c = typeof color === 'number' ? _c.set(color) : color;
   streaks.r[k] = c.r; streaks.r[k + 1] = c.g; streaks.r[k + 2] = c.b;
   streaks.w[k] = lenK; streaks.w[k + 1] = grav; streaks.w[k + 2] = drag;
@@ -1104,12 +1135,13 @@ function displayBanner(text, color, sub, subColor, life) {
   camera.getWorldPosition(_v); camera.getWorldDirection(_v2); _v2.y = 0; _v2.normalize();
   banner.position.copy(_v).addScaledVector(_v2, 1.6 * s); banner.position.y = _v.y + 0.4 * s; // above the action, not across it
   banner.material.map = textTex(text, color, true); banner.material.needsUpdate = true;
-  banner.scale.set(1.04 * s, 0.26 * s, 1); banner.visible = true;
+  const k = renderer.xr.isPresenting ? 1 : Math.min(1, camera.aspect * 1.7); // an upright phone sees less to the sides
+  banner.scale.set(1.04 * s * k, 0.26 * s * k, 1); banner.visible = true;
   subBanner.visible = !!sub;
   if (sub) {
-    subBanner.position.copy(banner.position); subBanner.position.y -= 0.18 * s;
-    subBanner.material.map = textTex(sub, subColor, true); subBanner.material.needsUpdate = true;
-    subBanner.scale.set(0.825 * s, 0.206 * s, 1);
+    subBanner.position.copy(banner.position); subBanner.position.y -= 0.21 * s * k;
+    subBanner.material.map = hintTex(sub, subColor); subBanner.material.needsUpdate = true;
+    subBanner.scale.set(1.04 * s * k, 0.26 * s * k, 1);
   }
   bannerLife = bannerQ.length ? Math.min(life, 2) : life; bannerAge = 0; bannerText = text;
   banner.material.opacity = 1; subBanner.material.opacity = 1;
@@ -1365,10 +1397,15 @@ for (let i = 0; i < 2; i++) {
 }
 const deskRig = new THREE.Group(); camera.add(deskRig);
 
+function freeClaw(claw) {
+  wrist?.removeFromParent(); // the watch moves on to the new claw (loop puts it back)
+  claw.removeFromParent();
+  claw.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); claw.userData.glow.material.dispose();
+}
 function rebuildMonster() {
   for (const h of hands) {
-    if (h.xrClaw) h.grip.remove(h.xrClaw);
-    if (h.deskClaw) deskRig.remove(h.deskClaw);
+    if (h.xrClaw) freeClaw(h.xrClaw);
+    if (h.deskClaw) freeClaw(h.deskClaw);
     const left = h.side === 'left';
     h.xrClaw = makeClaw(handDress(monster), left); h.grip.add(h.xrClaw);
     h.deskClaw = makeClaw(handDress(monster), left); deskRig.add(h.deskClaw);
@@ -1512,10 +1549,11 @@ function updateHealth(dt, t) {
     }
   }
 }
+const HEAL_GEO = new THREE.IcosahedronGeometry(0.1, 2), HEAL_RING = new THREE.TorusGeometry(0.13, 0.009, 6, 24);
 function spawnHealthOrb(at) {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 2), new THREE.MeshBasicMaterial({ color: 0x00e676, transparent: true, opacity: 0.5, depthWrite: false })));
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.009, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffffff })); g.add(ring);
+  g.add(new THREE.Mesh(HEAL_GEO, new THREE.MeshBasicMaterial({ color: 0x00e676, transparent: true, opacity: 0.5, depthWrite: false })));
+  const ring = new THREE.Mesh(HEAL_RING, new THREE.MeshBasicMaterial({ color: 0xffffff })); g.add(ring);
   const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex('❤️'), transparent: true, depthWrite: false })); icon.scale.set(0.13, 0.13, 1); g.add(icon);
   const halo = new THREE.Sprite(glowMat(0x00e676, 0.6)); halo.scale.setScalar(0.4); g.add(halo);
   const s = scale();
@@ -1614,17 +1652,21 @@ function drawWrist() {
   wristBar(g, 24, 136, 464, 92, sup ? 1 : energy, bcol, cool ? `RECHARGING ${Math.ceil(overheat)}` : sup ? `SUPER ${bname}!` : `${monster.emoji} ${bname}`, '');
   g.globalAlpha = 1;
   // city smashed toward the win target
-  const pct = Math.min(1, destroyedCells / totalCells / WIN_PCT);
+  const pct = cityFrac();
   wristBar(g, 24, 244, 464, 92, pct, '#ff6d00', '🏙 CITY', `${Math.round(pct * 100)}%`);
   // the one goal you're on
   g.fillStyle = '#232637'; g.beginPath(); g.roundRect(24, 352, 464, 130, 28); g.fill();
+  if (boss.active && !boss.beaten) { // a mech fight has one goal
+    g.font = `72px ${COMIC_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🤖', 78, 420); g.textAlign = 'left';
+    wristGoalText(g, `Beat ${mechOf(boss.M).name}!`, 'Punch its open chest!', '#fff'); wristTex.needsUpdate = true; return;
+  }
   const gl = goals.find(x => !x.done);
   const left = goals.filter(x => !x.done).length;
   const dw = daily.wrist(left); // now and then the Daily Challenge takes the goal box (daily.js)
   if (dw) { g.font = `72px ${COMIC_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(dw.icon, 78, 420); g.textAlign = 'left'; wristGoalText(g, dw.text, dw.sub, '#ffb74d'); wristTex.needsUpdate = true; return; }
   drawStarShape(g, 78, 417, 36, gl ? '#3b3f50' : '#ffd600');
   if (!gl) { wristGoalText(g, goals.length ? 'All goals done! Smash the city!' : 'Smash the city!', '', '#ffd600'); }
-  else wristGoalText(g, `${gl.icon} ${gl.text}`, gl.need > 1 ? `${gl.have} of ${gl.need}` : left > 1 ? `${goals.length - left + 1} of ${goals.length} goals` : 'Last goal!', '#fff');
+  else wristGoalText(g, `${gl.icon} ${gl.text}`, goalHint(gl) ? goalHint(gl) : gl.need > 1 ? `${gl.have} of ${gl.need}` : left > 1 ? `${goals.length - left + 1} of ${goals.length} goals` : 'Last goal!', '#fff');
   wristTex.needsUpdate = true;
 }
 // goal text in the box beside the star: as big as fits, on up to two lines, with a yellow count under it
@@ -1664,8 +1706,10 @@ const GOAL_POOL = {
 };
 // Two goals per city (plus the tower), drawn fresh each level and never the same pair twice in a row.
 let lastGoals = [];
+const AR_HIDDEN = ['boats']; // City in My Room hides the harbor (life.setAR)
 function pickGoals(lv) {
   let ids = Object.keys(GOAL_POOL).filter(id => !lastGoals.includes(id));
+  if (mode === 'ar') ids = ids.filter(id => !AR_HIDDEN.includes(id));
   if (lv <= 1) ids = ids.filter(id => id !== 'ice' && id !== 'combo'); // keep city 1 simple
   if (SANDBOX) ids = ids.filter(id => id !== 'helis');
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
@@ -1691,9 +1735,21 @@ function setupGoals(lv) {
   for (const b of buildings) if (b.type !== 'house' && (!tallest || b.ny > tallest.ny || (b.ny === tallest.ny && b.n0 > tallest.n0))) tallest = b;
   const [a, c] = pickGoals(lv); sunkBoats.clear(); iceShattered = 0;
   goals = [{ id: 'tower', need: 1, have: 0, done: false, text: 'Topple the tallest tower', icon: '⭐' }];
-  for (const id of [a, c]) { const G = GOAL_POOL[id], n = G.need(lv); goals.push({ id, need: n, have: 0, done: false, text: G.text(n), icon: G.icon }); }
+  for (const id of [a, c]) goals.push(makeGoal(id, lv));
   towerStar.visible = !!tallest; starT = 0;
 }
+function makeGoal(id, lv) { const G = GOAL_POOL[id], n = G.need(lv); return { id, need: n, have: 0, done: false, text: G.text(n), icon: G.icon }; }
+// a city started on a screen can carry on in City in My Room: swap a goal you couldn't see any more
+function swapHiddenGoals() {
+  goals.forEach((g, i) => {
+    if (g.done || !AR_HIDDEN.includes(g.id)) return;
+    const id = Object.keys(GOAL_POOL).find(k => !AR_HIDDEN.includes(k) && k !== 'ice' && !goals.some(x => x.id === k));
+    if (id) goals[i] = makeGoal(id, level);
+  });
+}
+// only Blizzorak can freeze things: say so while you're someone else
+const ICE_KAIJU = MONSTERS.find(m => m.breath === 'ice');
+const goalHint = (g) => g.id === 'ice' && !g.done && monster.breath !== 'ice' ? `Switch to ${titleCase(ICE_KAIJU.name)} ${ICE_KAIJU.emoji}` : '';
 function goalDone(id) { const g = goals.find(x => x.id === id); return !g || g.done; }
 function goalEvent(id, val) {
   if (state !== 'play') return;
@@ -1704,7 +1760,7 @@ function goalEvent(id, val) {
     g.have = g.need; g.done = true;
     if (id === 'tower') towerStar.visible = false;
     if (!SANDBOX) lvl.gain(goalBonus()); // a finished goal is a big boost to your monster level
-    sfx.goal(); citizens.cheer(2); persona.cheer(monster, scale());
+    sfx.goal(); citizens.alarm(2); persona.cheer(monster, scale());
     showBanner('⭐ GOAL! ⭐', '#ffd600', g.text, '#ffffff', 2.6);
     camera.getWorldPosition(camW); confetti(camW.x, camW.y + 0.4 * scale(), camW.z, 30, 1);
   }
@@ -1712,7 +1768,7 @@ function goalEvent(id, val) {
 // Daily Challenge: one goal a day across all cities, with a streak (daily.js)
 const daily = createDaily({ onDone: (d) => {
   if (!SANDBOX) lvl.gain(goalBonus() * 2);
-  sfx.goal(); citizens.cheer(3); persona.cheer(monster, scale());
+  sfx.goal(); citizens.alarm(3); persona.cheer(monster, scale());
   showBanner(d.milestone ? `🔥 ${d.streak} DAY STREAK! 🔥` : '📅 DAILY CHALLENGE! 📅', '#ff9100', d.streak > 1 ? `${d.text} · ${d.streak} days in a row!` : `${d.text} · Come back tomorrow!`, '#ffffff', 3.2);
   camera.getWorldPosition(camW); confetti(camW.x, camW.y + 0.4 * scale(), camW.z, 50, 1);
 } });
@@ -1828,7 +1884,7 @@ function addScore(pts, pos, word) {
   if (!SANDBOX && state === 'play') lvl.gain(pts);
   const mult = Math.min(1 + Math.floor(combo / 8), 9);
   score += pts * mult;
-  if (mult > lastMult) citizens.cheer(1);
+  if (mult > lastMult) citizens.alarm(1);
   if (mult > lastMult) { popup(`COMBO x${mult}!`, v3().copy(pos).add(v3(0, 0.28 * scale(), 0)), 0.55 * scale(), '#d500f9', 1.4); goalEvent('combo', mult); }
   lastMult = mult;
   if (word && popT <= 0) { popup(word, pos, 0.38 * scale(), pick(BURST_COLORS), 1.0); popT = 0.25; }
@@ -2047,7 +2103,7 @@ function checkSupport(b) {
   plantCheck(b);
   if (b === tallest && !goalDone('tower') && (b.aliveCount <= b.n0 * 0.45 || topLayer(b) < b.ny * 0.5)) {
     goalEvent('tower'); popup('TOWER TOPPLED!', v3(b.x, 0.6 * scale(), b.z), 0.6 * scale(), '#ffea00', 1.6);
-    fx.bigMoment(b); citizens.cheer(2);
+    fx.bigMoment(b); citizens.alarm(2);
   }
   if (!b.down && b.aliveCount <= b.n0 * 0.12) {
     b.down = true; goalEvent('down');
@@ -2381,12 +2437,14 @@ const trainGrab = createTrainGrab(grabApi);
 
 // ---------------------------------------------------------------- power-up orbs & meteors
 const orbs = [];
+const ORB_GEO = new THREE.IcosahedronGeometry(0.09, 2), ORB_RING = new THREE.TorusGeometry(0.12, 0.008, 6, 24);
+function freeOrb(o) { scene.remove(o); o.traverse((m) => m.material?.dispose()); } // shapes and icons are shared, only the paint is its own
 function spawnOrb(want) {
   const key = want || pick(POWER_KEYS), P = POWERS[key];
   const g = new THREE.Group();
-  const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 2), new THREE.MeshBasicMaterial({ color: P.color, transparent: true, opacity: 0.45, depthWrite: false }));
+  const shell = new THREE.Mesh(ORB_GEO, new THREE.MeshBasicMaterial({ color: P.color, transparent: true, opacity: 0.45, depthWrite: false }));
   g.add(shell);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.008, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const ring = new THREE.Mesh(ORB_RING, new THREE.MeshBasicMaterial({ color: 0xffffff }));
   g.add(ring);
   const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex(key === 'super' ? monster.emoji : P.emoji), transparent: true, depthWrite: false })); icon.scale.set(0.12, 0.12, 1); g.add(icon);
   const s = scale();
@@ -2401,7 +2459,7 @@ function spawnOrb(want) {
 }
 function collectOrb(o) {
   const { key } = o.userData; const P = POWERS[key];
-  scene.remove(o); orbs.splice(orbs.indexOf(o), 1);
+  freeOrb(o); orbs.splice(orbs.indexOf(o), 1);
   if (key === 'heal') {
     healPlayer(60); sfx.power(); confetti(o.position.x, o.position.y, o.position.z, 25, 0.8);
     flash(o.position, 0x00e676, 0.6 * scale(), 0.4);
@@ -2425,6 +2483,7 @@ function givePower(key) {
 const meteors = [];
 const meteorRock = lambert(0x5d4037);
 const meteorGlow = new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
+const METEOR_GEO = new THREE.IcosahedronGeometry(0.09, 0), METEOR_GLOW_GEO = new THREE.IcosahedronGeometry(0.14, 1);
 let meteorTimer = 0;
 function spawnMeteor() {
   camera.getWorldPosition(_v);
@@ -2432,8 +2491,8 @@ function spawnMeteor() {
   if (!near.length) return;
   const b = pick(near);
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 0), meteorRock));
-  g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 1), meteorGlow));
+  g.add(new THREE.Mesh(METEOR_GEO, meteorRock));
+  g.add(new THREE.Mesh(METEOR_GLOW_GEO, meteorGlow));
   const from = v3(b.x + rnd(-3, 3), 9, b.z + rnd(-3, 3));
   g.position.copy(from); scene.add(g);
   meteors.push({ g, from, to: v3(b.x, bHeight(b) * rnd(0.4, 0.9), b.z), t: 0, dur: rnd(1.0, 1.5) });
@@ -2449,9 +2508,9 @@ function meteorImpact(p) {
 }
 
 // shockwave rings (ground pound, meteors, roar)
-const rings = [];
+const rings = [], WAVE_GEO = new THREE.RingGeometry(0.85, 1, 40);
 function shockwave(x, z, radius, color = 0xffffff) {
-  const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  const m = new THREE.Mesh(WAVE_GEO, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); m.scale.setScalar(0.05);
   scene.add(m); rings.push({ m, t: 0, radius });
 }
@@ -2485,7 +2544,7 @@ function groundPound() {
 }
 let roarCD = 0;
 function roar() {
-  if (roarCD > 0) return; roarCD = 1.8;
+  if (roarCD > 0) return; roarCD = 1.8 * lvl.mods.roarWait;
   sfx.roar(); shakeGoo(0.5, camera.getWorldPosition(v3()));
   const s = scale();
   const c = camera.getWorldPosition(v3()); const fwd = camDir();
@@ -2720,7 +2779,7 @@ const boss = createBoss(scene, {
     Music.stinger('win'); sfx.fanfare(); persona.victory(monster, scale(), { beside: false, dur: 6.5 });
     showBanner(`${mechOf(M).name} DEFEATED!`, '#ff9100', 'BIGGEST MONSTER IN TOWN!', '#ffffff', 6.5);
     if (!SANDBOX && Trophies.beatMech(M.id)) showBanner('🏆 NEW TROPHY! 🏆', '#ffd600', `⚙️ ${mechOf(M).name} GEAR for your Trophy Room!`, '#ffffff', 3.4);
-    saveProgress(level + 1);
+    saveProgress(level + 1); resetHealth();
     for (const k of POWER_KEYS) active[k] = 0;
   },
 });
@@ -2747,13 +2806,14 @@ function startBoss(again) {
 // after a city falls you keep smashing, then pick Next City or Victory Lap (afterwin.js)
 const afterWin = createAfterWin({
   scene, camera, font: COMIC_FONT,
-  nextLabel: () => level % 3 === 0 && bossDoneLevel !== level ? 'A Mech Is Coming!' : `On to City ${level + 1}!`,
+  nextLabel: () => mechNext() ? 'A Mech Is Coming!' : `On to City ${level + 1}!`,
   onNext() {
     paper.show(); // THE DAILY STOMP front page, photo taken before the city goes (newspaper.js)
     starPanel.visible = false; sfx.pop(); haptics.play('levelup');
-    if (level % 3 === 0 && bossDoneLevel !== level) startBoss(); // every third city: boss battle
+    if (mechNext()) startBoss(); // every third city: boss battle
     else { startLevel(level + 1); state = 'play'; showBanner(`LEVEL ${level}`, '#ffd600', cityLine()); }
   },
+  onTrophies() { starPanel.visible = false; sfx.pop(); trophyBoard.open(scale()); },
   onLap() {
     starPanel.visible = false; sfx.fanfare(); haptics.play('win');
     const c = camera.getWorldPosition(v3()), s = scale();
@@ -2761,12 +2821,18 @@ const afterWin = createAfterWin({
     showBanner('VICTORY LAP!', '#ffd600', 'Smash all you want!', '#ffffff', 3);
   },
 });
+// the Trophy Room inside the headset (trophyvr.js)
+const trophyBoard = createTrophyBoard({
+  scene, camera, font: COMIC_FONT, unlocks: UNLOCKS, trophies: Trophies,
+  mechs: () => MONSTERS.map(m => { const mech = mechOf(m); return { name: mech.name, beaten: Trophies.mechs[mech.mechOf.id] || 0 }; }),
+  onChange() { rebuildMonster(); showcaseBuild(monster); portraitsStale = true; sfx.power(); haptics.play('switch'); },
+});
 // leaving a city: a goofy newspaper front page with a photo of your monster in the wreck (newspaper.js)
 const paper = createNewspaper({
   scene, camera, renderer, font: COMIC_FONT, dress: (m) => Trophies.dress(m), wearHat, tone, noise: noiseHit,
   buzz(i, ms) { for (const h of hands) buzz(h, i, ms); }, hide: () => [dolly, body, starPanel, towerStar, dust.mesh],
   info: () => ({ M: monster, level, theme: cityTheme().name, pct: destroyedCells / totalCells, score, goals: goals.map(g => g.done), s: scale(), ground: dolly.position.y,
-    mech: bossDoneLevel === level && boss.M ? mechOf(boss.M).name : null, next: level % 3 === 0 && bossDoneLevel !== level ? 'boss' : 'city' }),
+    mech: bossDoneLevel === level && boss.M ? mechOf(boss.M).name : null, next: mechNext() ? 'boss' : 'city' }),
 });
 // a fallen city goes quiet: the helicopters fly home, so the smashing after the win is just for fun
 function calmCity() {
@@ -2792,7 +2858,7 @@ if (SANDBOX) {
 // ---------------------------------------------------------------- level flow
 let orbTimer = 4;
 function startLevel(lv) {
-  level = lv;
+  level = lv; celebrateT = 0;
   clearBanners();
   boss.clear(); afterWin.reset();
   buildCity(level);
@@ -2804,7 +2870,7 @@ function startLevel(lv) {
   }
   for (const sh of shells) { sh.life = 0; sh.m.visible = false; }
   resetHealth();
-  for (const o of orbs) scene.remove(o); orbs.length = 0;
+  for (const o of orbs) freeOrb(o); orbs.length = 0;
   for (const m of meteors) scene.remove(m.g); meteors.length = 0;
   for (const b of balls) { b.life = 0; b.m.visible = false; }
   dolly.position.set(0, 0, 0); dolly.updateMatrixWorld(true);
@@ -2818,10 +2884,13 @@ function startLevel(lv) {
   updateHud();
 }
 // saved progress: the city you are on, so next time you continue from there (only once a real game is going)
-function saveProgress(lv) {
+// `crushed`: this city already fell and its mech is still to come, so Continue goes straight to the mech
+function saveProgress(lv, crushed = false) {
   if (!gameStarted || SANDBOX) return;
   Trophies.remember({ level: lv, score, bossCount });
+  Save.set('crushed', crushed ? lv : 0);
 }
+const mechNext = () => level % 3 === 0 && bossDoneLevel !== level; // every third city ends with a mech fight
 
 // ---------------------------------------------------------------- input: desktop
 const keys = {};
@@ -2830,7 +2899,7 @@ let deskPound = -1, poundCD = 0;
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'KeyM') Music.toggle();
-  if (state === 'menu' || mode !== 'desk') return;
+  if (state === 'menu' || mode !== 'desk' || isPaused(false)) return;
   if (afterWin.key(e.code)) return;
   if (e.code === 'Space') { e.preventDefault(); if (poundCD <= 0) { poundCD = 1; deskPound = 0.25; } }
   if (e.code === 'KeyR') roar();
@@ -2845,6 +2914,8 @@ addEventListener('keydown', (e) => {
   if (digit >= 0) switchMonster(0, MONSTERS[digit]);
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
+const dropKeys = () => { for (const k in keys) keys[k] = false; }; // a key let go in another window never tells us
+addEventListener('blur', dropKeys);
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (mode !== 'desk' || state === 'menu') return;
   if (Touch.active) return;
@@ -2872,7 +2943,7 @@ function touchLabels() { if (Touch.active) $('btnDesk').textContent = '👆 Play
 touchLabels();
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
-  if (mode === 'desk' && state !== 'menu') $('pause').style.display = locked ? 'none' : 'flex';
+  if (mode === 'desk' && state !== 'menu') { $('pause').style.display = locked ? 'none' : 'flex'; if (!locked) dropKeys(); }
 });
 
 // ---------------------------------------------------------------- menu
@@ -2884,11 +2955,12 @@ for (const m of MONSTERS) {
   // the flat face shows until the real 3D portrait is drawn (paintPortraits)
   d.innerHTML = `<div class="face" style="background:${hex}"><b style="left:10px;border-bottom-color:${spk}"></b><b style="left:25px;border-bottom-color:${spk}"></b><b style="right:10px;border-bottom-color:${spk}"></b><i></i></div><img class="port" alt="">${m.name}<small>${m.emoji} ${titleCase(m.breathName)}</small>`;
   d.style.background = new THREE.Color(m.belly).getStyle();
-  d.onclick = () => { setMonster(m); showcaseBuild(m, true); initAudio(); sfx.roar(); }; // pops in with a roar and a breath demo
+  d.onclick = () => { initAudio(); if (setMonster(m) === false) return; showcaseBuild(m, true); sfx.roar(); }; // pops in with a roar and a breath demo
   monBox.appendChild(d);
 }
 // card portraits: each monster drawn by the real rig (with its colours and hat), redrawn when the Trophy Room changes them
 const portraits = new Portraits();
+let portraitsStale = false;
 function paintPortraits() {
   MONSTERS.forEach((m, i) => {
     let url = null;
@@ -2909,7 +2981,7 @@ function drawLevel() {
 menuLevelTag = () => { const tag = $('stageBreath'); if (tag) tag.textContent = `${monster.emoji} ${titleCase(monster.breathName)} · Lv ${lvl.level}`; };
 drawLevel();
 function setMonster(m) {
-  if (gameStarted && knockedOut.has(m.id) && !knockedOut.has(monster.id)) { tone('square', 200, 120, 0.15, 0.1); return; } // resting until this city is beaten
+  if (gameStarted && knockedOut.has(m.id) && !knockedOut.has(monster.id)) { tone('square', 200, 120, 0.15, 0.1); return false; } // resting until this city is beaten
   monster = m; Save.set('monster', m.id);
   [...monBox.children].forEach((c, i) => c.classList.toggle('sel', MONSTERS[i] === m));
   rebuildMonster();
@@ -2972,10 +3044,12 @@ function beginPlay(m) {
     gameStarted = true; startFresh = false;
     score = sv ? sv.score || 0 : 0; bossCount = sv ? sv.bossCount || 0 : 0; bossDoneLevel = 0;
     knockedOut.clear(); for (const k of POWER_KEYS) active[k] = 0;
+    const crushed = sv ? Save.num('crushed', 0) : 0; // read before startLevel saves again
     startLevel(sv ? Math.max(1, sv.level | 0) : 1);
+    if (crushed === level && mechNext()) { saveProgress(level, true); calmCity(); towerStar.visible = false; afterWin.offer(); }
   }
   if (new URLSearchParams(location.search).has('boss') && !boss.active) setTimeout(startBoss, 1500); // ?boss=1 jumps straight to a boss battle
-  state = 'play';
+  state = boss.beaten && celebrateT > 0 ? 'celebrate' : 'play'; // left during a mech win: pick the party up again, Next City comes after it
   $('menu').style.display = 'none';
   const desk = m === 'desk';
   $('hud').style.display = desk ? 'block' : 'none';
@@ -2984,7 +3058,7 @@ function beginPlay(m) {
   $('keys').style.display = desk && !Touch.active ? 'block' : 'none';
   Touch.show(desk && Touch.active);
   deskRig.visible = desk;
-  const ar = m === 'ar';
+  const ar = m === 'ar'; if (ar) swapHiddenGoals();
   world.setAR(ar); life.setAR(ar);
   setTimeout(() => showBanner(`LEVEL ${level}`, '#ffd600', `${monster.breathName}: ${monster.breathHint}`), 400);
   if (SANDBOX) setTimeout(() => { if (state === 'play') showBanner('SANDBOX MODE', '#00e676', m === 'desk' ? 'Nothing attacks. Powers: 5-8 or the buttons' : 'Nothing attacks. Grab any orb!', '#ffffff', 3); }, 2000);
@@ -2993,6 +3067,7 @@ function beginPlay(m) {
 }
 function backToMenu() {
   state = 'menu';
+  if (portraitsStale) { portraitsStale = false; paintPortraits(); } // new colours or hats picked in the headset
   haptics.stop();
   for (const tr of trails) tr.hide();
   drawResume(); trophyRoom.refresh(); drawLevel(); daily.refresh();
@@ -3025,6 +3100,7 @@ $('btnMenu').onclick = () => backToMenu();
 
 // ---------------------------------------------------------------- HUD (desktop)
 let hudT = 0;
+const cityFrac = () => afterWin.won || boss.active ? 1 : Math.min(1, destroyedCells / totalCells / WIN_PCT); // how close the city is to falling
 function updateHud() {
   $('hudName').textContent = `${monster.name}  ⭐ MONSTER LV ${lvl.level} (${Math.floor(lvl.frac * 100)}%)`;
   $('hudScore').textContent = score.toLocaleString();
@@ -3033,10 +3109,12 @@ function updateHud() {
   $('hudHP').style.width = (hpShown / MAX_HP * 100) + '%';
   $('hudHP').style.background = hv > 60 ? '#00e676' : hv > 30 ? '#ffc400' : '#ff1744';
   $('hudHPName').textContent = koT > 0 ? `${monster.name} KNOCKED OUT!` : `❤ HEALTH ${Math.ceil(hv)}   ` + MONSTERS.map(m => knockedOut.has(m.id) ? '❌' : m.emoji).join(' ');
-  $('hudBar').style.width = Math.min(100, destroyedCells / totalCells / WIN_PCT * 100) + '%';
+  $('hudBar').style.width = cityFrac() * 100 + '%';
   $('hudBreath').style.width = (active.super > 0 ? 100 : energy * 100) + '%';
   $('hudBreathName').textContent = overheat > 0 ? `${monster.emoji} RECHARGING... ${Math.ceil(overheat)}` : `${monster.emoji} ${active.super > 0 ? 'SUPER ' : ''}${monster.breathName} ${Touch.active ? '' : '(hold F)'}`;
-  $('goals').innerHTML = goals.map(g => `<div class="${g.done ? 'done' : ''}">${g.done ? '⭐' : '☆'} ${g.text}${g.done || g.need === 1 ? '' : ` <span>${g.have}/${g.need}</span>`}</div>`).join('') + daily.hudLine();
+  const fight = boss.active && !boss.beaten; // a mech fight has one goal
+  $('hudCityName').textContent = fight ? '🏙️ CITY CRUSHED!' : `🏙️ CITY SMASHED ${Math.floor(cityFrac() * 100)}%`;
+  $('goals').innerHTML = (fight ? `<div>🤖 Beat ${mechOf(boss.M).name}!</div>` : goals.map(g => `<div class="${g.done ? 'done' : ''}">${g.done ? '⭐' : '☆'} ${g.text}${g.done || g.need === 1 ? '' : ` <span>${g.have}/${g.need}</span>`}${goalHint(g) ? ` <span>(${goalHint(g)})</span>` : ''}</div>`).join('')) + daily.hudLine();
   $('powers').textContent = POWER_KEYS.filter(k => active[k] > 0).map(k => `${k === 'super' ? monster.emoji : POWERS[k].emoji} ${POWERS[k].name} ${Math.ceil(active[k])}`).join('   ');
 }
 
@@ -3082,13 +3160,24 @@ function updateMusic(dt) {
   Music.update(dt, { state: afterWin.celebrating ? 'celebrate' : state, paused: $('pause').style.display === 'flex', combo, powers: active, helis: heli, shots, hit: splatT > 0, level });
 }
 const lifeBody = v3(), lastBodyPos = v3();
+// paused: the pause card is up (computer, iPad, phone), or the headset's own menu is open over the game
+let wasPaused = false;
+function isPaused(xr) {
+  if (state === 'menu') return false;
+  return xr ? renderer.xr.getSession()?.visibilityState === 'visible-blurred' : $('pause').style.display === 'flex' || Touch.held;
+}
 function loop() {
   clock.update();
-  const rdt = Math.min(clock.getDelta(), 0.05);
+  const raw = clock.getDelta(), rdt = Math.min(raw, 0.05);
   const dt = rdt * fx.timeScale; // the world slows down for a big topple; your head and claws never do
   const t = clock.getElapsed();
   const xr = renderer.xr.isPresenting;
   updateMusic(rdt);
+  if (isPaused(xr)) { // the whole city holds still
+    if (!wasPaused) { wasPaused = true; breathSoundOn(false); haptics.stop(); afterWin.update(0, { on: state === 'play', xr, s: scale(), hands, paused: true }); } // paused: its screen buttons step aside
+    renderer.render(scene, camera); return;
+  }
+  wasPaused = false;
   haptics.update();
 
   world.update(dt, camera.getWorldPosition(_v));
@@ -3098,7 +3187,8 @@ function loop() {
   citizens.update(dt, t, { hands, body: lifeBody, play: state === 'play', scale: scale() });
   extras.update(dt, t, { hands, body: lifeBody, lastBody: lastBodyPos, play: state === 'play', scale: scale() });
   lastBodyPos.copy(lifeBody);
-  afterWin.update(dt, { on: state === 'play', xr, s: scale(), hands, paused: $('pause').style.display === 'flex', keyHints: !Touch.active }); // Next City / Victory Lap buttons
+  afterWin.update(dt, { on: state === 'play', xr, s: scale(), hands, paused: $('pause').style.display === 'flex', keyHints: !Touch.active, busy: trophyBoard.isOpen }); // Next City / Victory Lap buttons
+  trophyBoard.update(rdt, { on: state === 'play' && xr && afterWin.choosing, s: scale(), hands });
   paper.update(rdt, { on: state === 'play', xr, s: scale(), hands }); // the newspaper front page
 
   if (state === 'menu' && !xr) {
@@ -3173,11 +3263,12 @@ function loop() {
     }
     const tracked = xr ? (h.grip.visible && h.ready) : true;
     h.active = tracked;
-    if (!tracked) continue;
+    if (!tracked) { h.init = false; h.speed = 0; h.vel.set(0, 0, 0); continue; } // coming back somewhere else is not a punch
     claw.userData.tip.getWorldPosition(h.world);
     h.local.copy(h.world); dolly.worldToLocal(h.local);
-    if (!h.init) { h.prevLocal.copy(h.local); h.init = true; }
-    tmp.copy(h.local).sub(h.prevLocal).divideScalar(Math.max(rdt, 0.001));
+    if (!h.init) { h.prevLocal.copy(h.local); h.init = true; h.settle = xr ? 0.15 : 0; }
+    if (h.settle > 0) { h.settle -= raw; h.prevLocal.copy(h.local); h.speed = 0; } // tracking just returned: let the hand settle first
+    tmp.copy(h.local).sub(h.prevLocal).divideScalar(Math.max(raw, 0.001)); // real time, so a slow frame doesn't look like a fast swing
     h.prevLocal.copy(h.local);
     h.speed = h.speed * 0.4 + tmp.length() * 0.6; // m/s in body units
     h.vel.copy(tmp).applyQuaternion(dolly.quaternion).multiplyScalar(S);
@@ -3224,6 +3315,7 @@ function loop() {
   if (xr) { wristT -= dt; if (wristT <= 0) { wristT = 0.25; drawWrist(); } }
   else { hudT -= dt; if (hudT <= 0) { hudT = 0.12; updateHud(); } }
   renderer.render(scene, camera);
+  crowded = renderer.info.render.triangles > (xr ? 2 : 1) * 385000;
 }
 
 function playUpdate(dt, t, xr) {
@@ -3254,7 +3346,7 @@ function playUpdate(dt, t, xr) {
       if (h.world.y < 0.12 * s && hitCars(h.world, 0.05 * s, h.vel)) buzz(h, 0.6, 60);
     }
     for (const bl of balls) if (bl.life > 0 && bl.m.position.distanceTo(h.world) < 0.1 * s) { bl.life = 0; bl.m.visible = false; sfx.pop(); for (let i = 0; i < 8; i++) streak(bl.m.position.x, bl.m.position.y, bl.m.position.z, rnd(-1.5, 1.5), rnd(0, 1.5), rnd(-1.5, 1.5), 0.01 * s, 0.02, rnd(0.4, 0.7), GOO_GREEN, -4, 0.5); addScore(25, bl.m.position.clone(), 'SPLAT BACK!'); buzz(h, 0.4, 40); }
-    for (const o of [...orbs]) if (o.position.distanceTo(h.world) < 0.16 * s) collectOrb(o);
+    for (const o of [...orbs]) if (o.position.distanceTo(h.world) < 0.16 * s * lvl.mods.grab) collectOrb(o);
   }
   for (const o of [...orbs]) if (Math.hypot(o.position.x - camW.x, o.position.z - camW.z) < 0.28 * s) collectOrb(o);
 
@@ -3290,7 +3382,7 @@ function playUpdate(dt, t, xr) {
   updateCars(dt);
 
   // ---- meteors
-  if (active.meteor > 0) { meteorTimer -= dt; if (meteorTimer <= 0) { meteorTimer = 0.45; spawnMeteor(); } }
+  if (active.meteor > 0) { meteorTimer -= dt; if (meteorTimer <= 0) { meteorTimer = 0.45 * lvl.mods.meteor; spawnMeteor(); } }
   for (const m of [...meteors]) {
     m.t += dt / m.dur;
     m.g.position.lerpVectors(m.from, m.to, Math.min(m.t, 1));
@@ -3311,7 +3403,7 @@ function playUpdate(dt, t, xr) {
     const u = o.userData; u.t += dt; u.life -= dt;
     o.position.y = u.baseY + Math.sin(u.t * 2) * 0.04 * s;
     u.ring.rotation.x = u.t * 1.5; u.ring.rotation.y = u.t;
-    if (u.life <= 0) { scene.remove(o); orbs.splice(orbs.indexOf(o), 1); }
+    if (u.life <= 0) { freeOrb(o); orbs.splice(orbs.indexOf(o), 1); }
   }
 
   // ---- helicopters
@@ -3394,6 +3486,8 @@ function playUpdate(dt, t, xr) {
   if (!SANDBOX && !boss.active && !afterWin.won && destroyedCells / totalCells >= WIN_PCT) {
     // the city fell, but the smashing doesn't stop: afterwin.js offers Next City or Victory Lap in a moment
     afterWin.win(); calmCity(); Music.stinger('win');
+    resetHealth(); // everyone is rested: no knockout or low-health warning can spoil the win
+    if (mechNext()) saveProgress(level, true); else saveProgress(level + 1); // saved now, not only when Next City is pressed
     sfx.fanfare(); persona.victory(monster, scale(), { beside: true, dur: 8.5 });
     showBanner('CITY CRUSHED!', '#ff9100', 'Keep Smashing!', '#ffffff', 5);
     haptics.play('win');
@@ -3433,7 +3527,7 @@ function updateCommon(dt, t) {
     r.t += dt / 0.6;
     r.m.scale.setScalar(0.05 + r.t * r.radius);
     r.m.material.opacity = 0.8 * (1 - r.t);
-    if (r.t >= 1) { scene.remove(r.m); rings.splice(rings.indexOf(r), 1); }
+    if (r.t >= 1) { scene.remove(r.m); r.m.material.dispose(); rings.splice(rings.indexOf(r), 1); }
   }
   updateHealth(dt, t); updatePlantMarks(t);
   if (goo > 0 && state === 'play') goo = Math.max(0, goo - dt * 0.07);
@@ -3455,7 +3549,7 @@ window.__kaiju = {
   writeCar, get carMeshes() { return carMeshes; }, life, makeHeli, thrower, haptics, blastAt, wobble, checkSupport, setMonster(id) { monster = MONSTERS.find(m => m.id === id); rebuildMonster(); }, setPitch(p) { pitch = p; }, setEnergy(e) { energy = e; }, get overheat() { return overheat; }, get cars() { return cars; }, setYaw(y) { yaw = y; },
 };
 Object.assign(window.__kaiju, { bodyShadow });
-Object.assign(window.__kaiju, { afterWin });
+Object.assign(window.__kaiju, { afterWin, trophyBoard });
 Object.assign(window.__kaiju, { paper }); // newspaper front page (newspaper.js)
 Object.assign(window.__kaiju, { heliGrab, trainGrab, train: life.train });
 Object.assign(window.__kaiju, { daily }); // Daily Challenge (daily.js)

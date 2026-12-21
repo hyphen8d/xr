@@ -1,5 +1,7 @@
 // Kaiju Stomp tiny citizens ("Bean Peeps"): little people who run out of smashed buildings waving their arms,
-// and fans who stand on the plazas and parks cheering for the monster. Kid-friendly: nobody ever gets hurt.
+// and onlookers on the plazas and parks who gawk and point at the monster, duck and cover when it comes
+// close, and shake their fists at it from a safe distance. Like an old monster movie: the town is
+// alarmed and annoyed, nobody throws the monster a party. Kid-friendly: nobody ever gets hurt.
 // They scatter from claws and feet, hop on hot feet (fire), get frozen in an ice cube and pop free (ice),
 // get bumped into a startled hop and run (laser) and boing into the air (ground pound).
 //
@@ -9,45 +11,42 @@
 // that is hidden while nobody is frozen.
 import * as THREE from 'three';
 
-const MAX = 160;          // live citizens at once (fans + runners)
-const FANS = 60;          // fans placed at the start of a city
+const MAX = 160;          // live citizens at once (onlookers + runners)
+const WATCHERS = 60;      // onlookers placed at the start of a city
 const S = 1.6;            // figure scale: ~6.5 cm tall, about half a floor (readable from monster height)
 const RUN = 0.3;          // running speed, m/s (the city doesn't scale with the monster)
 
 // pose codes, mirrored in the shader
-const P = { run: 0, flail: 1, cheer: 2, wave: 3, hop: 4, shiver: 5, frozen: 6, sign: 7, boing: 8 };
+const P = { run: 0, flail: 1, fist: 2, duck: 3, hop: 4, shiver: 5, frozen: 6, point: 7, boing: 8 };
 // citizen states
-const FAN = 0, FLEE = 1, ICE = 2;
+const WATCH = 0, FLEE = 1, ICE = 2;
 
 const SHIRTS = [0xff5252, 0x40c4ff, 0xffd740, 0x69f0ae, 0xe040fb, 0xff9100, 0xffffff, 0x536dfe, 0xff80ab];
 const SKINS = [0xffdbac, 0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524];
 const PANTS = [0x37474f, 0x1e3a5f, 0x5d4037, 0x263238, 0x455a64];
 const HAIR = [0x3e2723, 0x212121, 0xffca28, 0xbf360c, 0x795548, 0xea80fc]; // last = zapped purple
 const PURPLE = HAIR.length - 1;
-const SIGNS = [0xffd600, 0xffffff, 0x69f0ae];
 const YELPS = ['EEK!', 'RUN!', 'YIKES!', 'EEP!', 'HELP!', 'WAAH!'];
-const CHEERS = ['YAAAY!', 'WOOHOO!', 'GO GO GO!', 'HOORAY!'];
+const GRUMBLES = ['HEY!', 'MY CAR!', 'NOT AGAIN!', 'GO HOME!', 'OH NO!', 'OI!', 'RUDE!', 'MY SHOP!'];
 
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const pickI = (n) => (Math.random() * n) | 0;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------- the figure: one merged geometry, a 'part' id per vertex
-// parts: 0 body, 1 head, 2 hair, 3 arm L, 4 arm R, 5 leg L, 6 leg R, 7 eyes, 8 sign board, 9 sign stick
+// parts: 0 body, 1 head, 2 hair, 3 arm L, 4 arm R, 5 leg L, 6 leg R, 7 eyes
 const SH_Y = 0.027, SH_X = 0.0095, HIP_Y = 0.012, HIP_X = 0.0038;
 function figureGeometry() {
   const pieces = [
-    [new THREE.CapsuleGeometry(0.0075, 0.010, 1, 6).translate(0, 0.022, 0), 0],
-    [new THREE.SphereGeometry(0.0095, 7, 5).translate(0, 0.0395, 0), 1],
-    [new THREE.SphereGeometry(0.0099, 7, 2, 0, Math.PI * 2, 0, Math.PI * 0.42).translate(0, 0.0405, -0.0006), 2],
+    [new THREE.CapsuleGeometry(0.0075, 0.010, 1, 5).translate(0, 0.022, 0), 0],
+    [new THREE.SphereGeometry(0.0095, 6, 4).translate(0, 0.0395, 0), 1],
+    [new THREE.SphereGeometry(0.0099, 6, 2, 0, Math.PI * 2, 0, Math.PI * 0.42).translate(0, 0.0405, -0.0006), 2],
     [new THREE.BoxGeometry(0.0045, 0.012, 0.0045).translate(-SH_X, SH_Y - 0.006, 0), 3],
     [new THREE.BoxGeometry(0.0045, 0.012, 0.0045).translate(SH_X, SH_Y - 0.006, 0), 4],
     [new THREE.BoxGeometry(0.005, 0.011, 0.005).translate(-HIP_X, HIP_Y - 0.0055, 0), 5],
     [new THREE.BoxGeometry(0.005, 0.011, 0.005).translate(HIP_X, HIP_Y - 0.0055, 0), 6],
-    [new THREE.OctahedronGeometry(0.0019).translate(-0.0035, 0.041, 0.0085), 7],
-    [new THREE.OctahedronGeometry(0.0019).translate(0.0035, 0.041, 0.0085), 7],
-    [new THREE.BoxGeometry(0.03, 0.018, 0.002).translate(0, 0.068, 0.012), 8],
-    [new THREE.BoxGeometry(0.002, 0.026, 0.002).translate(0, 0.05, 0.010), 9],
+    [new THREE.TetrahedronGeometry(0.0024).translate(-0.0035, 0.041, 0.0085), 7],
+    [new THREE.TetrahedronGeometry(0.0024).translate(0.0035, 0.041, 0.0085), 7],
   ];
   const parts = pieces.map(([g]) => (g.index ? g.toNonIndexed() : g));
   const total = parts.reduce((a, g) => a + g.attributes.position.count, 0);
@@ -73,29 +72,29 @@ function citizenMaterial(uTime) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.cTime = uTime;
     sh.uniforms.cShirt = { value: toV(SHIRTS) }; sh.uniforms.cSkin = { value: toV(SKINS) };
-    sh.uniforms.cPants = { value: toV(PANTS) }; sh.uniforms.cHair = { value: toV(HAIR) }; sh.uniforms.cSign = { value: toV(SIGNS) };
+    sh.uniforms.cPants = { value: toV(PANTS) }; sh.uniforms.cHair = { value: toV(HAIR) };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute float part;
-attribute vec4 aAnim; // pose, phase, rate, flags (1 = sign, 2 = frizz)
+attribute vec4 aAnim; // pose, phase, rate, flags (2 = frizz)
 attribute vec4 aPal;  // shirt, skin, pants, hair (palette indices)
 uniform float cTime;
-${glslColors('cShirt', SHIRTS)} ${glslColors('cSkin', SKINS)} ${glslColors('cPants', PANTS)} ${glslColors('cHair', HAIR)} ${glslColors('cSign', SIGNS)}
+${glslColors('cShirt', SHIRTS)} ${glslColors('cSkin', SKINS)} ${glslColors('cPants', PANTS)} ${glslColors('cHair', HAIR)}
 vec3 rotX(vec3 p, vec3 piv, float a) { p -= piv; float c = cos(a), s = sin(a); return vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z) + piv; }
 vec3 rotZ(vec3 p, vec3 piv, float a) { p -= piv; float c = cos(a), s = sin(a); return vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z) + piv; }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 {
   float pose = aAnim.x, ph = cTime * aAnim.z + aAnim.y, w = sin(ph);
-  float flags = aAnim.w, hasSign = mod(flags, 2.0), frizz = step(1.5, flags);
+  float flags = aAnim.w, frizz = step(1.5, flags);
   float la = 0.0, ra = 0.0, lz = 0.0, rz = 0.0, ll = 0.0, rl = 0.0, lift = 0.0, lean = 0.0, wob = 0.0;
   if (pose < 0.5) { la = w * 1.1; ra = -w * 1.1; ll = -w * 0.9; rl = w * 0.9; lift = abs(w) * 0.004; lean = 0.2; }            // run
   else if (pose < 1.5) { lz = -2.5 - w * 0.5; rz = 2.5 - w * 0.5; ll = -w * 0.9; rl = w * 0.9; lift = abs(w) * 0.004; lean = 0.22; } // flail
-  else if (pose < 2.5) { lz = -2.6 + w * 0.25; rz = 2.6 - w * 0.25; lift = max(0.0, w) * 0.006; }                               // cheer
-  else if (pose < 3.5) { rz = 2.4 + w * 0.45; }                                                                                   // wave
+  else if (pose < 2.5) { ra = -2.3 + sin(ph * 2.5) * 0.3; la = 0.2; lz = -0.35; lean = -0.06; lift = max(0.0, w) * 0.002; }    // shake a fist at it
+  else if (pose < 3.5) { la = -2.9; ra = -2.9; lz = -0.6; rz = 0.6; lean = 0.5; wob = sin(cTime * 40.0 + aAnim.y) * 0.05; }      // duck and cover: hands over the head
   else if (pose < 4.5) { lz = -2.2; rz = 2.2; ll = 0.5 * w; rl = -0.5 * w; lift = abs(w) * 0.016; }                               // hop (hot feet)
   else if (pose < 5.5) { la = -0.6; ra = -0.6; lz = 0.7; rz = -0.7; wob = sin(cTime * 60.0 + aAnim.y) * 0.08; }                 // shiver
   else if (pose < 6.5) { lz = -2.4; rz = 2.4; ll = -0.5; rl = 0.5; }                                                              // frozen
-  else if (pose < 7.5) { la = -1.4; ra = -1.4; lz = -0.2; rz = 0.2; lift = max(0.0, w) * 0.004; }                                 // sign
+  else if (pose < 7.5) { ra = -1.9 + w * 0.08; la = -0.3; lz = -0.25; lean = -0.08; }                                              // point and gasp
   else { lz = -2.7; rz = 2.7; ll = 0.6; rl = -0.6; lift = abs(sin(ph * 0.5)) * 0.05; }                                             // boing
   vec3 shL = vec3(-${SH_X * S}, ${SH_Y * S}, 0.0), shR = vec3(${SH_X * S}, ${SH_Y * S}, 0.0);
   vec3 hpL = vec3(-${HIP_X * S}, ${HIP_Y * S}, 0.0), hpR = vec3(${HIP_X * S}, ${HIP_Y * S}, 0.0);
@@ -104,8 +103,7 @@ vec3 rotZ(vec3 p, vec3 piv, float a) { p -= piv; float c = cos(a), s = sin(a); r
   else if (part > 4.5 && part < 5.5) transformed = rotX(transformed, hpL, ll);
   else if (part > 5.5 && part < 6.5) transformed = rotX(transformed, hpR, rl);
   else if (part > 1.5 && part < 2.5) transformed = (transformed - vec3(0.0, ${0.04 * S}, 0.0)) * (1.0 + frizz * vec3(0.35, 0.8, 0.35)) + vec3(0.0, ${0.04 * S}, 0.0);
-  else if (part > 6.5 && part < 7.5 && (pose == 1.0 || pose == 6.0 || pose == 8.0)) transformed = (transformed - vec3(sign(transformed.x) * 0.0035 * ${S}, 0.041 * ${S}, 0.0085 * ${S})) * 1.4 + vec3(sign(transformed.x) * 0.0035 * ${S}, 0.041 * ${S}, 0.0085 * ${S}); // surprised eyes
-  if (part > 7.5) transformed *= hasSign;
+  else if (part > 6.5 && part < 7.5 && (pose == 1.0 || pose == 3.0 || pose == 6.0 || pose == 7.0 || pose == 8.0)) transformed = (transformed - vec3(sign(transformed.x) * 0.0035 * ${S}, 0.041 * ${S}, 0.0085 * ${S})) * 1.4 + vec3(sign(transformed.x) * 0.0035 * ${S}, 0.041 * ${S}, 0.0085 * ${S}); // surprised eyes
   transformed = rotX(transformed, vec3(0.0), lean);
   transformed.x += wob * 0.004;
   transformed.y += lift * ${S};
@@ -116,13 +114,11 @@ vec3 rotZ(vec3 p, vec3 piv, float a) { p -= piv; float c = cos(a), s = sin(a); r
   if (part > 0.5 && part < 1.5) cc = cSkin[int(aPal.y)];
   else if (part > 1.5 && part < 2.5) cc = cHair[int(aPal.w)];
   else if (part > 4.5 && part < 6.5) cc = cPants[int(aPal.z)];
-  else if (part > 6.5 && part < 7.5) cc = vec3(0.05);
-  else if (part > 7.5 && part < 8.5) cc = cSign[int(mod(aPal.x, ${SIGNS.length}.0))];
-  else if (part > 8.5) cc = vec3(0.55, 0.43, 0.39);
+  else if (part > 6.5) cc = vec3(0.05);
   vColor.rgb = cc;
 }`);
   };
-  mat.customProgramCacheKey = () => 'kaiju-citizens-1';
+  mat.customProgramCacheKey = () => 'kaiju-citizens-2';
   return mat;
 }
 
@@ -147,8 +143,8 @@ export function createCitizens(parent, api = {}) {
   const x = new Float32Array(MAX), z = new Float32Array(MAX), y = new Float32Array(MAX), yaw = new Float32Array(MAX);
   const axis = new Uint8Array(MAX), dir = new Float32Array(MAX), off = new Float32Array(MAX), spd = new Float32Array(MAX);
   const t1 = new Float32Array(MAX), t2 = new Float32Array(MAX), life = new Float32Array(MAX), grow = new Float32Array(MAX), die = new Float32Array(MAX);
-  const homeX = new Float32Array(MAX), homeZ = new Float32Array(MAX);
-  let hi = -1, plan = null, cityHalf = 5, CELL = 0.8, yelpT = 0, popT = 0, cheerT = 0, excite = 0, animDirty = false;
+  const homeX = new Float32Array(MAX), homeZ = new Float32Array(MAX), mood = new Uint8Array(MAX); // mood: the pose an onlooker goes back to
+  let hi = -1, plan = null, cityHalf = 5, CELL = 0.8, yelpT = 0, popT = 0, grumbleT = 0, fright = 0, animDirty = false;
   const M = new THREE.Vector3(); // monster position (feet) from the last update
   let mScale = 0.75;
 
@@ -188,9 +184,9 @@ export function createCitizens(parent, api = {}) {
     setPose(i, panic || Math.random() < 0.5 ? P.flail : P.run);
   }
 
-  function clear() { for (let i = 0; i <= hi; i++) if (live[i]) kill(i); hi = -1; mesh.count = 0; mesh.visible = false; iceMesh.count = 0; iceMesh.visible = false; excite = 0; }
+  function clear() { for (let i = 0; i <= hi; i++) if (live[i]) kill(i); hi = -1; mesh.count = 0; mesh.visible = false; iceMesh.count = 0; iceMesh.visible = false; fright = 0; }
 
-  // a new city: fans on the plazas next to the monster, in the town square and in the parks
+  // a new city: onlookers on the plazas next to the monster, in the town square and in the parks
   function setLevel(opts) {
     clear();
     plan = opts.plan; cityHalf = opts.cityHalf; CELL = opts.CELL;
@@ -203,7 +199,7 @@ export function createCitizens(parent, api = {}) {
     }
     if (!spots.length) return;
     const weights = spots.reduce((a, s) => a + s.w, 0);
-    for (let n = 0; n < FANS; n++) {
+    for (let n = 0; n < WATCHERS; n++) {
       let r = Math.random() * weights, s = spots[0];
       for (const sp of spots) { r -= sp.w; if (r <= 0) { s = sp; break; } }
       let px = 0, pz = 0;
@@ -211,10 +207,10 @@ export function createCitizens(parent, api = {}) {
         px = s.x + rnd(-lot, lot); pz = s.z + rnd(-lot, lot);
         if (Math.hypot(px, pz) > 0.6 && !api.isWater?.(px, pz)) break;
       }
-      const roll = Math.random();
-      const i = spawn(px, pz, FAN, roll < 0.3 ? P.sign : roll < 0.7 ? P.cheer : P.wave);
+      const m = Math.random() < 0.6 ? P.point : P.fist;
+      const i = spawn(px, pz, WATCH, m);
       if (i < 0) break;
-      if (roll < 0.3) { flags[i] = 1; setPose(i, P.sign); }
+      mood[i] = m;
       homeX[i] = px; homeZ[i] = pz; grow[i] = 1;
     }
   }
@@ -226,8 +222,8 @@ export function createCitizens(parent, api = {}) {
     let out = Math.min(b.people, 1 + (n >> 2));
     if (out <= 0) return;
     b.people -= out;
-    // nearby fans and runners get a fright too
-    for (let i = 0; i <= hi; i++) if (live[i] && st[i] === FAN && Math.hypot(x[i] - pos.x, z[i] - pos.z) < 0.35) startFleeing(i, x[i] - pos.x, z[i] - pos.z);
+    // nearby onlookers get a fright too
+    for (let i = 0; i <= hi; i++) if (live[i] && st[i] === WATCH && Math.hypot(x[i] - pos.x, z[i] - pos.z) < 0.35) startFleeing(i, x[i] - pos.x, z[i] - pos.z);
     const w = b.nx * 0.11, d = b.nz * 0.11;
     let first = -1;
     while (out-- > 0) {
@@ -252,7 +248,7 @@ export function createCitizens(parent, api = {}) {
       if (!live[i] || st[i] === ICE || Math.abs(x[i] - p.x) > r || Math.abs(z[i] - p.z) > r || p.y > 0.25) continue;
       if (Math.hypot(x[i] - p.x, z[i] - p.z) > r) continue;
       if (kind === 'ice') { st[i] = ICE; t1[i] = rnd(2.2, 3); setPose(i, P.frozen, 0); continue; }
-      if (st[i] === FAN) startFleeing(i, x[i] - M.x, z[i] - M.z);
+      if (st[i] === WATCH) startFleeing(i, x[i] - M.x, z[i] - M.z);
       if (kind === 'fire') { t2[i] = rnd(1.6, 2.4); setPose(i, P.hop); }
       else if (kind === 'laser') { startFleeing(i, x[i] - p.x || x[i] - M.x, z[i] - p.z || z[i] - M.z); t2[i] = 0.5; setPose(i, P.hop); } // bumped: a startled little hop, then they run
       if (yelpT <= 0) { api.sound?.(kind === 'laser' ? 'zapyelp' : 'yelp'); yelpT = 0.3; }
@@ -270,30 +266,29 @@ export function createCitizens(parent, api = {}) {
       if (_r.y < 0) break;
     }
   }
-  // ground pound / roar: everyone nearby boings or panics
+  // ground pound / roar: everyone nearby boings or runs for it (nobody likes a roar)
   function shockwave(cx, cz, R, kind = 'pound') {
     let any = false;
     for (let i = 0; i <= hi; i++) {
       if (!live[i] || Math.hypot(x[i] - cx, z[i] - cz) > R) continue;
       any = true;
       if (st[i] === ICE) { t1[i] = 0; continue; } // shakes them right out of the ice
-      if (st[i] === FAN && kind === 'roar') { t2[i] = 1.2; setPose(i, P.flail); continue; } // fans love a roar
       startFleeing(i, x[i] - cx, z[i] - cz);
       if (kind === 'pound') { t2[i] = 0.9; setPose(i, P.boing); }
     }
     if (any && kind === 'pound') api.sound?.('boing');
-    if (any && kind === 'roar') { cheer(1); }
+    if (any && kind === 'roar') { api.sound?.('yelp'); alarm(1); }
   }
-  // the crowd goes wild: combo multipliers, goals, a tower falling
-  function cheer(amount = 1) {
-    excite = Math.min(3, excite + amount * 1.5);
-    if (cheerT <= 0) {
-      cheerT = 1.2;
-      let fan = -1, n = 0;
-      for (let i = 0; i <= hi; i++) if (live[i] && st[i] === FAN) { n++; if (Math.random() < 1 / n) fan = i; }
-      if (fan >= 0 && Math.hypot(x[fan] - M.x, z[fan] - M.z) < 2.5) {
-        api.sound?.('cheer');
-        if (Math.random() < 0.5) api.popup?.(CHEERS[pickI(CHEERS.length)], _p.set(x[fan], 0.16, z[fan]), 0.16, '#69f0ae', 1.0);
+  // the town is alarmed: combo multipliers, goals, a tower falling. Onlookers jump, gasp and grumble.
+  function alarm(amount = 1) {
+    fright = Math.min(3, fright + amount * 1.5);
+    if (grumbleT <= 0) {
+      grumbleT = 1.2;
+      let who = -1, n = 0;
+      for (let i = 0; i <= hi; i++) if (live[i] && st[i] === WATCH) { n++; if (Math.random() < 1 / n) who = i; }
+      if (who >= 0 && Math.hypot(x[who] - M.x, z[who] - M.z) < 2.5) {
+        api.sound?.('gasp');
+        if (Math.random() < 0.5) api.popup?.(GRUMBLES[pickI(GRUMBLES.length)], _p.set(x[who], 0.16, z[who]), 0.16, '#ffffff', 1.0);
       }
     }
   }
@@ -301,7 +296,7 @@ export function createCitizens(parent, api = {}) {
   // ---------------------------------------------------------------- per frame
   function update(dt, t, ctx) {
     uTime.value = t;
-    yelpT -= dt; popT -= dt; cheerT -= dt; excite = Math.max(0, excite - dt * 0.6);
+    yelpT -= dt; popT -= dt; grumbleT -= dt; fright = Math.max(0, fright - dt * 0.6);
     mScale = ctx.scale; M.set(ctx.body.x, 0, ctx.body.z);
     if (hi < 0) return;
     const play = ctx.play, footR = 0.22 * mScale;
@@ -313,11 +308,14 @@ export function createCitizens(parent, api = {}) {
       if (st[i] === ICE) {
         t1[i] -= dt;
         if (t1[i] <= 0) { st[i] = FLEE; life[i] = rnd(4, 7); t2[i] = 0.8; setPose(i, P.shiver); startFleeing(i, mx, mz, false); setPose(i, P.shiver); api.sound?.('pop'); }
-      } else if (st[i] === FAN) {
+      } else if (st[i] === WATCH) {
         yaw[i] = Math.atan2(M.x - x[i], M.z - z[i]);
+        const near = md < 0.45 + footR;
         if (play && md < footR + 0.15) startFleeing(i, mx, mz);
-        else if (excite > 1 && pose[i] !== P.hop && pose[i] !== P.sign && Math.random() < dt * 2) { t2[i] = rnd(0.8, 1.6); setPose(i, P.hop); }
-        if (t2[i] > 0 && (t2[i] -= dt) <= 0) setPose(i, flags[i] % 2 ? P.sign : Math.random() < 0.6 ? P.cheer : P.wave);
+        else if (t2[i] <= 0 && near && pose[i] !== P.duck) setPose(i, P.duck); // too close: duck and cover
+        else if (t2[i] <= 0 && pose[i] === P.duck && md > 0.6 + footR) setPose(i, mood[i]); // it went away: back to pointing or fist-shaking
+        else if (fright > 1 && pose[i] !== P.hop && pose[i] !== P.duck && Math.random() < dt * 2) { t2[i] = rnd(0.5, 0.9); setPose(i, P.hop); } // a startled jump
+        if (t2[i] > 0 && (t2[i] -= dt) <= 0) setPose(i, near ? P.duck : mood[i]);
       } else { // FLEE: run along the streets, away from the monster
         if (t2[i] > 0 && (t2[i] -= dt) <= 0) setPose(i, Math.random() < 0.6 ? P.flail : P.run);
         life[i] -= dt;
@@ -337,8 +335,8 @@ export function createCitizens(parent, api = {}) {
         }
         const far = Math.abs(x[i]) > cityHalf + 0.25 || Math.abs(z[i]) > cityHalf + 0.25;
         if ((life[i] <= 0 || far) && die[i] === 0) {
-          // safe and far enough: some stop, turn round and cheer; the rest pop indoors
-          if (!far && md > 1.2 && Math.random() < 0.5 && fans() < FANS) { st[i] = FAN; t2[i] = 0; setPose(i, Math.random() < 0.5 ? P.cheer : P.wave); }
+          // safe and far enough: some stop, turn round and shake a fist at it; the rest pop indoors
+          if (!far && md > 1.2 && Math.random() < 0.5 && watchers() < WATCHERS) { st[i] = WATCH; t2[i] = 0; mood[i] = P.fist; setPose(i, P.fist); }
           else if (far || md > 2.5) die[i] = 0.001; // only slip away once well out of the monster's way, never in front of it
           else life[i] = rnd(1.5, 3); // still close: keep running
         }
@@ -358,7 +356,7 @@ export function createCitizens(parent, api = {}) {
     iceMesh.count = ice; iceMesh.visible = ice > 0;
     if (ice) iceMesh.instanceMatrix.needsUpdate = true;
   }
-  function fans() { let n = 0; for (let i = 0; i <= hi; i++) if (live[i] && st[i] === FAN) n++; return n; }
+  function watchers() { let n = 0; for (let i = 0; i <= hi; i++) if (live[i] && st[i] === WATCH) n++; return n; }
   // reached a crossroads: keep going or turn, whichever leads further from the monster
   function crossing(i, a, b, mx, mz) {
     const ka = Math.floor((a + cityHalf) / CELL), kb = Math.floor((b + cityHalf) / CELL);
@@ -378,9 +376,9 @@ export function createCitizens(parent, api = {}) {
   }
 
   return {
-    mesh, iceMesh, setLevel, clear, onDamage, breathRay, breathAt, shockwave, cheer, update,
+    mesh, iceMesh, setLevel, clear, onDamage, breathRay, breathAt, shockwave, alarm, update,
     get count() { let n = 0; for (let i = 0; i <= hi; i++) n += live[i]; return n; },
-    get fans() { return fans(); },
+    get watchers() { return watchers(); },
     MAX, P,
     // test hooks
     _state: { live, st, x, z, pose, flags, t1, t2, life },
