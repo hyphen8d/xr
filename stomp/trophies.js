@@ -1,7 +1,7 @@
 // KAIJU STOMP: the Trophy Room and saved progress.
 //  - Progress: the city you reached (plus score and boss order) is saved, so the next visit continues
 //    from there. "Start Fresh" on the menu goes back to city 1. Stars and trophies are never reset.
-//  - Unlocks: monster level ups unlock claw trails, hats and horns, and monster colours (one per level, 2 to 20).
+//  - Unlocks: monster level ups unlock claw trails, hats and horns, and monster colours (one per level, 2 to 13).
 //    Stars used to buy these; the old 'kaiju:stars' total is only read now, so nothing already earned is lost.
 //  - Mech gears: one trophy for each mech boss beaten.
 //  - ClawTrail: a glowing ribbon behind each claw when you swing fast (two tiny meshes, Quest friendly).

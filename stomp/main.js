@@ -28,9 +28,9 @@ import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles
 import { tankGeo, antennaGeo, stackGeo, pineGeo, ballTreeGeo, trunkGeo } from './props.js';
 import { Save } from './save.js';
 import { createAfterWin } from './afterwin.js';
-import { createTrophyBoard } from './trophyvr.js';
 import { createNewspaper } from './newspaper.js';
 import { createDaily } from './daily.js';
+import { createTrophyBoard } from './trophyvr.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;

@@ -87,7 +87,7 @@ const CSS = `
   #touch .grab { width: 60px; height: 60px; right: calc(204px + var(--sr, 0px)); bottom: calc(6px + var(--sb, 0px)); }
   #touch .roar { width: 58px; height: 58px; right: calc(26px + var(--sr, 0px)); bottom: calc(112px + var(--sb, 0px)); }
   #touch .pound { width: 58px; height: 58px; right: calc(100px + var(--sr, 0px)); bottom: calc(96px + var(--sb, 0px)); }
-  #touch .swap { width: 54px; height: 54px; right: calc(28px + var(--sr, 0px)); bottom: calc(182px + var(--sb, 0px)); }
+  #touch .swap { width: 54px; height: 54px; right: calc(28px + var(--sr, 0px)); bottom: calc(182px + var(--sb, 0px)); font-size: 10px; letter-spacing: 0; }
   #touch .tb.pause { width: 46px; height: 46px; right: calc(10px + var(--sr, 0px)); top: calc(8px + var(--st, 0px)); border-width: 4px; box-shadow: 0 3px 0 #222; }
   #touch .tb.pause span { font-size: 20px; }
   #touch .joy { border-width: 4px; }
