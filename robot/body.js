@@ -55,11 +55,12 @@ function handParts(left, curl, wear) {
 function counterTexture() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 96;
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return { t, draw(n) {
+  return { t, draw(n, mult = 1) {
     const g = c.getContext('2d'); g.clearRect(0, 0, 256, 96);
     g.fillStyle = '#1b2230'; g.beginPath(); g.roundRect(4, 4, 248, 88, 30); g.fill(); g.lineWidth = 6; g.strokeStyle = '#ffd34a'; g.stroke();
     g.fillStyle = '#ffd34a'; g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo(58 + 26 * Math.cos(k * Math.PI / 3), 48 + 26 * Math.sin(k * Math.PI / 3)); g.fill(); g.fillStyle = '#1b2230'; g.beginPath(); g.arc(58, 48, 10, 0, 7); g.fill();
     g.fillStyle = '#ffd34a'; g.font = 'bold 64px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 160, 52);
+    if (mult > 1) { g.fillStyle = '#ff7a1a'; g.beginPath(); g.roundRect(186, 0, 70, 44, 18); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 34px "Arial Black", Arial, sans-serif'; g.fillText('x' + mult, 221, 24); } // combo
     t.needsUpdate = true;
   } };
 }
@@ -88,7 +89,7 @@ export function createBody({ renderer, dolly, camera, wear = null }) {
   const counter = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.034), new THREE.MeshBasicMaterial({ map: cnt.t, transparent: true }));
   counter.position.set(0, 0.058, 0.3); counter.rotation.x = -Math.PI / 2; hands[1].add(counter);
   const LIT = [[0.23, 1, 0.42], [0.23, 1, 0.42], [1, 0.82, 0.23], [1, 0.82, 0.23], [1, 0.35, 0.23]], DIM = [0.16, 0.2, 0.26];
-  let shownStep = -1, shownBolts = 0;
+  let shownStep = -1, shownBolts = 0, shownMult = 1;
   function setGauge(step, speed) {
     if (step !== shownStep) {
       shownStep = step; const a = segGeo.attributes.color;
@@ -141,7 +142,7 @@ export function createBody({ renderer, dolly, camera, wear = null }) {
       hands.forEach((h, i) => { h.geometry = h.geometry === old[i].open ? geos[i].open : geos[i].fist; });
       old.forEach(o => { o.open.dispose(); o.fist.dispose(); });
     },
-    setBolts(n) { if (n !== shownBolts) { shownBolts = n; cnt.draw(n); } },
+    setBolts(n, mult = 1) { if (n !== shownBolts || mult !== shownMult) { shownBolts = n; shownMult = mult; cnt.draw(n, mult); } },
     update(dt, step, speed) {
       setGauge(step, speed);
       vig.material.uniforms.k.value += ((mode === 'vr' ? Math.max(0, Math.min(1, (speed / MAX - 0.25) / 0.6)) * 0.85 : 0) - vig.material.uniforms.k.value) * Math.min(1, dt * 4);
