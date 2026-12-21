@@ -121,6 +121,18 @@
   .boltbob { animation: boltbob 1.2s ease-in-out infinite; }
   @keyframes boltbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 
+  @media (min-width: 1100px) { main { max-width: 800px; } } @media (min-width: 1560px) { main { max-width: 1550px; } } /* four tiles: 2 by 2 or 4 across, never 3 and 1 */
+
+  /* Chess Quest tile: Old Tock blinks and ticks, the knight hops */
+  .chess .name { color: #3fd0c0; }
+  .chess .info { background: #dff5ef; }
+  .khop { animation: khop 3.2s ease-in-out infinite; }
+  @keyframes khop { 0%, 55%, 100% { transform: translate(0, 0); } 68% { transform: translate(18px, -26px); } 80%, 92% { transform: translate(36px, 0); } }
+  .tick { transform-origin: 200px 116px; animation: tick 8s steps(8) infinite; }
+  @keyframes tick { to { transform: rotate(360deg); } }
+  .teyes { transform-origin: 200px 54px; animation: teyes 4s infinite; }
+  @keyframes teyes { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+
   /* city skyline footer */
   .city { position: fixed; left: 0; right: 0; bottom: 0; height: 150px; z-index: 0; pointer-events: none; }
   .city svg { width: 100%; height: 100%; display: block; }
@@ -307,6 +319,30 @@
       <div class="name">RUNAWAY ROBOT</div>
       <div class="desc">Pump your arms to run. Escape the junkyard!</div>
       <div class="play">RUN ▶</div>
+    </div>
+  </a>
+  <a class="game chess" href="chess/">
+    <div class="art" style="background: linear-gradient(#2c2f72, #c8668c 60%, #ffb46b);">
+      <svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <path d="M0 150 V96 H40 V120 H70 V80 H104 V130 H300 V88 H336 V116 H364 V72 H400 V170 H0Z" fill="#3b2a55"/>
+        <!-- Old Tock -->
+        <g stroke="#222" stroke-width="4" stroke-linejoin="round">
+          <ellipse cx="200" cy="12" rx="16" ry="9" fill="none" stroke="#222" stroke-width="11"/><ellipse cx="200" cy="12" rx="16" ry="9" fill="none" stroke="#b0653c" stroke-width="5"/>
+          <path d="M152 100 L122 128 L142 156 M248 100 L278 128 L258 156" fill="none" stroke="#222" stroke-width="16"/><path d="M152 100 L122 128 L142 156 M248 100 L278 128 L258 156" fill="none" stroke="#6a6f80" stroke-width="8"/>
+          <rect x="152" y="78" width="96" height="92" rx="20" fill="#e0a94e"/><rect x="156" y="24" width="88" height="52" rx="17" fill="#e0a94e"/><rect x="166" y="36" width="68" height="28" rx="12" fill="#2c2f3a"/>
+          <g class="teyes" stroke="none" fill="#fff2c4"><circle cx="184" cy="49" r="10"/><circle cx="216" cy="49" r="10"/></g>
+          <path d="M200 65 q-12 -9 -24 4 q14 6 24 -4 q10 10 24 4 q-12 -13 -24 -4Z" fill="#fffaf0" stroke-width="3"/>
+          <circle cx="200" cy="116" r="28" fill="#fffaf0"/><path d="M200 94 v5 M200 133 v5 M178 116 h5 M217 116 h5" stroke-width="3"/><path d="M200 116 l12 8" stroke-linecap="round"/><path class="tick" d="M200 116 V98" stroke-linecap="round"/>
+        </g>
+        <g stroke="#222" stroke-width="2"><path d="M100 168 H300 L352 232 H48Z" fill="#5b3521" stroke-width="5"/><path d="M112 168 L64 232 H98 L134 168Z" fill="#ecdab2"/><path d="M134 168 L98 232 H132 L156 168Z" fill="#4f8380"/><path d="M156 168 L132 232 H166 L178 168Z" fill="#ecdab2"/><path d="M178 168 L166 232 H200 L200 168Z" fill="#4f8380"/><path d="M200 168 L200 232 H234 L222 168Z" fill="#ecdab2"/><path d="M222 168 L234 232 H268 L244 168Z" fill="#4f8380"/><path d="M244 168 L268 232 H302 L266 168Z" fill="#ecdab2"/><path d="M266 168 L302 232 H336 L288 168Z" fill="#4f8380"/></g>
+        <g class="khop" stroke="#222" stroke-width="4" stroke-linejoin="round"><path d="M92 214 h44 l-5 -13 c6 -16 2 -38 -15 -46 l-5 -9 -4 10 c-11 6 -19 17 -21 26 l7 7 13 -6 c0 9 -9 14 -9 31Z" fill="#fff6e0"/><circle cx="108" cy="172" r="2.6" fill="#222" stroke="none"/></g>
+        <g stroke="#222" stroke-width="4" stroke-linejoin="round" fill="#3d4a78"><path d="M272 214 h40 l-6 -12 c-6 -8 -6 -18 -5 -24 h-18 c1 6 1 16 -5 24Z"/><circle cx="292" cy="166" r="12"/></g>
+      </svg>
+    </div>
+    <div class="info">
+      <div class="name">CHESS QUEST</div>
+      <div class="desc">Learn chess with Old Tock, the clockwork coach.</div>
+      <div class="play">PLAY ▶</div>
     </div>
   </a>
 </main>

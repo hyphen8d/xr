@@ -1,0 +1,22 @@
+// Chess Quest: small sounds, all made in the browser (wooden pieces, coins, Old Tock's ticks and chirps).
+export function createSfx() {
+  let ctx = null, out = null, noise = null;
+  const tone = (f, t, len, vol, type = 'sine', to = f) => { if (!ctx) return; const o = ctx.createOscillator(), g = ctx.createGain(), s = ctx.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(to, s + len); g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, s + len); o.connect(g).connect(out); o.start(s); o.stop(s + len + 0.02); };
+  const knock = (f, t, len, vol, q = 3) => { if (!ctx) return; const b = ctx.createBufferSource(), k = ctx.createBiquadFilter(), g = ctx.createGain(), s = ctx.currentTime + t; b.buffer = noise; k.type = 'bandpass'; k.frequency.value = f; k.Q.value = q; g.gain.setValueAtTime(vol, s); g.gain.exponentialRampToValueAtTime(0.0001, s + len); b.connect(k).connect(g).connect(out); b.start(s); b.stop(s + len); };
+  return {
+    start() { // from a tap or click
+      if (ctx) { ctx.resume?.(); return; }
+      try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+      out = ctx.createGain(); out.gain.value = 0.6; out.connect(ctx.destination);
+      noise = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    },
+    pick() { knock(1500, 0, 0.05, 0.25); tone(420, 0, 0.05, 0.05, 'triangle'); },
+    place() { knock(420, 0, 0.09, 0.9, 2); tone(170, 0, 0.09, 0.35, 'triangle', 110); },
+    take() { knock(700, 0, 0.07, 0.8); knock(380, 0.06, 0.1, 0.9, 2); tone(150, 0.06, 0.1, 0.35, 'triangle', 100); },
+    coin(n = 0) { const f = 990 * 2 ** (n * 2 / 12); tone(f, 0, 0.09, 0.16, 'square'); tone(f * 1.335, 0.07, 0.28, 0.14, 'square'); },
+    no() { tone(210, 0, 0.12, 0.16, 'triangle', 180); tone(165, 0.12, 0.18, 0.16, 'triangle', 140); },
+    win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.4, 0.14, 'triangle')); },
+    click() { tone(660, 0, 0.05, 0.1, 'triangle'); },
+    say(n = 3) { for (let i = 0; i < Math.min(7, n); i++) { tone(300 + Math.random() * 190, i * 0.085, 0.06, 0.07, 'triangle', 260 + Math.random() * 200); knock(3200, i * 0.085, 0.02, 0.08, 6); } },
+  };
+}
