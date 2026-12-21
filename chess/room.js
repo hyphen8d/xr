@@ -1,7 +1,7 @@
-// Chess Quest: the hall at dusk. Round room, tall windows over a city skyline, lamps on pillars, and the table.
-// Everything is baked: about 6 draw calls and no real-time shadows.
+// Chess Quest: the bare hall (round room, nine bays between pillars, window frames, roof) and the table.
+// furnish.js fills the bays, outside.js is the view, hall.js puts it together and runs it.
 import * as THREE from 'three';
-import { matte, metal, glow, group, tube, ring, rbox, ball, bake, merge, canvasTexture, seeded, grain } from './kit.js';
+import { matte, metal, group, tube, ring, rbox, any, bake, canvasTexture, seeded, grain } from './kit.js';
 
 export const TOP = 0.78; // height of the table top, metres
 
@@ -13,47 +13,53 @@ export function reflections(renderer) {
   const p = new THREE.PMREMGenerator(renderer), t = p.fromScene(s, 0.05).texture; p.dispose(); return t;
 }
 
-export function buildRoom(scene) {
-  scene.background = new THREE.Color(0x1a1730); scene.fog = new THREE.Fog(0x2a2038, 6, 26);
-  scene.add(new THREE.HemisphereLight(0xdcd4ff, 0x5c4a44, 1.6));
-  const key = new THREE.DirectionalLight(0xffecd2, 2.0); key.position.set(-1.2, 3.2, 1.6); scene.add(key);
-  const rim = new THREE.DirectionalLight(0xff9a62, 0.9); rim.position.set(2, 1.4, -2.4); scene.add(rim);
-  const root = group(), rnd = seeded(11), trim = metal(0xa8743a);
+// how bright and warm a spot in the hall is: lamplight and firelight, painted onto the vertices once
+export const at = (deg, r, y = 0) => { const a = deg * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * r, y, -Math.cos(a) * r); }; // 0 = straight ahead behind Old Tock, 90 = right
+export const LANTERNS = Array.from({ length: 9 }, (_, i) => at(i * 40 + 20, 6.17, 2.42)), FIRE = at(-80, 6.5, 0.42);
+const near = (p, x, y, z, s) => Math.exp(-((p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2) / (s * s));
+export function lamplight(x, y, z, out) {
+  let l = 0; for (const p of LANTERNS) l += near(p, x, y, z, 1.35); const f = near(FIRE, x, y, z, 1.9), d = 0.62 - 0.05 * Math.max(0, y - 2.5);
+  return out.setRGB(d + l * 0.95 + f * 1.1, d + l * 0.68 + f * 0.55, d + l * 0.4 + f * 0.2);
+}
+const lc = new THREE.Color();
+export function light(g) { const p = g.attributes.position, c = g.attributes.color; for (let i = 0; i < p.count; i++) { lamplight(p.getX(i), p.getY(i), p.getZ(i), lc); c.setXYZ(i, c.getX(i) * lc.r, c.getY(i) * lc.g, c.getZ(i) * lc.b); } return g; }
+
+// The bare hall (in `hall`: floor, walls, roof) and the table (straight in the scene, so it can stand without the hall).
+// WINDOWS says which of the nine bays have a window; furnish.js fills the others.
+export const WINDOWS = [0, 40, -40, 80, -120];
+export function buildRoom(scene, hall) {
+  const root = group(), table = group(), rnd = seeded(11), trim = metal(0xa8743a);
 
   const wood = canvasTexture(512, 512, (g, w, h) => { for (let i = 0; i < 4; i++) { grain(g, 0, i * h / 4, w, h / 4, ['#5a4638', '#62503f', '#544236', '#5e4a3b'][i], '#2a1c14', rnd, 16); g.fillStyle = 'rgba(20,8,4,.55)'; g.fillRect(0, i * h / 4, w, 2); } });
   wood.wrapS = wood.wrapT = THREE.RepeatWrapping;
   // floor: lamplight pools round the table and fades to the walls (colours on the vertices)
-  const fg = new THREE.RingGeometry(0.01, 7, 48, 10), fp = fg.attributes.position, fc = new Float32Array(fp.count * 3), uv = fg.attributes.uv;
-  for (let i = 0; i < fp.count; i++) { const x = fp.getX(i), y = fp.getY(i), r = Math.hypot(x, y), l = 0.42 + 0.75 * Math.exp(-((r / 2.6) ** 2)) - 0.45 * Math.exp(-((r / 0.6) ** 2)); fc.set([l, l * 0.95, l * 0.9], i * 3); uv.setXY(i, x * 0.8, y * 0.8); }
+  const fg = new THREE.RingGeometry(0.01, 7, 60, 14), fp = fg.attributes.position, fc = new Float32Array(fp.count * 3), uv = fg.attributes.uv;
+  for (let i = 0; i < fp.count; i++) { const x = fp.getX(i), y = fp.getY(i), r = Math.hypot(x, y), l = 0.42 + 0.75 * Math.exp(-((r / 2.6) ** 2)) - 0.45 * Math.exp(-((r / 0.6) ** 2)); lamplight(x, 0.6, -y, lc); fc.set([l * 0.6 + lc.r * 0.45, l * 0.57 + lc.g * 0.42, l * 0.54 + lc.b * 0.38], i * 3); uv.setXY(i, x * 0.8, y * 0.8); }
   fg.setAttribute('color', new THREE.BufferAttribute(fc, 3));
-  const floor = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ map: wood, vertexColors: true })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const floor = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ map: wood, vertexColors: true })); floor.rotation.x = -Math.PI / 2; hall.add(floor);
   // walls: wood panels below, plum plaster above, darker toward the ceiling
-  const wall = (y0, y1, c0, c1) => { const g = new THREE.CylinderGeometry(7, 7, y1 - y0, 48, 1, true), p = g.attributes.position, c = new Float32Array(p.count * 3), a = new THREE.Color(c0), b = new THREE.Color(c1); for (let i = 0; i < p.count; i++) (p.getY(i) > 0 ? b : a).toArray(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.translate(0, (y0 + y1) / 2, 0); return g; };
+  const wall = (y0, y1, c0, c1, n) => { const g = new THREE.CylinderGeometry(7, 7, y1 - y0, 72, n, true), p = g.attributes.position, c = new Float32Array(p.count * 3), a = new THREE.Color(c0), b = new THREE.Color(c1); g.translate(0, (y0 + y1) / 2, 0); for (let i = 0; i < p.count; i++) lc.lerpColors(a, b, (p.getY(i) - y0) / (y1 - y0)).toArray(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return light(g); };
   const wm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.BackSide });
-  for (const g of [wall(0, 0.92, 0x3d2c26, 0x5e463a), wall(0.92, 6, 0x5d4a68, 0x2c2340)]) scene.add(new THREE.Mesh(g, wm));
-  const lid = new THREE.Mesh(new THREE.ConeGeometry(7, 1.6, 48, 1, true), new THREE.MeshBasicMaterial({ color: 0x221b36, side: THREE.BackSide })); lid.position.y = 6.8; scene.add(lid);
-  for (const y of [0.92, 4.7]) { const t = ring(6.92, 0.05, trim, 0, y, 0, root, Math.PI * 2, 48); t.rotation.x = Math.PI / 2; }
-  // windows onto the sunset skyline
-  const sky = canvasTexture(256, 512, (g) => {
-    const k = g.createLinearGradient(0, 0, 0, 512); k.addColorStop(0, '#2c2f72'); k.addColorStop(0.55, '#c8668c'); k.addColorStop(0.85, '#ffb46b'); g.fillStyle = k; g.fillRect(0, 0, 256, 512);
-    g.fillStyle = '#fff'; for (let i = 0; i < 26; i++) g.fillRect((i * 97) % 256, (i * 61) % 200, 2, 2);
-    for (let i = 0; i < 9; i++) { const h = 60 + (i * 53) % 90; g.fillStyle = '#3b2a55'; g.fillRect(i * 30, 512 - h, 26, h); g.fillStyle = '#ffd27a'; for (let j = 0; j < 7; j++) if (rnd() < 0.5) g.fillRect(i * 30 + 5 + (j % 2) * 10, 512 - h + 8 + j * 9, 4, 5); }
-  });
-  const sh = new THREE.Shape(); sh.moveTo(-0.7, 0); sh.lineTo(0.7, 0); sh.lineTo(0.7, 2); sh.absarc(0, 2, 0.7, 0, Math.PI); sh.closePath();
-  const pane = new THREE.ShapeGeometry(sh, 12), pu = pane.attributes.uv, pp = pane.attributes.position; for (let j = 0; j < pu.count; j++) pu.setXY(j, (pp.getX(j) + 0.7) / 1.4, pp.getY(j) / 2.7);
-  const panes = [];
-  for (let i = 0; i < 9; i++) {
-    const a = i / 9 * Math.PI * 2 - Math.PI / 2, w = group(Math.cos(a) * 6.8, 1.2, Math.sin(a) * 6.8, root); w.lookAt(0, 1.2, 0); w.updateMatrixWorld(); panes.push({ g: pane, matrix: w.matrixWorld.clone() });
-    ring(0.72, 0.06, trim, 0, 2, 0.03, w, Math.PI, 16); for (const s of [-1, 1]) rbox(0.12, 2, 0.12, 0.02, trim, s * 0.72, 1, 0.03, w, 0);
-    rbox(1.7, 0.1, 0.2, 0.02, trim, 0, 0, 0.05, w, 0); rbox(0.04, 2.7, 0.04, 0.01, trim, 0, 1.35, 0.03, w, 0); rbox(1.4, 0.04, 0.04, 0.01, trim, 0, 1.2, 0.03, w, 0);
-    const b = a + Math.PI / 9, c = group(Math.cos(b) * 6.6, 0, Math.sin(b) * 6.6, root);
-    tube(0.17, 0.2, 5.2, matte(0x7a6076), 0, 2.6, 0, c, 14); tube(0.28, 0.3, 0.3, trim, 0, 0.15, 0, c, 14); ball(0.13, glow(0xffe3b0), -Math.cos(b) * 0.35, 2.5, -Math.sin(b) * 0.35, c, 12);
+  for (const g of [wall(0, 0.92, 0x4a342b, 0x6d5143, 2), wall(0.92, 6, 0x6b5478, 0x2c2340, 12)]) hall.add(new THREE.Mesh(g, wm));
+  for (const y of [0.92, 4.7]) { const t = ring(6.92, 0.05, trim, 0, y, 0, root, Math.PI * 2, 54); t.rotation.x = Math.PI / 2; }
+  // roof: boards, a rafter from every pillar and a brass boss where they meet
+  any(new THREE.ConeGeometry(7.05, 1.6, 36, 1, true).scale(-1, 1, 1), matte(0x55447a), 0, 6.8, 0, root);
+  for (let i = 0; i < 9; i++) { const a = at(i * 40 + 20, 6.7, 5.75), b = at(i * 40 + 20, 0.3, 7.25), o = rbox(0.2, 0.3, a.distanceTo(b), 0.02, matte(0xa87850), 0, 0, 0, root, 0); o.position.copy(a).lerp(b, 0.5); o.lookAt(b); }
+  tube(0.45, 0.3, 0.25, trim, 0, 7.15, 0, root, 18);
+  for (const d of WINDOWS) {
+    const w = group(0, 0, 0, root); w.position.copy(at(d, 6.8, 1.2)); w.lookAt(0, 1.2, 0);
+    ring(0.72, 0.06, trim, 0, 2, 0.03, w, Math.PI, 14); for (const s of [-1, 1]) rbox(0.12, 2, 0.12, 0.02, trim, s * 0.72, 1, 0.03, w, 0);
+    rbox(1.7, 0.1, 0.3, 0.02, trim, 0, 0, 0.09, w, 0); rbox(0.04, 2.7, 0.04, 0.01, trim, 0, 1.35, 0.03, w, 0); for (const y of [0.68, 1.36, 2.02]) rbox(1.4, 0.035, 0.04, 0.01, trim, 0, y, 0.03, w, 0);
   }
-  scene.add(new THREE.Mesh(merge(panes), new THREE.MeshBasicMaterial({ map: sky, fog: false })));
+  for (let i = 0; i < 9; i++) { // pillars
+    const c = group(0, 0, 0, root); c.position.copy(at(i * 40 + 20, 6.6)); const m = matte(0x8a6c80);
+    tube(0.17, 0.2, 5.2, m, 0, 2.6, 0, c, 16); rbox(0.62, 0.18, 0.62, 0.03, matte(0x4a342b), 0, 0.09, 0, c, 0); tube(0.24, 0.28, 0.14, trim, 0, 0.25, 0, c, 16); ring(0.19, 0.03, trim, 0, 0.36, 0, c, Math.PI * 2, 16).rotation.x = Math.PI / 2;
+    tube(0.3, 0.18, 0.3, trim, 0, 5.2, 0, c, 16); rbox(0.66, 0.14, 0.66, 0.02, matte(0x5a3d2c), 0, 5.42, 0, c, 0);
+  }
   // the table
   const top = canvasTexture(1024, 1024, (g, w, h) => { grain(g, 0, 0, w, h, '#7a5238', '#35200f', rnd, 90); const k = g.createRadialGradient(w / 2, h / 2, w * 0.1, w / 2, h / 2, w * 0.52); k.addColorStop(0, 'rgba(255,220,160,.16)'); k.addColorStop(0.7, 'rgba(0,0,0,0)'); k.addColorStop(1, 'rgba(20,6,0,.4)'); g.fillStyle = k; g.fillRect(0, 0, w, h); });
   const tt = new THREE.Mesh(new THREE.CircleGeometry(0.52, 64), new THREE.MeshStandardMaterial({ map: top, roughness: 0.45 })); tt.rotation.x = -Math.PI / 2; tt.position.y = TOP; scene.add(tt);
-  const e = ring(0.52, 0.022, trim, 0, TOP - 0.021, 0, root, Math.PI * 2, 56); e.rotation.x = Math.PI / 2;
-  tube(0.5, 0.42, 0.04, matte(0x4a2a18), 0, TOP - 0.05, 0, root, 40); tube(0.07, 0.1, 0.6, matte(0x5a3420), 0, 0.4, 0, root, 16); tube(0.12, 0.3, 0.1, matte(0x4a2a18), 0, 0.05, 0, root, 24);
-  const b = bake(root); scene.add(b); return b;
+  const e = ring(0.52, 0.022, trim, 0, TOP - 0.021, 0, table, Math.PI * 2, 56); e.rotation.x = Math.PI / 2;
+  tube(0.5, 0.42, 0.04, matte(0x4a2a18), 0, TOP - 0.05, 0, table, 40); tube(0.07, 0.1, 0.6, matte(0x5a3420), 0, 0.4, 0, table, 16); tube(0.12, 0.3, 0.1, matte(0x4a2a18), 0, 0.05, 0, table, 24);
+  scene.add(bake(table)); return root; // furnish.js adds to this and bakes it
 }
