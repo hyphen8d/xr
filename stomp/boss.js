@@ -12,6 +12,7 @@
 // returned object (start, update, breathRay, hitSphere, clear, active, threat).
 import * as THREE from 'three';
 import { MonsterRig } from './monster.js';
+import { mergeRig } from './bossmerge.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -188,6 +189,8 @@ function outfit(rig, M) {
   const keep = new Set([core, ...bits.flames, ...(bits.footFlames || []), bits.antenna].filter(Boolean));
   for (const p of [t, rig.head, ...rig.footMeshes, ...rig.shins, ...rig.thighs, ...bits.doors]) if (p) mergeBolted(p, keep);
   bolted.clear();
+  // then the whole mech becomes one skinned mesh (one draw call); the parts that blink, scale or fade stay apart
+  mergeRig(rig.parts, keep, glow);
   return bits;
 }
 
