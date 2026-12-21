@@ -15,7 +15,7 @@ const ROWH = 92, TOP = 120, LEFT = 300, PER = 8; // 8 values to a page
 
 export function createDevPanel({ renderer, scene, camera, source, again }) {
   let open = false, group = null, page = 0, closedAt = -1, clock = 0;
-  const ORDER = ['run', 'track', 'drones', 'pipes', 'combo', 'powerups', 'nearmiss', 'ghost', 'music', 'sound', 'view']; // the rest after these
+  const ORDER = ['run', 'track', 'drones', 'pipes', 'ramps', 'combo', 'powerups', 'nearmiss', 'ghost', 'music', 'sound', 'view']; // the rest after these
   const rank = (g) => { const i = ORDER.indexOf(g); return i < 0 ? 99 : i; };
   const groups = () => { for (const g in TUNE) adopt(g); return Object.keys(TUNE).filter(g => DEFAULTS[g] && Object.keys(DEFAULTS[g]).length).sort((a, b) => rank(a) - rank(b)); };
   const fmt = (v, step) => typeof v === 'boolean' ? (v ? 'On' : 'Off') : (+v.toFixed(Math.max(0, -Math.floor(Math.log10(step) + 1e-9)))).toString();

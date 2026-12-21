@@ -50,7 +50,8 @@ function droneMesh() {
 }
 
 // walls: [{ m, d }] crate walls (from climb.js) they lift over
-export function createDrones(scene, { track, camera, sfx, stage = 1, walls = [] }) {
+// ground(s): the floor height along the track (ramps and slides), so they fly above it
+export function createDrones(scene, { track, camera, sfx, stage = 1, walls = [], ground = () => 0 }) {
   const count = DRONES.on ? Math.max(0, Math.round(DRONES.count)) : 0;
   const home = new THREE.Vector3(), F = { m: new THREE.Vector3(), d: new THREE.Vector3(), n: new THREE.Vector3() }, pr = { s: 0, lat: 0 };
   const drones = Array.from({ length: count }, (_, k) => {
@@ -100,7 +101,7 @@ export function createDrones(scene, { track, camera, sfx, stage = 1, walls = [] 
       if (m.position.distanceTo(head) < 7) to.copy(head); else { track.frame(Math.min(youS, d.s + 5), F); to.copy(F.m); }
       let fly = FLY + Math.sin(d.t * 3 + d.k) * 0.12;
       for (const w of walls) { v.subVectors(m.position, w.m); v.y = 0; if (Math.abs(v.dot(w.d)) < 2) fly = Math.max(fly, 2.6); } // up over crate walls
-      to.y = fly;
+      to.y = fly + ground(d.s);
       v.subVectors(to, m.position); const dist = v.length();
       if (dist > 1e-3) m.position.addScaledVector(v, Math.min(1, speed * dt / dist));
       if (m.position.y < 3) d.s = track.collide(m.position, 0.7, d.s).s; else d.s = track.project(m.position, d.s, pr).s;

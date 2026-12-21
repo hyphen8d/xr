@@ -30,7 +30,7 @@ export function createBolts(scene, { rows: lines = [], rnd = Math.random } = {})
   // some rows hang high (reach up), most at hand height, with a little hump in the middle
   lines.forEach(({ a, b, y: high }, r) => {
     const y = high ?? (rnd() < 0.25 ? 1.55 : 1.0);
-    for (let i = 0; i < ROW; i++) { spots.push(new THREE.Vector3().lerpVectors(a, b, i / (ROW - 1)).setY(y + Math.sin(i / 4 * Math.PI) * 0.18)); rowOf.push(r); }
+    for (let i = 0; i < ROW; i++) { spots.push(new THREE.Vector3().lerpVectors(a, b, i / (ROW - 1)).setY(y + a.y + (b.y - a.y) * i / (ROW - 1) + Math.sin(i / 4 * Math.PI) * 0.18)); rowOf.push(r); }
   });
   const rows = rowOf.length ? rowOf[rowOf.length - 1] + 1 : 0;
   const mat = new THREE.MeshLambertMaterial({ color: 0xffcf4a, emissive: 0x9a5a00, emissiveIntensity: 0.55, flatShading: true });

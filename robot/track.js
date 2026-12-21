@@ -18,10 +18,13 @@ export const TRACK = tune('track', {
   pipes: true,
   climbing: true,
   splits: true,
+  jumpPads: true,
+  slides: true,
 }, {
   stageLength: [100, 800, 10, 'Stage Length (m)', 'run'], stageGrow: [0, 200, 10, 'Longer Each Stage (m)', 'run'], maxLength: [200, 1500, 50, 'Longest Stage (m)', 'run'],
   half: [1.5, 5, 0.1, 'Half Track Width (m)', 'run'], obstacleGap: [10, 80, 2, 'Obstacle Gap (m)', 'run'],
   pipes: [0, 1, 1, 'Low Pipes', 'run'], climbing: [0, 1, 1, 'Crate Walls', 'run'], splits: [0, 1, 1, 'Splits', 'run'],
+  jumpPads: [0, 1, 1, 'Jump Pads', 'run'], slides: [0, 1, 1, 'Slides', 'run'],
 });
 
 const STEP = 2; // m between points of the middle line
@@ -45,10 +48,12 @@ export function makeTrack({ rnd = Math.random, stage = 1, length: fixed = 0 } = 
 
   // the rhythm: what comes every obstacleGap metres
   const gap = Math.max(18, T.obstacleGap - (stage - 1) * 2);
-  const kinds = ['pipe', 'split', 'climb', 'pipe', 'bolts', 'climb', 'split'].filter(k => (k !== 'pipe' || T.pipes) && (k !== 'climb' || T.climbing) && (k !== 'split' || T.splits));
+  const kinds = ['pipe', 'split', 'climb', 'jump', 'pipe', 'slide', 'climb', 'split', 'jump'].filter(k => (k !== 'pipe' || T.pipes) && (k !== 'climb' || T.climbing) && (k !== 'split' || T.splits) && (k !== 'jump' || T.jumpPads) && (k !== 'slide' || T.slides));
+  const LONG = { jump: 8, slide: 28 }; // extra room these take up (a slide is a 12 m ramp, a 3 m top and an 11 m chute)
   const events = [];
-  for (let at = 28, i = (rnd() * 3) | 0; at < length - 18; at += gap * (0.8 + rnd() * 0.4), i++) {
-    const kind = kinds.length ? kinds[i % kinds.length] : 'bolts';
+  for (let at = 28, i = (rnd() * 3) | 0, kind; at < length - 18; at += gap * (0.8 + rnd() * 0.4) + (LONG[kind] || 0), i++) {
+    kind = kinds.length ? kinds[i % kinds.length] : 'bolts';
+    if (at + (LONG[kind] || 0) > length - 12) kind = 'bolts';
     events.push(kind === 'split' ? { kind, s: at, s0: at - 6, s1: at + 10 + rnd() * 6 } : { kind, s: at });
   }
   const splits = events.filter(e => e.kind === 'split');

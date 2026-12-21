@@ -29,7 +29,7 @@ export function createExtras(scene, { camera, sfx, body, rumble }) {
       // a power-up every N x 7 m along the track (never at a pipe, crate wall or split), kinds shuffled
       const spots = [], gap = Math.max(1, Math.round(powerups.every)) * 7, bag = [];
       for (let s = 20; s < track.length - 10; s += gap) {
-        if (track.events.some(e => e.kind !== 'bolts' && Math.abs(e.s - s) < 8)) { s -= gap - 4; continue; }
+        if (track.events.some(e => e.kind !== 'bolts' && (Math.abs(e.s - s) < 8 || (e.kind === 'slide' && s > e.s && s < e.s + 34)))) { s -= gap - 4; continue; }
         if (!bag.length) bag.push(...[...KINDS].sort(() => rnd() - 0.5));
         spots.push({ p: track.frame(s).m.clone().addScaledVector(track.frame(s).n, (rnd() - 0.5) * 2), kind: bag.pop() });
       }

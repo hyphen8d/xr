@@ -44,7 +44,7 @@ export function createClimb(scene, { spots = [], width = 5.2, camera, dolly }) {
   fade.position.z = -0.12; fade.renderOrder = 19; fade.visible = false; fade.frustumCulled = false; camera.add(fade);
 
   const hold = [null, null], anchor = [new THREE.Vector3(), new THREE.Vector3()], v = new THREE.Vector3(), q = new THREE.Vector3(), seg = new THREE.Vector3();
-  let hop = null, hopT = 0, climbing = false;
+  let hop = null, hopT = 0, climbing = false, near = false;
   function nearestBar(p) {
     let best = null, bd = REACH * REACH;
     for (const bar of bars) {
@@ -65,6 +65,8 @@ export function createClimb(scene, { spots = [], width = 5.2, camera, dolly }) {
     group, spots, bars,
     get climbing() { return climbing; },
     get holding() { return !!(hold[0] || hold[1]); },
+    // true while a crate wall is in charge of your height (near one, holding one, or hopping over)
+    get active() { return near || !!hop; },
     // VR: grabbing[i] is true while hand i squeezes, handLocal[i]/handWorld[i] its position (dolly space / world)
     // screen: push is how hard you run (0..1). head: your head (world), moved out of the wall here.
     // Returns '' or an event: 'grab' (with .i), 'hop'
@@ -93,7 +95,8 @@ export function createClimb(scene, { spots = [], width = 5.2, camera, dolly }) {
         dolly.position.y = Math.min(TOP + 1, dolly.position.y + push * 1.6 * dt); climbing = true;
       }
       const held = !!(hold[0] || hold[1]);
-      if (!held && !(climbing && !vr && push > 0.05)) dolly.position.y = Math.max(0, dolly.position.y - 1.2 * dt); // slide gently down
+      near = !!w || held;
+      if (near && !held && !(climbing && !vr && push > 0.05)) dolly.position.y = Math.max(0, dolly.position.y - 1.2 * dt); // slide gently down
       climbing = held || (!vr && climbing && push > 0.05);
       if (w) {
         if (Math.abs(w.along) > 0.9) w.s.side = Math.sign(w.along) || w.s.side;
