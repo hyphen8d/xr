@@ -1,6 +1,6 @@
-// The junkyard: a maze (see maze.js) with walls of junk piles, from the start pad to the Escape Gate.
-// Every junk type (crushed cars, tyres, barrels, crates, fridges, dirt mounds, crane beams) is one
-// InstancedMesh, so the whole yard is a handful of draw calls. Seeded, so a seed gives the same yard.
+// The junkyard: the chase track (see track.js) lined with junk piles, from the start pad to the Escape Gate.
+// The junk (crushed cars, tyres, barrels, crates, fridges, dirt mounds, crane beams) is one InstancedMesh
+// per kind for every 40 m chunk of track; only chunks near you are drawn. Seeded, so a seed gives the same yard.
 import * as THREE from 'three';
 
 const CAR = [0xd24a3a, 0x3a7ad2, 0x4aa65a, 0xe8b23a, 0x8a5ad2, 0x9aa6b2, 0x2ab8b0];
@@ -25,107 +25,112 @@ function skyDome(top, bottom) {
   return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
 }
 
-export function buildYard(scene, { maze, seed = 7 } = {}) {
-  const length = maze.length, half = maze.W * maze.C / 2, rnd = seeded(seed), root = new THREE.Group(); scene.add(root);
+export function buildYard(scene, { track, seed = 7 } = {}) {
+  const length = track.length, rnd = seeded(seed), root = new THREE.Group(); scene.add(root);
   scene.background = new THREE.Color(0xffc89a);
   scene.fog = new THREE.Fog(0xf2c6a0, 16, 62);
   root.add(new THREE.HemisphereLight(0xffe8cf, 0x5a4a3a, 1.6));
   const sun = new THREE.DirectionalLight(0xffe2b8, 2.2); sun.position.set(14, 18, 10); root.add(sun);
   const sky = skyDome(0x6aa0e8, 0xffcf9a); sky.renderOrder = -1; root.add(sky);
 
-  // ground: a textured floor under the maze and plain dirt beyond
-  const outer = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshLambertMaterial({ color: 0x8a7458 }));
+  // ground: plain dirt everywhere, and a textured ribbon under the track (tyre tracks run along it)
+  const outer = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshLambertMaterial({ color: 0x8a7458 }));
   outer.rotation.x = -Math.PI / 2; outer.position.y = -0.01; root.add(outer);
-  const fw = half * 2 + 4, fd = length + maze.C + 4, tex = dirtTexture(); tex.repeat.set(fw / 6, fd / 6);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), new THREE.MeshLambertMaterial({ map: tex }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(((maze.W - 1) / 2 - (maze.W >> 1)) * maze.C, 0, -fd / 2 + maze.C / 2 + 2); root.add(floor);
+  const F = { m: new THREE.Vector3(), d: new THREE.Vector3(), n: new THREE.Vector3() };
+  {
+    const pos = [], uv = [], idx = [], W = 6.4 / 2;
+    for (let s = -12, i = 0; s <= length + 24; s += 2, i++) {
+      track.frame(s, F); const w = Math.max(W, track.half(s) + 0.8);
+      for (const k of [-1, 1]) { pos.push(F.m.x + F.n.x * w * k, 0, F.m.z + F.n.z * w * k); uv.push(0.5 + k * w / 6.4, s / 6); }
+      if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const tex = dirtTexture(); const floor = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); root.add(floor);
+  }
 
-  // junk kit: collect a matrix (and colour) per piece, then make one InstancedMesh per kind
-  const kinds = {
-    car: { geo: new THREE.BoxGeometry(1.9, 0.45, 0.95), list: [] },
-    glass: { geo: new THREE.BoxGeometry(0.62, 0.12, 0.9), list: [], color: 0x6fa8c8 },
-    tyre: { geo: new THREE.TorusGeometry(0.32, 0.13, 6, 12), list: [], color: 0x24242a },
-    barrel: { geo: new THREE.CylinderGeometry(0.3, 0.3, 0.85, 10), list: [] },
-    crate: { geo: new THREE.BoxGeometry(0.8, 0.8, 0.8), list: [] },
-    fridge: { geo: new THREE.BoxGeometry(0.7, 1.4, 0.6), list: [], color: 0xe8eef2 },
-    mound: { geo: new THREE.IcosahedronGeometry(1, 1), list: [] },
-    beam: { geo: new THREE.BoxGeometry(1, 1, 1), list: [] },
+  // junk kit: collect a matrix (and colour) per piece into the chunk of track it belongs to; each chunk
+  // gets one InstancedMesh per kind, so far-away chunks can be skipped (fog hides them anyway)
+  const GEO = {
+    car: new THREE.BoxGeometry(1.9, 0.45, 0.95), glass: new THREE.BoxGeometry(0.62, 0.12, 0.9), tyre: new THREE.TorusGeometry(0.32, 0.13, 5, 10),
+    barrel: new THREE.CylinderGeometry(0.3, 0.3, 0.85, 8), crate: new THREE.BoxGeometry(0.8, 0.8, 0.8), fridge: new THREE.BoxGeometry(0.7, 1.4, 0.6),
+    mound: new THREE.IcosahedronGeometry(1, 1), beam: new THREE.BoxGeometry(1, 1, 1),
   };
+  const FIXED = { glass: 0x6fa8c8, tyre: 0x24242a, fridge: 0xe8eef2 };
+  const MAT = {}; for (const k in GEO) MAT[k] = new THREE.MeshLambertMaterial({ color: FIXED[k] ?? 0xffffff, flatShading: k === 'mound' });
+  const CHUNK = 40, chunks = [];
+  let cur = null;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
   const put = (k, x, y, z, rx, ry, rz, sx = 1, sy = sx, sz = sx, color) => {
     M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(sx, sy, sz));
-    kinds[k].list.push({ m: M.clone(), c: color }); return M.clone();
+    (cur[k] ||= []).push({ m: M.clone(), c: color }); return M.clone();
   };
   const OFF = new THREE.Matrix4().makeTranslation(0.2, 0.25, 0);
   function junk(x, y, z) {
     const k = rnd(), s = 0.75 + rnd() * 0.55, ry = rnd() * 6.28, rz = (rnd() - 0.5) * 0.5;
-    if (k < 0.4) { const m = put('car', x, y, z, 0, ry, rz, s, s, s, CAR[rnd() * CAR.length | 0]); kinds.glass.list.push({ m: m.multiply(OFF) }); }
+    if (k < 0.4) { const m = put('car', x, y, z, 0, ry, rz, s, s, s, CAR[rnd() * CAR.length | 0]); (cur.glass ||= []).push({ m: m.multiply(OFF) }); }
     else if (k < 0.6) put('tyre', x, y, z, Math.PI / 2 + (rnd() - 0.5) * 0.9, ry, 0, s);
     else if (k < 0.75) put('barrel', x, y, z, 0, ry, rz, s, s, s, [0x2a6ad2, 0xd24a3a, 0x3a9a5a][rnd() * 3 | 0]);
     else if (k < 0.92) put('crate', x, y, z, 0, ry, rz, s, s, s, [0xb8864a, 0xa8763a, 0xc89a5a][rnd() * 3 | 0]);
     else put('fridge', x, y, z, 0, ry, rz * 0.5, s);
   }
-  function pile(x, z, w, d, h, n) {
-    put('mound', x, 0, z, 0, rnd() * 6, 0, w * 0.55, h * 0.6, d * 0.55, [0x6e5e4a, 0x766450, 0x665640][rnd() * 3 | 0]);
+  function pile(x, z, w, d, h, n, ry = rnd() * 6) {
+    put('mound', x, 0, z, 0, ry, 0, w * 0.55, h * 0.6, d * 0.55, [0x6e5e4a, 0x766450, 0x665640][rnd() * 3 | 0]);
+    const c = Math.cos(ry), sn = Math.sin(ry);
     for (let i = 0; i < n; i++) {
       const u = rnd() - 0.5, v = rnd() - 0.5, top = h * (1 - (Math.abs(u) * 2) ** 2) * (1 - (Math.abs(v) * 2) ** 2);
-      junk(x + u * w, Math.max(0.2, top * 0.6 * (0.7 + rnd() * 0.4)), z + v * d); // resting on the mound, not floating
+      const lx = u * w, lz = v * d; // turned with the mound
+      junk(x + lx * c + lz * sn, Math.max(0.2, top * 0.6 * (0.7 + rnd() * 0.4)), z - lx * sn + lz * c); // resting on the mound, not floating
     }
   }
-  // the maze walls: two junk piles along every wall, and a mound on every corner where walls meet
-  const posts = new Map();
-  for (const [ax, az, bx, bz] of maze.walls) {
-    const alongX = Math.abs(bx - ax) > 0.1, L = maze.C;
-    for (const t of [0.25, 0.75]) {
-      const x = ax + (bx - ax) * t, z = az + (bz - az) * t, h = 3.4 + rnd() * 1.6;
-      alongX ? pile(x, z, L * 0.55, 1.5, h, 7) : pile(x, z, 1.5, L * 0.55, h, 7);
-    }
-    for (const [x, z] of [[ax, az], [bx, bz]]) posts.set(`${x.toFixed(1)},${z.toFixed(1)}`, [x, z]);
+  const yawOf = (d) => Math.atan2(-d.x, -d.z);
+  // the walls: a pile every ~3.4 m on each side, following the track (and the junk islands of the splits)
+  for (let s = -10; s < length + 20; s += 3.2 + rnd() * 0.6) {
+    const ci = Math.floor((s + 10) / CHUNK); if (!chunks[ci]) chunks[ci] = { s: ci * CHUNK - 10 + CHUNK / 2, kinds: {} }; cur = chunks[ci].kinds;
+    track.frame(s, F); const w = track.half(s), ry = yawOf(F.d);
+    for (const k of [-1, 1]) { const off = w + 1.5 + rnd() * 0.5; pile(F.m.x + F.n.x * off * k, F.m.z + F.n.z * off * k, 2.6, 3.4, 3.4 + rnd() * 1.6, 7, ry); }
+    const isl = track.island(s); if (isl > 0.5) pile(F.m.x, F.m.z, isl * 1.6, 3.2, 2.2 + rnd(), 5, ry);
   }
-  for (const [x, z] of posts.values()) { put('mound', x, 0, z, 0, rnd() * 6, 0, 1.2, 1.6 + rnd() * 1.4, 1.2, [0x6e5e4a, 0x766450, 0x665640][rnd() * 3 | 0]); junk(x, 1.2 + rnd(), z); }
-  // the Escape Gate stands in a short lane of junk past the last wall
-  for (const sx of [-1, 1]) pile(maze.gate.x + sx * (maze.C / 2 + 0.2), maze.gate.z - 3, 1.5, 6, 3, 8);
-  // the yard beyond: low far hills and three big cranes
-  for (let i = 0; i < 16; i++) put('mound', -150 + i * 20 + rnd() * 6, -4, -length - 40 - rnd() * 30, 0, rnd() * 6, 0, 14 + rnd() * 10, 6 + rnd() * 3, 14 + rnd() * 10, 0x7a6a58);
+  // a wall of junk behind the start
+  cur = chunks[0].kinds; for (let x = -4; x <= 4; x += 3) pile(x, 3.5 + rnd(), 3.4, 2.6, 3 + rnd(), 9);
+  // the yard beyond: low far hills and three big cranes, around where the track goes
+  cur = (chunks.far = { s: -1, kinds: {} }).kinds;
+  const end = track.frame(length, { m: new THREE.Vector3(), d: new THREE.Vector3(), n: new THREE.Vector3() });
+  for (let i = 0; i < 16; i++) put('mound', end.m.x - 150 + i * 20 + rnd() * 6, -4, end.m.z - 40 - rnd() * 30, 0, rnd() * 6, 0, 14 + rnd() * 10, 6 + rnd() * 3, 14 + rnd() * 10, 0x7a6a58);
   for (let i = 0; i < 3; i++) {
-    const x = (i - 1) * (half + 14) + rnd() * 6, z = -length * (0.35 + i * 0.25) - 14;
-    const cx = i === 1 ? x + 22 : x * 1.8;
+    const at = track.frame(length * (0.3 + i * 0.3), { m: new THREE.Vector3(), d: new THREE.Vector3(), n: new THREE.Vector3() });
+    const cx = at.m.x + at.n.x * (i % 2 ? 26 : -26), z = at.m.z + at.n.z * (i % 2 ? 26 : -26);
     put('beam', cx, 11, z, 0, 0, 0, 0.8, 22, 0.8, 0xe8a23a); put('beam', cx + 4, 22, z, 0, 0, 0, 18, 0.6, 0.6, 0xe8a23a); put('beam', cx + 12, 18, z, 0, 0, 0, 0.08, 8, 0.08, 0x333333);
     put('beam', cx + 12, 13.8, z, 0, 0, 0, 1.6, 0.5, 0.9, 0xc8443a);
   }
-  const mats = {};
-  let tris = 0;
-  for (const [k, o] of Object.entries(kinds)) {
-    const mat = new THREE.MeshLambertMaterial({ color: o.color ?? 0xffffff, flatShading: k === 'mound' });
-    const im = new THREE.InstancedMesh(o.geo, mat, o.list.length);
-    o.list.forEach((e, i) => { im.setMatrixAt(i, e.m); if (o.color == null) im.setColorAt(i, new THREE.Color(e.c ?? 0xffffff)); });
-    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    im.computeBoundingSphere(); root.add(im); mats[k] = im;
-    tris += o.list.length * (o.geo.index ? o.geo.index.count : o.geo.attributes.position.count) / 3;
+  const all = [...chunks, chunks.far];
+  for (const ch of all) {
+    ch.group = new THREE.Group(); root.add(ch.group);
+    for (const [k, list] of Object.entries(ch.kinds)) {
+      const im = new THREE.InstancedMesh(GEO[k], MAT[k], list.length);
+      list.forEach((e, i) => { im.setMatrixAt(i, e.m); if (FIXED[k] == null) im.setColorAt(i, new THREE.Color(e.c ?? 0xffffff)); });
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.computeBoundingSphere(); ch.group.add(im);
+    }
   }
 
   // start pad and the Escape Gate
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.06, 32), new THREE.MeshBasicMaterial({ color: 0x3a8aff }));
   pad.position.set(0, 0.02, 0); root.add(pad);
-  // glowing green arrows on the floor at every fork on the way out, so nobody gets lost for long
-  const arrowShape = new THREE.Shape([[0, -0.9], [0.75, 0.05], [0.3, 0.05], [0.3, 0.8], [-0.3, 0.8], [-0.3, 0.05], [-0.75, 0.05]].map(([x, y]) => new THREE.Vector2(x, y)));
-  const arrowGeo = new THREE.ShapeGeometry(arrowShape).rotateX(-Math.PI / 2);
-  const forks = maze.path.map((c, k) => [c, k]).filter(([c, k]) => k < maze.path.length - 1 && (k === 0 || maze.exits(c) > 2));
-  const arrows = new THREE.InstancedMesh(arrowGeo, new THREE.MeshBasicMaterial({ color: 0x5aff8a, transparent: true, opacity: 0.8, depthWrite: false }), Math.max(1, forks.length));
-  arrows.count = forks.length;
-  forks.forEach(([c, k], n) => { maze.center(c, P); P.y = 0.03; arrows.setMatrixAt(n, M.compose(P, Q.setFromEuler(E.set(0, [0, -Math.PI / 2, Math.PI, Math.PI / 2][maze.pathDir(k)], 0)), S.set(1, 1, 1))); });
-  root.add(arrows);
-  const gate = new THREE.Group(); gate.position.copy(maze.gate); root.add(gate);
+  const gate = new THREE.Group(); track.frame(length, F); gate.position.copy(F.m); gate.rotation.y = yawOf(F.d); root.add(gate);
   const glow = new THREE.MeshBasicMaterial({ color: 0x3aff8a });
   const bar = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), glow, 3);
-  [[-2.7, 2.6, 0, 0.5, 5.2, 0.5], [2.7, 2.6, 0, 0.5, 5.2, 0.5], [0, 5.3, 0, 5.9, 0.6, 0.5]].forEach(([x, y, z, a, b, c], i) => bar.setMatrixAt(i, new THREE.Matrix4().compose(P.set(x, y, z), Q.identity(), S.set(a, b, c))));
+  [[-2.9, 2.6, 0, 0.5, 5.2, 0.5], [2.9, 2.6, 0, 0.5, 5.2, 0.5], [0, 5.3, 0, 6.3, 0.6, 0.5]].forEach(([x, y, z, a, b, c], i) => bar.setMatrixAt(i, new THREE.Matrix4().compose(P.set(x, y, z), Q.identity(), S.set(a, b, c))));
   gate.add(bar);
-  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 5), new THREE.MeshBasicMaterial({ color: 0x7affb0, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(5.3, 5), new THREE.MeshBasicMaterial({ color: 0x7affb0, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false, fog: false }));
   curtain.position.y = 2.5; gate.add(curtain);
   const sign = makeSign('ESCAPE GATE', '#1b2230', '#5aff8a', 4.4); sign.position.set(0, 6.3, 0); gate.add(sign);
 
-  return { root, length, gate, curtain, arrows, tris: Math.round(tris), kinds: mats,
-    update(t) { curtain.material.opacity = 0.18 + 0.1 * Math.sin(t * 3); arrows.material.opacity = 0.55 + 0.3 * Math.sin(t * 4); } };
+  return { root, length, gate, curtain, chunks,
+    // show only the chunks near you (s: how far along the track you are)
+    update(t, s = 0) {
+      curtain.material.opacity = 0.18 + 0.1 * Math.sin(t * 3);
+      for (const ch of chunks) if (ch) ch.group.visible = Math.abs(ch.s - s) < 85;
+    } };
 }
 
 // a rounded sign with big words, on a canvas texture (also used for the in-world start and finish signs)

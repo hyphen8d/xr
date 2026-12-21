@@ -1,4 +1,4 @@
-// Gold bolts to grab: rows of 5 along the maze. Run through one, or reach out and touch it.
+// Gold bolts to grab: rows of 5 along the track. Run through one, or reach out and touch it.
 // Each bolt is a real hex-head bolt with a threaded shank (so it reads as a bolt, not a coin), all in
 // one InstancedMesh. Grab a whole row and you get a ROW BONUS: a gold burst, a pop-up, +5 bolts.
 import * as THREE from 'three';
@@ -28,8 +28,8 @@ function boltGeometry() {
 export function createBolts(scene, { rows: lines = [], rnd = Math.random } = {}) {
   const spots = [], rowOf = [];
   // some rows hang high (reach up), most at hand height, with a little hump in the middle
-  lines.forEach(({ a, b }, r) => {
-    const y = rnd() < 0.25 ? 1.55 : 1.0;
+  lines.forEach(({ a, b, y: high }, r) => {
+    const y = high ?? (rnd() < 0.25 ? 1.55 : 1.0);
     for (let i = 0; i < ROW; i++) { spots.push(new THREE.Vector3().lerpVectors(a, b, i / (ROW - 1)).setY(y + Math.sin(i / 4 * Math.PI) * 0.18)); rowOf.push(r); }
   });
   const rows = rowOf.length ? rowOf[rowOf.length - 1] + 1 : 0;
@@ -62,9 +62,15 @@ export function createBolts(scene, { rows: lines = [], rnd = Math.random } = {})
 
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), ZERO = new THREE.Vector3(), S = new THREE.Vector3(), camQ = new THREE.Quaternion(), fwd = new THREE.Vector3();
   let count = 0, spin = 0, rowsDone = 0;
-  function draw() {
-    for (let i = 0; i < spots.length; i++) { M.compose(spots[i], Q.setFromAxisAngle(Y, spin + i * 0.7), got[i] ? ZERO : ONE); mesh.setMatrixAt(i, M); }
-    mesh.instanceMatrix.needsUpdate = true;
+  // only bolts not yet grabbed and within 70 m are drawn: they're packed into the first instance slots
+  const near2 = 70 * 70;
+  function draw(at) {
+    let n = 0;
+    for (let i = 0; i < spots.length; i++) {
+      if (got[i] || (at && (spots[i].x - at.x) ** 2 + (spots[i].z - at.z) ** 2 > near2)) continue;
+      mesh.setMatrixAt(n++, M.compose(spots[i], Q.setFromAxisAngle(Y, spin + i * 0.7), ONE));
+    }
+    mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
   }
   function drawBits() {
     let n = 0;
@@ -78,21 +84,32 @@ export function createBolts(scene, { rows: lines = [], rnd = Math.random } = {})
     get total() { return spots.length; },
     get rows() { return rows; },
     get rowsDone() { return rowsDone; },
+    // grab every bolt within r of p (used when you hop over a crate wall: the bolts on top come with you)
+    grabAround(p, r, mult = 1) {
+      const out = [];
+      for (let i = 0; i < spots.length; i++) if (!got[i] && spots[i].distanceToSquared(p) < r * r) {
+        got[i] = true; count += mult; const rr = rowOf[i], k = rowGot[rr]++, full = rowGot[rr] === ROW;
+        if (full) { rowsDone++; count += ROW_BONUS * mult; burst(spots[i]); }
+        out.push({ k, row: full, got: mult + (full ? ROW_BONUS * mult : 0) });
+      }
+      return out;
+    },
     reset() { got.fill(false); rowGot.fill(0); count = 0; rowsDone = 0; for (const b of bursts) b.t = 9; draw(); },
     // body: the player's position, hands: world positions of hands. Returns what was grabbed this frame:
-    // [{ k: place in its row 0-4, row: true when that finished the whole row }]
-    update(dt, body, hands = [], camera) {
+    // [{ k: place in its row 0-4, row: true when that finished the whole row, got: bolts added }]
+    // mult: the combo multiplier (each bolt, and the row bonus, counts that many times)
+    update(dt, body, hands = [], camera, mult = 1) {
       spin += dt * 3.5; const out = [];
       if (camera) camera.getWorldQuaternion(camQ);
       for (let i = 0; i < spots.length; i++) {
         if (got[i]) continue; const s = spots[i];
-        const near = Math.abs(s.z - body.z) < 0.7 && Math.abs(s.x - body.x) < 0.75;
+        const near = (s.z - body.z) ** 2 + (s.x - body.x) ** 2 < 0.55 && Math.abs(s.y - (body.y ?? s.y)) < 0.85;
         if (near || hands.some(h => h && h.distanceToSquared(s) < 0.09)) {
-          got[i] = true; count++;
+          got[i] = true; count += mult;
           const r = rowOf[i], k = rowGot[r]++, full = rowGot[r] === ROW;
           const p = pops.find(q => q.t >= 1) || pops[0]; p.t = 0; p.p.position.copy(s); p.p.visible = true;
-          if (full) { rowsDone++; count += ROW_BONUS; burst(s); }
-          out.push({ k, row: full });
+          if (full) { rowsDone++; count += ROW_BONUS * mult; burst(s); }
+          out.push({ k, row: full, got: mult + (full ? ROW_BONUS * mult : 0) });
         }
       }
       for (const q of pops) if (q.t < 1) { q.t = Math.min(1, q.t + dt * 2.5); q.p.scale.setScalar(1 + q.t * 4); q.p.material.opacity = 1 - q.t; q.p.quaternion.copy(camQ); if (q.t >= 1) q.p.visible = false; }
@@ -107,7 +124,7 @@ export function createBolts(scene, { rows: lines = [], rnd = Math.random } = {})
         fwd.set(0, 0, -1).applyQuaternion(camQ); fwd.y = 0; fwd.normalize();
         b.sign.position.set(body.x, body.y ?? 1.3, body.z).addScaledVector(fwd, 2.4); b.sign.position.y += 0.35 + b.t * 0.35; b.sign.quaternion.copy(camQ);
       }
-      draw(); drawBits();
+      draw(body); drawBits();
       return out;
     },
   };
