@@ -1,7 +1,7 @@
 // Chess Quest: the one door to saved progress, built the same way as stomp/save.js.
 //   Save.json('learn', {})   Save.set('learn', {...})
 // Rules: add new keys to KEYS. Never change what an existing key holds in place: bump SCHEMA and add a step
-// to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?game, ?quest, ?engine) call Save.off().
+// to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?game, ?quest, ?engine, ?time) call Save.off().
 export const KEYS = {
   learn: 'chess:learn', // { rook: [2, 4, null], ... } fewest moves used on each step of each lesson (lessons.js); null = not done yet
   game: 'chess:game',   // { robot: 'tock', moves: ['e2e4', ...] } the full game being played, or null
@@ -9,6 +9,7 @@ export const KEYS = {
   coach: 'chess:coach', // false = Old Tock says nothing before a big mistake in a full game
   quest: 'chess:quest', // { skill, best: { pawn: 7 }, seen: [ids], set: { rank, ids, marks } | null } challenges (quest.js)
   table: 'chess:table', // -20..20: how many cm higher (or lower) than usual this player likes the table in VR
+  hall: 'chess:hall',   // { time: 'sunset' | 'night' | 'rain', fire, clocks, music, rain: 0..4 } the hall's look and background volumes (hall.js)
 };
 export const SCHEMA = 1;
 const SCHEMA_KEY = 'chess:schema', BACKUP_KEY = 'chess:backup';

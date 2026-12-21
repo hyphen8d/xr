@@ -20,7 +20,7 @@ const BUDGET = {            // per view, desktop camera at the start of a level.
 const BUSY = { tris: 450000, calls: 175 }; // city 3 in the thick of it: blasts, meteors and running citizens. Measured 2026-12-21 over 3 random cities: peaks 377k to 439k, up to 155 draws
 const POND_BUDGET = { tris: 240000, calls: 70 }; // Blossom Pond, per view. 2026-12-16: 174k/46 at v1; raised to 230k for 8 more cherry trees + fuller bushes (~200k), 2026-12-16 later: 240k/70 for the island, double grass and garden props (~215k/58); Kaiju Stomp allows 270k/160
 const ROBOT_BUDGET = { tris: 150000, calls: 100 }; // Runaway Robot, per view. 2026-12-20 first alley: ~60k/18 (the plan targets 150k/100 with drones and obstacles)
-const CHESS_BUDGET = { tris: 95000, calls: 75 }; // Chess Quest, per view. 2026-12-21 full board: 72k/58, 80k/62 with both hands
+const CHESS_BUDGET = { tris: 170000, calls: 85 }; // Chess Quest, per view. 2026-12-21: 95k/75 before the furnished hall. Shared out: hall 57k/13, pieces and Old Tock 100k/55, cards and hands the rest
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' };
 const fails = [];
@@ -252,6 +252,9 @@ function check(name, t) {
         const s = await t.page.evaluate(() => { const i = window.__chess.renderer.info.render; return { tris: i.triangles, calls: i.calls }; });
         const line = `full board: ${Math.round(s.tris / 1000)}k tris, ${s.calls} draws (budget ${CHESS_BUDGET.tris / 1000}k, ${CHESS_BUDGET.calls})`;
         if (s.tris > CHESS_BUDGET.tris || s.calls > CHESS_BUDGET.calls) fail(line); else ok(line);
+        // the hall: time of day and volumes are kept, odd values are ignored, the sounds start and stop
+        const hl = await t.page.evaluate(() => { const H = window.__chess.hall; H.setTime('night'); H.setTime('noon'); H.setVolume('music', 9); H.setVolume('fire', 0); H.setVolume('drums', 2); return [localStorage.getItem('chess:hall'), H.sound.playing, H.sound.levels.fire === 0 && H.sound.levels.music > 0].join(' '); });
+        hl === '{"time":"night","fire":0,"clocks":1,"music":4,"rain":2} true true' ? ok('hall: time of day and volumes saved, sound playing') : fail(`${name}: hall ${hl}`);
         const lc = await t.page.evaluate(() => window.__chess.lessonCheck());
         lc.bad.length ? fail('lessons: ' + lc.bad.join('; ')) : ok('every lesson step can be solved');
         // first rook step: tap to a6, then drag to f6
@@ -263,7 +266,7 @@ function check(name, t) {
         const sv = await t.page.evaluate(() => localStorage.getItem('chess:learn'));
         sv === '{"rook":[2,null,null]}' ? ok('tap and drag finish a step, saved') : fail(`${name}: chess:learn is ${sv}`);
         await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 });
-        (await t.page.evaluate(() => window.__chess.play.learn.rook?.[0])) === 2 ? ok('progress kept after reload') : fail(`${name}: progress lost on reload`);
+        (await t.page.evaluate(() => window.__chess.hall.time === 'night' && window.__chess.play.learn.rook?.[0])) === 2 ? ok('progress kept after reload') : fail(`${name}: progress lost on reload`);
         // a full game: your move, Old Tock's answer, Take Back, kept over a reload, and a win that counts once
         const quick = () => t.page.evaluate(() => { window.__chess.renderer.render = () => {}; }); // the picture was measured above; without it the game's clock runs at full speed here
         await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Play Old Tock');
