@@ -28,6 +28,7 @@ import { carGeo, busGeo, truckGeo, vehicleMaterial, heliParts } from './vehicles
 import { tankGeo, antennaGeo, stackGeo, pineGeo, ballTreeGeo, trunkGeo } from './props.js';
 import { Save } from './save.js';
 import { createAfterWin } from './afterwin.js';
+import { createNewspaper } from './newspaper.js';
 import { createDaily } from './daily.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2747,6 +2748,7 @@ const afterWin = createAfterWin({
   scene, camera, font: COMIC_FONT,
   nextLabel: () => level % 3 === 0 && bossDoneLevel !== level ? 'A Mech Is Coming!' : `On to City ${level + 1}!`,
   onNext() {
+    paper.show(); // THE DAILY STOMP front page, photo taken before the city goes (newspaper.js)
     starPanel.visible = false; sfx.pop(); haptics.play('levelup');
     if (level % 3 === 0 && bossDoneLevel !== level) startBoss(); // every third city: boss battle
     else { startLevel(level + 1); state = 'play'; showBanner(`LEVEL ${level}`, '#ffd600', cityLine()); }
@@ -2757,6 +2759,13 @@ const afterWin = createAfterWin({
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; confetti(c.x + Math.cos(a) * 0.6 * s, c.y + 0.2 * s, c.z + Math.sin(a) * 0.6 * s, 14, 0.9); }
     showBanner('VICTORY LAP!', '#ffd600', 'Smash all you want!', '#ffffff', 3);
   },
+});
+// leaving a city: a goofy newspaper front page with a photo of your monster in the wreck (newspaper.js)
+const paper = createNewspaper({
+  scene, camera, renderer, font: COMIC_FONT, dress: (m) => Trophies.dress(m), wearHat, tone, noise: noiseHit,
+  buzz(i, ms) { for (const h of hands) buzz(h, i, ms); }, hide: () => [dolly, body, starPanel, towerStar, dust.mesh],
+  info: () => ({ M: monster, level, theme: cityTheme().name, pct: destroyedCells / totalCells, score, goals: goals.map(g => g.done), s: scale(), ground: dolly.position.y,
+    mech: bossDoneLevel === level && boss.M ? mechOf(boss.M).name : null, next: level % 3 === 0 && bossDoneLevel !== level ? 'boss' : 'city' }),
 });
 // a fallen city goes quiet: the helicopters fly home, so the smashing after the win is just for fun
 function calmCity() {
@@ -3088,6 +3097,7 @@ function loop() {
   extras.update(dt, t, { hands, body: lifeBody, lastBody: lastBodyPos, play: state === 'play', scale: scale() });
   lastBodyPos.copy(lifeBody);
   afterWin.update(dt, { on: state === 'play', xr, s: scale(), hands, paused: $('pause').style.display === 'flex', keyHints: !Touch.active }); // Next City / Victory Lap buttons
+  paper.update(rdt, { on: state === 'play', xr, s: scale(), hands }); // the newspaper front page
 
   if (state === 'menu' && !xr) {
     menuT += dt * 0.12;
@@ -3444,6 +3454,7 @@ window.__kaiju = {
 };
 Object.assign(window.__kaiju, { bodyShadow });
 Object.assign(window.__kaiju, { afterWin });
+Object.assign(window.__kaiju, { paper }); // newspaper front page (newspaper.js)
 Object.assign(window.__kaiju, { heliGrab, trainGrab, train: life.train });
 Object.assign(window.__kaiju, { daily }); // Daily Challenge (daily.js)
 Object.assign(window.__kaiju, { cityTheme }); // which themed city this is (citythemes.js)
