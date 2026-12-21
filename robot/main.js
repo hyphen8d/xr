@@ -1,13 +1,14 @@
 // Runaway Robot: you're a small robot escaping a junkyard. Pump your arms to run (faster arms, faster
 // robot), find your way through a junk maze that's new every run, grab gold bolts, keep away from the
-// goofy Crusher Drones and reach the Escape Gate. Obstacles, climbing and saves come next (see the README).
+// goofy Crusher Drones, duck under low pipes and reach the Escape Gate. Climbing and saves come next (see the README).
 //
 // Test flags (nothing is saved yet): ?short=1 a small 3 x 3 maze, ?seed=N the same maze every run,
-// ?drones=0 no drones, ?touch=1 / ?touch=0 the on-screen Run pad on or off.
+// ?drones=0 no drones, ?pipes=0 no pipes, ?touch=1 / ?touch=0 the on-screen Run pad on or off.
 import * as THREE from 'three';
 import { buildYard, makeSign, seeded } from './yard.js';
 import { makeMaze } from './maze.js';
 import { createDrones } from './drones.js';
+import { createPipes } from './pipes.js';
 import { createBolts } from './bolts.js';
 import { createSwing } from './swing.js';
 import { createBody } from './body.js';
@@ -19,7 +20,7 @@ const Q = new URLSearchParams(location.search);
 const SIZE = Q.has('short') ? { W: 3, H: 3 } : { W: 7, H: 8 }; // maze cells across and deep (W stays odd: the start is the middle)
 const FIXED = +Q.get('seed') || 0; // ?seed=N: the same maze every run; otherwise a new one each run
 const DRONES = Q.get('drones') === '0' ? 0 : Q.has('short') ? 1 : 2;
-const EYE = 1.3; // a small robot's eye height on a screen
+const EYE = 1.3, DUCK = 0.72, PIPE = 1.0; // a small robot's eye height on a screen, ducking, and the pipes' clearance there
 
 // ---------------------------------------------------------------- renderer
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -50,7 +51,7 @@ const touch = createTouch({
 let padTurn = 0;
 
 // ---------------------------------------------------------------- the maze (built again for every run)
-let maze, yard, bolts, drones, world = null, seed = FIXED || 7;
+let maze, yard, bolts, drones, pipes, tall = 0, world = null, seed = FIXED || 7;
 const drop = (o) => { o.parent?.remove(o); o.traverse(x => { x.geometry?.dispose(); [].concat(x.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); }); };
 function build(s) {
   if (world) { drop(yard.root); drop(world); drones.dispose(); }
@@ -60,6 +61,7 @@ function build(s) {
   bolts = createBolts(world, { rows: boltRows(seeded(s * 31 + 5)), rnd: seeded(s * 17 + 3) });
   drones = createDrones(world, { maze, camera, count: DRONES, delays: Q.has('short') ? [6] : [5, 16], sfx });
   drones.onCatch = carryBack;
+  pipes = createPipes(world, { maze, rnd: seeded(s * 13 + 1), on: Q.get('pipes') !== '0' });
 }
 // a row of 5 bolts along every other step of the way out, and one tucked into every dead end
 function boltRows(rnd) {
@@ -98,7 +100,7 @@ function reset() {
   dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0);
   yaw = 0; pitch = -0.05; aim();
   if (!FIXED && state !== 'menu') build((Math.random() * 1e9) | 0);
-  swing.reset(); bolts.reset(); drones.reset(); body.setBolts(0);
+  swing.reset(); bolts.reset(); drones.reset(); pipes.reset(); tall = 0; body.setBolts(0);
   time = 0; started = false; trail = [maze.start];
   if (doneSign) { scene.remove(doneSign); doneSign = null; }
   startSign.visible = true;
@@ -158,6 +160,7 @@ function loop() {
       const hands = [0, 1].map(i => body.gripPos(i, hp[i]));
       speed = swing.update(dt, hands, camera.position, (i) => { sfx.step(swing.speed); rumble(i, 0.12 + swing.speed * 0.02, 22); });
     } else {
+      camera.position.y += ((touch.duck() ? DUCK : EYE) - camera.position.y) * Math.min(1, dt * 12);
       swing.setManual(touch.speed());
       speed = swing.update(dt);
       yaw -= (padTurn + touch.keyTurn()) * 1.8 * dt; aim();
@@ -171,6 +174,10 @@ function loop() {
     // stay out of the junk walls
     camera.getWorldPosition(head);
     const hx = head.x, hz = head.z; maze.collide(head); dolly.position.x += head.x - hx; dolly.position.z += head.z - hz;
+    // low pipes: duck under them (in the headset they sit at 4/5 of your own standing eye height)
+    if (mode === 'vr') { tall = Math.max(tall - dt * 0.02, head.y); pipes.setClear(Math.max(0.7, Math.min(1.45, tall * 0.8))); } else pipes.setClear(PIPE);
+    const px = head.x, pz = head.z, hit = pipes.update(dt, head); dolly.position.x += head.x - px; dolly.position.z += head.z - pz;
+    if (hit === 'bonk') { sfx.bonk(); swing.reset(); rumble(0, 0.9, 90); rumble(1, 0.9, 90); } else if (hit === 'whoosh') { sfx.whoosh(); rumble(0, 0.3, 40); rumble(1, 0.3, 40); }
     const cell = maze.cellAt(head.x, head.z); if (cell >= 0 && cell !== trail[trail.length - 1]) trail.push(cell);
     drones.update(dt, head, started);
     const hands = mode === 'vr' ? [0, 1].map(i => body.gripWorld(i, hw[i])) : [];
@@ -216,10 +223,11 @@ $('btnMenu').onclick = () => menu();
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && state !== 'menu' && mode === 'screen') menu(); if ((e.code === 'Enter' || e.code === 'Space') && state === 'done') again(); });
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').disabled = false; $('xrnote').textContent = ''; } }).catch(() => {});
 if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
-else $('xrnote').textContent += ' On a computer: hold W to run, Shift to sprint, drag to look.';
+else $('xrnote').textContent += ' On a computer: hold W to run, Shift to sprint, C to duck, drag to look.';
 
 build(seed);
 window.__robot = { renderer, scene, camera, dolly, swing, body, begin, again, finish, menu, get state() { return state; }, get time() { return time; },
-  get maze() { return maze; }, get yard() { return yard; }, get bolts() { return bolts; }, get drones() { return drones; },
+  get maze() { return maze; }, get yard() { return yard; }, get bolts() { return bolts; }, get drones() { return drones; }, get pipes() { return pipes; },
+  face(a) { yaw = a; aim(); }, // turn to a heading on a screen (tests)
   // to (gate x, z): smoke tests jump to just before the gate this way
   teleport(z) { camera.getWorldPosition(head); dolly.position.z += z - head.z; dolly.position.x += maze.gate.x - head.x; } };

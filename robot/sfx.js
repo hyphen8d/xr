@@ -38,6 +38,9 @@ export function createSfx() {
       if (!buzz) { const o = ctx.createOscillator(), f = ctx.createBiquadFilter(); buzz = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 95; f.type = 'lowpass'; f.frequency.value = 700; buzz.gain.value = 0; o.connect(f).connect(buzz).connect(out); o.start(); buzz.osc = o; }
       buzz.gain.setTargetAtTime(level * 0.09, ctx.currentTime, 0.1); buzz.osc.frequency.setTargetAtTime(90 + level * 40, ctx.currentTime, 0.1);
     },
+    // pipes: a hollow metal BONK when you run into one standing up, and a WHOOSH when you duck under
+    bonk() { if (!ctx) return; const t = ctx.currentTime; tone(210, t, 0.35, 'triangle', 0.25, 0.7); tone(317, t, 0.3, 'sine', 0.12, 0.8); noise(t, 0.08, 2400, 0.2); },
+    whoosh() { if (!ctx) return; const t = ctx.currentTime; noise(t, 0.28, 700, 0.18); noise(t + 0.05, 0.22, 1600, 0.12); tone(1318, t + 0.12, 0.18, 'sine', 0.08); },
     get ctx() { return ctx; },
   };
 }
