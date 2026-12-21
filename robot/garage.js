@@ -59,18 +59,18 @@ export function createGarage({ renderer, scene, camera, dolly, body, sfx, rumble
   const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 24), new THREE.MeshLambertMaterial({ color: 0x2b3440, fog: false })); spin.add(plate);
   const show = [0, 1].map(i => { const m = new THREE.Mesh(body.hands[i].geometry, body.hands[i].material); m.scale.setScalar(1.5); m.rotation.set(Math.PI / 2 - 0.35, 0, i ? 0.3 : -0.3); m.position.set(i ? -0.13 : 0.13, 0.55, 0); spin.add(m); return m; });
 
-  // controller pointers (VR)
+  // controller pointers (VR): point and pull the trigger to pick (read straight off the trigger every frame,
+  // so it picks the moment the trigger goes down; a trigger already held when the Garage opens must be let go first)
   const rays = [0, 1].map(i => {
     const c = renderer.xr.getController(i);
     const line = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 5).translate(0, 0.5, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5ff2ff, transparent: true, opacity: 0.8, fog: false }));
     line.visible = false; c.add(line);
-    c.addEventListener('select', () => { if (open && mode === 'vr') { const hit = hits[i]; if (hit) press(hit, i); } });
     return { c, line };
   });
 
   // ------------------------------------------------------------ the shop board
   let tab = 0, sel = null, hover = null, msg = '', msgT = 0, open = false, mode = 'screen';
-  const hits = [null, null];
+  const hits = [null, null], trig = [true, true];
   let rects = [];
   const tried = () => sel && !owned.has(sel) ? { ...wear, [ITEMS[sel].slot]: sel } : wear;
   function hexBolt(x, y, r, fill = '#ffd34a', hole = '#1b2230') {
@@ -162,7 +162,7 @@ export function createGarage({ renderer, scene, camera, dolly, body, sfx, rumble
       if (can) { g.font = `44px ${FONT}`; const t = `Buy ${it.name}`, w0 = Math.min(mid - 150, g.measureText(t).width); text(t, fx + 22, fy + fh / 2 + 2, w0 < g.measureText(t).width ? 34 : 44, '#fff', 'left', 8); hexBolt(fx + mid - 112, fy + fh / 2, 20); text(String(it.price), fx + mid - 52, fy + fh / 2 + 2, 40, '#fff', 'center', 7); }
       else text(`Need ${it.price - bolts} More Bolts`, fx + mid / 2, fy + fh / 2 + 2, 38, '#8a8178');
       rects.push({ kind: 'buy', x: fx, y: fy, w: mid, h: fh });
-    } else text(msg || (owned.size > FREE.length ? 'Tap A Part To Wear It' : 'Tap Something To Try It On!'), fx + mid / 2, fy + fh / 2 + 2, 36, msg ? '#2fae55' : '#6a5a4a');
+    } else text(msg || (mode === 'vr' ? 'Point And Pull The Trigger' : owned.size > FREE.length ? 'Tap A Part To Wear It' : 'Tap Something To Try It On!'), fx + mid / 2, fy + fh / 2 + 2, 36, msg ? '#2fae55' : '#6a5a4a');
     const hv = hover?.kind === 'run';
     pill(runX, fy - 6, runW, fh + 12, hv ? '#9af09c' : '#7ee081', '#222', 8, 40);
     text('RUN! ▶', runX + runW / 2, fy + fh / 2 + 2, 56, '#fff', 'center', 10);
@@ -246,7 +246,7 @@ export function createGarage({ renderer, scene, camera, dolly, body, sfx, rumble
       hidden = scene.children.filter(o => o !== room && o !== dolly && o.visible); hidden.forEach(o => { o.visible = false; });
       room.visible = true; place(); tryOn();
       countT = earned ? 1.4 : 0; if (!earned) shown = bolts; else shown = bolts - earned;
-      rays.forEach(r => { r.line.visible = m === 'vr'; });
+      rays.forEach(r => { r.line.visible = m === 'vr'; }); trig[0] = trig[1] = true;
       hidHands = m === 'screen'; if (hidHands) body.hands.forEach(h => { h.visible = false; });
       draw();
     },
@@ -278,6 +278,12 @@ export function createGarage({ renderer, scene, camera, dolly, body, sfx, rumble
         line.material.color.set(hits[i] ? 0xffd34a : 0x5ff2ff);
       }
       setHover(hits[0] || hits[1], hits[0] ? 0 : 1);
+      for (let i = 0; i < 2; i++) {
+        const down = (body.sourceFor(i)?.gamepad?.buttons[0]?.value || 0) > 0.5;
+        if (down && !trig[i] && hits[i]) { rumble(i, 0.5, 30); press(hits[i], i); }
+        trig[i] = down;
+        if (!open) return; // RUN! or Menu closed the Garage
+      }
     },
   };
 }
