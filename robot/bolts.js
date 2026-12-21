@@ -35,6 +35,7 @@ export function createBolts(scene, { rows: lines = [], rnd = Math.random } = {})
   const rows = rowOf.length ? rowOf[rowOf.length - 1] + 1 : 0;
   const mat = new THREE.MeshLambertMaterial({ color: 0xffcf4a, emissive: 0x9a5a00, emissiveIntensity: 0.55, flatShading: true });
   const mesh = new THREE.InstancedMesh(boltGeometry(), mat, spots.length); mesh.frustumCulled = false; scene.add(mesh);
+  const home = spots.map(p => p.clone()); // (the Magnet power-up moves bolts; reset puts them back)
   const got = spots.map(() => false), rowGot = new Array(rows).fill(0);
 
   // pop ring for every bolt
@@ -78,7 +79,8 @@ export function createBolts(scene, { rows: lines = [], rnd = Math.random } = {})
     get total() { return spots.length; },
     get rows() { return rows; },
     get rowsDone() { return rowsDone; },
-    reset() { got.fill(false); rowGot.fill(0); count = 0; rowsDone = 0; for (const b of bursts) b.t = 9; draw(); },
+    add(n) { count += n; }, // bonus bolts from elsewhere (near misses)
+    reset() { spots.forEach((p, i) => p.copy(home[i])); got.fill(false); rowGot.fill(0); count = 0; rowsDone = 0; for (const b of bursts) b.t = 9; draw(); },
     // body: the player's position, hands: world positions of hands. Returns what was grabbed this frame:
     // [{ k: place in its row 0-4, row: true when that finished the whole row }]
     update(dt, body, hands = [], camera) {
