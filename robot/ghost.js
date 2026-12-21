@@ -4,7 +4,7 @@
 // If this route is longer than the ghost's, it keeps going at its average speed; if shorter, it waits at the gate.
 // The best run is saved through save.js ('ghost': { speed, samples }), never under test flags.
 import * as THREE from 'three';
-import { makeSign } from './yard.js';
+import { makeSign } from './ui.js';
 import { Save } from './save.js';
 
 export const TUNE = { on: true, opacity: 0.5 };

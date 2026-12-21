@@ -4,7 +4,7 @@
 //   Shield: a blue bubble around you. The next drone that reaches you bounces off it, dizzy.
 // Nothing here can hurt you. TUNE is read live every frame, so the dev panel can flip or slide it.
 import * as THREE from 'three';
-import { makeSign } from './yard.js';
+import { makeSign } from './ui.js';
 
 export const TUNE = {
   on: true, boost: true, magnet: true, shield: true,

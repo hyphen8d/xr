@@ -2,7 +2,7 @@
 // Each bolt is a real hex-head bolt with a threaded shank (so it reads as a bolt, not a coin), all in
 // one InstancedMesh. Grab a whole row and you get a ROW BONUS: a gold burst, a pop-up, +5 bolts.
 import * as THREE from 'three';
-import { makeSign } from './yard.js';
+import { makeSign } from './ui.js';
 
 export const ROW = 5, ROW_BONUS = 5;
 

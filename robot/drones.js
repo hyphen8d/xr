@@ -4,7 +4,7 @@
 // Each drone follows the track towards you, and flies straight at you once it's close. Their buzz gets
 // louder as one gets close, so you can hear one behind you. They swoop in from behind, one after another.
 import * as THREE from 'three';
-import { makeSign } from './yard.js';
+import { makeSign } from './ui.js';
 import { tune } from './tune.js';
 
 const CATCH = 0.85;     // m from your head
