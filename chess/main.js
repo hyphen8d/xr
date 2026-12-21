@@ -6,7 +6,7 @@
 // play.js the flow, match.js full games, quest.js the challenges (positions in puzzles.js), engine.js Stockfish, save.js saved progress.
 //
 // Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game, ?quest=pawn (knight, bishop) a set of challenges,
-// ?engine=1 the engine speed test.
+// ?engine=1 the engine speed test, ?set=marble (wood, robot) a chess set.
 import * as THREE from 'three';
 import { buildRoom, reflections } from './room.js';
 import { createBoard } from './board.js';
@@ -20,7 +20,7 @@ import { LESSONS, lessonCheck } from './lessons.js';
 import { Save } from './save.js';
 
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search);
-if (['lesson', 'free', 'game', 'quest', 'engine'].some(f => Q.has(f))) Save.off();
+if (['lesson', 'free', 'game', 'quest', 'engine', 'set'].some(f => Q.has(f))) Save.off();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -31,7 +31,7 @@ scene.environment = reflections(renderer); scene.environmentIntensity = 0.55;
 
 const sfx = createSfx(), engine = createEngine();
 buildRoom(scene); const board = createBoard(scene), tock = createTock(scene);
-const ui = createUI({ scene, card: $('card'), bubble: $('say'), onPress: () => sfx.click(), onSay: (s) => sfx.say(Math.ceil(s.length / 9)) });
+const ui = createUI({ scene, card: $('card'), bubble: $('say'), onPress: () => sfx.click(), onSay: (s) => { sfx.say(Math.ceil(s.length / 9)); tock.say(0.4 + s.length * 0.045); } });
 const control = createControl({ renderer, scene, camera, dolly, board, ui, sfx });
 const timers = [], later = (secs, fn) => timers.push({ t: secs, fn });
 const play = createPlay({ board, ui, control, tock, sfx, engine, later, raise: (cm) => raise(cm), inVR: () => mode === 'vr', V: (x, y, z) => new THREE.Vector3(x, y, z) });

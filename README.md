@@ -318,7 +318,7 @@ Open [`/xr/robot/?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) (or **Robo
 
 ## Chess Quest
 
-You sit at a wooden table in a clock tower hall at dusk. Across from you is **Old Tock**, a clockwork chess coach with a moustache and a real clock in his chest (it shows the right time). He nods, thinks, shakes his head and cheers as you play.
+You sit at a wooden table in a clock tower hall at dusk. Across from you is **Old Tock**, a clockwork chess coach with a moustache. Gears turn behind the glass in his chest, under a real clock (it shows the right time). His eyelids, brows and moustache show his mood, he strokes his moustache when he thinks, and he picks up his own pieces by hand and carries them across the board.
 
 More is on the way: harder ranks and a ladder of smarter robots to beat.
 
@@ -327,13 +327,14 @@ More is on the way: harder ranks and a ladder of smarter robots to beat.
 - **Challenges.** "What move should you make here?" Sets of eight positions in three ranks: **Pawn** (free pieces, getting out of check), **Knight** (bait or free, saving a piece) and **Bishop** (checkmate in one). A wrong move plays out what Black does next, then you try again. Hints come in three steps: a question, the piece, the square. Solve 6 of 8 on your own to earn the rank, and it's yours for good. The positions follow how well you're doing, and a set you leave waits for you.
 - **Piece Lessons.** Seven short lessons: Rook, Bishop, Queen, Knight, King, Pawn and Special Moves (castling, en passant, promotion). Most steps ask you to collect every coin with one piece, and tell you the fewest moves it can be done in. The rest ask for the right move in a real position, with a **Hint** button. Do them in any order and skip what you know.
 - **Free Board.** Move both sides by the real rules, with check, checkmate, draws, promotion and **Take Back**.
+- **Three chess sets:** Classic Wood, Marble and Robot, each with its own board. Every kind of piece keeps its height and its hat in all three (ball, battlements, horse, slit, crown points, cross), so what you learn in one set works in the others.
 - **Legal squares glow** when you pick up a piece. A move that isn't allowed goes back to where it came from.
 
 **On the Quest:** tap **Enter VR** and stay seated. Bare hands work best: pinch a piece with your thumb and pointer finger, then let go over a square. The gloves bend with your real fingers. With controllers, squeeze the grip or trigger instead. You can also point at a piece from further away. Point at the card and pinch (or pull the trigger) to press a button. Hold the Quest button to recentre if the table is in the wrong place. **Table Up** and **Table Down** on the menu move the table a little each time, and your height is remembered.
 
 **On an iPad, iPhone or computer:** drag a piece, or tap it and then tap a square.
 
-**Saved:** the fewest moves you used on each lesson step, your ranks and the challenge set you're on, your table height, the game you're in the middle of and your wins (`chess/save.js`, same rules as Kaiju Stomp's). Test links never save progress.
+**Saved:** the fewest moves you used on each lesson step, your ranks and the challenge set you're on, your chess set, your table height, the game you're in the middle of and your wins (`chess/save.js`, same rules as Kaiju Stomp's). Test links never save progress.
 
 ## How to play Kaiju Stomp
 
@@ -412,7 +413,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
 - Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start, [`?phone=1`](https://hyphen8d.github.io/xr/pond/?phone=1) the phone menu sheet on a computer (`?phone=0` turns it off on a phone), [`?stats=1`](https://hyphen8d.github.io/xr/pond/?stats=1) opens the Stats page with ten weeks of made-up practice. [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
 - Runaway Robot (`?short`, `?seed`, `?drones`, `?pipes`, `?climb`, `?ramps`, `?bolts` and `?dev` never save): [`?short=1`](https://hyphen8d.github.io/xr/robot/?short=1) a short 120 m track with one drone, [`?seed=42`](https://hyphen8d.github.io/xr/robot/?seed=42) the same track every run, [`?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) the Dev panel (toggles and tuning sliders, see Dev mode above), [`?climb=0`](https://hyphen8d.github.io/xr/robot/?climb=0) no crate walls, [`?drones=0`](https://hyphen8d.github.io/xr/robot/?drones=0) no drones, [`?pipes=0`](https://hyphen8d.github.io/xr/robot/?pipes=0) no pipes, [`?ramps=0`](https://hyphen8d.github.io/xr/robot/?ramps=0) no jump pads or slides, [`?music=0`](https://hyphen8d.github.io/xr/robot/?music=0) chase music off (M key toggles it on a computer), [`?touch=1`](https://hyphen8d.github.io/xr/robot/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/robot/?touch=0) the Run pad on or off, [`?bolts=2000`](https://hyphen8d.github.io/xr/robot/?bolts=2000) start with 2000 bolts to try the Garage (nothing is saved)
-- Chess Quest (none of these save): [`?engine=1`](https://hyphen8d.github.io/xr/chess/?engine=1) times the chess engine on this device, [`?lesson=knight`](https://hyphen8d.github.io/xr/chess/?lesson=knight) opens one lesson (rook, bishop, queen, knight, king, pawn, special), [`?free=1`](https://hyphen8d.github.io/xr/chess/?free=1) opens the Free Board, [`?game=1`](https://hyphen8d.github.io/xr/chess/?game=1) starts a new game against Old Tock, [`?quest=pawn`](https://hyphen8d.github.io/xr/chess/?quest=pawn) starts a set of challenges (pawn, knight, bishop)
+- Chess Quest (none of these save): [`?engine=1`](https://hyphen8d.github.io/xr/chess/?engine=1) times the chess engine on this device, [`?lesson=knight`](https://hyphen8d.github.io/xr/chess/?lesson=knight) opens one lesson (rook, bishop, queen, knight, king, pawn, special), [`?free=1`](https://hyphen8d.github.io/xr/chess/?free=1) opens the Free Board, [`?game=1`](https://hyphen8d.github.io/xr/chess/?game=1) starts a new game against Old Tock, [`?quest=pawn`](https://hyphen8d.github.io/xr/chess/?quest=pawn) starts a set of challenges (pawn, knight, bishop), [`?set=marble`](https://hyphen8d.github.io/xr/chess/?set=marble) shows a chess set (wood, marble, robot).
 - **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
 
 ### Run it locally
@@ -545,13 +546,16 @@ chess/              Chess Quest (uses stomp/lib's Three.js)
   control.js        picking up and placing: VR hands and pointer, mouse and touch; gloves and rumble
   hands.js          bare hands: one skinned glove per hand that follows the 25 tracked finger joints
   ui.js             the card and Old Tock's speech bubble: canvas signs in VR, HTML on a screen
-  tock.js           Old Tock: model, clock, reactions
-  pieces.js         the chess pieces and coins
+  tock.js           Old Tock: model, clock and gears, moods, reactions, and carry(), which moves a piece with his hand
+  rig.js            robot bones and telescoping arms with jointed hands: a whole robot in one draw call, for later opponents too
+  pieces.js         the three chess sets (SETS), createFlock(), which draws every piece in the scene with one draw call per kind, and coins
+  finish.js         one material for wood, marble, metal and lamps, and the pictures it uses
+  carve.js          shaping tools: turned and carved solids, gears, tapered tubes
   room.js           the hall, table, windows and lights
   kit.js            shape and texture helpers, bake() merges a model into a few draw calls
   engine.js         runs Stockfish in a worker: think(fen, { depth }), speedTest()
   sfx.js            WebAudio wood clicks, coins and chimes
-  save.js           the one door to saved chess progress (chess:learn, chess:quest, chess:coach, chess:game, chess:wins, chess:table)
+  save.js           the one door to saved chess progress (chess:learn, chess:quest, chess:coach, chess:game, chess:wins, chess:set, chess:table)
   lib/              chess.js (rules, BSD-2) and Stockfish 19 lite (engine, GPL-3.0), with licences; see lib/README.md
 ```
 

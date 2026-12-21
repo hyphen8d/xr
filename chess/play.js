@@ -4,6 +4,7 @@ import { LESSONS, letterOf, reach, fewest, par } from './lessons.js';
 import { sqX, sqZ, Y0 } from './board.js';
 import { Save } from './save.js';
 import { speedTest } from './engine.js';
+import { HAND } from './tock.js';
 import { createMatch } from './match.js';
 import { createQuest, questCheck } from './quest.js';
 
@@ -76,11 +77,12 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
   }
 
   // make a move in the game and show it on the board
-  function apply(game, move, fast = false) {
-    const m = game.move(move), a = m.from, b = m.to, row = b[1]; m.captured && !m.flags.includes('e') ? sfx.take() : sfx.place();
-    if (m.flags.includes('e')) { board.take(b[0] + a[1]); sfx.take(); }
-    board.move(a, b, { fast }); glance(b);
-    if (m.flags.includes('k')) board.move('h' + row, 'f' + row); if (m.flags.includes('q')) board.move('a' + row, 'd' + row);
+  // byHand: Old Tock picks the piece up and carries it, which takes HAND.done seconds
+  function apply(game, move, fast = false, byHand = false) {
+    const m = game.move(move), a = m.from, b = m.to, row = b[1], how = byHand ? { ...HAND, hop: 0.085 } : { fast }, land = byHand ? HAND.wait + HAND.secs - 0.05 : 0, at = (secs, fn) => secs ? soon(secs, fn) : fn(); at(land, () => m.captured && !m.flags.includes('e') ? sfx.take() : sfx.place());
+    if (m.flags.includes('e')) { board.take(b[0] + a[1], land); at(land, () => sfx.take()); }
+    board.move(a, b, how); if (byHand) { soon(how.wait, () => sfx.pick()); tock.carry(board.things[b], how.wait, how.secs); } else glance(b); const rook = byHand ? { wait: land } : {};
+    if (m.flags.includes('k')) board.move('h' + row, 'f' + row, rook); if (m.flags.includes('q')) board.move('a' + row, 'd' + row, rook);
     if (m.promotion) board.become(b, m.color === 'w' ? m.promotion.toUpperCase() : m.promotion); // at once, so a quick next move finds the right piece
     return m;
   }
