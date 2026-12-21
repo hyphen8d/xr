@@ -356,7 +356,7 @@ function lifeSound(name) { if (name === 'whistle') { tone('sine', 900, 2400, 0.7
 // ---------------------------------------------------------------- city: buildings made of blocks
 const city = new THREE.Group();
 scene.add(city);
-// tiny citizens: people who run out of smashed buildings, and fans who cheer you on (citizens.js)
+// tiny citizens: people who run out of smashed buildings, and onlookers who gasp, duck and shake their fists (citizens.js)
 const citizens = createCitizens(city, {
   popup: (text, pos, size, color, life) => { // only when there's room: never pushes a game word off screen
     let n = 0; for (const q of popups) if (q.life > 0 && !q.dying) n++;
@@ -367,7 +367,7 @@ const citizens = createCitizens(city, {
 });
 function citizenSound(name) {
   if (name === 'yelp' || name === 'zapyelp') { const f = rnd(950, 1400); tone('sine', f, f * rnd(1.5, 1.9), 0.13, 0.035); tone('triangle', f * 1.2, f * 2, 0.1, 0.02, 0.06); if (name === 'zapyelp') tone('square', 1800, 500, 0.1, 0.015); }
-  else if (name === 'cheer') { for (let k = 0; k < 6; k++) tone('triangle', rnd(520, 900), rnd(900, 1500), rnd(0.22, 0.38), 0.018, rnd(0, 0.18)); noiseHit(0.45, 'bandpass', 1400, 2200, 0.05, 2); }
+  else if (name === 'gasp') { for (let k = 0; k < 5; k++) { const f = rnd(420, 700); tone('triangle', f, f * rnd(0.55, 0.7), rnd(0.25, 0.4), 0.016, rnd(0, 0.15)); } noiseHit(0.3, 'bandpass', 900, 500, 0.04, 2); } // crowd "ohhh!"
   else if (name === 'boing') { tone('sine', 220, 760, 0.22, 0.06); tone('sine', 330, 990, 0.18, 0.03, 0.05); }
   else if (name === 'pop') sfx.pop();
 }
@@ -1703,7 +1703,7 @@ function goalEvent(id, val) {
     g.have = g.need; g.done = true;
     if (id === 'tower') towerStar.visible = false;
     if (!SANDBOX) lvl.gain(goalBonus()); // a finished goal is a big boost to your monster level
-    sfx.goal(); citizens.cheer(2); persona.cheer(monster, scale());
+    sfx.goal(); citizens.alarm(2); persona.cheer(monster, scale());
     showBanner('⭐ GOAL! ⭐', '#ffd600', g.text, '#ffffff', 2.6);
     camera.getWorldPosition(camW); confetti(camW.x, camW.y + 0.4 * scale(), camW.z, 30, 1);
   }
@@ -1711,7 +1711,7 @@ function goalEvent(id, val) {
 // Daily Challenge: one goal a day across all cities, with a streak (daily.js)
 const daily = createDaily({ onDone: (d) => {
   if (!SANDBOX) lvl.gain(goalBonus() * 2);
-  sfx.goal(); citizens.cheer(3); persona.cheer(monster, scale());
+  sfx.goal(); citizens.alarm(3); persona.cheer(monster, scale());
   showBanner(d.milestone ? `🔥 ${d.streak} DAY STREAK! 🔥` : '📅 DAILY CHALLENGE! 📅', '#ff9100', d.streak > 1 ? `${d.text} · ${d.streak} days in a row!` : `${d.text} · Come back tomorrow!`, '#ffffff', 3.2);
   camera.getWorldPosition(camW); confetti(camW.x, camW.y + 0.4 * scale(), camW.z, 50, 1);
 } });
@@ -1827,7 +1827,7 @@ function addScore(pts, pos, word) {
   if (!SANDBOX && state === 'play') lvl.gain(pts);
   const mult = Math.min(1 + Math.floor(combo / 8), 9);
   score += pts * mult;
-  if (mult > lastMult) citizens.cheer(1);
+  if (mult > lastMult) citizens.alarm(1);
   if (mult > lastMult) { popup(`COMBO x${mult}!`, v3().copy(pos).add(v3(0, 0.28 * scale(), 0)), 0.55 * scale(), '#d500f9', 1.4); goalEvent('combo', mult); }
   lastMult = mult;
   if (word && popT <= 0) { popup(word, pos, 0.38 * scale(), pick(BURST_COLORS), 1.0); popT = 0.25; }
@@ -2046,7 +2046,7 @@ function checkSupport(b) {
   plantCheck(b);
   if (b === tallest && !goalDone('tower') && (b.aliveCount <= b.n0 * 0.45 || topLayer(b) < b.ny * 0.5)) {
     goalEvent('tower'); popup('TOWER TOPPLED!', v3(b.x, 0.6 * scale(), b.z), 0.6 * scale(), '#ffea00', 1.6);
-    fx.bigMoment(b); citizens.cheer(2);
+    fx.bigMoment(b); citizens.alarm(2);
   }
   if (!b.down && b.aliveCount <= b.n0 * 0.12) {
     b.down = true; goalEvent('down');
