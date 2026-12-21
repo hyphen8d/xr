@@ -109,6 +109,8 @@ function check(name, t) {
           const s = await t.page.evaluate(() => {
             const K = window.__kaiju, R = K.renderer, V = K.dolly.position.clone(), out = { tris: 0, calls: 0 };
             R.setAnimationLoop(null); // step it by hand, so a slow machine sees the same moments as a fast one
+            const gl = R.getContext(), DRAW = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'];
+            for (const n of DRAW) gl[n] = () => {}; // only the counts matter here: really drawing 40 frames in software takes minutes on CI
             for (let i = 0; i < 40; i++) {
               K.setYaw(i * 0.7); K.healPlayer(100);
               const bs = K.buildings().filter(b => b.aliveCount > 0), b = bs[i * 13 % bs.length];
@@ -118,6 +120,7 @@ function check(name, t) {
               const t0 = performance.now(); while (performance.now() - t0 < 34); // the clock is real: one 34 ms frame
               K.loop(); const r = R.info.render; out.tris = Math.max(out.tris, r.triangles); out.calls = Math.max(out.calls, r.calls);
             }
+            for (const n of DRAW) delete gl[n];
             R.setAnimationLoop(K.loop); return out;
           });
           const line = `level 3 while smashing: ${Math.round(s.tris / 1000)}k tris, ${s.calls} draws (budget ${BUSY.tris / 1000}k, ${BUSY.calls})`;
@@ -180,7 +183,9 @@ function check(name, t) {
         await t.page.waitForFunction(() => window.__robot && window.__robot.state === 'menu', null, { timeout: 60000 });
         await t.page.click('#btnScreen');
         await t.page.keyboard.down('KeyW');
-        await settle(t.page, 2500);
+        // frame steps are capped, so a slow machine covers less ground per second: wait for the metre, not the clock
+        await t.page.waitForFunction(() => window.__robot.dolly.position.z < -1, null, { timeout: 15000 }).catch(() => {});
+        await settle(t.page, 500);
         const r = await t.page.evaluate(() => { const R = window.__robot, i = R.renderer.info.render; return { st: R.state, z: R.dolly.position.z, tris: i.triangles, calls: i.calls }; });
         r.st === 'run' && r.z < -1 ? ok(`runs (${(-r.z).toFixed(1)} m)`) : fail(`${name}: holding W left state "${r.st}" at z ${r.z.toFixed(2)}`);
         const line = `alley: ${Math.round(r.tris / 1000)}k tris, ${r.calls} draws (budget ${ROBOT_BUDGET.tris / 1000}k, ${ROBOT_BUDGET.calls})`;
