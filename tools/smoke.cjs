@@ -254,6 +254,17 @@ function check(name, t) {
       await t.page.close();
     }
     {
+      // Blossom Pond streak: 5 minutes or more keeps it even when you end early, less doesn't, and it is saved
+      const d = new Date(), pad = (n) => String(n).padStart(2, '0'), y = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
+      const yk = `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}`;
+      const t = await open(browser, base, 'pond/', { seed: { 'pond:schema': '5', 'pond:stats': JSON.stringify({ minutes: 40, sessions: 4, streak: 4, best: 4, lastDay: yk }) } });
+      await t.page.waitForFunction(() => window.__pond && window.__pond.state === 'menu', null, { timeout: 60000 });
+      const r = await t.page.evaluate(() => { const st = () => JSON.parse(localStorage.getItem('pond:stats')), P = window.__pond.prog; P.finish(3, false); const a = st(); P.finish(2.5, false); return [a, st()]; });
+      r[0].streak === 4 && r[1].streak === 5 && r[1].sessions === 4 ? ok('pond streak: 3 min no, 5.5 min in all yes, saved') : fail('pond streak wrong: ' + JSON.stringify(r));
+      check('pond streak', t);
+      await t.page.close();
+    }
+    {
       // Daily Challenge (daily.js): finishing today after yesterday grows the streak, and it is saved
       const d = new Date(), pad = (n) => String(n).padStart(2, '0'), y = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
       const yk = `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}`;

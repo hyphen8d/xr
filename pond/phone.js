@@ -53,6 +53,7 @@ const CSS = `
   background: rgba(255,255,255,.75); border: 2px solid #fff; color: ${LOOK.ink}; box-shadow: 0 2px 8px rgba(120,60,90,.12); -webkit-tap-highlight-color: transparent; line-height: 1.1; text-align: left; }
 #sheet button:active { transform: scale(.97); }
 #sheet button.on { background: linear-gradient(#ee86a6, #d4557d); color: #fff; }
+#sheet button.go .lab { text-align: center; }
 #sheet button.go { background: linear-gradient(#ee86a6, #d4557d); color: #fff; font-size: 24px; min-height: 60px; }
 #sheet button.locked { opacity: .5; }
 #sheet button small { display: block; font-size: 13px; font-weight: 600; opacity: .8; margin-top: 2px; }
@@ -102,6 +103,7 @@ export function phonePanel(panel, { choose, vr }) {
     lab.textContent = it.kind === 'mix' && !it.value ? `${it.label}: Off` : it.label;
     if (it.sub && it.toggle == null) { const s = document.createElement('small'); s.textContent = it.sub; lab.append(s); }
     if (it.kind === 'mix') { const bar = document.createElement('span'); bar.className = 'bar'; const f = document.createElement('i'); f.style.width = `${Math.round((it.value || 0) * 100)}%`; bar.append(f); lab.append(bar); }
+    if (it.phoneSub) { const s = document.createElement('small'); s.textContent = it.phoneSub; lab.append(s); }
     b.append(lab);
     if (it.toggle != null) { const s = document.createElement('span'); s.className = 'sw'; b.append(s); }
     if (it.bar != null) { const bar = document.createElement('span'); bar.className = 'bar'; const f = document.createElement('i'); f.style.width = `${Math.round(it.bar * 100)}%`; bar.append(f); lab.append(bar); }
@@ -166,7 +168,7 @@ export function phonePanel(panel, { choose, vr }) {
 
 // Screen Wake Lock: a 20 minute session must not let the phone lock itself (that would stop the sound)
 let lock = null, want = false;
-async function grab() { try { if (want && !lock && navigator.wakeLock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) { lock = null; } }
+async function grab() { try { if (want && !lock && navigator.wakeLock && document.visibilityState === 'visible') { const l = await navigator.wakeLock.request('screen'); if (!want || lock) { l.release().catch(() => {}); return; } /* no longer needed by the time it came */ lock = l; l.addEventListener('release', () => { if (lock === l) lock = null; }); } } catch (e) { lock = null; } }
 document.addEventListener('visibilitychange', grab); // the browser drops it when you switch away; take it back on return
 // iPhone backup: some iOS versions say yes to the wake lock but let the screen sleep anyway (Home Screen apps
 // before iOS 18.4) or have none at all (before 16.4). A tiny silent, muted video playing in a loop keeps an

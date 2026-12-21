@@ -181,9 +181,10 @@ A session with no breathing pattern (`sits.js`). It works with every length, the
 ### Session length and the Gong
 
 - **Lengths:** 1, 3, 5, 10, 15 or 20 minutes, all open from the start.
-- **Gong:** a soft singing-bowl gong (felt mallet, long fade) at every whole minute of breathing, the last one as time runs out. It has its own level, so it still rings with Nature and Music turned off. Off by default; the Gong switch on the menu turns it on.
+- **Gong:** a soft singing-bowl gong (felt mallet, long fade) at every whole minute of breathing in between. It has its own level, so it still rings with Nature and Music turned off. Off by default; the Gong switch on the menu turns it on.
 - **Long sessions get quieter.** In sessions of 10 minutes or more the count goes away after 3 minutes and the words fade to a whisper by 5, while the blossom and its ring keep leading the breath.
-- The temple bell starts and ends each session.
+- **The soft gong opens and closes every session**, so you know when it is over with your eyes shut. It has its own level, so it rings with Nature and Music turned off. (If Temple Bell is switched on in Test Tools > Sound Layers, that rings instead.)
+- **Keep Going** after a pause gives you three seconds to settle, then starts on a fresh breath in. The Paused card shows the time left. A session always finishes its last breath, so the timer ends on "Last Breath".
 
 ### The menu
 
@@ -235,7 +236,7 @@ A light, gentle rain by day or night (`rain.js`). Thin soft streaks fall all aro
 
 Nothing is locked. Every exercise, every length and Night are open from the start. Progress is your daily streak and your koi:
 
-- **Streak lanterns.** A floating lantern lights on the pond for each day in a row (up to 7).
+- **Streak lanterns.** A floating lantern lights on the pond for each day in a row (up to 7). A day counts when you finish a session of any length, or sit for 5 minutes or more in all, even if you end early. Koi always need a finished session.
 - **Koi.** Each finished session brings a koi, and each koi stays in the pond for 30 days, so the pond shows your last month of practice. A new koi glows by the dock after a session.
 - **A full pond.** The pond holds 12 koi. Once it is full, each session makes one koi grow a little bigger and brighter instead (up to four steps each).
 - **Streak rewards** stay once earned:
