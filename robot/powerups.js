@@ -8,7 +8,7 @@ import { makeSign } from './yard.js';
 
 export const TUNE = {
   on: true, boost: true, magnet: true, shield: true,
-  every: 3,            // a power-up on every Nth cell along the way out
+  every: 3,            // a power-up every N x 7 m along the track
   boostTime: 3.5,      // s
   boostMul: 1.6,       // speed x this while boosting
   boostMin: 7,         // m/s: a boost always moves you at least this fast, even with small swings

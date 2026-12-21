@@ -82,7 +82,8 @@ export function createDevPanel({ renderer, scene, camera, source, again }) {
     g2.fillStyle = '#1b2230'; g2.font = `bold ${w < 80 ? 40 : 36}px Arial, sans-serif`; g2.textAlign = 'center'; g2.fillText(text, x + w / 2, y + h / 2 + 2); g2.textAlign = 'left';
     hits.push({ x, y, w, h, tap });
   }
-  const title = (s) => s.charAt(0).toUpperCase() + s.slice(1).replace(/([A-Z])/g, ' $1');
+  const NAMES = { powerups: 'Power-Ups', nearmiss: 'Near Miss' };
+  const title = (s) => NAMES[s] || s.charAt(0).toUpperCase() + s.slice(1).replace(/([A-Z])/g, ' $1');
 
   // pointers: a laser from each controller while the panel is open
   const ctrls = [0, 1].map(i => renderer.xr.getController(i));

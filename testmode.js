@@ -19,9 +19,10 @@
     ]],
     ['Runaway Robot', [
       ['Robot Dev Mode', 'robot/?dev=1'],
-      ['Small Maze', 'robot/?short=1'],
+      ['Short Track', 'robot/?short=1'],
       ['No Drones', 'robot/?drones=0'],
-      ['Same Maze Every Run', 'robot/?seed=42'],
+      ['Same Track Every Run', 'robot/?seed=42'],
+      ['No Crate Walls', 'robot/?climb=0'],
       ['Touch Pad', 'robot/?touch=1'],
     ]],
     ['Kaiju Stomp', [
