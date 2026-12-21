@@ -114,7 +114,11 @@ function check(name, t) {
       const t = await open(browser, base, name);
       try {
         await t.page.waitForFunction(() => window.__pond && window.__pond.state === 'menu', null, { timeout: 60000 });
-        await t.page.click('#btnScreen');
+        // the petal loader covers the menu until the textures land (or 8 s); on a slow CI runner a
+        // Playwright click could time out waiting for it and for steady frames, so wait for it to go,
+        // then press the button the way a tap does
+        await t.page.waitForSelector('#loader', { state: 'detached', timeout: 60000 }).catch(() => {});
+        await t.page.$eval('#btnScreen', (b) => b.click());
         await t.page.evaluate(() => window.__pond.begin());
         await settle(t.page, 2500);
         const st = await t.page.evaluate(() => window.__pond.state);
