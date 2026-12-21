@@ -55,11 +55,11 @@
   a.game:active { transform: translateY(8px); box-shadow: 0 4px 0 #222; }
   .art { position: relative; aspect-ratio: 400 / 230; border-bottom: 7px solid #222; overflow: hidden; }
   .art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .info { flex: 1; padding: 18px 22px 24px; text-align: center; }
+  .info { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 18px 22px 24px; text-align: center; }
   .name { font-size: 46px; line-height: 1; letter-spacing: 1px; color: #fff; -webkit-text-stroke: 2px #222; paint-order: stroke fill;
     text-shadow: 0 5px 0 #222; }
-  .desc { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 800; font-size: 20px; margin-top: 10px; color: #3a3a3a; }
-  .play { display: inline-block; margin-top: 16px; padding: 12px 34px; font-size: 30px; letter-spacing: 1px; color: #222; background: #7ee081;
+  .desc { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 800; font-size: 20px; margin: 10px 0 16px; color: #3a3a3a; }
+  .play { display: inline-block; margin-top: auto; padding: 12px 34px; font-size: 30px; letter-spacing: 1px; color: #222; background: #7ee081;
     border: 5px solid #222; border-radius: 999px; box-shadow: 0 6px 0 #222; }
   a.game:hover .play { background: #a3f59a; }
 
@@ -109,15 +109,17 @@
   /* Runaway Robot tile: the robot runs, the drone bobs behind, bolts spin */
   .robot .name { color: #ff7a1a; }
   .robot .info { background: #ffe9d2; }
-  .runner { animation: runbob .32s ease-in-out infinite alternate; }
-  @keyframes runbob { from { transform: translateY(0); } to { transform: translateY(-6px); } }
-  .armA { transform-origin: 236px 128px; animation: armA .32s ease-in-out infinite alternate; }
-  .armB { transform-origin: 252px 128px; animation: armA .32s ease-in-out infinite alternate-reverse; }
-  @keyframes armA { from { transform: rotate(-35deg); } to { transform: rotate(35deg); } }
-  .drone { animation: hover 1.4s ease-in-out infinite; }
-  @keyframes hover { 0%, 100% { transform: translate(0, 0) rotate(-3deg); } 50% { transform: translate(8px, -8px) rotate(3deg); } }
-  .boltspin { transform-box: fill-box; transform-origin: center; animation: boltspin 1.2s linear infinite; }
-  @keyframes boltspin { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.2); } }
+  .runner { animation: runbob .25s ease-in-out infinite alternate; }
+  @keyframes runbob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+  .limb { transform-box: fill-box; transform-origin: 50% 12%; animation: swing .5s ease-in-out infinite alternate; }
+  .limb.rev { animation-direction: alternate-reverse; }
+  .limb.leg { transform-origin: 50% 0; animation-name: stride; }
+  @keyframes swing { from { transform: rotate(-40deg); } to { transform: rotate(40deg); } }
+  @keyframes stride { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
+  .drone { animation: hover 1.6s ease-in-out infinite; }
+  @keyframes hover { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(10px, -6px); } }
+  .boltbob { animation: boltbob 1.2s ease-in-out infinite; }
+  @keyframes boltbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 
   /* city skyline footer */
   .city { position: fixed; left: 0; right: 0; bottom: 0; height: 150px; z-index: 0; pointer-events: none; }
@@ -171,7 +173,7 @@
     <path d="M108 44 l5 13 13 5 -13 5 -5 13 -5 -13 -13 -5 13 -5z" fill="#ffd23f" stroke="#222" stroke-width="4"/>
   </svg>
 </header>
-<div class="tag">Pick a game, then put on your headset!</div>
+<div class="tag">Pick a game!</div>
 
 <main>
   <a class="game stomp" href="stomp/">
@@ -214,7 +216,7 @@
     <div class="info">
       <div class="name">KAIJU STOMP</div>
       <div class="desc">Be a giant monster. Smash the city!</div>
-      <div class="play">PLAY ▶</div>
+      <div class="play">SMASH ▶</div>
     </div>
   </a>
 
@@ -267,8 +269,7 @@
         <g stroke="#222" stroke-width="4" stroke-linejoin="round">
           <path d="M-10 170 Q30 110 90 120 Q130 128 150 170Z" fill="#8a7458"/>
           <rect x="18" y="128" width="56" height="18" rx="4" fill="#3a7ad2" transform="rotate(-12 46 137)"/>
-          <circle cx="104" cy="140" r="13" fill="#2a2a30"/><circle cx="104" cy="140" r="5" fill="#8a7458"/>
-          <rect x="52" y="104" width="22" height="26" fill="#d24a3a" transform="rotate(10 63 117)"/>
+          <rect x="112" y="136" width="20" height="22" fill="#d24a3a" transform="rotate(10 122 147)"/>
           <path d="M290 170 Q330 118 380 124 Q410 130 420 170Z" fill="#7a6650"/>
           <rect x="322" y="122" width="50" height="17" rx="4" fill="#4aa65a" transform="rotate(14 347 130)"/>
           <rect x="300" y="138" width="20" height="24" fill="#e8b23a"/>
@@ -277,10 +278,10 @@
         <path d="M150 230 L188 166 M250 230 L214 166" stroke="#8a6c4a" stroke-width="10"/>
         <!-- bolts -->
         <g fill="#ffc93a" stroke="#222" stroke-width="3">
-          <path class="boltspin" d="M300 104 l8 -5 8 5 v9 l-8 5 -8 -5Z"/><path class="boltspin" d="M330 92 l8 -5 8 5 v9 l-8 5 -8 -5Z" style="animation-delay:-.4s"/><path class="boltspin" d="M360 104 l8 -5 8 5 v9 l-8 5 -8 -5Z" style="animation-delay:-.8s"/>
+          <path class="boltbob" d="M300 104 l8 -5 8 5 v9 l-8 5 -8 -5Z"/><path class="boltbob" d="M330 92 l8 -5 8 5 v9 l-8 5 -8 -5Z" style="animation-delay:-.4s"/><path class="boltbob" d="M360 104 l8 -5 8 5 v9 l-8 5 -8 -5Z" style="animation-delay:-.8s"/>
         </g>
         <!-- crusher drone -->
-        <g class="drone" stroke="#222" stroke-width="4" stroke-linejoin="round">
+        <g transform="translate(0 -14)"><g class="drone" stroke="#222" stroke-width="4" stroke-linejoin="round">
           <path d="M70 56 h-34 M126 56 h34" stroke-width="5"/><ellipse cx="34" cy="54" rx="20" ry="4" fill="#dfefff"/><ellipse cx="162" cy="54" rx="20" ry="4" fill="#dfefff"/>
           <ellipse cx="98" cy="76" rx="40" ry="30" fill="#f5c518"/>
           <path d="M60 84 h76" stroke-dasharray="10 8" stroke-width="7"/>
@@ -288,16 +289,17 @@
           <path d="M86 90 Q98 100 110 90" fill="none"/>
           <path d="M98 106 v14" stroke-width="3"/><path d="M84 130 a14 14 0 0 1 28 0 h-8 a6 6 0 0 0 -12 0Z" fill="#e8443a"/>
           <circle cx="98" cy="44" r="6" fill="#ff7a1a"/>
-        </g>
+        </g></g>
         <!-- the runaway robot -->
         <g class="runner" stroke="#222" stroke-width="4" stroke-linejoin="round">
-          <path class="armB" d="M252 128 l14 22" stroke="#a9b4c0" stroke-width="9" stroke-linecap="round"/>
-          <path d="M236 160 l-12 14 M256 160 l12 12" stroke="#a9b4c0" stroke-width="9" stroke-linecap="round"/>
+          <path d="M200 112 h16 M194 124 h20 M200 136 h14" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".9"/>
+          <rect class="limb rev" x="250" y="122" width="11" height="30" rx="5.5" fill="#a9b4c0"/>
+          <rect class="limb leg" x="232" y="156" width="11" height="20" rx="5" fill="#a9b4c0"/>
+          <rect class="limb leg rev" x="249" y="156" width="11" height="20" rx="5" fill="#a9b4c0"/>
           <rect x="226" y="118" width="40" height="44" rx="10" fill="#eef2f6"/><rect x="236" y="130" width="20" height="10" rx="3" fill="#ff7a1a"/>
           <rect x="226" y="82" width="40" height="34" rx="14" fill="#eef2f6"/><rect x="232" y="90" width="28" height="16" rx="8" fill="#1b2230"/><circle cx="252" cy="98" r="4" fill="#5ff2ff" stroke="none"/>
           <path d="M240 82 v-12" stroke-width="3"/><circle cx="240" cy="68" r="4" fill="#ff7a1a"/>
-          <path class="armA" d="M236 128 l-14 22" stroke="#eef2f6" stroke-width="10" stroke-linecap="round"/>
-          <path d="M204 112 h16 M198 124 h20 M204 136 h14" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".9"/>
+          <rect class="limb" x="231" y="122" width="12" height="30" rx="6" fill="#eef2f6"/>
         </g>
       </svg>
     </div>

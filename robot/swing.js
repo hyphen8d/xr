@@ -5,10 +5,10 @@
 // shaking one controller doesn't cheat. On a screen (touch pad or keys) setManual() sets the speed.
 import * as THREE from 'three';
 
-export const MAX = 10.4;  // m/s at a full, wide pump (doubled 2026-12-20)
+export const MAX = 12.5;  // m/s at a full, wide pump (doubled, then +20%, 2026-12-20)
 export const STEPS = 5;   // speed steps on the wrist gauge
 const DEAD = 0.15;        // hand speed (m/s) that counts as standing still
-const GAIN = 4.5;         // m/s of running per m/s of hand pump over DEAD, at a normal swing size
+const GAIN = 5.4;         // m/s of running per m/s of hand pump over DEAD, at a normal swing size
 const STROKE = 0.4;       // m: a normal swing (hand travel from one turn to the next). Bigger swings multiply speed, up to 2x
 const UP = 8, DOWN = 6;   // m/s² speeding up and slowing down (under two seconds to stop)
 
