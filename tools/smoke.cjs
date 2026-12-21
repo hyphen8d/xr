@@ -264,6 +264,17 @@ function check(name, t) {
         sv === '{"rook":[2,null,null]}' ? ok('tap and drag finish a step, saved') : fail(`${name}: chess:learn is ${sv}`);
         await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 });
         (await t.page.evaluate(() => window.__chess.play.learn.rook?.[0])) === 2 ? ok('progress kept after reload') : fail(`${name}: progress lost on reload`);
+        // a full game: your move, Old Tock's answer, Take Back, kept over a reload, and a win that counts once
+        await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Play Old Tock');
+        const tap2 = (a, b) => t.page.evaluate(([a, b]) => { window.__chess.control.tap(a); window.__chess.control.tap(b); }, [a, b]), yours = (n) => t.page.waitForFunction((n) => { const m = window.__chess.play.match, g = m.game; return g?.history().length === n && window.__chess.control.game; }, n, { timeout: 20000 });
+        await yours(0); await tap2('e2', 'e4'); await yours(2); await tap2('d2', 'd4'); await yours(4);
+        await t.page.click('#card button >> text=Take Back'); await yours(2);
+        const kept = await t.page.evaluate(() => JSON.parse(localStorage.getItem('chess:game')).moves.length);
+        await t.page.evaluate(() => localStorage.setItem('chess:game', JSON.stringify({ robot: 'tock', moves: ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6'] })));
+        await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 }); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Continue Game');
+        await yours(6); await tap2('h5', 'f7'); await t.page.waitForFunction(() => /You Won/.test(document.getElementById('card').innerText), null, { timeout: 20000 });
+        const end = await t.page.evaluate(() => [localStorage.getItem('chess:game'), localStorage.getItem('chess:wins'), localStorage.getItem('chess:learn')].join(' '));
+        kept === 2 && end === 'null {"tock":{"won":1,"lost":0,"drawn":0}} {"rook":[2,null,null]}' ? ok('full game: Old Tock answers, take back, kept after reload, win counted') : fail(`${name}: full game kept ${kept}, then ${end}`);
         // VR hands: reach for the knight, squeeze, carry it, let go (controllers faked)
         const vr = await t.page.evaluate(() => {
           const C = window.__chess, K = C.control, h = K.hands[1], V = C.camera.position.constructor; C.renderer.setAnimationLoop(null);

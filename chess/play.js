@@ -1,27 +1,28 @@
-// Chess Quest: what happens on the board. The hall's menu, the piece refresher (lessons.js) and the Free Board.
+// Chess Quest: what happens on the board. The hall's menu, the piece refresher (lessons.js) and the Free Board. Full games are in match.js.
 import { Chess } from './lib/chess.js';
 import { LESSONS, letterOf, reach, fewest, par } from './lessons.js';
 import { sqX, sqZ, Y0 } from './board.js';
 import { Save } from './save.js';
 import { speedTest } from './engine.js';
+import { createMatch } from './match.js';
 
 const NICE = ['Tidy.', 'Like clockwork.', 'Smooth as oil.', 'My springs approve.', 'Precisely so.'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const PROMO = [['q', 'Queen'], ['r', 'Rook'], ['b', 'Bishop'], ['n', 'Knight']];
 
 export function createPlay({ board, ui, control, tock, sfx, engine, later, raise, inVR, V }) {
-  let learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
+  let match = null, learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
   const stepsDone = (l) => l.steps.filter((_, i) => learn[l.id]?.[i] != null).length, done = (l) => stepsDone(l) === l.steps.length;
   const soon = (secs, fn) => { const r = run; later(secs, () => { if (r === run) fn(); }); };
-  const enter = (v) => { view = v; run++; control.use(null); board.unmark(); };
+  const enter = (v) => { view = v; run++; match?.stop(); control.use(null); board.unmark(); };
   const glance = (s) => tock.lookAt(V(sqX(s), Y0, sqZ(s)));
   const START = () => { const m = {}; for (const row of new Chess().board()) for (const q of row) if (q) m[q.square] = q.color === 'w' ? q.type.toUpperCase() : q.type; return m; };
 
   // ---- the menu
   function menu(hello = false) {
-    enter('menu'); board.set(START()); const n = LESSONS.filter(done).length, next = LESSONS.findIndex(l => !done(l));
-    ui.show({ kicker: 'CHESS QUEST', title: 'Piece Refresher', body: [n === LESSONS.length ? 'All seven finished. Play any of them again.' : n ? `${n} of ${LESSONS.length} finished. Pick any lesson.` : 'Quick lessons for every piece. Skip what you know.'],
-      buttons: [...LESSONS.map((l, i) => ({ label: l.name, tick: done(l), kind: i === next ? 'gold' : 'blue', on: () => lesson(i) })), { label: 'Free Board', kind: 'teal', on: () => free() }, ...(inVR() ? [{ label: 'Table Up', on: () => raise(3) }, { label: 'Table Down', on: () => raise(-3) }] : [])] });
+    enter('menu'); board.set(START()); const n = LESSONS.filter(done).length;
+    ui.show({ kicker: 'CHESS QUEST', title: 'What Shall We Do?', body: [n === LESSONS.length ? 'All seven piece lessons finished!' : n ? `${n} of ${LESSONS.length} piece lessons finished.` : 'Play a game, or warm up a piece.'],
+      buttons: [{ label: match.saved() ? 'Continue Game' : 'Play Old Tock', kind: 'gold', on: () => match.open() }, ...LESSONS.map((l, i) => ({ label: l.name, tick: done(l), kind: 'blue', on: () => lesson(i) })), { label: 'Free Board', kind: 'teal', on: () => free() }, ...(inVR() ? [{ label: 'Table Up', on: () => raise(3) }, { label: 'Table Down', on: () => raise(-3) }] : [])] });
     ui.say(hello ? 'Good evening. I am Old Tock. No rush, I run on springs.' : n === LESSONS.length ? 'Every piece, wound and ready.' : 'What shall we practise?'); if (hello) tock.react('nod');
   }
 
@@ -67,19 +68,23 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
     control.use(rules);
   }
 
+  // make a move in the game and show it on the board
+  function apply(game, move, fast = false) {
+    const m = game.move(move), a = m.from, b = m.to, row = b[1]; m.captured && !m.flags.includes('e') ? sfx.take() : sfx.place();
+    if (m.flags.includes('e')) { board.take(b[0] + a[1]); sfx.take(); }
+    board.move(a, b, { fast }); glance(b);
+    if (m.flags.includes('k')) board.move('h' + row, 'f' + row); if (m.flags.includes('q')) board.move('a' + row, 'd' + row);
+    if (m.promotion) board.become(b, m.color === 'w' ? m.promotion.toUpperCase() : m.promotion); // at once, so a quick next move finds the right piece
+    return m;
+  }
+
   // rules of a real game for control.js: legal moves, castling, en passant, promotion
   function rulesFor(game, { after, wrong, hide = false }) {
     const legal = (s) => game.moves({ square: s, verbose: true });
     return { hideTargets: hide, wrong, canPick: (s) => game.get(s)?.color === game.turn(), targets: (s) => [...new Set(legal(s).map(m => m.to))],
       drop(a, b) {
         const ms = legal(a).filter(m => m.to === b), fast = this.fast; if (!ms.length) return false;
-        const play = (promotion) => {
-          const m = game.move({ from: a, to: b, promotion }), row = m.to[1]; m.captured && !m.flags.includes('e') ? sfx.take() : sfx.place();
-          if (m.flags.includes('e')) { board.take(m.to[0] + m.from[1]); sfx.take(); }
-          board.move(a, b, { fast }); glance(b);
-          if (m.flags.includes('k')) board.move('h' + row, 'f' + row); if (m.flags.includes('q')) board.move('a' + row, 'd' + row);
-          if (m.promotion) board.become(b, m.color === 'w' ? m.promotion.toUpperCase() : m.promotion); after(m); // at once: the pawn already stands there
-        };
+        const play = (promotion) => after(apply(game, { from: a, to: b, promotion }, fast));
         if (!ms[0].promotion) { play(); return true; }
         const back = ui.model; control.use(null); board.move(a, b, { fast });
         // the pawn waits on the last row while you choose
@@ -107,6 +112,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
     ui.show({ kicker: 'ENGINE TEST', title: 'Engine Speed', body: ['Measures how fast the chess engine thinks on this device. Takes under a minute.'], buttons: [{ label: 'Run Test', kind: 'gold', on: go }, { label: 'All Lessons', on: () => menu() }] }); ui.say('Shall we see how fast I think?');
   }
 
-  const play = { menu, lesson, free, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
+  match = createMatch({ board, ui, control, tock, sfx, engine, later, save: Save, rulesFor, apply, enter, menu });
+  const play = { menu, lesson, free, match, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
   return play;
 }

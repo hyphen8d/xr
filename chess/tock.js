@@ -38,10 +38,10 @@ export function createTock(scene) {
     sh.add(bake(g)); return sh;
   });
 
-  let t = 0, blink = 2, act = null, at = 0, yaw = 0, pitch = 0.18; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0); let lookFor = 0;
+  let t = 0, blink = 2, act = null, at = 0, arm = 0, yaw = 0, pitch = 0.18; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0); let lookFor = 0;
   return {
     root, neck, mouth: V(0, 1.3, -0.6),
-    react(kind) { act = kind; at = 0; },                       // 'nod', 'think', 'no', 'cheer'
+    react(kind, sq) { act = kind; at = 0; arm = sq && sq[0] > 'd' ? 1 : 0; }, // 'nod', 'think', 'no', 'cheer', 'reach' (with the arm nearer a square)
     lookAt(p, secs = 1.5) { look.copy(p); lookFor = secs; },   // world position; goes back to you after a while
     update(dt, you) {
       t += dt; at += dt;
@@ -54,7 +54,8 @@ export function createTock(scene) {
       let nx = 0, ny = 0, nz = Math.sin(t * 0.6) * 0.025, lift = 0; const e = Math.max(0, 1 - at / 1.3);
       if (act === 'nod') nx = Math.sin(at * 11) * 0.16 * e; else if (act === 'no') ny = Math.sin(at * 10) * 0.22 * e; else if (act === 'think') nz += Math.sin(Math.min(1, at / 1.6) * Math.PI) * 0.2; else if (act === 'cheer') { nx = Math.sin(at * 12) * 0.1 * e; lift = Math.sin(Math.min(1, at / 1.2) * Math.PI); }
       neck.rotation.set(pitch + nx, yaw + ny, nz, 'YXZ'); neck.position.y = 1.17 + Math.sin(t * 1.7) * 0.004;
-      arms.forEach((a, i) => { a.rotation.x = -lift * 1.1 + Math.sin(t * 1.3 + i * 2) * 0.012; a.rotation.z = (i ? 1 : -1) * lift * 0.35; });
+      const reach = act === 'reach' ? Math.sin(Math.min(1, at / 0.7) * Math.PI) : 0;
+      arms.forEach((a, i) => { a.rotation.x = -lift * 1.1 - (i === arm ? reach * 0.45 : 0) + Math.sin(t * 1.3 + i * 2) * 0.012; a.rotation.z = (i ? 1 : -1) * lift * 0.35; });
     },
   };
 }
