@@ -19,6 +19,7 @@
   button { font: 24px "Lilita One", system-ui, sans-serif; letter-spacing: 1px; width: 100%; margin: 7px 0; padding: 14px; border: 5px solid #222; border-radius: 999px; background: #fff; color: #222; box-shadow: 0 6px 0 #222; cursor: pointer; }
   button:active { transform: translateY(4px); box-shadow: 0 2px 0 #222; }
   #btnVR { background: #7ee081; font-size: 28px; }
+  button.garage { background: #ffd34a; }
   #btnVR:disabled { background: #ddd; color: #888; box-shadow: none; cursor: default; }
   .note { font: 600 15px system-ui, sans-serif; color: #6a5a4a; min-height: 18px; }
   a.home { display: inline-block; margin-top: 10px; padding: 8px 16px; color: #3a24a8; font-size: 20px; text-decoration: none; }
@@ -54,6 +55,7 @@
     <button id="btnVR" disabled>Enter VR</button>
     <div class="note" id="xrnote">No headset here. Open this page on the Quest to play in VR.</div>
     <button id="btnScreen">Play On Screen</button>
+    <button id="btnGarage" class="garage">Garage</button>
     <a class="home" href="../">◀ All Games</a>
   </div>
 </div>
@@ -62,6 +64,7 @@
     <h1 id="doneTitle">Stage Clear!</h1>
     <div class="big" id="doneStats"></div>
     <button id="btnAgain">Next Stage</button>
+    <button id="btnGarage2" class="garage">Garage</button>
     <a class="home" href="../">◀ All Games</a>
   </div>
 </div>

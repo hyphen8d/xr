@@ -24,6 +24,7 @@
       ['Same Track Every Run', 'robot/?seed=42'],
       ['No Crate Walls', 'robot/?climb=0'],
       ['Touch Pad', 'robot/?touch=1'],
+      ['Garage With 2000 Bolts', 'robot/?bolts=2000'],
     ]],
     ['Kaiju Stomp', [
       ['Max Monster Level', 'stomp/?lvl=20'],

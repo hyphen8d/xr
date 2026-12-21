@@ -167,6 +167,34 @@ function check(name, t) {
       await t.page.close();
     }
 
+    {
+      // Runaway Robot Garage: opens, buys with test bolts, wears it, and a test flag saves nothing
+      const name = 'robot/?bolts=500';
+      console.log(name);
+      const t = await open(browser, base, name);
+      try {
+        await t.page.waitForFunction(() => window.__robot && window.__robot.state === 'menu', null, { timeout: 60000 });
+        await t.page.click('#btnGarage');
+        await settle(t.page, 800);
+        const r = await t.page.evaluate(() => { const R = window.__robot, i = R.renderer.info.render; return { st: R.state, open: R.garage.isOpen, tris: i.triangles, calls: i.calls }; });
+        r.st === 'garage' && r.open ? ok('Garage opens') : fail(`${name}: Garage button left state "${r.st}"`);
+        const line = `garage: ${Math.round(r.tris / 1000)}k tris, ${r.calls} draws (budget ${ROBOT_BUDGET.tris / 1000}k, ${ROBOT_BUDGET.calls})`;
+        if (r.tris > ROBOT_BUDGET.tris || r.calls > ROBOT_BUDGET.calls) fail(line); else ok(line);
+        // tap Sky Blue, then Buy, on the board (canvas pixels -> screen)
+        const tap = (cx, cy) => t.page.evaluate(([cx, cy]) => { const R = window.__robot, p = R.garage.panel; p.updateMatrixWorld();
+          const v = p.localToWorld(p.position.clone().set((cx / 1024 - 0.5) * 2, (0.5 - cy / 700) * 2 * 700 / 1024, 0)).project(R.camera);
+          return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, [cx, cy]).then(([x, y]) => t.page.mouse.click(x, y));
+        await tap(300, 280); await settle(t.page, 200); await tap(400, 630); await settle(t.page, 200);
+        const g = await t.page.evaluate(() => ({ b: window.__robot.garage.bolts, paint: window.__robot.garage.wear.paint, ls: Object.keys(localStorage).filter(k => k.startsWith('robot:')) }));
+        g.paint === 'p-sky' && g.b === 460 ? ok('buys and wears Sky Blue') : fail(`${name}: buying left ${JSON.stringify(g)}`);
+        g.ls.length ? fail(`${name}: test flag wrote saves ${g.ls}`) : ok('test flags save nothing');
+        await tap(860, 630); await settle(t.page, 300);
+        (await t.page.evaluate(() => window.__robot.state)) === 'run' ? ok('RUN! starts a run') : fail(`${name}: RUN! did not start a run`);
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t);
+      await t.page.close();
+    }
+
     console.log('saved progress');
     {
       // an old (pre-schema) save must survive untouched and be backed up first

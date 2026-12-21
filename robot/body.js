@@ -5,6 +5,7 @@
 // On a screen the same hands hang at the bottom of the view and swing with your speed.
 import * as THREE from 'three';
 import { STEPS, RUN } from './swing.js';
+import { dress, colours } from './looks.js';
 import { tune } from './tune.js';
 const VIEW = tune('view', { vignette: 0.85 }, { vignette: [0, 1, 0.05, 'Speed Vignette'] });
 
@@ -29,8 +30,9 @@ function bake(group) {
 }
 
 // one robot hand: fingers point down -z, palm faces -y, forearm runs back along +z
-function handParts(left, curl) {
-  const g = new THREE.Group(), s = left ? -1 : 1;
+// wear: the Garage look (paint, stripes, antenna, sticker, part); see looks.js
+function handParts(left, curl, wear) {
+  const g = new THREE.Group(), s = left ? -1 : 1, { paint: WHITE, trim: ORANGE } = colours(wear);
   const mesh = (geo, color, x, y, z, parent = g) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color })); m.position.set(x, y, z); parent.add(m); return m; };
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), S = (r) => new THREE.SphereGeometry(r, 8, 6), C = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n);
   mesh(B(0.09, 0.036, 0.1), WHITE, 0, 0, 0);
@@ -48,6 +50,7 @@ function handParts(left, curl) {
   const t = new THREE.Group(); t.position.set(-s * 0.047, -0.008, -0.01); t.rotation.set(-curl * 0.6, -s * 0.6, 0); g.add(t);
   mesh(S(0.012), STEEL, 0, 0, 0, t); mesh(B(0.02, 0.018, 0.04), WHITE, 0, 0, -0.024, t);
   if (left) { const d = mesh(C(0.04, 0.04, 0.012, 20), 0x10161f, 0, 0.051, 0.2); } // gauge face
+  dress(g, left, wear, { paint: WHITE, trim: ORANGE });
   return g;
 }
 
@@ -64,9 +67,10 @@ function counterTexture() {
   } };
 }
 
-export function createBody({ renderer, dolly, camera }) {
+export function createBody({ renderer, dolly, camera, wear = null }) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const geos = [false, true].map(left => ({ open: bake(handParts(left, 0.35)), fist: bake(handParts(left, 1.3)) }));
+  const makeGeos = (w) => [false, true].map(left => ({ open: bake(handParts(left, 0.35, w)), fist: bake(handParts(left, 1.3, w)) }));
+  let geos = makeGeos(wear);
   const hands = [0, 1].map(i => new THREE.Mesh(geos[i].fist, mat));
   hands.forEach(h => { h.frustumCulled = false; });
 
@@ -134,6 +138,12 @@ export function createBody({ renderer, dolly, camera }) {
     sourceFor(i) { return srcs[i]; },
     gripPos(i, out) { if (!srcs[i] || !grips[i].visible) return null; return out.copy(grips[i].position); }, // in the dolly's space
     gripWorld(i, out) { if (!srcs[i] || !grips[i].visible) return null; return grips[i].getWorldPosition(out); },
+    // put on a new Garage look (rebakes both hands, keeps each hand open or closed)
+    setLook(w) {
+      const old = geos; geos = makeGeos(w);
+      hands.forEach((h, i) => { h.geometry = h.geometry === old[i].open ? geos[i].open : geos[i].fist; });
+      old.forEach(o => { o.open.dispose(); o.fist.dispose(); });
+    },
     setBolts(n, mult = 1) { if (n !== shownBolts || mult !== shownMult) { shownBolts = n; shownMult = mult; cnt.draw(n, mult); } },
     update(dt, step, speed) {
       setGauge(step, speed);

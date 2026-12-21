@@ -25,7 +25,7 @@ export const KEYS = {
 // Keys in ALWAYS would still save under test flags; keep it for settings only, never progress.
 const ALWAYS = new Set();
 
-export const TEST_FLAGS = ['short', 'seed', 'drones', 'pipes', 'dev', 'bolts'];
+export const TEST_FLAGS = ['short', 'seed', 'drones', 'pipes', 'climb', 'dev', 'bolts'];
 const Q = new URLSearchParams(location.search);
 export const testing = TEST_FLAGS.some(f => Q.has(f));
 
