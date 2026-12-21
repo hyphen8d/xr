@@ -3,6 +3,7 @@
 // again. Hints come in three steps: a question, the piece, the square. 6 of 8 on your own earns the rank, for good.
 //   const quest = createQuest({ ...the parts play.js has..., rulesFor, apply, enter, menu });   quest.open()   questCheck()
 import { Chess } from './lib/chess.js';
+import { HAND } from './tock.js';
 import { PUZZLES } from './puzzles.js';
 
 const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }, pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -61,7 +62,7 @@ export function createQuest({ board, ui, control, tock, sfx, engine, later, save
   }
   function reset(fresh = false) { // the position again, with Black's move played out the first time
     turn++; game = new Chess(q.fen); board.clear(); control.use(null); if (!fresh) { game.move(q.pre); board.sync(game); ready(); return; }
-    board.sync(game); card([KINDS[q.kind].body]); soon(0.7, () => { apply(game, q.pre); soon(0.5, ready); });
+    board.sync(game); card([KINDS[q.kind].body]); soon(0.7, () => { apply(game, q.pre, false, true); soon(HAND.done, ready); });
   }
   const rules = { after: (m) => answer(m), wrong: () => { tock.react('no'); ui.say(game.inCheck() ? 'You are in check, so that one has to wait.' : 'It cannot go there. Try a glowing square.'); } };
   function ready() { light(); card([KINDS[q.kind].body]); control.use(rulesFor(game, rules)); }
@@ -74,10 +75,10 @@ export function createQuest({ board, ui, control, tock, sfx, engine, later, save
     slips++; tock.react('think'); ui.say('Hmm. Let us see what happens next.'); const t = turn, fen = game.fen(), over = game.isGameOver(); board.trail([[m.from, 'last'], [m.to, 'last']]); card(['Watch what Black does.'], []);
     const reply = over ? Promise.resolve(null) : engine.think(fen, { depth: 9 }).then(r => r.best).catch(() => null);
     reply.then(best => { if (t !== turn || !live) return; soon(0.9, () => {
-      let why = 'There is a stronger move. Look again.'; const r = best ? apply(game, best) : null; if (r) board.trail([[r.from, 'last'], [r.to, 'last']]);
+      let why = 'There is a stronger move. Look again.'; const r = best ? apply(game, best, false, true) : null; if (r) board.trail([[r.from, 'last'], [r.to, 'last']]); soon(r ? HAND.done : 0.05, () => {
       if (over) why = 'That ends in a draw. You can do better.'; else if (game.isCheckmate()) why = 'That lets Black checkmate you.'; else if (r?.captured) why = `Black's ${NAME[r.piece]} takes your ${NAME[r.captured]}.`; else if (q.kind === 'mate') why = 'The black king is still in the game.';
       sfx.no(); ui.say(pick(['Never mind. Wind it back.', 'Good to know. Try again.', 'Every gear slips sometimes.'])); card([why], [{ label: 'Try Again', kind: 'gold', on: () => reset() }, { label: 'All Ranks', on: open }]);
-    }); });
+    }); }); });
   }
   function right(m) {
     const alone = !hints && !slips; marks().push(alone ? 1 : 0); S.skill = Math.max(400, Math.min(1100, S.skill + (alone ? 25 : -20))); S.seen = [q.id, ...S.seen.filter(x => x !== q.id)].slice(0, 300);

@@ -4,10 +4,11 @@ import { LESSONS, letterOf, reach, fewest, par } from './lessons.js';
 import { sqX, sqZ, Y0 } from './board.js';
 import { Save } from './save.js';
 import { speedTest } from './engine.js';
+import { HAND } from './tock.js';
 import { createMatch } from './match.js';
 import { createQuest, questCheck } from './quest.js';
 import { createTray } from './tray.js';
-import * as PIECES from './pieces.js'; // SETS, the chess sets to choose from, once it has them
+import { SETS } from './pieces.js';
 
 const NICE = ['Tidy.', 'Like clockwork.', 'Smooth as oil.', 'My springs approve.', 'Precisely so.'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -18,7 +19,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
   const stepsDone = (l) => l.steps.filter((_, i) => learn[l.id]?.[i] != null).length, done = (l) => stepsDone(l) === l.steps.length;
   const soon = (secs, fn) => { const r = run; later(secs, () => { if (r === run) fn(); }); };
   const enter = (v) => { view = v; run++; match?.stop(); quest?.stop(); control.use(null); board.unmark(); tray.show(null); };
-  const tray = createTray(board.root), captured = (game) => tray.show(view === 'game' || view === 'free' ? game : null); board.onSync = captured;
+  const tray = createTray(board.root), captured = (game, wait = 0.1) => tray.show(view === 'game' || view === 'free' ? game : null, wait); board.onSync = captured;
   const glance = (s) => tock.lookAt(V(sqX(s), Y0, sqZ(s)));
   const START = () => { const m = {}; for (const row of new Chess().board()) for (const q of row) if (q) m[q.square] = q.color === 'w' ? q.type.toUpperCase() : q.type; return m; };
 
@@ -32,11 +33,11 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
   }
   // ---- settings. The hall (hall.js) and the chess sets (pieces.js) say what they offer; a row is only here if they do.
   function settings(say = 'Let us get comfortable.') {
-    enter('settings'); board.set(START()); const again = (fn, words = '') => () => { fn(); settings(words); }, coach = Save.json('coach', true) !== false, cm = raise(0), sets = PIECES.SETS;
+    enter('settings'); board.set(START()); const again = (fn, words = '') => () => { fn(); settings(words); }, coach = Save.json('coach', true) !== false, cm = raise(0), sets = SETS;
     const rows = [
       ...(inVR() ? [{ label: 'Table Height', icon: 'height', value: cm ? `${cm > 0 ? '+' : '−'}${Math.abs(cm)} cm` : 'Normal', less: again(() => raise(-3)), more: again(() => raise(3)) }] : []),
       { label: 'Coach', icon: 'chat', options: [[true, 'On'], [false, 'Off']].map(([v, label]) => ({ label, sel: v === coach, on: again(() => Save.set('coach', v), v ? 'I will speak up before a big mistake.' : 'Not a word from me, then.') })) },
-      ...(sets ? [{ label: 'Chess Set', icon: 'knight', options: sets.LIST.map(([id, label]) => ({ label, sel: id === sets.id, on: again(() => sets.use(id)) })) }] : []),
+      { label: 'Chess Set', icon: 'knight', options: sets.LIST.map(([id, label]) => ({ label, sel: id === sets.id, on: again(() => sets.use(id)) })) },
       ...(hall ? [{ label: 'Time Of Day', icon: 'sunset', options: hall.TIMES.map(([id, label]) => ({ label, sel: id === hall.time, on: again(() => hall.setTime(id)) })) }] : []),
       ...(hall ? hall.SOUNDS.filter(([id]) => id !== 'rain' || hall.time === 'rain').map(([id, label]) => { const n = hall.volume(id); return { label, icon: { fire: 'fire', clocks: 'clock', music: 'music', rain: 'rain' }[id] || 'music', level: n, less: again(() => hall.setVolume(id, Math.max(0, n - 1))), more: again(() => hall.setVolume(id, Math.min(4, n + 1))) }; }) : []),
     ];
@@ -92,12 +93,13 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
   }
 
   // make a move in the game and show it on the board
-  function apply(game, move, fast = false) {
-    const m = game.move(move), a = m.from, b = m.to, row = b[1]; m.captured && !m.flags.includes('e') ? sfx.take() : sfx.place();
-    if (m.flags.includes('e')) { board.take(b[0] + a[1]); sfx.take(); }
-    board.move(a, b, { fast }); glance(b);
-    if (m.flags.includes('k')) board.move('h' + row, 'f' + row); if (m.flags.includes('q')) board.move('a' + row, 'd' + row);
-    captured(game); if (m.promotion) board.become(b, m.color === 'w' ? m.promotion.toUpperCase() : m.promotion); // at once, so a quick next move finds the right piece
+  // byHand: Old Tock picks the piece up and carries it, which takes HAND.done seconds
+  function apply(game, move, fast = false, byHand = false) {
+    const m = game.move(move), a = m.from, b = m.to, row = b[1], how = byHand ? { ...HAND, hop: 0.085 } : { fast }, land = byHand ? HAND.wait + HAND.secs - 0.05 : 0, at = (secs, fn) => secs ? soon(secs, fn) : fn(); at(land, () => m.captured && !m.flags.includes('e') ? sfx.take() : sfx.place());
+    if (m.flags.includes('e')) { board.take(b[0] + a[1], land); at(land, () => sfx.take()); }
+    board.move(a, b, how); if (byHand) { soon(how.wait, () => sfx.pick()); tock.carry(board.things[b], how.wait, how.secs); } else glance(b); const rook = byHand ? { wait: land } : {};
+    if (m.flags.includes('k')) board.move('h' + row, 'f' + row, rook); if (m.flags.includes('q')) board.move('a' + row, 'd' + row, rook);
+    captured(game, land); if (m.promotion) board.become(b, m.color === 'w' ? m.promotion.toUpperCase() : m.promotion); // at once, so a quick next move finds the right piece
     return m;
   }
 

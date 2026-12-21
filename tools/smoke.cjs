@@ -293,6 +293,10 @@ function check(name, t) {
           h.fingers.update = real; h.src = null; C.begin('screen'); return out;
         });
         clk.lined === 'p/p' && clk.once === 3 && clk.twice === 2 && clk.after === 0 ? ok('chess clock: a finger push takes back once; captured pieces line up and go back') : fail(`${name}: chess clock ${JSON.stringify(clk)}`);
+        // chess sets: switch live and keep the choice; Old Tock's hand holds the piece he moves
+        const cs = await t.page.evaluate(async () => { const { SETS } = await import(performance.getEntriesByType('resource').find(r => /chess\/pieces\.js/.test(r.name)).name), C = window.__chess, out = []; for (const [id] of SETS.LIST) { SETS.use(id); C.board.update(0.01, 0); out.push(id + C.board.flock.kinds.wn.count + (C.board.flock.kinds.wn.geometry.index.count > 0) + JSON.parse(localStorage.getItem('chess:set'))); } SETS.use('wood');
+          const o = C.board.things.e7; C.board.move('e7', 'e5', { wait: 0.5, secs: 0.6 }); C.tock.carry(o, 0.5, 0.6); for (let i = 0; i < 48; i++) { C.board.update(1 / 60, 0); C.tock.update(1 / 60, null); } const a = C.tock.arms.find(a => a.job); return [out.join(), a ? Math.hypot(a.p.x - o.position.x, a.p.z - 0.84 - o.position.z) < 0.001 : 'no hand'].join(' '); });
+        cs === 'wood2truewood,marble2truemarble,robot2truerobot true' ? ok('chess sets switch and are saved; Old Tock carries his piece') : fail(`${name}: sets ${cs}`);
         // challenges: every position checked, a slip shown and retried, hints, a whole set to earn the rank, all saved
         const qc = await t.page.evaluate(() => window.__chess.play.questCheck()); qc.bad.length ? fail('challenges: ' + qc.bad.slice(0, 5).join('; ')) : ok(`${qc.n} challenge positions are sound`);
         await t.page.click('#card button >> text=Challenges'); await t.page.click('#card button >> text=Pawn');
