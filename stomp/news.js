@@ -7,6 +7,17 @@
 // Open it any time with ?news=1.
 const NEWS = [
   {
+    id: '2026-12-21-grab-everything',
+    version: 'Beta 3',
+    date: 'Dec 21, 2026',
+    title: 'Grab Helicopters and Trains!',
+    new: [
+      ['🚁', 'Grab Helicopters', 'Reach up and squeeze to catch one. Then throw it!'],
+      ['🚂', 'Grab The Train', 'Squeeze the train and the whole train comes along. Swing it around and smash!'],
+    ],
+    ask: 'What should you be able to grab next?',
+  },
+  {
     id: '2026-12-20-keep-smashing',
     version: 'Beta 2',
     date: 'Dec 20, 2026',
