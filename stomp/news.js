@@ -10,8 +10,10 @@ const NEWS = [
     id: '2026-12-21-big-city-update',
     version: 'Beta 3',
     date: 'Dec 21, 2026',
-    title: 'New Cities, Victory Laps and Big Grabs!',
+    title: 'Daily Challenges, New Cities and Big Grabs!',
     new: [
+      ['📅', 'Daily Challenge', 'A new smash goal every day. It counts in every city you play!'],
+      ['🔥', 'Streaks', 'Finish it every day to grow your streak. How long can you go?'],
       ['🏙️', 'Themed Cities', 'Skyscraper City, Brick Harbor, Garden Town, Factory Town, Candy Town and Busy City!'],
       ['🗺️', 'Never The Same', 'Every city is built fresh, so the river, roads and parks move around each time.'],
       ['🎉', 'Victory Lap', 'Crushed a city? Keep smashing as long as you want!'],
