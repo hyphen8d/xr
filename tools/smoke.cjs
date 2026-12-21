@@ -268,17 +268,23 @@ function check(name, t) {
         const quick = () => t.page.evaluate(() => { window.__chess.renderer.render = () => {}; }); // the picture was measured above; without it the game's clock runs at full speed here
         await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Play Old Tock');
         const tap2 = (a, b) => t.page.evaluate(([a, b]) => { window.__chess.control.tap(a); window.__chess.control.tap(b); }, [a, b]), yours = (n) => t.page.waitForFunction((n) => { const m = window.__chess.play.match, g = m.game; return g?.history().length === n && window.__chess.control.game; }, n, { timeout: 20000 });
-        await yours(0); await tap2('e2', 'e4'); await yours(2); await tap2('d2', 'd4'); await yours(4);
+        await yours(0); await t.page.click('#card button >> text=Coach Off'); await tap2('e2', 'e4'); await yours(2); await tap2('d2', 'd4'); await yours(4);
         await t.page.click('#card button >> text=Take Back'); await yours(2);
         const kept = await t.page.evaluate(() => JSON.parse(localStorage.getItem('chess:game')).moves.length);
         await t.page.evaluate(() => localStorage.setItem('chess:game', JSON.stringify({ robot: 'tock', moves: ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6'] })));
         await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 }); await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Continue Game');
         await yours(6); await tap2('h5', 'f7'); await t.page.waitForFunction(() => /You Won/.test(document.getElementById('card').innerText), null, { timeout: 20000 });
         const end = await t.page.evaluate(() => [localStorage.getItem('chess:game'), localStorage.getItem('chess:wins'), localStorage.getItem('chess:learn')].join(' '));
+        // the coach: stops a hung queen, says why, and takes it back
+        await t.page.evaluate(() => { localStorage.setItem('chess:coach', 'true'); localStorage.setItem('chess:game', JSON.stringify({ robot: 'tock', moves: ['e2e4', 'e7e5', 'a2a3', 'd7d5'] })); window.__chess.play.match.open(); });
+        await yours(4); await tap2('d1', 'g4'); await t.page.waitForFunction(() => /Look Again/.test(document.getElementById('card').innerText), null, { timeout: 20000 });
+        const said = await t.page.evaluate(() => document.getElementById('card').innerText); await t.page.click('#card button >> text=Take Back'); await yours(4);
+        /bishop can take your queen on g4/.test(said) ? ok('coach warns before a big mistake and says why') : fail(`${name}: coach said ${said}`);
+        await t.page.click('#card button >> text=Menu');
         kept === 2 && end === 'null {"tock":{"won":1,"lost":0,"drawn":0}} {"rook":[2,null,null]}' ? ok('full game: Old Tock answers, take back, kept after reload, win counted') : fail(`${name}: full game kept ${kept}, then ${end}`);
         // challenges: every position checked, a slip shown and retried, hints, a whole set to earn the rank, all saved
         const qc = await t.page.evaluate(() => window.__chess.play.questCheck()); qc.bad.length ? fail('challenges: ' + qc.bad.slice(0, 5).join('; ')) : ok(`${qc.n} challenge positions are sound`);
-        await t.page.click('#card button >> text=Menu'); await t.page.click('#card button >> text=Challenges'); await t.page.click('#card button >> text=Pawn');
+        await t.page.click('#card button >> text=Challenges'); await t.page.click('#card button >> text=Pawn');
         const card = (re) => t.page.waitForFunction((re) => new RegExp(re).test(document.getElementById('card').innerText), re, { timeout: 20000 }), ready = () => t.page.waitForFunction(() => window.__chess.control.game, null, { timeout: 20000 });
         const solve = (right) => t.page.evaluate((right) => { const C = window.__chess, Q = C.play.quest, a = Q.question.ans, m = right ? { from: a.slice(0, 2), to: a.slice(2, 4) } : Q.game.moves({ verbose: true }).find(m => m.lan !== a && !m.promotion); C.control.tap(m.from); C.control.tap(m.to); }, right);
         for (let i = 0; i < 8; i++) {

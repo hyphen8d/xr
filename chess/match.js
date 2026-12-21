@@ -1,9 +1,9 @@
 // Chess Quest: a full game against a robot. For now one opponent, Old Tock on easy: you are White, he makes
-// mistakes a beginner can punish. The game is kept (chess:game) until it ends, so taking the headset off is fine.
+// mistakes a beginner can punish. With the coach on, he also stops you before a big mistake and says why (coach.js). The game is kept (chess:game) until it ends, so taking the headset off is fine.
 //   const match = createMatch({ ...the parts play.js has..., rulesFor, apply, enter, menu });   match.open(fresh)
 import { Chess } from './lib/chess.js';
+import { judge, NAME, WORTH } from './coach.js';
 
-const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }, WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export const ROBOTS = {
   // depth: how far he looks. oops: how often he plays a clearly worse move, one that costs him between these two `slip` numbers, in hundredths of a pawn.
@@ -23,8 +23,9 @@ export function choose(robot, lines, ply, rnd = Math.random) {
 export function simpleMove(game, rnd = Math.random) { const ms = game.moves({ verbose: true }); return ms.map(m => ({ m, v: (m.captured ? WORTH[m.captured] : 0) + rnd() })).sort((a, b) => b.v - a.v)[0].m.lan; }
 
 export function createMatch({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu }) {
-  const robot = ROBOTS.tock; let game = null, turn = 0, note = '', rules = null; // turn: goes up whenever something changes, so a late answer can tell it is late
+  const robot = ROBOTS.tock; let game = null, turn = 0, note = '', rules = null, before = null; // turn: goes up whenever something changes, so a late answer can tell it is late
   const wins = () => save.json('wins', {}).tock || { won: 0, lost: 0, drawn: 0 };
+  const coaching = () => save.json('coach', true) !== false, DEPTH = 9; // how far the coach looks
   const saved = () => { const m = save.json('game', null)?.moves; return Array.isArray(m) && m.length ? m : null; };
   const keep = () => save.set('game', game.isGameOver() ? null : { robot: 'tock', moves: game.history({ verbose: true }).map(m => m.lan) });
   const soon = (secs, fn) => { const t = turn; later(secs, () => { if (t === turn && game) fn(); }); };
@@ -36,7 +37,7 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
   function card() {
     const mine = game.turn() === 'w', p = points(), n = game.history().length;
     ui.show({ kicker: `YOU VS ${robot.name.toUpperCase()}`, title: !mine ? `${robot.name} Is Thinking` : game.inCheck() ? 'You Are In Check' : 'Your Move', body: [note || 'You play White. White goes first.', p > 0 ? `You are ${p} ahead on pieces.` : p < 0 ? `He is ${-p} ahead on pieces.` : 'Pieces are even.'],
-      buttons: [...(n > 1 || (n && mine) ? [{ label: 'Take Back', on: back }] : []), ...(n ? [{ label: 'New Game', on: sure }] : []), { label: 'Menu', on: () => menu() }] });
+      buttons: [...(n > 1 || (n && mine) ? [{ label: 'Take Back', on: back }] : []), ...(n ? [{ label: 'New Game', on: sure }] : []), { label: coaching() ? 'Coach Off' : 'Coach On', on: () => { save.set('coach', !coaching()); sfx.click(); ui.say(coaching() ? 'I will speak up before a big mistake.' : 'Not a word from me, then. Good luck.'); if (mine) { before = coaching() ? look(game.fen()) : null; } card(); } }, { label: 'Menu', on: () => menu() }] });
   }
   function sure() { // never throw a game away on one press
     const t = ++turn; control.use(null); ui.show({ kicker: 'NEW GAME', title: 'Start Over?', body: ['This game will be gone.'], buttons: [{ label: 'Keep Playing', kind: 'gold', on: () => { if (t === turn) go(); } }, { label: 'Start Over', on: () => open(true) }] });
@@ -47,12 +48,23 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
   // whoever's turn it is, get them going
   function go() {
     turn++; trail(); if (game.isGameOver()) return over(); card();
-    if (game.turn() === 'w') { control.use(rules); return; }
+    if (game.turn() === 'w') { before = coaching() ? look(game.fen()) : null; control.use(rules); return; } // he studies your position while you do
     control.use(null); const t = turn, fen = game.fen(), at = performance.now(), n = game.moves().length, ply = game.history().length; tock.react('think');
     engine.think(fen, { depth: robot.depth, lines: n }).then(r => choose(robot, r.lines, ply)).catch(() => null).then(move => {
       if (t !== turn) return; const wait = Math.max(0.05, 1.1 + Math.random() * 0.8 - (performance.now() - at) / 1000);
       soon(wait, () => { let m; try { m = apply(game, move || simpleMove(game)); } catch (e) { m = apply(game, simpleMove(game)); } tock.react('reach', m.to); note = `${robot.name}: ${tell(m)}.`; keep(); comment(m); turn++; soon(0.45, go); });
     });
+  }
+  const look = (fen) => engine.think(fen, { depth: DEPTH, lines: 1 }).then(r => ({ fen, r })).catch(() => null);
+  // your move is on the board: say something useful about it, or hold everything if it is a big mistake
+  async function weigh(m) {
+    const t = turn, seen = before, fen = game.fen(), on = () => { if (t === turn && game) { turn++; soon(0.4, go); } };
+    if (!seen || game.isCheckmate()) return on();
+    const [a, b] = await Promise.all([seen, game.isGameOver() ? { r: { lines: [] } } : look(fen)]); if (t !== turn || !game) return; if (!a || !b || a.fen !== m.before) return on();
+    const j = judge(a.fen, m.lan, a.r, b.r); api.last = j;
+    if (j.grade !== 'blunder') { if ((j.grade === 'best' || j.grade === 'good') && j.why) { tock.react('nod'); ui.say(j.why); } else if (j.grade === 'best' && Math.random() < 0.25) ui.say(pick(['Precisely the move I feared.', 'Oh, that is a good one.', 'Tidy.'])); return on(); }
+    turn++; tock.react('no'); sfx.no(); ui.say('Wait. Are you sure about that one?');
+    ui.show({ kicker: `COACH ${robot.name.toUpperCase()}`, title: 'Look Again', body: [j.why], buttons: [{ label: 'Take Back', kind: 'gold', on: () => { game.undo(); board.sync(game); note = ''; keep(); ui.say('Good. Take another look.'); go(); } }, { label: 'Keep It', on: () => { ui.say('As you wish.'); go(); } }] });
   }
   function comment(m) {
     if (game.isGameOver()) return; if (game.inCheck()) ui.say('Check. Mind your king.');
@@ -71,9 +83,9 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
     if (!game.history().length) save.set('game', null);
     const m = game.history({ verbose: true }).at(-1); if (m) note = `${m.color === 'w' ? 'You' : robot.name}: ${tell(m)}.`;
     board.clear(); board.sync(game); engine.start().catch(() => {});
-    rules = rulesFor(game, { after(m) { control.use(null); keep(); note = `You: ${tell(m)}.`; ui.say(''); turn++; soon(0.4, go); },
+    rules = rulesFor(game, { after(m) { control.use(null); keep(); note = `You: ${tell(m)}.`; ui.say(''); turn++; weigh(m); },
       wrong(a) { tock.react('no'); ui.say(game.inCheck() ? 'Your king is in check. Move him, block it, or take the attacker.' : game.moves({ square: a }).length ? `The ${NAME[game.get(a).type]} cannot go there. Try a glowing square.` : 'That one is stuck for now. Try another piece.'); } });
     ui.say(old ? 'Welcome back. I kept the board just as it was.' : wins().won ? 'Again? Splendid. You have the White pieces.' : 'A proper game! You have the White pieces. I will go easy.'); if (!old) tock.react('nod'); go();
   }
-  return { open, saved, wins, stop() { turn++; game = null; }, get game() { return game; }, get robot() { return robot; } };
+  const api = { last: null, open, saved, wins, stop() { turn++; game = null; }, get game() { return game; }, get robot() { return robot; } }; return api;
 }

@@ -323,6 +323,7 @@ You sit at a wooden table in a clock tower hall at dusk. Across from you is **Ol
 More is on the way: harder ranks and a ladder of smarter robots to beat.
 
 - **Play Old Tock.** A full game with you as White. He plays on easy: he makes real mistakes, more of them when he's ahead, and doesn't always spot a checkmate. His last move stays lit, **Take Back** rewinds his move and yours, and the game waits for you if you leave (**Continue Game**). Your wins are counted.
+- **Coach.** In a full game, Old Tock stops you before a big mistake, tells you why ("Black's bishop can take your queen on g4") and lets you **Take Back** or **Keep It**. He also points out good finds, like a fork. **Coach Off** keeps him quiet.
 - **Challenges.** "What move should you make here?" Sets of eight positions in three ranks: **Pawn** (free pieces, getting out of check), **Knight** (bait or free, saving a piece) and **Bishop** (checkmate in one). A wrong move plays out what Black does next, then you try again. Hints come in three steps: a question, the piece, the square. Solve 6 of 8 on your own to earn the rank, and it's yours for good. The positions follow how well you're doing, and a set you leave waits for you.
 - **Piece Lessons.** Seven short lessons: Rook, Bishop, Queen, Knight, King, Pawn and Special Moves (castling, en passant, promotion). Most steps ask you to collect every coin with one piece, and tell you the fewest moves it can be done in. The rest ask for the right move in a real position, with a **Hint** button. Do them in any order and skip what you know.
 - **Free Board.** Move both sides by the real rules, with check, checkmate, draws, promotion and **Take Back**.
@@ -536,6 +537,7 @@ chess/              Chess Quest (uses stomp/lib's Three.js)
   main.js           start, seat and recentre in VR, screen framing, loop, window.__chess
   play.js           the menu, lesson steps, Free Board, promotion card, engine speed test
   match.js          full games against a robot: his turn, how he picks (and fluffs) moves, take back, saving, wins
+  coach.js          judges your move with the engine and finds a plain reason: hanging pieces, forks, missed checkmates
   quest.js          challenges: ranks, picking a set, hints, wrong moves played out, questCheck()
   puzzles.js        the 966 challenge positions, made by tools/chess-puzzles/ from the Lichess puzzle database (CC0)
   lessons.js        the seven lessons as data, and lessonCheck(), which proves each one can be solved
@@ -549,7 +551,7 @@ chess/              Chess Quest (uses stomp/lib's Three.js)
   kit.js            shape and texture helpers, bake() merges a model into a few draw calls
   engine.js         runs Stockfish in a worker: think(fen, { depth }), speedTest()
   sfx.js            WebAudio wood clicks, coins and chimes
-  save.js           the one door to saved chess progress (chess:learn, chess:quest, chess:game, chess:wins, chess:table)
+  save.js           the one door to saved chess progress (chess:learn, chess:quest, chess:coach, chess:game, chess:wins, chess:table)
   lib/              chess.js (rules, BSD-2) and Stockfish 19 lite (engine, GPL-3.0), with licences; see lib/README.md
 ```
 
