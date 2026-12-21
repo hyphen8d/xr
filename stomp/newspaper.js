@@ -1,7 +1,8 @@
 // KAIJU STOMP: the newspaper front page. When you leave a city (Next City), a goofy front page of
 // THE DAILY STOMP spins in, the old-movie way: a big headline about your rampage, a photo of your
 // monster posing in the wreck (taken by News Copter 7 the moment you leave), and a few silly stories.
-// Nobody is ever hurt: the stories are about citizens cheering, hopping and running for snacks.
+// Like an old monster movie, the paper is alarmed and grumpy: the town wants its city back and nobody
+// throws the monster a party. Nobody is ever hurt: everyone hopped or ran to safety.
 //
 // The photo: a full monster (head and arms, in its victory pose) stands where you stand, a camera
 // hovers up and out in front of it, and one frame is drawn into a corner of the game canvas and copied
@@ -40,20 +41,23 @@ const VERBS = {
   blizzorak: ['FREEZES', 'BRRR-NGS DOWN', 'CHILLS OUT IN', 'SNOWBALLS', 'BONKS'],
   any: ['SMASHES', 'CRUNCHES', 'FLATTENS', 'STOMPS', 'WRECKS'],
 };
-const KICKERS = ['EXTRA! EXTRA!', 'BREAKING NEWS!', 'SPECIAL EDITION!', 'READ ALL ABOUT IT!'];
+const KICKERS = ['EXTRA! EXTRA!', 'BREAKING NEWS!', 'MONSTER ALERT!', 'READ ALL ABOUT IT!'];
 const SUBS = [
-  'Tiny citizens: "Best day EVER!"',
-  'Everyone hopped to safety, and the fan club wants an autograph',
-  'Mayor asks: "Can you come back tomorrow?"',
-  'Bean Peeps run for snacks, cheer from the park',
-  'Nobody hurt, everybody hopping',
+  'Rush hour ruined! Everyone ran to safety, nobody is happy about it',
+  'Flustered mayor calls emergency meeting, forgets own name',
+  'Citizens hide in basements, shake fists from windows',
+  'Insurance offices swamped: "Is monster damage covered?"',
+  'Nobody hurt, everybody grumpy',
+  'Army asks: "Has anyone tried saying please?"',
 ];
 const QUOTES = [
-  ['"It stepped right over my hot dog stand!"', 'says a local hot dog seller.'],
-  ['"I waved and it ROARED back!"', 'says a happy little citizen.'],
-  ['"Best show in town. Ten stars!"', 'says the Monster Fan Club.'],
-  ['"My hat flew off! What a day!"', 'says a hopping Bean Peep.'],
-  ['"We\'ll build it even taller next time!"', 'says the city builder.'],
+  ['"I JUST washed that car!"', 'says a very grumpy driver.'],
+  ['"It stepped right on my hot dog stand!"', 'says a local hot dog seller.'],
+  ['"Somebody call... uh... somebody!"', 'says the flustered mayor.'],
+  ['"My hat flew off! Who pays for hats?"', 'says an annoyed Bean Peep.'],
+  ['"That was a brand new bridge!"', 'says the sobbing city builder.'],
+  ['"I\'m going to be SO late for work."', 'says a commuter, from under a bench.'],
+  ['"Go stomp somebody else\'s town!"', 'says a lady shaking her umbrella.'],
 ];
 const WEATHER = ['Cloudy with a chance of rubble.', 'Dusty, then sunny.', 'Light showers of bricks.', 'Windy near big monsters.', 'Clear skies, giant footprints.'];
 
@@ -159,11 +163,11 @@ function drawPage(cv, photo, I, font) {
   }
   // 2: what people said
   cy = top + 44;
-  g.font = `28px ${font}`; g.fillText('CITIZENS CHEER', cols[1], cy); cy += 40;
+  g.font = `28px ${font}`; g.fillText('CITIZENS FUME', cols[1], cy); cy += 40;
   g.font = `bold italic 25px ${serif}`;
   for (const l of wrap(g, I.quote[0], colW)) { g.fillText(l, cols[1], cy); cy += 30; }
   g.font = `23px ${serif}`;
-  for (const l of wrap(g, I.quote[1] + ' Everyone hopped to safety.', colW)) { g.fillText(l, cols[1], cy); cy += 28; }
+  for (const l of wrap(g, I.quote[1] + ' Everyone got away safe.', colW)) { g.fillText(l, cols[1], cy); cy += 28; }
   // 3: weather + what's next
   cy = top + 44;
   g.font = `28px ${font}`; g.fillText('WEATHER', cols[2], cy); cy += 36;
@@ -268,7 +272,7 @@ export function createNewspaper({ scene, camera, renderer, font, dress = (m) => 
     I.quote = pick(QUOTES);
     I.weather = pick(WEATHER);
     const nice = I.M.name[0] + I.M.name.slice(1).toLowerCase();
-    I.caption = I.mech ? `${nice} poses on the mech's gear pile.` : `${nice} takes a bow in ${I.theme || 'the city'}.`;
+    I.caption = I.mech ? `${nice} poses on the mech's gear pile.` : `${nice} caught gloating in the wreck of ${I.theme || 'the city'}.`;
     I.nextText = I.next === 'boss' ? 'A giant robot monster was spotted near town!' : `City ${I.level + 1}: who knows what's next?`;
     let photo = null;
     try { photo = snap(I); } catch (e) { photo = null; }
