@@ -209,7 +209,19 @@ function check(name, t) {
       ls['kaiju:schema'] ? ok(`schema ${ls['kaiju:schema']}`) : fail('kaiju:schema not set');
       const txt = await t.page.evaluate(() => document.getElementById('menu').innerText);
       /Continue/i.test(txt) ? ok('menu offers Continue') : fail('menu has no Continue for a saved city');
+      /Daily Challenge/.test(txt) ? ok('menu shows the Daily Challenge') : fail('menu has no Daily Challenge card');
       check('saved progress', t);
+      await t.page.close();
+    }
+    {
+      // Daily Challenge (daily.js): finishing today after yesterday grows the streak, and it is saved
+      const d = new Date(), pad = (n) => String(n).padStart(2, '0'), y = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
+      const yk = `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}`;
+      const t = await open(browser, base, 'stomp/', { seed: { 'kaiju:daily': JSON.stringify({ day: yk, id: 'cars', have: 30, done: true, streak: 4, best: 4, last: yk }) } });
+      await t.page.waitForFunction(() => window.__kaiju && window.__kaiju.daily, null, { timeout: 60000 });
+      const r = await t.page.evaluate(() => { const D = window.__kaiju.daily, c = D.today(); for (let i = 0; i < c.need; i++) D.event(c.id, c.need); return JSON.parse(localStorage.getItem('kaiju:daily')); });
+      r && r.done && r.streak === 5 && r.best === 5 ? ok('daily streak 4 -> 5, saved') : fail('daily streak not saved: ' + JSON.stringify(r));
+      check('daily challenge', t);
       await t.page.close();
     }
   } finally { await browser.close(); srv.close(); }
