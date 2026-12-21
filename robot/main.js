@@ -12,7 +12,8 @@
 // For the other modules (window.__robot): on(name, fn) gets 'bolt', 'combo', 'catch', 'stageStart',
 // 'stageEnd', 'reset' events; track, bolts, drones, pipes, climb, combo, speed, stage are live getters.
 import * as THREE from 'three';
-import { buildYard, makeSign, seeded } from './yard.js';
+import { buildYard, seeded } from './yard.js';
+import { makeSign, makeTally, fillTiles } from './ui.js';
 import { makeTrack, TRACK } from './track.js';
 import { createDrones, DRONES } from './drones.js';
 import { createPipes, PIPES } from './pipes.js';
@@ -135,7 +136,7 @@ function updatePops(dt) {
     const p = pops[i]; p.t += dt;
     camera.getWorldPosition(head); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
     p.m.position.copy(head).addScaledVector(fwd, 2.3); p.m.position.y = head.y + 0.55 + p.t * 0.25; p.m.lookAt(head.x, p.m.position.y, head.z);
-    p.m.scale.setScalar(p.t < 0.15 ? 0.6 + p.t / 0.15 * 0.6 : 1.2 - Math.min(0.2, p.t - 0.15));
+    const k = Math.min(1, p.t / 0.22); p.m.scale.setScalar(p.t < 0.22 ? 0.5 + 0.7 * (1 - (1 - k) ** 3) : 1.2 - Math.min(0.2, (p.t - 0.22) * 1.6)); // pop in, settle
     p.m.material.opacity = p.t < 1.1 ? 1 : Math.max(0, 1 - (p.t - 1.1) / 0.4);
     if (p.t > 1.5) { drop(p.m); pops.splice(i, 1); }
   }
@@ -170,23 +171,24 @@ function begin(m) {
   touch.show(m === 'screen' && (Q.get('touch') === '1' || (Q.get('touch') !== '0' && matchMedia('(pointer: coarse)').matches)));
   state = 'run'; stageStart();
 }
-function stageStart() { popSign(`STAGE ${stage}`, '#1b2230', '#5ff2ff', 'Pump Your Arms!'); emit('stageStart', { stage, length: track.length }); }
+function stageStart() { popSign(`STAGE ${stage}`, '#1b2230', '#5ff2ff', 'Escape The Junkyard!'); emit('stageStart', { stage, length: track.length }); }
 function finish() {
   if (state !== 'run') return;
   garage.bank(bolts.count); if (mode === 'vr') setTimeout(() => { if (state === 'done') openGarage(); }, 2500);
   state = 'done'; swing.reset(); drones.stop(); sfx.escape(); music.sting('finish'); extras.stop();
   rumble(0, 0.6, 200); rumble(1, 0.6, 200);
-  const t = clockText(time), sub = `Time ${t}  ·  Bolts ${bolts.count}  ·  Best Combo x${combo.best}  ·  Full Rows ${bolts.rowsDone} / ${bolts.rows}`;
-  doneSign = makeSign(`STAGE ${stage} CLEAR!`, '#1b2230', '#5aff8a', 2.8, mode === 'vr' ? sub + '  ·  Pull Trigger For Next Stage' : sub);
+  const t = clockText(time), stats = [['Time', t, '#5ff2ff'], ['Bolts', bolts.count, '#ffd34a'], ['Best Combo', 'x' + combo.best, '#ff9a4a'], ['Full Rows', `${bolts.rowsDone}/${bolts.rows}`, '#5aff8a']];
+  doneSign = makeTally(`STAGE ${stage} CLEAR!`, stats, mode === 'vr' ? 'Pull Trigger For Next Stage' : '');
   emit('stageEnd', { stage, time, bolts: bolts.count, rows: bolts.rowsDone, bestCombo: combo.best, catches: drones.catches });
   camera.getWorldPosition(head); camera.getWorldDirection(dir); dir.y = 0; dir.normalize();
   doneSign.position.copy(head).addScaledVector(dir, 3); doneSign.position.y = head.y + 0.2; doneSign.lookAt(head.x, doneSign.position.y, head.z);
   scene.add(doneSign);
-  $('doneStats').textContent = sub + '  ·  ' + extras.finish(time, doneSign); $('doneTitle') && ($('doneTitle').textContent = `Stage ${stage} Clear!`);
+  fillTiles($('doneStats'), stats); $('doneMore').textContent = extras.finish(time, doneSign).replace(/^ +· +/, ''); $('doneTitle').textContent = `Stage ${stage} Clear!`;
+  for (const c of doneSign.children) c.position.y = -1.2; // the ghost's sign hangs under the board
   if (mode === 'screen') setTimeout(() => { if (state === 'done') $('done').style.display = 'flex'; }, 900);
 }
 function again() { stage++; state = 'run'; reset(); sfx.go(); stageStart(); }
-function menu() { garage.close(); state = 'menu'; reset(); sfx.hum(0); touch.show(false); $('hud').style.display = 'none'; $('start').style.display = 'flex'; }
+function menu() { garage.close(); bank(); state = 'menu'; reset(); sfx.hum(0); touch.show(false); $('hud').style.display = 'none'; $('start').style.display = 'flex'; }
 const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 function rumble(i, s, ms) { const a = body.sourceFor(i)?.gamepad?.hapticActuators?.[0]; if (a) try { a.pulse(s, ms); } catch (e) {} }
@@ -269,7 +271,7 @@ function loop() {
     if (cmb === 'up') { sfx.row(); popSign(`COMBO x${combo.mult}!`, '#ff7a1a', '#ffffff', 'Keep Running!'); rumble(0, 0.7, 120); rumble(1, 0.7, 120); emit('combo', { mult: combo.mult }); body.setBolts(bolts.count, combo.mult); }
     else if (cmb === 'lost') { emit('combo', { mult: 1 }); body.setBolts(bolts.count, 1); }
     gotBolts(bolts.update(dt, head, hwd, camera, combo.mult));
-    if (youS > 10) startSign.visible = false;
+    startSign.visible = youS <= 10 && !pops.length; // the stage pop-up first, then the start sign
     if (youS > track.length - 0.3) finish();
   } else { camera.getWorldPosition(head); bolts.update(dt, head.setY(-9), [], camera); camera.getWorldPosition(head); drones.update(dt, head, false); }
   yard.update(elapsed, youS); garage.update(dt); updatePops(dt); speedNow = speed;
@@ -288,7 +290,7 @@ function gotBolts(list) {
 function flashRow() { if (mode !== 'screen') return; const e = $('bolts'); e.classList.remove('bonus'); void e.offsetWidth; e.classList.add('bonus'); }
 function hud() {
   const k = `${bolts.count}|${Math.floor(time)}|${swing.step}|${combo.mult}|${Math.round(combo.fill * 10)}`; if (k === hudKey) return; hudKey = k;
-  $('bolts').textContent = `Bolts ${bolts.count}`; $('time').textContent = `Stage ${stage} · ${clockText(time)}`;
+  $('boltsN').textContent = bolts.count; $('time').innerHTML = `<small>Stage ${stage}</small>${clockText(time)}`;
   const c = $('combo'); if (c) { c.textContent = `Combo x${combo.mult}`; c.style.setProperty('--fill', combo.fill); c.classList.toggle('hot', combo.mult > 1); }
   [...$('gauge').children].forEach((e, i) => { e.classList.toggle('on', i < swing.step); e.style.height = (12 + i * 5) + 'px'; });
 }
@@ -318,10 +320,11 @@ const garage = createGarage({ renderer, scene, camera, dolly, body, sfx, rumble,
 let garageFrom = 'menu'; // RUN! after a cleared stage goes on to the next one
 function openGarage() { if (state === 'run' || state === 'garage') return; garageFrom = state; sfx.start(); state = 'garage'; ['start', 'done', 'hud'].forEach(id => { $(id).style.display = 'none'; }); touch.show(false); garage.open(mode); }
 $('btnGarage').onclick = $('btnGarage2').onclick = () => openGarage();
+const bank = () => { $('bankN').textContent = garage.bolts; }; bank(); // the bolt bank on the menu's Garage button
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && state !== 'menu' && mode === 'screen') menu(); if ((e.code === 'Enter' || e.code === 'Space') && state === 'done') again(); if (e.code === 'KeyM') music.toggle(); });
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').disabled = false; $('xrnote').textContent = ''; } }).catch(() => {});
 if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
-else $('xrnote').textContent += ' On a computer: hold W to run, Shift to sprint, C to duck, drag to look.';
+else $('xrnote').insertAdjacentHTML('beforeend', '<br>On a computer: hold <kbd>W</kbd> to run, <kbd>Shift</kbd> to sprint, <kbd>C</kbd> to duck, drag to look.');
 
 const dev = DEV ? createDevPanel({ renderer, scene, camera, source: (i) => body.sourceFor(i), again: () => state === 'menu' ? begin('screen') : again() }) : null;
 build(seed);

@@ -59,10 +59,12 @@ function counterTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return { t, draw(n, mult = 1) {
     const g = c.getContext('2d'); g.clearRect(0, 0, 256, 96);
-    g.fillStyle = '#1b2230'; g.beginPath(); g.roundRect(4, 4, 248, 88, 30); g.fill(); g.lineWidth = 6; g.strokeStyle = '#ffd34a'; g.stroke();
-    g.fillStyle = '#ffd34a'; g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo(58 + 26 * Math.cos(k * Math.PI / 3), 48 + 26 * Math.sin(k * Math.PI / 3)); g.fill(); g.fillStyle = '#1b2230'; g.beginPath(); g.arc(58, 48, 10, 0, 7); g.fill();
-    g.fillStyle = '#ffd34a'; g.font = 'bold 64px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 160, 52);
-    if (mult > 1) { g.fillStyle = '#ff7a1a'; g.beginPath(); g.roundRect(186, 0, 70, 44, 18); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 34px "Arial Black", Arial, sans-serif'; g.fillText('x' + mult, 221, 24); } // combo
+    const F = '"Lilita One", "Arial Black", Arial, sans-serif';
+    g.fillStyle = '#222'; g.beginPath(); g.roundRect(2, 2, 252, 92, 32); g.fill();
+    g.fillStyle = '#1b2230'; g.beginPath(); g.roundRect(9, 9, 238, 78, 26); g.fill(); g.lineWidth = 5; g.strokeStyle = '#ffd34a'; g.stroke();
+    g.fillStyle = '#ffd34a'; g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo(58 + 26 * Math.cos(k * Math.PI / 3), 48 + 26 * Math.sin(k * Math.PI / 3)); g.fill(); g.lineWidth = 4; g.strokeStyle = '#222'; g.stroke(); g.fillStyle = '#1b2230'; g.beginPath(); g.arc(58, 48, 10, 0, 7); g.fill();
+    g.fillStyle = '#ffd34a'; g.font = `68px ${F}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 160, 52);
+    if (mult > 1) { g.fillStyle = '#222'; g.beginPath(); g.roundRect(182, 0, 74, 48, 20); g.fill(); g.fillStyle = '#ff7a1a'; g.beginPath(); g.roundRect(186, 3, 66, 40, 16); g.fill(); g.fillStyle = '#fff'; g.font = `36px ${F}`; g.fillText('x' + mult, 219, 25); } // combo
     t.needsUpdate = true;
   } };
 }
@@ -92,6 +94,7 @@ export function createBody({ renderer, dolly, camera, wear = null }) {
   counter.position.set(0, 0.058, 0.3); counter.rotation.x = -Math.PI / 2; hands[1].add(counter);
   const LIT = [[0.23, 1, 0.42], [0.23, 1, 0.42], [1, 0.82, 0.23], [1, 0.82, 0.23], [1, 0.35, 0.23]], DIM = [0.16, 0.2, 0.26];
   let shownStep = -1, shownBolts = 0, shownMult = 1;
+  document.fonts?.load(`68px "Lilita One"`).then(() => cnt.draw(shownBolts, shownMult)).catch(() => {}); // redraw once the font is in
   function setGauge(step, speed) {
     if (step !== shownStep) {
       shownStep = step; const a = segGeo.attributes.color;

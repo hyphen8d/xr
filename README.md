@@ -484,6 +484,7 @@ robot/              Runaway Robot (uses stomp/lib's Three.js)
   ghost.js          best-run ghost robot: records metres along the way out, replays and saves the best run
   sfx.js            WebAudio clanks, bolt dings, drone horn, buzz and BOING, pipe BONK and WHOOSH, escape jingle
   music.js          upbeat chase music that follows your running speed, start and finish stings
+  ui.js             the look of every floating sign and pop-up (cartoon cards in Lilita One), the headset Stage Clear board, the screen stat tiles
 ```
 
 To add a game, make a new folder next to `stomp/` and add a tile for it in the root `index.html`.

@@ -2,7 +2,7 @@
 // you get a "CLOSE ONE!" pop-up, a whistle and extra bolts. Each drone counts once per swoop.
 // TUNE is read live, so the dev panel can change it between runs.
 import * as THREE from 'three';
-import { makeSign } from './yard.js';
+import { makeSign } from './ui.js';
 
 export const TUNE = {
   on: true,

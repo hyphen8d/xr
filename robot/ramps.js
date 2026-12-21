@@ -6,7 +6,7 @@
 // by yourself at slide speed (no need to pump), grabbing the bolts along it.
 // Heights here are added to your robot's height (dolly.y) by main.js; crate walls take over near them.
 import * as THREE from 'three';
-import { makeSign } from './yard.js';
+import { makeSign } from './ui.js';
 import { tune } from './tune.js';
 
 // tuning (read every frame, so the dev mode can change it)

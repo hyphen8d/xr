@@ -5,7 +5,7 @@
 //   extras.update(dt, head, hands, time, started) each frame while running (before drones.update, so a Shield wins)
 //   extras.finish(time, doneSign) -> text for the screen's end card; in the world it hangs its own sign under doneSign
 // The only track-specific part is build(): it turns the track into a route and power-up spots.
-import { makeSign } from './yard.js';
+import { makeSign } from './ui.js';
 import { createPowerups, KINDS, TUNE as powerups } from './powerups.js';
 import { createNearMiss, TUNE as nearmiss } from './nearmiss.js';
 import { createGhost, TUNE as ghost } from './ghost.js';

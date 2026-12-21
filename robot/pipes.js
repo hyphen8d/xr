@@ -3,7 +3,7 @@
 // C, Ctrl or Down Arrow, or the Duck button. Run into one standing up and it's a goofy BONK: it stops
 // you, nothing more. Duck under and you get a WHOOSH.
 import * as THREE from 'three';
-import { makeSign } from './yard.js';
+import { makeSign } from './ui.js';
 import { tune } from './tune.js';
 
 const R = 0.17;       // pipe radius (m)
