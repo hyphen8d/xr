@@ -14,16 +14,16 @@
 //     'robot:backup' so a bad step can be undone by hand.
 //   - Test flags must not write saves: any flag in TEST_FLAGS turns every write off (Save.testing).
 //     Add a new test flag to TEST_FLAGS when it changes how a run plays. Only keys in ALWAYS
-//     (settings, never progress) still save then.
+//     (settings, never progress) would still save then.
 
 export const KEYS = {
   bolts: 'robot:bolts',   // bolts in the bank to spend in the Garage (number)
   garage: 'robot:garage', // { owned: [itemId], wear: { paint, trim, antenna, sticker, part } } (garage.js)
   ghost: 'robot:ghost',   // best-run ghost: { speed, samples } (ghost thread)
-  dev: 'robot:dev',       // dev mode tuning settings; the one key that still saves under test flags (see ALWAYS)
 };
-// keys that save even under a test flag: tuning settings, never progress
-const ALWAYS = new Set([KEYS.dev]);
+// Not here on purpose: 'robot:dev' (dev mode slider settings, written only by robot/tune.js; settings, not progress).
+// Keys in ALWAYS would still save under test flags; keep it for settings only, never progress.
+const ALWAYS = new Set();
 
 export const TEST_FLAGS = ['short', 'seed', 'drones', 'pipes', 'dev', 'bolts'];
 const Q = new URLSearchParams(location.search);
