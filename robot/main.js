@@ -15,6 +15,7 @@ import { createBody } from './body.js';
 import { createTouch } from './touch.js';
 import { createSfx } from './sfx.js';
 import { createExtras, TUNE as extrasTune } from './extras.js';
+import { createMusic } from './music.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -43,6 +44,7 @@ camera.position.set(0, EYE, 0); aim();
 const swing = createSwing();
 const body = createBody({ renderer, dolly, camera });
 const sfx = createSfx();
+const music = createMusic(() => sfx.ctx);
 const touch = createTouch({
   look: {
     drag(dx, dy) { if (mode === 'screen') { yaw -= dx * 0.005; pitch = Math.max(-0.9, Math.min(0.7, pitch - dy * 0.004)); aim(); } },
@@ -119,7 +121,7 @@ function begin(m) {
 }
 function finish() {
   if (state !== 'run') return;
-  state = 'done'; swing.reset(); drones.stop(); sfx.escape(); extras.stop();
+  state = 'done'; swing.reset(); drones.stop(); sfx.escape(); music.sting('finish'); extras.stop();
   rumble(0, 0.6, 200); rumble(1, 0.6, 200);
   const t = clockText(time), sub = `Time ${t}  ·  Bolts ${bolts.count}  ·  Full Rows ${bolts.rowsDone} / ${bolts.rows}`;
   doneSign = makeSign('YOU ESCAPED!', '#1b2230', '#5aff8a', 2.6, mode === 'vr' ? sub + '  ·  Pull Trigger To Run Again' : sub);
@@ -170,7 +172,7 @@ function loop() {
       if (speed > 0.3) { stepT -= dt * (1.4 + speed * 0.25); if (stepT <= 0) { stepT = 1; sfx.step(speed); } }
     }
     speed = extras.speed(speed);
-    if (speed > 0.4 && !started) { started = true; sfx.go(); }
+    if (speed > 0.4 && !started) { started = true; sfx.go(); music.sting('start'); }
     if (started) time += dt;
     // run where your head looks
     camera.getWorldDirection(dir); dir.y = 0;
@@ -181,7 +183,7 @@ function loop() {
     // low pipes: duck under them (in the headset they sit at 4/5 of your own standing eye height)
     if (mode === 'vr') { tall = Math.max(tall - dt * 0.02, head.y); pipes.setClear(Math.max(0.7, Math.min(1.45, tall * 0.8))); } else pipes.setClear(PIPE);
     const px = head.x, pz = head.z, hit = pipes.update(dt, head); dolly.position.x += head.x - px; dolly.position.z += head.z - pz;
-    if (hit === 'bonk') { sfx.bonk(); swing.reset(); rumble(0, 0.9, 90); rumble(1, 0.9, 90); } else if (hit === 'whoosh') { sfx.whoosh(); rumble(0, 0.3, 40); rumble(1, 0.3, 40); }
+    if (hit === 'bonk') { sfx.bonk(); music.duck(); swing.reset(); rumble(0, 0.9, 90); rumble(1, 0.9, 90); } else if (hit === 'whoosh') { sfx.whoosh(); rumble(0, 0.3, 40); rumble(1, 0.3, 40); }
     const cell = maze.cellAt(head.x, head.z); if (cell >= 0 && cell !== trail[trail.length - 1]) trail.push(cell);
     const hands = mode === 'vr' ? [0, 1].map(i => body.gripWorld(i, hw[i])) : [];
     extras.update(dt, head, hands, time, started);
@@ -194,6 +196,7 @@ function loop() {
     if (head.z < maze.gate.z + 0.3) finish();
   } else { bolts.update(dt, { x: 1e9, z: 1e9 }, [], camera); camera.getWorldPosition(head); drones.update(dt, head, false); }
   body.update(dt, state === 'run' ? swing.step : 0, speed);
+  music.update(dt, { state, started, speed });
   if (mode === 'screen' && state !== 'menu') hud();
   renderer.render(scene, camera);
 }
@@ -225,7 +228,7 @@ $('btnVR').onclick = enterVR;
 $('btnScreen').onclick = () => begin('screen');
 $('btnAgain').onclick = () => again();
 $('btnMenu').onclick = () => menu();
-addEventListener('keydown', (e) => { if (e.code === 'Escape' && state !== 'menu' && mode === 'screen') menu(); if ((e.code === 'Enter' || e.code === 'Space') && state === 'done') again(); });
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && state !== 'menu' && mode === 'screen') menu(); if ((e.code === 'Enter' || e.code === 'Space') && state === 'done') again(); if (e.code === 'KeyM') music.toggle(); });
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').disabled = false; $('xrnote').textContent = ''; } }).catch(() => {});
 if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
 else $('xrnote').textContent += ' On a computer: hold W to run, Shift to sprint, C to duck, drag to look.';
@@ -237,3 +240,5 @@ window.__robot = { renderer, scene, camera, dolly, swing, body, begin, again, fi
   // to (gate x, z): smoke tests jump to just before the gate this way
   teleport(z) { camera.getWorldPosition(head); dolly.position.z += z - head.z; dolly.position.x += maze.gate.x - head.x; } };
 Object.assign(window.__robot, { extras }); Object.assign(window.__robot.tune ||= {}, extrasTune);
+// chase music (music.js): its live knobs go to the dev panel as tune.music
+Object.assign(window.__robot, { music }); (window.__robot.tune ??= {}).music = music.tune;
