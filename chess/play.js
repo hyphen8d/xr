@@ -9,7 +9,7 @@ const NICE = ['Tidy.', 'Like clockwork.', 'Smooth as oil.', 'My springs approve.
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const PROMO = [['q', 'Queen'], ['r', 'Rook'], ['b', 'Bishop'], ['n', 'Knight']];
 
-export function createPlay({ board, ui, control, tock, sfx, engine, later, V }) {
+export function createPlay({ board, ui, control, tock, sfx, engine, later, raise, inVR, V }) {
   let learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
   const stepsDone = (l) => l.steps.filter((_, i) => learn[l.id]?.[i] != null).length, done = (l) => stepsDone(l) === l.steps.length;
   const soon = (secs, fn) => { const r = run; later(secs, () => { if (r === run) fn(); }); };
@@ -21,7 +21,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, V }) 
   function menu(hello = false) {
     enter('menu'); board.set(START()); const n = LESSONS.filter(done).length, next = LESSONS.findIndex(l => !done(l));
     ui.show({ kicker: 'CHESS QUEST', title: 'Piece Refresher', body: [n === LESSONS.length ? 'All seven finished. Play any of them again.' : n ? `${n} of ${LESSONS.length} finished. Pick any lesson.` : 'Quick lessons for every piece. Skip what you know.'],
-      buttons: [...LESSONS.map((l, i) => ({ label: l.name, tick: done(l), kind: i === next ? 'gold' : 'blue', on: () => lesson(i) })), { label: 'Free Board', kind: 'teal', on: () => free() }] });
+      buttons: [...LESSONS.map((l, i) => ({ label: l.name, tick: done(l), kind: i === next ? 'gold' : 'blue', on: () => lesson(i) })), { label: 'Free Board', kind: 'teal', on: () => free() }, ...(inVR() ? [{ label: 'Table Up', on: () => raise(3) }, { label: 'Table Down', on: () => raise(-3) }] : [])] });
     ui.say(hello ? 'Good evening. I am Old Tock. No rush, I run on springs.' : n === LESSONS.length ? 'Every piece, wound and ready.' : 'What shall we practise?'); if (hello) tock.react('nod');
   }
 

@@ -4,6 +4,7 @@
 // to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?engine) call Save.off().
 export const KEYS = {
   learn: 'chess:learn', // { rook: [2, 4, null], ... } fewest moves used on each step of each lesson (lessons.js); null = not done yet
+  table: 'chess:table', // -20..20: how many cm higher (or lower) than usual this player likes the table in VR
 };
 export const SCHEMA = 1;
 const SCHEMA_KEY = 'chess:schema', BACKUP_KEY = 'chess:backup';

@@ -326,11 +326,11 @@ This is the first step of a bigger chess trainer. "What move should you make her
 - **Free Board.** Move both sides by the real rules, with check, checkmate, draws, promotion and **Take Back**.
 - **Legal squares glow** when you pick up a piece. A move that isn't allowed goes back to where it came from.
 
-**On the Quest:** tap **Enter VR** and stay seated. Reach out and squeeze the grip or trigger to pick up a piece, then let go over a square. You can also point at a piece from further away. Point at the card and pull the trigger to press a button. Hold the Quest button to recentre if the table is in the wrong place.
+**On the Quest:** tap **Enter VR** and stay seated. Bare hands work best: pinch a piece with your thumb and pointer finger, then let go over a square. The gloves bend with your real fingers. With controllers, squeeze the grip or trigger instead. You can also point at a piece from further away. Point at the card and pinch (or pull the trigger) to press a button. Hold the Quest button to recentre if the table is in the wrong place. **Table Up** and **Table Down** on the menu move the table a little each time, and your height is remembered.
 
 **On an iPad, iPhone or computer:** drag a piece, or tap it and then tap a square.
 
-**Saved:** the fewest moves you used on each lesson step (`chess/save.js`, same rules as Kaiju Stomp's). Test links never save progress.
+**Saved:** the fewest moves you used on each lesson step, and your table height (`chess/save.js`, same rules as Kaiju Stomp's). Test links never save progress.
 
 ## How to play Kaiju Stomp
 
@@ -536,6 +536,7 @@ chess/              Chess Quest (uses stomp/lib's Three.js)
   lessons.js        the seven lessons as data, and lessonCheck(), which proves each one can be solved
   board.js          the board: placing, moving and taking pieces, coins, glowing squares, shadows (no rules in here)
   control.js        picking up and placing: VR hands and pointer, mouse and touch; gloves and rumble
+  hands.js          bare hands: one skinned glove per hand that follows the 25 tracked finger joints
   ui.js             the card and Old Tock's speech bubble: canvas signs in VR, HTML on a screen
   tock.js           Old Tock: model, clock, reactions
   pieces.js         the chess pieces and coins
@@ -543,7 +544,7 @@ chess/              Chess Quest (uses stomp/lib's Three.js)
   kit.js            shape and texture helpers, bake() merges a model into a few draw calls
   engine.js         runs Stockfish in a worker: think(fen, { depth }), speedTest()
   sfx.js            WebAudio wood clicks, coins and chimes
-  save.js           the one door to saved chess progress (chess:learn)
+  save.js           the one door to saved chess progress (chess:learn, chess:table)
   lib/              chess.js (rules, BSD-2) and Stockfish 19 lite (engine, GPL-3.0), with licences; see lib/README.md
 ```
 

@@ -33,10 +33,11 @@ buildRoom(scene); const board = createBoard(scene), tock = createTock(scene);
 const ui = createUI({ scene, card: $('card'), bubble: $('say'), onPress: () => sfx.click(), onSay: (s) => sfx.say(Math.ceil(s.length / 9)) });
 const control = createControl({ renderer, scene, camera, dolly, board, ui, sfx });
 const timers = [], later = (secs, fn) => timers.push({ t: secs, fn });
-const play = createPlay({ board, ui, control, tock, sfx, engine, later, V: (x, y, z) => new THREE.Vector3(x, y, z) });
+const play = createPlay({ board, ui, control, tock, sfx, engine, later, raise: (cm) => raise(cm), inVR: () => mode === 'vr', V: (x, y, z) => new THREE.Vector3(x, y, z) });
 
 // ---------------------------------------------------------------- the view on a screen
-const EYE = new THREE.Vector3(0, 1.34, 0.4); // where your eyes are in the headset, however tall you are or the chair is
+const EYE = new THREE.Vector3(0, 1.22, 0.47); // where your eyes are in the headset, however tall you are or the chair is (lower = higher table; Colson found 1.34, 0.4 too low and too close)
+let lift = THREE.MathUtils.clamp(+Save.json('table', 0) || 0, -20, 20); // the menu's Table Up and Table Down, in cm
 function frameScreen() {
   const w = innerWidth, h = innerHeight, tall = w / h < 0.95; renderer.setSize(w, h);
   dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0);
@@ -58,7 +59,8 @@ function begin(m) {
 function leave() { mode = 'menu'; timers.length = 0; document.body.classList.remove('playing'); play.leave(); control.setMode('off'); ui.setVR(false); $('start').style.display = 'flex'; frameScreen(); }
 // sit the player at the table: head at EYE, facing Old Tock (at the start, and when they recentre)
 const p = new THREE.Vector3(), f = new THREE.Vector3();
-function seat() { camera.getWorldDirection(f); const yaw = Math.atan2(-f.x, -f.z) - dolly.rotation.y; dolly.rotation.y = -yaw; p.copy(camera.position).applyAxisAngle(dolly.up, -yaw); dolly.position.copy(EYE).sub(p); }
+function seat() { camera.getWorldDirection(f); const yaw = Math.atan2(-f.x, -f.z) - dolly.rotation.y; dolly.rotation.y = -yaw; p.copy(camera.position).applyAxisAngle(dolly.up, -yaw); dolly.position.copy(EYE).sub(p); dolly.position.y -= lift / 100; }
+function raise(cm) { const was = lift; lift = THREE.MathUtils.clamp(lift + cm, -20, 20); dolly.position.y -= (lift - was) / 100; Save.set('table', lift); }
 async function enterVR() {
   try {
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
@@ -81,4 +83,4 @@ renderer.setAnimationLoop((now) => {
 });
 frameScreen(); board.set({ a1: 'R', b1: 'N', c1: 'B', d1: 'Q', e1: 'K', f1: 'B', g1: 'N', h1: 'R', a2: 'P', b2: 'P', c2: 'P', d2: 'P', e2: 'P', f2: 'P', g2: 'P', h2: 'P', a8: 'r', b8: 'n', c8: 'b', d8: 'q', e8: 'k', f8: 'b', g8: 'n', h8: 'r', a7: 'p', b7: 'p', c7: 'p', d7: 'p', e7: 'p', f7: 'p', g7: 'p', h7: 'p' });
 
-window.__chess = { renderer, scene, camera, dolly, board, tock, ui, control, play, engine, LESSONS, lessonCheck, begin, leave, seat, get mode() { return mode; } };
+window.__chess = { renderer, scene, camera, dolly, board, tock, ui, control, play, engine, LESSONS, lessonCheck, begin, leave, seat, get lift() { return lift; }, get mode() { return mode; } };
