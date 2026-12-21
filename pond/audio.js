@@ -12,7 +12,7 @@
 // Two levels, Nature and Music, mix them (0..1 each).
 //
 //   const snd = createAudio(camera, scene);  snd.start()  (needs a tap or click first)
-//   snd.setMix(nature, music)  snd.setTrack('koto')  snd.setSeason('night')  snd.phase(name)  snd.bell()  snd.gong()  snd.cue(phase)
+//   snd.setMix(nature, music)  snd.setTrack('koto')  snd.setSeason('night')  snd.phase(name)  snd.mark()  snd.gong()  snd.cue(phase)  snd.sleep(true | false)
 //   snd.update(dt, breath, breathing)   breathing = a session is running
 //   snd.setRain(0..1)   soft rain (rain.js): a gentle hiss all round, drops pattering on the leaves, plinks on the pond. Birds go quieter.
 import * as THREE from 'three';
@@ -54,8 +54,9 @@ const DEFAULT_OFF = ['rustle', 'trickle', 'pond', 'koi', 'drip', 'dove', 'bell',
 
 export function createAudio(camera, scene) {
   const on = Object.fromEntries(LAYERS.map(([id]) => [id, !DEFAULT_OFF.includes(id)])), layerNodes = {};
-  // a switch in front of dest for one sound layer
-  function lay(id, dest) { const g = ctx.createGain(); g.gain.value = on[id] ? 1 : 0; g.connect(dest); (layerNodes[id] ||= []).push(g); return g; }
+  // a switch in front of dest for one sound layer. A layer that is off is unplugged, so the browser
+  // doesn't work out sounds (or the echo) nobody can hear
+  function lay(id, dest) { const g = ctx.createGain(); g.gain.value = on[id] ? 1 : 0; if (on[id]) g.connect(dest); (layerNodes[id] ||= []).push({ g, dest }); return g; }
   let listener = null, ctx = null, started = false, reverb = null;
   let nature = 0.8, music = 0.6, track = 'koto', season = 'spring';
   const buses = { nature: [], music: [] };
@@ -148,7 +149,7 @@ export function createAudio(camera, scene) {
   let basinOut = null, dropT = 0;
   let trees = [], leafGains = [], leafTone = [], breezeG = null, crickG = null, pondOut = null, trickleOut = null, chimeOut = null, bellOut = null, farOut = null, musicGain = null;
   function start() {
-    if (started) { listener.context.resume(); return; }
+    if (started) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }
     started = true;
     listener = new THREE.AudioListener(); camera.add(listener);
     ctx = listener.context;
@@ -285,6 +286,9 @@ export function createAudio(camera, scene) {
     s.connect(lp); lp.connect(g); g.connect(out); s.start(t);
   }
   function bell() { if (ctx && on.bell) bonsho(bellOut, 98, 0.3, 10); }
+  // the start and end of every session. The temple bell is off in the everyday mix, so the soft gong marks
+  // them instead: it has its own level and rings even with Nature and Music turned off
+  function mark() { if (on.bell && nature > 0) bell(); else gong(); }
   // a soft singing-bowl note at the start of each breath in
   function bowl() { if (ctx) bellTone(musicGain, hz(12), 0.045, 4, ctx.currentTime, [[1, 1], [1.004, 0.5], [2.71, 0.25], [5.1, 0.08]]); }
   // the minute gong (a menu switch): a big singing bowl struck with a soft felt mallet. A slow rounded
@@ -330,7 +334,7 @@ export function createAudio(camera, scene) {
   let fl = null;
   function fluteStart() {
     const out = emitter(FLUTE, 14, 1, { bus: 'music', wet: 0.9 });
-    const presence = ctx.createGain(); presence.gain.value = 0; presence.connect(out);
+    const presence = ctx.createGain(); presence.gain.value = 0; // plugged into out only once the flute is wanted (update)
     const env = ctx.createGain(); env.gain.value = 0; env.connect(presence);
     const o = ctx.createOscillator();
     o.setPeriodicWave(ctx.createPeriodicWave(new Float32Array([0, 0, 0, 0, 0, 0]), new Float32Array([0, 1, 0.14, 0.07, 0.025, 0.01])));
@@ -343,7 +347,7 @@ export function createAudio(camera, scene) {
     const hiss = filtered(air, null, 'highpass', 3500, 0.7, 1);
     const hissG = ctx.createGain(); hissG.gain.value = 0; hiss.connect(hissG); hissG.connect(presence);
     o.start(); vib.start();
-    fl = { o, env, vibG, bp, breath, hissG, presence, idx: 2 };
+    fl = { o, env, vibG, bp, breath, hissG, presence, out, live: false, idx: 2 };
   }
   // one long note from t for len seconds; it bends up into the note and falls away at the end
   function fluteNote(f, len, t = ctx.currentTime + 0.05, vol = 0.085) {
@@ -372,8 +376,11 @@ export function createAudio(camera, scene) {
     for (let i = 0; i < N; i++) ring[i] = Math.random() * 2 - 1;
     let p = 0;
     for (let i = 0; i < len; i++) { const nx = (p + 1) % N; const v = (ring[p] + ring[nx]) * 0.4985; d[i] = ring[p]; ring[p] = v; p = nx; }
-    plucks.set(key, b); return b;
+    // the string's own pitch is sr / (N - 0.5) with N a whole number, so high notes came out sharp (up to
+    // 93 cents): playing the buffer a touch slower or faster puts each note exactly in tune
+    const out = { b, rate: f * (N - 0.5) / sr }; plucks.set(key, out); return out;
   }
+  function pluck(f) { const p = pluckBuffer(f), s = ctx.createBufferSource(); s.buffer = p.b; s.playbackRate.value = p.rate; return s; }
   let padOsc = [], padGain = null, padFilter = null;
   function padStart() {
     padGain = ctx.createGain(); padGain.gain.value = 0.0; padFilter = ctx.createBiquadFilter(); padFilter.type = 'lowpass'; padFilter.frequency.value = 700;
@@ -391,10 +398,10 @@ export function createAudio(camera, scene) {
     melody = Math.max(0, Math.min(SCALE.length - 1, melody + (Math.random() < 0.75 ? dir : -dir) * (Math.random() < 0.7 ? 1 : 2)));
     const f = hz(SCALE[melody] + 12);
     if (track === 'koto') {
-      const s = ctx.createBufferSource(); s.buffer = pluckBuffer(f); const g = ctx.createGain(); g.gain.value = 0.16;
+      const s = pluck(f), g = ctx.createGain(); g.gain.value = 0.16;
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
       s.connect(lp); lp.connect(g); g.connect(musicGain); s.start(t);
-      if (Math.random() < 0.3) { const s2 = ctx.createBufferSource(); s2.buffer = pluckBuffer(f * 2); const g2 = ctx.createGain(); g2.gain.value = 0.05; s2.connect(g2); g2.connect(musicGain); s2.start(t + 0.18); }
+      if (Math.random() < 0.3) { const s2 = pluck(f * 2), g2 = ctx.createGain(); g2.gain.value = 0.05; s2.connect(g2); g2.connect(musicGain); s2.start(t + 0.18); }
     } else if (track === 'flute') {
       fluteNote(fluteStep(dir < 0), 2.9); // between sessions the flute plays on its own
     } else {
@@ -442,7 +449,8 @@ export function createAudio(camera, scene) {
     const target = breathing ? Math.min(1, cycles / 4) * (0.35 + 0.65 * calm) : 0;
     steady += (target - steady) * Math.min(1, dt / (target > steady ? 4 : 1.5));
     const pres = track === 'flute' ? 0.5 + 0.5 * steady : FLUTE_LAYER ? Math.pow(steady, 1.3) : 0;
-    fl.presence.gain.setTargetAtTime(pres, now, 0.3);
+    if (pres > 0 && !fl.live) { fl.live = true; fl.presence.connect(fl.out); }
+    if (fl.live) fl.presence.gain.setTargetAtTime(pres, now, 0.3);
 
     birdT -= dt;
     if (birdT < 0) {
@@ -527,7 +535,9 @@ export function createAudio(camera, scene) {
     for (const e of buses.music) e.g.gain.setTargetAtTime(m * e.level, ctx.currentTime, 0.1);
   }
   return {
-    start, update, setMix, phase, bell, gust, gong, setRain, cue,
+    start, update, setMix, phase, bell, mark, gust, gong, setRain, cue,
+    // the page is hidden or the headset is asleep: hold every sound, and pick it up again on return
+    sleep(v) { if (ctx) (v ? ctx.suspend() : ctx.resume()).catch(() => {}); },
     setTrack: (t) => { track = t; },
     setSeason: (s) => { season = s; applySeason(); },
     get started() { return started; }, get steady() { return steady; },
@@ -537,7 +547,10 @@ export function createAudio(camera, scene) {
       for (const k of ids) {
         if (!(k in on)) continue;
         on[k] = id === 'all' ? true : id === 'none' ? false : id === 'default' ? !DEFAULT_OFF.includes(k) : !on[k];
-        for (const g of layerNodes[k] || []) g.gain.setTargetAtTime(on[k] ? 1 : 0, ctx ? ctx.currentTime : 0, 0.05);
+        for (const { g, dest } of layerNodes[k] || []) {
+          if (on[k]) g.connect(dest); else setTimeout(() => { if (!on[k]) try { g.disconnect(dest); } catch (e) {} }, 400); // unplug once it has faded
+          g.gain.setTargetAtTime(on[k] ? 1 : 0, ctx.currentTime, 0.05);
+        }
       }
     },
     layersView() {

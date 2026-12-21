@@ -64,6 +64,7 @@
   .phone #hud { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); flex-direction: column-reverse; justify-content: flex-start; gap: 8px; }
   .phone #hud button { min-width: 160px; min-height: 56px; font-size: 22px; }
   .phone #hud span:empty { display: none; }
+  @media (orientation: landscape) { .phone #hud { align-items: flex-end; } } /* the breathing words are at the bottom middle there */
   .ver { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); color: rgba(74,44,58,.55); font-size: 13px; pointer-events: none; }
 </style>
 <script type="importmap">{ "imports": { "three": "../stomp/lib/three.module.js" } }</script>
