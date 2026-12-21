@@ -24,7 +24,7 @@ function boltGeometry() {
   return g;
 }
 
-// rows: [{ a, b }] start and end points on the floor for each row of 5 (main.js lays them along the maze)
+// rows: [{ a, b }] start and end points on the floor for each row of 5 (main.js lays them along the track)
 export function createBolts(scene, { rows: lines = [], rnd = Math.random } = {}) {
   const spots = [], rowOf = [];
   // some rows hang high (reach up), most at hand height, with a little hump in the middle
