@@ -21,6 +21,7 @@ import { createSwing, MAX } from './swing.js';
 import { createBody } from './body.js';
 import { createTouch } from './touch.js';
 import { createSfx } from './sfx.js';
+import { createExtras, TUNE as extrasTune } from './extras.js';
 import { createMusic } from './music.js';
 
 const $ = (id) => document.getElementById(id);
@@ -61,6 +62,7 @@ const touch = createTouch({
   },
 });
 let padTurn = 0;
+const extras = createExtras(scene, { camera, sfx, body, rumble }); // power-ups, near misses, best-run ghost
 
 // ---------------------------------------------------------------- the track (built again for every run)
 let track, yard, bolts, drones, pipes, climb, tall = 0, world = null, seed = FIXED || 7, stage = 1, youS = 0;
@@ -78,6 +80,7 @@ function build(s) {
   climb = createClimb(world, { spots: wallSpots, width: TRACK.half * 2, camera, dolly });
   drones = createDrones(world, { track, camera, sfx, stage, walls: wallSpots });
   drones.onCatch = carryBack;
+  extras.build({ track, bolts, drones, rnd: seeded(s * 7 + 11) });
 }
 // bolt trails: a row of 5 every ~9 m, weaving gently across the track so they show the line to run.
 // None right at a pipe or crate wall, a row along the top of every crate wall, one lane of each split.
@@ -138,7 +141,7 @@ function reset() {
   dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0);
   yaw = 0; pitch = -0.05; aim();
   if (state !== 'menu') build(FIXED || (Math.random() * 1e9) | 0);
-  swing.reset(); bolts.reset(); drones.reset(); pipes.reset(); climb.reset(); combo.reset(); tall = 0; body.setBolts(0);
+  swing.reset(); bolts.reset(); drones.reset(); pipes.reset(); extras.reset(); climb.reset(); combo.reset(); tall = 0; body.setBolts(0);
   time = 0; started = false; youS = 0; emit('reset', { stage });
   if (doneSign) { scene.remove(doneSign); doneSign = null; }
   startSign.visible = true;
@@ -155,7 +158,7 @@ function begin(m) {
 function stageStart() { popSign(`STAGE ${stage}`, '#1b2230', '#5ff2ff', 'Pump Your Arms!'); emit('stageStart', { stage, length: track.length }); }
 function finish() {
   if (state !== 'run') return;
-  state = 'done'; swing.reset(); drones.stop(); sfx.escape(); music.sting('finish');
+  state = 'done'; swing.reset(); drones.stop(); sfx.escape(); music.sting('finish'); extras.stop();
   rumble(0, 0.6, 200); rumble(1, 0.6, 200);
   const t = clockText(time), sub = `Time ${t}  ·  Bolts ${bolts.count}  ·  Best Combo x${combo.best}  ·  Full Rows ${bolts.rowsDone} / ${bolts.rows}`;
   doneSign = makeSign(`STAGE ${stage} CLEAR!`, '#1b2230', '#5aff8a', 2.8, mode === 'vr' ? sub + '  ·  Pull Trigger For Next Stage' : sub);
@@ -163,7 +166,7 @@ function finish() {
   camera.getWorldPosition(head); camera.getWorldDirection(dir); dir.y = 0; dir.normalize();
   doneSign.position.copy(head).addScaledVector(dir, 3); doneSign.position.y = head.y + 0.2; doneSign.lookAt(head.x, doneSign.position.y, head.z);
   scene.add(doneSign);
-  $('doneStats').textContent = sub; $('doneTitle') && ($('doneTitle').textContent = `Stage ${stage} Clear!`);
+  $('doneStats').textContent = sub + '  ·  ' + extras.finish(time, doneSign); $('doneTitle') && ($('doneTitle').textContent = `Stage ${stage} Clear!`);
   if (mode === 'screen') setTimeout(() => { if (state === 'done') $('done').style.display = 'flex'; }, 900);
 }
 function again() { stage++; state = 'run'; reset(); sfx.go(); stageStart(); }
@@ -205,6 +208,7 @@ function loop() {
       yaw -= (padTurn + touch.keyTurn()) * 1.8 * dt; aim();
       if (speed > 0.3) { stepT -= dt * (1.4 + speed * 0.25); if (stepT <= 0) { stepT = 1; sfx.step(speed); } }
     }
+    speed = extras.speed(speed);
     if (speed > 0.4 && !started) { started = true; sfx.go(); music.sting('start'); }
     if (started) time += dt;
     // climbing (VR): squeezing a rung holds you; then arm moves climb instead of run
@@ -228,6 +232,7 @@ function loop() {
     if (cev === 'grab') { sfx.step(2); rumble(climb.i, 0.5, 40); }
     else if (cev === 'hop') { sfx.whoosh(); rumble(0, 0.6, 80); rumble(1, 0.6, 80); camera.getWorldPosition(head); gotBolts(bolts.grabAround(head.setY(TOP + 0.35), 2)); }
     camera.getWorldPosition(head);
+    extras.update(dt, head, mode === 'vr' ? hwd : [], time, started);
     drones.update(dt, head, started);
     // the combo: keep your speed up (climbing and hopping count as keeping it up)
     const cmb = combo.update(dt, climb.climbing ? MAX : speed);
@@ -290,5 +295,6 @@ window.__robot = { renderer, scene, camera, dolly, swing, body, combo, begin, ag
   face(a) { yaw = a; aim(); }, // turn to a heading on a screen (tests)
   // jump to s = -z along the track, facing along it (smoke tests jump to just before the gate this way)
   teleport(z) { const f = track.frame(-z); camera.getWorldPosition(head); dolly.position.x += f.m.x - head.x; dolly.position.z += f.m.z - head.z; youS = -z; yaw = Math.atan2(-f.d.x, -f.d.z); aim(); } };
+Object.assign(window.__robot, { extras }); Object.assign(window.__robot.tune ||= {}, extrasTune);
 // chase music (music.js): its live knobs go to the dev panel as tune.music
 Object.assign(window.__robot, { music }); (window.__robot.tune ??= {}).music = music.tune;

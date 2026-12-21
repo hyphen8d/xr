@@ -281,6 +281,8 @@ You're a small robot escaping a junkyard. **Pump your arms like you're running**
   - **Splits:** the track forks around a junk island and rejoins. One lane has the bolts.
 - **Crusher Drones:** round, yellow, with googly eyes, a propeller and a big red magnet. They honk and swoop in from behind, one after another, starting a few seconds into the run, and follow the track to you. You hear their buzz get louder as one gets close. They're slower than a good arm pump, so keep running. If one catches you it's never scary and never hurts: it goes BOING, the view blinks, you're dropped back 12 m, and the drone bonks off dizzy and comes back a few seconds later.
 
+**Power-ups** float in glowing bubbles along the track: run through one or grab it. **Rocket Boost** (orange rocket) gives a few seconds of extra speed with orange streaks flying past. **Magnet** (red horseshoe) pulls nearby bolts to you for a few seconds. **Shield** (blue badge) puts a blue bubble around you, and the next drone that reaches you bounces off it, dizzy (it blinks when it's about to pop on its own). When a drone swoops in close and you slip away, it's a **CLOSE ONE!**: a whistle, a purple pop-up and +3 bolts. After your first escape a glowing see-through **best-run ghost** robot races you: it replays how far along the track you got at each moment of your best run (the track changes, so it follows the new one), and the end screen says whether you beat it. The best run is saved (key `robot:ghost`), but not under test flags.
+
 - **In the headset:** tap **Enter VR**, then swing your arms. Speed follows how fast your hands pump and how big each swing is (long, wide swings go up to about 12.5 m/s; little quick flaps barely move you), measured against your head, and only counts when your arms take turns (one up, one down). You run where you look. Flick either thumbstick left or right to snap-turn 45 degrees. Every arm pump clanks and buzzes the controller. The speed gauge and bolt count are on your left wrist. At top speed the edge of the view darkens a little, for comfort; the camera never shakes. Pull the trigger at the end for the next stage.
 - **On an iPad or phone:** push the orange Run pad up (further = faster), push it sideways to turn, hold the yellow **Duck** button to duck, and drag anywhere else to look.
 - **On a computer:** hold **W** (or Up Arrow) to run, **Shift** to sprint, **A/D** to turn, **C** (or Ctrl or Down Arrow) to duck, and drag to look. **Esc** goes back to the menu.
@@ -456,6 +458,10 @@ robot/              Runaway Robot (uses stomp/lib's Three.js)
   bolts.js          gold hex bolts to grab (one instanced mesh), pop sparkles and the full-row Row Bonus burst
   body.js           robot hands on the controllers (baked to one mesh each), wrist gauge, bolt counter, comfort ring
   touch.js          screen controls: Run pad, Duck button, drag to look, keys
+  extras.js         wires power-ups, near misses and the ghost into main.js with a few hooks; TUNE for the dev panel
+  powerups.js       Rocket Boost, Magnet, Shield bubbles, their pop-ups, streaks, magnet ring and shield bubble
+  nearmiss.js       CLOSE ONE! bonus when a drone swoops close and you get away
+  ghost.js          best-run ghost robot: records metres along the way out, replays and saves the best run
   sfx.js            WebAudio clanks, bolt dings, drone horn, buzz and BOING, pipe BONK and WHOOSH, escape jingle
   music.js          upbeat chase music that follows your running speed, start and finish stings
 ```

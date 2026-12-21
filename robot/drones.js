@@ -122,6 +122,7 @@ export function createDrones(scene, { track, camera, sfx, stage = 1, walls = [] 
     set onCatch(f) { onCatch = f; },
     get catches() { return catches; },
     get safe() { return safe; },
+    bounce(d) { if (d.state === 'chase') { sfx?.boing(); goHome(d); } }, // a Shield sends one drone home dizzy, no catch
     stop() { for (const d of drones) if (d.state === 'chase') goHome(d); sfx?.hum(0); },
     dispose() { camera.remove(fade); fade.geometry.dispose(); fade.material.dispose(); },
   };
