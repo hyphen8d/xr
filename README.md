@@ -88,7 +88,7 @@ Glowing orbs float near you. Grab one for a power up:
 
 - Each level has **3 rampage goals**: topple the tallest tower (marked by a big floating star) plus two more that change each level, like stomping cars, knocking down buildings, swatting helicopters, smashing bridges, toppling the statue or pylons, wrecking the highway, sinking the boats, smashing the blimp, derailing the train, shattering ice, hitting a combo or grabbing power ups.
 - Each goal you finish gives your monster a big boost toward its next level. When the city falls, a panel ticks off the goals, shows your monster level bar and what the next level brings.
-- Smash about half the city to win it. The city doesn't end on its own: "CITY CRUSHED!" pops up, the helicopters fly home, and you keep smashing (goals still count). After a few seconds two big buttons float in front of you: **Next City** and **Victory Lap** (`afterwin.js`). In VR, push a claw through a button to press it. On a screen, tap or click them (keys **N** and **V**). Victory Lap means no clock: smash all you like, and a small Next City button stays low on your left (top right on a screen) for when you're ready. Next City goes on to a new themed city, bigger up to city 3 (then it stays that size so the Quest keeps up), or the mech fight every third city. After a mech fight you get the same choice.
+- Smash about half the city to win it. The city doesn't end on its own: "CITY CRUSHED!" pops up, the helicopters fly home, and you keep smashing (goals still count). After a few seconds two big buttons float in front of you: **Next City** and **Victory Lap** (`afterwin.js`). In VR, push a claw through a button to press it. On a screen, tap or click them (keys **N** and **V**). Victory Lap means no clock: smash all you like, and a small Next City button stays low on your left (top right on a screen) for when you're ready. Next City goes on to a new themed city, bigger up to city 3 (then it stays that size so the Quest keeps up), or the mech fight every third city. After a mech fight you get the same choice. The win is saved the moment the city falls, so stopping there never loses it. In VR a third button, **Trophy Room**, opens a board you can poke to try on trophies (`trophyvr.js`).
 - **The Daily Stomp.** When you press Next City, a newspaper front page spins in (`newspaper.js`): a goofy headline about your rampage ("GRONK GRILLS CANDY TOWN!", "ZAZZRA BEATS MECHA-GRONK!"), a photo of your monster striking its victory pose in the wreck, snapped by News Copter 7 the moment you leave, and little stories: how much you smashed, your points and goals, what the grumpy citizens said ("I JUST washed that car!"; they're all fine, just very annoyed), a flustered mayor, the weather and what's coming next. It floats in front of you and flies off by itself after a few seconds; swat it with a claw (VR), or tap, click or press a key to toss it sooner.
 - Each level has its own sky, mountains and time of day: morning, noon, golden hour, sunset and twilight (with lit windows).
 - In VR, a **wrist watch** on your left claw shows three big bars (health, breath, how much city is left) and the one goal you're on. Finish it and the next goal slides in.
@@ -105,7 +105,7 @@ Glowing orbs float near you. Grab one for a power up:
 
 - **Saved progress.** The game remembers which city you reached. Next time, the menu shows **Continue City N** (picked) and **Start Fresh**, which goes back to city 1. Monster level and trophies are never wiped.
 - **Trophy Room.** The 🏆 button on the menu shows your monster level and everything you've earned. Tap an unlocked trophy to wear it; tap it again to take it off.
-- **Level unlocks**, one per monster level: Fire Trail (Lv 2), Party Hat (3), Midnight colours (4), Rainbow Trail (5), Big Horns (6), Golden colours (7), Sparkle Trail (8), Royal Crown (9), Toxic colours (10), Lightning Trail (11), Viking Helmet (12), Candy colours (13). A new unlock is put on right away with a "NEW TROPHY!" banner. Anything earned with stars in older versions stays unlocked.
+- **Level unlocks**, one per monster level: Fire Trail (Lv 2), Party Hat (3), Midnight colours (4), Rainbow Trail (5), Big Horns (6), Golden colours (7), Sparkle Trail (8), Royal Crown (9), Toxic colours (10), Lightning Trail (11), Viking Helmet (12), Candy colours (13), Frost Trail (14), Wizard Hat (15), Magma colours (16), Galaxy Trail (17), Top Hat (18), Steel colours (19), Cosmic Crown (20). A new unlock is put on right away with a "NEW TROPHY!" banner. Anything earned with stars in older versions stays unlocked.
 - **Claw trails** glow behind your claws when you swing fast. **Colours** change your claws, legs and tail. **Hats and horns** show on your monster on the menu (you can't see your own head in VR).
 - **Mech gears.** Beating each mech boss adds its gear to the Trophy Room, with how many times you've beaten it.
 
@@ -113,7 +113,7 @@ Glowing orbs float near you. Grab one for a power up:
 
 - Everything you smash, and every goal you finish, fills your monster's **level bar** (shown at the end of each city, on the menu, and top-left on a computer). It's shared by all your monsters and saved between visits. This is the game's one kind of progress: each level brings a new power, a Trophy Room unlock, or both.
 - Each level up shows a golden pillar of light, a banner, a fanfare, and heals you all the way. Your claws also get a little bigger every level.
-- New powers: 2 Bigger Punch 👊, 3 Longer Breath 💨, 4 Tough Hide 🛡️ (helicopters hurt less), 5 Mega Roar 📣, 6 Quick Recharge 🔋, 7 Longer Power-Ups ⏱️, 8 Huge Punch 💪, 9 Giant Ground Pound 💥, 10 Kaiju King 👑. Levels 11 to 20 each make punches and breath a bit stronger.
+- New powers: 2 Bigger Punch 👊, 3 Longer Breath 💨, 4 Tough Hide 🛡️ (helicopters hurt less), 5 Mega Roar 📣, 6 Quick Recharge 🔋, 7 Longer Power-Ups ⏱️, 8 Huge Punch 💪, 9 Giant Ground Pound 💥, 10 Kaiju King 👑. Then 11 Rapid Roar, 12 Rocky Hide, 13 Giant Lungs, 14 Power Magnet, 15 Meteor Master, 16 Turbo Recharge, 17 Earthquake Pound, 18 Endless Power, 19 Colossal Punch and 20 Kaiju Legend. Each of those also makes punches and breath a bit stronger.
 - The first level up comes about a quarter of the way through city 1, then about one level per city.
 
 ### Mech boss battles
@@ -368,7 +368,7 @@ Open https://hyphen8d.github.io/xr/stomp/ and press **Play on Computer**. Click 
 | R | Roar |
 | Q or 1-3 | Switch monster |
 | M | Music on / off |
-| Esc | Pause |
+| Esc | Pause (the whole city waits for you) |
 
 ### On an iPad or iPhone
 
@@ -376,7 +376,7 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 
 - **Left thumb:** floating joystick to stomp around.
 - **Right thumb:** drag anywhere to look and turn. A quick tap smashes.
-- **Buttons:** Smash (hold to keep punching), Breath (hold, with a meter), Roar, Pound, Grab (hold to pick up a car, let go to throw), Switch monster, and Pause.
+- **Buttons:** Smash (hold to keep punching), Breath (hold, with a meter), Roar, Pound, Grab (hold to pick up a car, let go to throw), Switch monster, and Pause. Held upright, a phone asks you to turn it sideways, or you can tap **Keep It Upright**.
 
 ---
 
@@ -391,7 +391,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - **Hosting:** GitHub Pages at https://hyphen8d.github.io/xr/. Merging to `main` runs the Deploy to Pages action ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)), which publishes the site.
 - **Version:** lives in one place, [`version.js`](version.js). The hub and the Kaiju Stomp menu show it in the bottom-right corner. Bump it there for a new release.
 - **Cache busting is automatic.** Never write `?v=` numbers by hand. On deploy, [`tools/stamp.cjs`](tools/stamp.cjs) adds `?v=<commit>` to every script link, so browsers always load fresh, matching code.
-- **Checks:** every pull request runs [`tools/smoke.cjs`](tools/smoke.cjs) headless. It loads every test link, fails on errors, duplicate modules or lost saves, and keeps triangles and draw calls under a budget. Run it yourself with `node tools/smoke.cjs`.
+- **Checks:** every pull request runs [`tools/smoke.cjs`](tools/smoke.cjs) headless. It loads every test link, fails on errors, duplicate modules or lost saves, and keeps triangles and draw calls under a budget, both at the start of a city and while smashing it. Run it yourself with `node tools/smoke.cjs`.
 - **Saved progress** goes through each game's own `save.js` only ([`stomp/save.js`](stomp/save.js), [`pond/save.js`](pond/save.js), [`robot/save.js`](robot/save.js), [`chess/save.js`](chess/save.js)). It has a schema number and makes a backup before migrating.
 - **For Claude threads:** see [`CLAUDE.md`](CLAUDE.md).
 - **What's New:** kid-friendly patch notes live in [`stomp/news.js`](stomp/news.js). Add a new entry at the top of `NEWS` (new `id`, the `version` it ships in, NEW / BETTER / FIXED lines) and it pops up once on the Kaiju Stomp menu for everyone who hasn't seen it. The ✨ What's New button opens it again.
@@ -444,6 +444,7 @@ stomp/              Kaiju Stomp
   boss.js           mech boss battles every third city
   bossmerge.js      draws the whole mech as one skinned mesh (one draw call, Quest budget)
   afterwin.js       after a city falls: keep smashing, then Next City or Victory Lap buttons
+  trophyvr.js       the Trophy Room board in the headset (poke a trophy to wear it)
   newspaper.js      The Daily Stomp: newspaper front page with a photo of your rampage when you leave a city
   daily.js          Daily Challenge: one smash goal a day across all cities, streak, menu card
   save.js           the one door to saved progress (localStorage keys, schema, backup)

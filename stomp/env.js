@@ -143,7 +143,7 @@ export function createEnvironment(scene, { sun, hemi }) {
   // countryside trees between the city and the hills: pines and round trees, greens mixed with autumn colours.
   // Canopies are white in the vertex colours so each tree's instance colour paints them; trunks stay brown.
   function treeGeoOf(canopy) {
-    const trunk = new THREE.CylinderGeometry(0.05, 0.06, 0.3, 5).translate(0, 0.15, 0);
+    const trunk = new THREE.CylinderGeometry(0.05, 0.06, 0.3, 5, 1, true).translate(0, 0.15, 0); // open ends: never seen
     const g = mergeGeos([canopy, trunk]);
     const n = g.attributes.position.count, nTop = canopy.toNonIndexed().attributes.position.count;
     const col = new Float32Array(n * 3);
@@ -151,7 +151,7 @@ export function createEnvironment(scene, { sun, hemi }) {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
   }
-  const pineGeo = treeGeoOf(new THREE.ConeGeometry(0.3, 0.75, 6).translate(0, 0.62, 0));
+  const pineGeo = treeGeoOf(new THREE.ConeGeometry(0.3, 0.75, 6, 1, true).translate(0, 0.62, 0));
   const roundGeo = treeGeoOf(mergeGeos([new THREE.IcosahedronGeometry(0.3, 0).translate(0, 0.55, 0), new THREE.IcosahedronGeometry(0.2, 0).translate(0.12, 0.72, 0.05)]));
   const TREES = 240;
   const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });

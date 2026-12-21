@@ -17,6 +17,7 @@ const BUDGET = {            // per view, desktop camera at the start of a level.
   1: { tris: 270000, calls: 160 },
   3: { tris: 420000, calls: 170 },
 };
+const BUSY = { tris: 450000, calls: 175 }; // city 3 in the thick of it: blasts, meteors and running citizens. Measured 2026-12-21 over 3 random cities: peaks 377k to 439k, up to 155 draws
 const POND_BUDGET = { tris: 240000, calls: 70 }; // Blossom Pond, per view. 2026-12-16: 174k/46 at v1; raised to 230k for 8 more cherry trees + fuller bushes (~200k), 2026-12-16 later: 240k/70 for the island, double grass and garden props (~215k/58); Kaiju Stomp allows 270k/160
 const ROBOT_BUDGET = { tris: 150000, calls: 100 }; // Runaway Robot, per view. 2026-12-20 first alley: ~60k/18 (the plan targets 150k/100 with drones and obstacles)
 const CHESS_BUDGET = { tris: 95000, calls: 75 }; // Chess Quest, per view. 2026-12-21 full board: 72k/58
@@ -98,11 +99,46 @@ function check(name, t) {
         if (st !== 'play' && st !== 'celebrate') fail(`${name}: Play on Computer left state "${st}"`); else ok(`plays (state ${st})`);
         if (q === '') {
           for (const lv of [1, 3]) {
-            if (lv !== 1) { await t.page.evaluate(l => window.__kaiju.startLevel(l), lv); await settle(t.page, 2000); }
+            // cities are random: a fixed seed gives every run the same city 3, so the numbers below can be compared
+            if (lv !== 1) { await t.page.evaluate(l => { let a = 7; Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; window.__kaiju.startLevel(l); }, lv); await settle(t.page, 2000); }
             const s = await stats(t.page), b = BUDGET[lv];
             const line = `level ${lv}: ${Math.round(s.tris / 1000)}k tris, ${s.calls} draws (budget ${b.tris / 1000}k, ${b.calls})`;
             if (s.tris > b.tris || s.calls > b.calls) fail(line); else ok(line);
           }
+        }
+        if (q === '') { // the budget has to hold while you smash, not only at the first look
+          const s = await t.page.evaluate(() => {
+            const K = window.__kaiju, R = K.renderer, V = K.dolly.position.clone(), out = { tris: 0, calls: 0 };
+            R.setAnimationLoop(null); // step it by hand, so a slow machine sees the same moments as a fast one
+            const gl = R.getContext(), DRAW = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'];
+            for (const n of DRAW) gl[n] = () => {}; // only the counts matter here: really drawing 40 frames in software takes minutes on CI
+            for (let i = 0; i < 40; i++) {
+              K.setYaw(i * 0.7); K.healPlayer(100);
+              const bs = K.buildings().filter(b => b.aliveCount > 0), b = bs[i * 13 % bs.length];
+              V.set(b.x, 0.4 + i * 37 % 80 / 100, b.z); K.blastAt(V, 0.35, 2);
+              if (i % 9 === 0) K.groundPound();
+              if (i % 11 === 0) K.givePower(['meteor', 'super', 'thunder', 'grow'][i / 11 % 4]);
+              const t0 = performance.now(); while (performance.now() - t0 < 34); // the clock is real: one 34 ms frame
+              K.loop(); const r = R.info.render; out.tris = Math.max(out.tris, r.triangles); out.calls = Math.max(out.calls, r.calls);
+            }
+            for (const n of DRAW) delete gl[n];
+            R.setAnimationLoop(K.loop); return out;
+          });
+          const line = `level 3 while smashing: ${Math.round(s.tris / 1000)}k tris, ${s.calls} draws (budget ${BUSY.tris / 1000}k, ${BUSY.calls})`;
+          if (s.tris > BUSY.tris || s.calls > BUSY.calls) fail(line); else ok(line);
+          // pause holds the game, and a win is saved right away
+          const w = await t.page.evaluate(async () => {
+            const K = window.__kaiju, sl = ms => new Promise(r => setTimeout(r, ms)), at = () => K.cars.map(c => c.p.x + c.p.z).join();
+            const P = document.getElementById('pause'); P.style.display = 'flex'; await sl(400); const a = at(); await sl(1200); const held = a === at(); P.style.display = 'none';
+            K.startLevel(2); K.forceWin(); for (let i = 0; i < 50 && !K.afterWin.won; i++) await sl(100);
+            return { held, save: JSON.parse(localStorage.getItem('kaiju:save')) };
+          });
+          w.held ? ok('pause holds the city still') : fail(`${name}: the city moves while paused`);
+          w.save?.level === 3 ? ok('a win is saved at once') : fail(`${name}: winning city 2 saved ${JSON.stringify(w.save)}`);
+        }
+        if (q === '?lvl=5' || q === '?sb=1' || q === '?boss=1') {
+          const ls = await t.page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('kaiju:') && !/schema|news|monster|music/.test(k)));
+          ls.length ? fail(`${name}: test flag wrote saves ${ls}`) : ok('test flags save nothing');
         }
         if (q === '?boss=1') { // the mech in full view (it used to add ~75 draws, see stomp/bossmerge.js)
           await t.page.waitForFunction(() => window.__kaiju.boss.rig.root.visible, null, { timeout: 30000 });
@@ -148,7 +184,9 @@ function check(name, t) {
         await t.page.waitForFunction(() => window.__robot && window.__robot.state === 'menu', null, { timeout: 60000 });
         await t.page.click('#btnScreen');
         await t.page.keyboard.down('KeyW');
-        await settle(t.page, 2500);
+        // frame steps are capped, so a slow machine covers less ground per second: wait for the metre, not the clock
+        await t.page.waitForFunction(() => window.__robot.dolly.position.z < -1, null, { timeout: 15000 }).catch(() => {});
+        await settle(t.page, 500);
         const r = await t.page.evaluate(() => { const R = window.__robot, i = R.renderer.info.render; return { st: R.state, z: R.dolly.position.z, tris: i.triangles, calls: i.calls }; });
         r.st === 'run' && r.z < -1 ? ok(`runs (${(-r.z).toFixed(1)} m)`) : fail(`${name}: holding W left state "${r.st}" at z ${r.z.toFixed(2)}`);
         const line = `alley: ${Math.round(r.tris / 1000)}k tris, ${r.calls} draws (budget ${ROBOT_BUDGET.tris / 1000}k, ${ROBOT_BUDGET.calls})`;

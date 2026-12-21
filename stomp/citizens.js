@@ -38,15 +38,15 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vect
 const SH_Y = 0.027, SH_X = 0.0095, HIP_Y = 0.012, HIP_X = 0.0038;
 function figureGeometry() {
   const pieces = [
-    [new THREE.CapsuleGeometry(0.0075, 0.010, 1, 6).translate(0, 0.022, 0), 0],
-    [new THREE.SphereGeometry(0.0095, 7, 5).translate(0, 0.0395, 0), 1],
-    [new THREE.SphereGeometry(0.0099, 7, 2, 0, Math.PI * 2, 0, Math.PI * 0.42).translate(0, 0.0405, -0.0006), 2],
+    [new THREE.CapsuleGeometry(0.0075, 0.010, 1, 5).translate(0, 0.022, 0), 0],
+    [new THREE.SphereGeometry(0.0095, 6, 4).translate(0, 0.0395, 0), 1],
+    [new THREE.SphereGeometry(0.0099, 6, 2, 0, Math.PI * 2, 0, Math.PI * 0.42).translate(0, 0.0405, -0.0006), 2],
     [new THREE.BoxGeometry(0.0045, 0.012, 0.0045).translate(-SH_X, SH_Y - 0.006, 0), 3],
     [new THREE.BoxGeometry(0.0045, 0.012, 0.0045).translate(SH_X, SH_Y - 0.006, 0), 4],
     [new THREE.BoxGeometry(0.005, 0.011, 0.005).translate(-HIP_X, HIP_Y - 0.0055, 0), 5],
     [new THREE.BoxGeometry(0.005, 0.011, 0.005).translate(HIP_X, HIP_Y - 0.0055, 0), 6],
-    [new THREE.OctahedronGeometry(0.0019).translate(-0.0035, 0.041, 0.0085), 7],
-    [new THREE.OctahedronGeometry(0.0019).translate(0.0035, 0.041, 0.0085), 7],
+    [new THREE.TetrahedronGeometry(0.0024).translate(-0.0035, 0.041, 0.0085), 7],
+    [new THREE.TetrahedronGeometry(0.0024).translate(0.0035, 0.041, 0.0085), 7],
   ];
   const parts = pieces.map(([g]) => (g.index ? g.toNonIndexed() : g));
   const total = parts.reduce((a, g) => a + g.attributes.position.count, 0);

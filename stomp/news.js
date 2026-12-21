@@ -7,6 +7,24 @@
 // Open it any time with ?news=1.
 const NEWS = [
   {
+    id: '2026-12-21-power-and-trophies',
+    version: 'Beta 3',
+    date: 'Dec 21, 2026',
+    title: 'Seven New Trophies!',
+    new: [
+      ['🏆', 'Trophy Room In VR', 'Crush a city in the headset, then push the Trophy Room button to try things on!'],
+      ['🌌', 'New Trophies', 'Frost Trail, Wizard Hat, Magma, Galaxy Trail, Top Hat, Steel and Cosmic Crown: one for every level from 14 to 20.'],
+      ['🌟', 'New Powers', 'Levels 11 to 20 each have their own power now. Can you become a KAIJU LEGEND?'],
+    ],
+    better: [
+      ['💾', 'Wins Save Right Away', 'Crushed the city and have to go? Your win is already safe.'],
+      ['⏸️', 'Pause Really Pauses', 'The helicopters wait for you now.'],
+      ['❄️', 'Goal Hints', 'An ice goal tells you to switch to Blizzorak.'],
+    ],
+    fixed: ['Next City always shows up after you beat a mech.', 'A knockout can no longer spoil a win.', 'The red warning stops once you win.'],
+    ask: 'Which trophy do you want first?',
+  },
+  {
     id: '2026-12-21-daily-stomp',
     version: 'Beta 3',
     date: 'Dec 21, 2026',

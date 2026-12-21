@@ -27,6 +27,7 @@ export const KEYS = {
   equip: 'kaiju:equip',     // { trail, hat, skin } worn Trophy Room items
   mechs: 'kaiju:mechs',     // { mechId: timesBeaten }
   news: 'kaiju:news',       // id of the last What's New entry seen (news.js reads it directly: it's a classic script)
+  crushed: 'kaiju:crushed', // number of a crushed city whose mech is still to come, else 0 (main.js saveProgress)
   daily: 'kaiju:daily',     // { day, id, have, done, streak, best, last } Daily Challenge progress and streak (daily.js)
 };
 
@@ -35,6 +36,8 @@ const SCHEMA_KEY = 'kaiju:schema', BACKUP_KEY = 'kaiju:backup';
 // MIGRATE[n] turns a schema n-1 save into schema n. 1 is the first versioned layout: nothing to convert.
 const MIGRATE = { 1: () => {} };
 
+// test flags never write progress (picking a monster or turning the music off still sticks)
+const TEST = ['sb', 'lvl', 'boss'].some(f => new URLSearchParams(location.search).has(f)), SETTINGS = ['monster', 'music'];
 const ls = (() => { try { return window.localStorage; } catch (e) { return null; } })();
 const FULL = new Set(Object.values(KEYS));
 const full = (name) => { const k = KEYS[name] || (FULL.has(name) ? name : null); if (!k) console.error(`save.js: unknown save key "${name}" (add it to KEYS)`); return k; };
@@ -44,7 +47,7 @@ export const Save = {
   str(name, fallback = null) { const v = raw(name); return v == null ? fallback : v; },
   num(name, fallback = 0) { const v = +raw(name); return Number.isFinite(v) && raw(name) != null ? v : fallback; },
   json(name, fallback = null) { const v = raw(name); if (v == null) return fallback; try { return JSON.parse(v); } catch (e) { return fallback; } },
-  set(name, value) { const k = full(name); if (!k || !ls) return; try { ls.setItem(k, typeof value === 'string' ? value : JSON.stringify(value)); } catch (e) {} },
+  set(name, value) { const k = full(name); if (!k || !ls || (TEST && !SETTINGS.includes(name.replace('kaiju:', '')))) return; try { ls.setItem(k, typeof value === 'string' ? value : JSON.stringify(value)); } catch (e) {} },
   remove(name) { const k = full(name); if (!k || !ls) return; try { ls.removeItem(k); } catch (e) {} },
 };
 
