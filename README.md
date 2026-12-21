@@ -418,6 +418,10 @@ stomp/              Kaiju Stomp
   country.js        countryside: hills, farms, windmill, dam and river, lake, sea and lighthouse, volcano
   life.js           trains, boats, blimp, streetlights, signals, hydrants, birds, smoke
   citizens.js       tiny citizens: runners out of smashed buildings, onlookers who duck and shake fists (one instanced mesh)
+  textures.js       building atlas and material, road, comic words and icons drawn on canvases
+  particles.js      flying blocks, dust, fire, streaks, glow flashes, confetti
+  sound.js          sound effects, monster roars and breath (the soundtrack is music.js)
+  util.js           tiny shared helpers (clamp, rnd, pick, v3, seeded random)
   sites.js          fireworks factory, construction site, rooftop pools, water towers
   fx.js             lasting damage: fire, ice, scorch lines, dust, rubble, blackouts, slow-mo topple
   closeup.js        close-up bits: crumbs riding your knuckles, smoke wisps and embers drifting past your face
