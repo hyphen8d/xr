@@ -3,17 +3,20 @@
 // goofy Crusher Drones, duck under low pipes and reach the Escape Gate. Climbing and saves come next (see the README).
 //
 // Test flags (nothing is saved yet): ?short=1 a small 3 x 3 maze, ?seed=N the same maze every run,
-// ?drones=0 no drones, ?pipes=0 no pipes, ?touch=1 / ?touch=0 the on-screen Run pad on or off.
+// ?drones=0 no drones, ?pipes=0 no pipes, ?touch=1 / ?touch=0 the on-screen Run pad on or off,
+// ?dev=1 the Dev panel (devpanel.js: toggles and tuning sliders from tune.js; B or Y opens it in VR).
 import * as THREE from 'three';
 import { buildYard, makeSign, seeded } from './yard.js';
 import { makeMaze } from './maze.js';
 import { createDrones } from './drones.js';
-import { createPipes } from './pipes.js';
+import { createPipes, PIPES } from './pipes.js';
 import { createBolts } from './bolts.js';
 import { createSwing } from './swing.js';
 import { createBody } from './body.js';
 import { createTouch } from './touch.js';
 import { createSfx } from './sfx.js';
+import { DEV, TUNE } from './tune.js';
+import { createDevPanel } from './devpanel.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -99,7 +102,7 @@ const hp = [new THREE.Vector3(), new THREE.Vector3()], hw = [new THREE.Vector3()
 function reset() {
   dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0);
   yaw = 0; pitch = -0.05; aim();
-  if (!FIXED && state !== 'menu') build((Math.random() * 1e9) | 0);
+  if ((!FIXED || DEV) && state !== 'menu') build(FIXED || (Math.random() * 1e9) | 0); // (dev: rebuild so next-run values apply)
   swing.reset(); bolts.reset(); drones.reset(); pipes.reset(); tall = 0; body.setBolts(0);
   time = 0; started = false; trail = [maze.start];
   if (doneSign) { scene.remove(doneSign); doneSign = null; }
@@ -133,7 +136,7 @@ const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).pad
 function rumble(i, s, ms) { const a = body.sourceFor(i)?.gamepad?.hapticActuators?.[0]; if (a) try { a.pulse(s, ms); } catch (e) {} }
 
 // controllers: trigger to run again after the gate
-for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i); dolly.add(c); c.addEventListener('select', () => { if (state === 'done') again(); }); }
+for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i); dolly.add(c); c.addEventListener('select', () => { if (state === 'done' && !dev?.busy) again(); }); }
 
 // snap turn on either thumbstick (45 degrees), turning around your head
 const snapLatch = [false, false];
@@ -152,6 +155,7 @@ const clock = new THREE.Clock();
 let elapsed = 0;
 function loop() {
   const dt = Math.min(clock.getDelta(), 0.05); elapsed += dt;
+  if (dev?.update(dt)) { body.update(dt, 0, 0); renderer.render(scene, camera); return; } // the Dev panel pauses the game
   yard.update(elapsed);
   let speed = 0;
   if (state === 'run') {
@@ -175,7 +179,7 @@ function loop() {
     camera.getWorldPosition(head);
     const hx = head.x, hz = head.z; maze.collide(head); dolly.position.x += head.x - hx; dolly.position.z += head.z - hz;
     // low pipes: duck under them (in the headset they sit at 4/5 of your own standing eye height)
-    if (mode === 'vr') { tall = Math.max(tall - dt * 0.02, head.y); pipes.setClear(Math.max(0.7, Math.min(1.45, tall * 0.8))); } else pipes.setClear(PIPE);
+    if (mode === 'vr') { tall = Math.max(tall - dt * 0.02, head.y); pipes.setClear(Math.max(0.7, Math.min(1.45, tall * PIPES.clear))); } else pipes.setClear(PIPE);
     const px = head.x, pz = head.z, hit = pipes.update(dt, head); dolly.position.x += head.x - px; dolly.position.z += head.z - pz;
     if (hit === 'bonk') { sfx.bonk(); swing.reset(); rumble(0, 0.9, 90); rumble(1, 0.9, 90); } else if (hit === 'whoosh') { sfx.whoosh(); rumble(0, 0.3, 40); rumble(1, 0.3, 40); }
     const cell = maze.cellAt(head.x, head.z); if (cell >= 0 && cell !== trail[trail.length - 1]) trail.push(cell);
@@ -225,9 +229,11 @@ if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { i
 if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play With Touch';
 else $('xrnote').textContent += ' On a computer: hold W to run, Shift to sprint, C to duck, drag to look.';
 
+const dev = DEV ? createDevPanel({ renderer, scene, camera, source: (i) => body.sourceFor(i), again: () => state === 'menu' ? begin('screen') : again() }) : null;
 build(seed);
 window.__robot = { renderer, scene, camera, dolly, swing, body, begin, again, finish, menu, get state() { return state; }, get time() { return time; },
   get maze() { return maze; }, get yard() { return yard; }, get bolts() { return bolts; }, get drones() { return drones; }, get pipes() { return pipes; },
   face(a) { yaw = a; aim(); }, // turn to a heading on a screen (tests)
   // to (gate x, z): smoke tests jump to just before the gate this way
   teleport(z) { camera.getWorldPosition(head); dolly.position.z += z - head.z; dolly.position.x += maze.gate.x - head.x; } };
+Object.assign(window.__robot, { tune: TUNE, dev }); // live tuning groups (tune.js) and the Dev panel (?dev=1)

@@ -2,7 +2,7 @@
 // on a screen you push the thumb pad up (further = faster) and drag anywhere else to look around.
 // Keys: W or Up Arrow to run, Shift to sprint, A/D or Left/Right Arrows to turn, C, Ctrl or Down Arrow to duck.
 // The Duck button (bottom right) ducks while you hold it.
-import { MAX } from './swing.js';
+import { RUN } from './swing.js';
 
 export function createTouch({ look, el = document.body }) {
   const pad = document.createElement('div');
@@ -43,8 +43,8 @@ export function createTouch({ look, el = document.body }) {
     duck() { return duckId != null || keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight') || keys.has('ArrowDown'); },
     // the speed asked for right now, m/s
     speed() {
-      const k = keys.has('KeyW') || keys.has('ArrowUp') ? (keys.has('ShiftLeft') || keys.has('ShiftRight') ? MAX : MAX * 0.62) : 0;
-      return Math.max(k, push * MAX);
+      const k = keys.has('KeyW') || keys.has('ArrowUp') ? (keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN.max : RUN.max * 0.62) : 0;
+      return Math.max(k, push * RUN.max);
     },
     keyTurn() { return (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0); },
   };

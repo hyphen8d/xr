@@ -4,9 +4,13 @@
 // you, nothing more. Duck under and you get a WHOOSH.
 import * as THREE from 'three';
 import { makeSign } from './yard.js';
+import { tune } from './tune.js';
 
 const R = 0.17;       // pipe radius (m)
 const HIT = 0.45;     // how close (across the floor) your head can get to a pipe while standing
+// live values for the Dev panel (?dev=1): on and every take effect on the next run; clear is the pipe's
+// height in the headset as a share of your standing eye height
+export const PIPES = tune('pipes', { on: true, every: 4, clear: 0.8 }, { on: [0, 1, 1, 'Low Pipes', 'run'], every: [2, 8, 1, 'Pipe On Every Nth Doorway', 'run'], clear: [0.5, 1, 0.02, 'Pipe Height (x Eye Height)'] });
 
 function stripes() {
   const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d');
@@ -21,7 +25,7 @@ export function createPipes(scene, { maze, rnd = Math.random, on = true }) {
   // a pipe on every 4th doorway of the way out (never in the first couple of cells, or the last)
   const list = [], P = maze.path, a = new THREE.Vector3(), b = new THREE.Vector3();
   const ks = [];
-  if (!on) {} else if (P.length < 8) { if (P.length > 2) ks.push(1); } else for (let k = 3; k < P.length - 2; k += 4) ks.push(k);
+  if (!on || !PIPES.on) {} else if (P.length < 8) { if (P.length > 2) ks.push(1); } else for (let k = 3; k < P.length - 2; k += PIPES.every) ks.push(k);
   for (const k of ks) {
     maze.center(P[k], a); maze.center(P[k + 1], b);
     const d = new THREE.Vector3().subVectors(b, a).normalize(), m = a.clone().add(b).multiplyScalar(0.5);

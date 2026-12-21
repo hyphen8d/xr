@@ -280,6 +280,16 @@ A few seconds after you start, round yellow **Crusher Drones** (googly eyes, a p
 - **On a computer:** hold **W** (or Up Arrow) to run, **Shift** to sprint, **A/D** to turn, **C** (or Ctrl or Down Arrow) to duck, and drag to look. **Esc** goes back to the menu.
 - Nothing is saved yet.
 
+### Dev mode (for grown-ups tuning the game)
+
+Open [`/xr/robot/?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) (or **Robot Dev Mode** in the hub's Test Mode panel). The game pauses while the Dev panel is open.
+
+- **In the headset:** press **B** or **Y** to open or close it. Point with either controller and pull the trigger to tap; hold the trigger on a slider and move sideways to drag it, or tap **-** / **+** for one step. **More** pages through a long group.
+- **On a screen:** the yellow **Dev** button (left side), or the **`** key.
+- Tabs group the settings (Run, View, Drones, Pipes, Sound, plus whatever other features add). On/Off toggles switch features; sliders tune numbers (a grey tick marks the default, changed values turn yellow). Values marked **next run** change on **Run Again**.
+- **Reset To Defaults** puts everything back. Your settings are kept on that device (localStorage `robot:dev`) for the next `?dev=1` visit, and are never used without `?dev=1`, so normal play always uses the defaults. The panel lists what you changed, so you can read the numbers out to be baked in.
+- For code: `robot/tune.js` holds the live values; a module registers its own group with `tune('name', { defaults }, { key: [min, max, step, 'Label', 'run'] })` and reads the values live. A plain object on `window.__robot.tune` shows up too.
+
 ## How to play Kaiju Stomp
 
 ### On the Quest 3S
@@ -355,7 +365,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - [`?city=candy`](https://hyphen8d.github.io/xr/stomp/?city=candy): force a city theme (busy, sky, brick, garden, factory, candy); add [`&seed=42`](https://hyphen8d.github.io/xr/stomp/?city=candy&seed=42) to get the same layout every time (neither saves)
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
 - Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start, [`?phone=1`](https://hyphen8d.github.io/xr/pond/?phone=1) the phone menu sheet on a computer (`?phone=0` turns it off on a phone), [`?stats=1`](https://hyphen8d.github.io/xr/pond/?stats=1) opens the Stats page with ten weeks of made-up practice. [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
-- Runaway Robot (nothing saves yet): [`?short=1`](https://hyphen8d.github.io/xr/robot/?short=1) a small 3 x 3 maze with one drone (the normal one is 7 x 8 with two), [`?seed=42`](https://hyphen8d.github.io/xr/robot/?seed=42) the same maze every run, [`?drones=0`](https://hyphen8d.github.io/xr/robot/?drones=0) no drones, [`?pipes=0`](https://hyphen8d.github.io/xr/robot/?pipes=0) no pipes, [`?touch=1`](https://hyphen8d.github.io/xr/robot/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/robot/?touch=0) the Run pad on or off
+- Runaway Robot (nothing saves yet): [`?short=1`](https://hyphen8d.github.io/xr/robot/?short=1) a small 3 x 3 maze with one drone (the normal one is 7 x 8 with two), [`?seed=42`](https://hyphen8d.github.io/xr/robot/?seed=42) the same maze every run, [`?drones=0`](https://hyphen8d.github.io/xr/robot/?drones=0) no drones, [`?pipes=0`](https://hyphen8d.github.io/xr/robot/?pipes=0) no pipes, [`?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) the Dev panel (toggles and tuning sliders, see Dev mode above), [`?touch=1`](https://hyphen8d.github.io/xr/robot/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/robot/?touch=0) the Run pad on or off
 - **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
 
 ### Run it locally
@@ -448,6 +458,8 @@ robot/              Runaway Robot (uses stomp/lib's Three.js)
   bolts.js          gold hex bolts to grab (one instanced mesh), pop sparkles and the full-row Row Bonus burst
   body.js           robot hands on the controllers (baked to one mesh each), wrist gauge, bolt counter, comfort ring
   touch.js          screen controls: Run pad, Duck button, drag to look, keys
+  tune.js           live tuning values and feature switches, per group (the Dev panel reads and writes them)
+  devpanel.js       Dev mode (?dev=1): toggles and sliders, a canvas panel with laser pointers in VR, HTML on a screen
   sfx.js            WebAudio clanks, bolt dings, drone horn, buzz and BOING, pipe BONK and WHOOSH, escape jingle
 ```
 

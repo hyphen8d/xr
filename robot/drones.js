@@ -5,11 +5,16 @@
 // you once it's in your cell. Their buzz gets louder as one gets close, so you can hear one behind you.
 import * as THREE from 'three';
 import { makeSign } from './yard.js';
+import { tune } from './tune.js';
 
 const SPEED = 4.6;      // m/s: a medium arm swing (about 6.5 m/s) gets away, standing still does not
 const CATCH = 0.85;     // m from your head
 const SAFE = 3;         // s after a catch before anyone can catch you again
 const FLY = 1.55;       // flying height (m), a little above a small robot's eyes
+// live values for the Dev panel (?dev=1). on and count take effect on the next run
+export const DRONES = tune('drones', { on: true, count: 2, speed: SPEED, catch: CATCH, safe: SAFE }, {
+  on: [0, 1, 1, 'Drones', 'run'], count: [1, 5, 1, 'How Many Drones', 'run'], speed: [1, 10, 0.1, 'Drone Speed (m/s)'], catch: [0.3, 2, 0.05, 'Catch Reach (m)'], safe: [0, 10, 0.5, 'Safe Time After Catch (s)'],
+});
 
 function droneMesh() {
   const g = new THREE.Group();
@@ -35,6 +40,7 @@ function droneMesh() {
 }
 
 export function createDrones(scene, { maze, camera, count = 2, delays = [5, 16], sfx }) {
+  if (!DRONES.on) count = 0; else if (count > 1) count = DRONES.count; // (the full maze takes its count from the Dev panel)
   const home = new THREE.Vector3(0, 4.5, maze.C / 2 + 4); // they take off from behind the start wall
   const drones = Array.from({ length: count }, (_, k) => {
     const mesh = droneMesh(); mesh.visible = false; scene.add(mesh);
@@ -80,14 +86,14 @@ export function createDrones(scene, { maze, camera, count = 2, delays = [5, 16],
       if (cell === myCell || d.next === myCell && m.position.distanceTo(head) < maze.C * 0.6) to.copy(head); else maze.center(d.next, to);
       to.y = FLY + Math.sin(d.t * 3 + d.k) * 0.12;
       v.subVectors(to, m.position); const dist = v.length();
-      if (dist > 1e-3) m.position.addScaledVector(v, Math.min(1, SPEED * dt / dist));
+      if (dist > 1e-3) m.position.addScaledVector(v, Math.min(1, DRONES.speed * dt / dist));
       if (cell >= 0 && m.position.y < 2.4) maze.collide(m.position, 0.7); // (it flies in over the start wall)
       // look where it's going, with a little bank, and keep the eyes on you
       m.lookAt(head.x, m.position.y, head.z); m.rotateZ(Math.sin(d.t * 2.3) * 0.12);
       const dh = Math.hypot(m.position.x - head.x, m.position.z - head.z);
       near = Math.min(near, dh);
-      if (dh < CATCH && Math.abs(m.position.y - head.y) < 0.9 && safe <= 0 && blink > 1) {
-        catches++; safe = SAFE; blink = 0; sfx?.boing(); goHome(d);
+      if (dh < DRONES.catch && Math.abs(m.position.y - head.y) < 0.9 && safe <= 0 && blink > 1) {
+        catches++; safe = DRONES.safe; blink = 0; sfx?.boing(); goHome(d);
       }
     }
     sfx?.hum(running ? Math.max(0, Math.min(1, 1 - (near - 1) / 9)) : 0);
