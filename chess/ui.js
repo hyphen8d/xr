@@ -14,7 +14,7 @@ const W = 1200, H = 1130, CW = 0.6, PAD = 56;        // the card: pixels, and me
 const BW = 900, BH = 330, BM = 0.52;                  // the bubble
 const FOOT = 0.97;                                    // the bottom edge of the card stays at this height, so the buttons don't jump about
 // the picture on a button, by what it says
-const ICON = { Hint: 'hint', 'Which Piece?': 'hint', 'Show Me': 'hint', 'Take Back': 'back', 'Start Over': 'again', 'Try Again': 'again', 'Play Again': 'again', 'New Game': 'again', 'New Set': 'again', 'New Board': 'again', Menu: 'home', 'All Lessons': 'list', 'All Ranks': 'list', 'Coach On': 'chat', 'Coach Off': 'hush', 'Free Board': 'board', Settings: 'gear', Next: 'next', 'See How You Did': 'next', 'Keep Playing': 'next', 'Keep It': 'check', 'Run Test': 'clock', Queen: 'queen', Rook: 'rook', Bishop: 'bishop', Knight: 'knight' };
+const ICON = { Hint: 'hint', 'Which Piece?': 'hint', 'Show Me': 'hint', 'Take Back': 'back', 'Start Over': 'again', 'Try Again': 'again', 'Play Again': 'again', 'New Game': 'again', 'New Set': 'again', 'New Board': 'again', Menu: 'home', 'All Lessons': 'list', 'All Ranks': 'list', 'Coach On': 'chat', 'Coach Off': 'hush', 'Free Board': 'board', Settings: 'gear', Sounds: 'music', Next: 'next', 'See How You Did': 'next', 'Keep Playing': 'next', 'Keep It': 'check', 'Run Test': 'clock', Queen: 'queen', Rook: 'rook', Bishop: 'bishop', Knight: 'knight' };
 const PIECE = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' }, ORDER = 'qrbnp';
 const iconOf = (b) => b.icon || ICON[b.label] || (/^(Next|Continue|Try) /.test(b.label) ? 'next' : null);
 const pressables = (m) => [...(m?.buttons || []), ...(m?.tiles || []), ...(m?.rows || []).flatMap(r => r.options || [{ on: r.less }, { on: r.more }])];
@@ -45,7 +45,7 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
     // measure everything first: the card is only as tall as it needs to be, and its bottom edge never moves
     const bh = 100, gap = 20, lines = [[]]; let x = 0; g.font = PLAIN.replace('{px}', 44); const text = (m.body || []).flatMap(s => wrap(g, s, wide));
     g.font = `48px ${LILITA}`; btns.forEach((b, i) => { const w = Math.min(wide, Math.max(210, g.measureText(b.label).width + 76 + (b.tick || iconOf(b) ? 58 : 0))); if (x && x + w > wide) { lines.push([]); x = 0; } lines.at(-1).push({ b, i, w }); x += w + gap; }); if (!btns.length) lines.pop();
-    const cols = tiles.length > 6 ? 4 : 3, trs = Math.ceil(tiles.length / cols), th = tiles.length > 6 ? 212 : tiles.length > 3 ? 262 : 330, rh = rows.length > 8 ? 80 : rows.length > 6 ? 90 : 100;
+    const cols = tiles.length > 6 ? 4 : 3, trs = Math.ceil(tiles.length / cols), th = tiles.length > 6 ? 212 : tiles.length > 3 ? 262 : 330, rh = rows.length > 8 ? 80 : rows.length > 6 ? 90 : rows.length > 2 && rows.length < 6 ? 124 : 100;
     const head = 72 + 76 + 62 + text.length * 56 + (text.length ? 10 : 0), tall = Math.min(H - 16, head + trs * (th + gap) + rows.length * rh + (rows.length ? 18 : 0) + lines.length * (bh + gap) - gap + 48), y0 = H - 8 - tall; zones.top = y0;
     pill(g, 8, y0, W - 16, tall, 52, 'rgba(18,27,46,.96)', GOLD, 8);
     let y = y0 + 68; if (m.kicker) { g.font = PLAIN.replace('{px}', 38); g.fillStyle = GOLD; g.fillText(m.kicker, PAD, y); }

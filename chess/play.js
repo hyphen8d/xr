@@ -42,12 +42,18 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
     const rows = [
       ...(inVR() ? [{ label: 'Table Height', icon: 'height', value: cm ? `${cm > 0 ? '+' : '−'}${Math.abs(cm)} cm` : 'Normal', less: again(() => raise(-3)), more: again(() => raise(3)) }] : []),
       { label: 'Coach', icon: 'chat', options: [[true, 'On'], [false, 'Off']].map(([v, label]) => ({ label, sel: v === coach, on: again(() => Save.set('coach', v), v ? 'I will speak up before a big mistake.' : 'Not a word from me, then.') })) },
-      { label: 'Robot Voice', icon: 'tock', options: [[true, 'On'], [false, 'Off']].map(([v, label]) => ({ label, sel: v === voice.on, on: again(() => { voice.on = v; }, v ? 'Testing, testing. Ah, there I am.' : 'As quiet as a stopped clock.') })) },
       { label: 'Chess Set', icon: 'knight', options: sets.LIST.map(([id, label]) => ({ label, sel: id === sets.id, on: again(() => sets.use(id)) })) },
       ...(hall ? [{ label: 'Time Of Day', icon: 'sunset', options: hall.TIMES.map(([id, label]) => ({ label, sel: id === hall.time, on: again(() => hall.setTime(id)) })) }] : []),
+    ];
+    ui.show({ kicker: 'CHESS WITH OLD TOCK', title: 'Settings', rows, buttons: [{ label: 'Sounds', on: () => sounds() }, { label: 'Menu', kind: 'gold', on: () => menu() }] }); ui.say(say);
+  }
+  function sounds(say = 'How loud shall the hall be?') { // a page of its own, so both lists stay short and the buttons big
+    enter('settings'); board.set(START()); const again = (fn, words = '') => () => { fn(); sounds(words); };
+    const rows = [
+      { label: 'Robot Voice', icon: 'tock', options: [[true, 'On'], [false, 'Off']].map(([v, label]) => ({ label, sel: v === voice.on, on: again(() => { voice.on = v; }, v ? 'Testing, testing. Ah, there I am.' : 'As quiet as a stopped clock.') })) },
       ...(hall ? hall.SOUNDS.filter(([id]) => id !== 'rain' || hall.time === 'rain').map(([id, label]) => { const n = hall.volume(id); return { label, icon: { fire: 'fire', clocks: 'clock', music: 'music', rain: 'rain' }[id] || 'music', level: n, less: again(() => hall.setVolume(id, Math.max(0, n - 1))), more: again(() => hall.setVolume(id, Math.min(4, n + 1))) }; }) : []),
     ];
-    ui.show({ kicker: 'CHESS WITH OLD TOCK', title: 'Settings', rows, buttons: [{ label: 'Menu', kind: 'gold', on: () => menu() }] }); ui.say(say);
+    ui.show({ kicker: 'SETTINGS', title: 'Sounds', rows, buttons: [{ label: 'Settings', on: () => settings() }, { label: 'Menu', kind: 'gold', on: () => menu() }] }); ui.say(say);
   }
   function lessons() {
     enter('lessons'); board.set(START()); const n = LESSONS.filter(done).length, next = LESSONS.findIndex(l => !done(l));
