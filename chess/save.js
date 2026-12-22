@@ -5,7 +5,8 @@
 export const KEYS = {
   learn: 'chess:learn', // { rook: [2, 4, null], ... } fewest moves used on each step of each lesson (lessons.js); null = not done yet
   game: 'chess:game',   // { robot: 'tock', moves: ['e2e4', ...] } the full game being played, or null
-  wins: 'chess:wins',   // { tock: { won, lost, drawn } }
+  wins: 'chess:wins',   // { tock: { won, lost, drawn }, pip: {...} } for each robot played (robots.js); a robot opens once the one before it is beaten
+  review: 'chess:review', // { robot, moves, result: 'won' | 'lost' | 'drawn' } the last finished game, for Old Tock's review (review.js), or null
   coach: 'chess:coach', // false = Old Tock says nothing before a big mistake in a full game
   quest: 'chess:quest', // { skill, best: { pawn: 7 }, seen: [ids], set: { rank, ids, marks } | null } challenges (quest.js)
   set: 'chess:set',     // 'wood', 'marble' or 'robot': the pieces on the board (pieces.js)
