@@ -599,12 +599,28 @@ To add a game, make a new folder next to `stomp/` and add a tile for it in the r
 
 Chess Quest has its own version number. From Beta 2 on, its notes are sorted into **New**, **Better** and **Fixed**.
 
-**Coming in Beta 2** (live now, not released yet):
+**Beta 2** (December 2026): more ways to play and practise, and a much bigger board on an iPad.
 
-- **New:** play full games as Black. The board turns round and the robot moves first.
-- **New:** Beat The Clock, a three-minute puzzle run with a best score to beat.
-- **New:** a Daily Puzzle with a streak.
-- **New:** fix your own mistakes in the game review, then practise three puzzles of the same kind.
+**New**
+
+- **Play as Black**, White or Surprise Me. The board turns round and the robot moves first.
+- **Fix It** in the game review: find the better move for your own mistakes. Then **Practice**: three puzzles of the kind you slipped on most.
+- **Beat The Clock:** a three-minute puzzle run with a best score to beat.
+- **Daily Puzzle:** one special position a day, with a streak.
+- **Keyboard shortcuts** on a computer: H for a hint, Z to take back, V to change the view, M or Esc for the menu.
+- **The sky over the hall:** shooting stars at night and distant thunder on rainy evenings.
+
+**Better**
+
+- **Big Board** on an iPad, phone or computer: the board is about 80% wider on an iPad, and one panel holds the robot's face, his words, the captured pieces and the buttons. **Table View** brings back the full view.
+- **Light through the glass roof** falls across the floor and changes with the time of day.
+- **The review keeps a missed free piece secret** until you've had a go at finding it.
+
+**Fixed**
+
+- On a screen, Hint and Take Back no longer show up twice.
+- Big menus no longer cover part of the board when an iPad is held upright.
+- Without a headset, the start page puts Play first instead of a greyed-out Enter VR.
 
 **Beta 1** (December 2026): the first full version.
 
