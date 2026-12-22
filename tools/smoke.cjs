@@ -292,6 +292,16 @@ function check(name, t) {
           M.open(true, 'pip'); out.pip = M.robot.name + C.tock.worn + /YOU VS PIP/.test(card()); C.play.menu(); out.back = C.tock.worn + localStorage.getItem('chess:game'); return out;
         });
         locked === 'true,true' && lad.next && lad.open === 'tock,pip' && lad.sum && lad.mate && lad.kept === 7 && lad.pip === 'Pippiptrue' && lad.back === 'tocknull' ? ok('ladder: next robot opens after a win; review walks back through the game') : fail(`${name}: ladder ${locked} ${JSON.stringify(lad)}`);
+        // fix your mistakes: the position before a mistake comes back, the same slip is turned down, the better move counts, then practice of the same kind that leaves your challenge set alone
+        const fx = await t.page.evaluate(async () => {
+          const C = window.__chess, R = C.play.match.review, card = () => document.getElementById('card').innerText, out = {}, until = async (f) => { for (let i = 0; i < 400 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return !!f(); };
+          const tap = (m) => { C.control.tap(m.slice(0, 2)); C.control.tap(m.slice(2, 4)); }, press = (s) => [...document.querySelectorAll('#card button')].find(b => b.innerText.includes(s)).click(), was = localStorage.getItem('chess:quest'), mine = { rank: 'pawn', ids: ['AATfX', '0olA8'], marks: [1] }; localStorage.setItem('chess:quest', JSON.stringify({ set: mine }));
+          R.open({ robot: 'pip', side: 'b', result: 'lost', moves: 'e2e4 e7e5 g1f3 d8f6 b1c3 f6g6 f3e5 g6g2 f1g2 f8c5 d2d4 c5d4 d1d4 b8c6 e5c6 d7c6'.split(' ') }); await until(() => /How It Went/.test(card()));
+          const k = R.at.moments.list.findIndex(x => x.m.lan === 'g6g2'); R.at.show(k); press('Fix It'); tap('g6g2'); out.same = await until(() => /Not Yet/.test(card())); press('Try Again'); tap(R.at.retry.at.best); out.fixed = await until(() => /Fixed!/.test(card())); out.kind = R.at.drill;
+          R.at.done(); out.tally = /You fixed 1 of/.test(card()); press('Practice'); for (let i = 0; i < 3; i++) { await until(() => C.control.game); const Q = C.play.quest.question; out.kinds = (out.kinds || '') + (Q.kind === out.kind ? 1 : 0); for (;;) { const a = C.play.quest.question.ans; tap(a); await until(() => C.control.game || /Got It|Solved/.test(card())); if (/Got It|Solved/.test(card())) break; } press(i < 2 ? 'Next' : 'See How'); }
+          out.end = /3 of 3 on your own/.test(card()); out.kept = JSON.stringify(JSON.parse(localStorage.getItem('chess:quest')).set) === JSON.stringify(mine); was ? localStorage.setItem('chess:quest', was) : localStorage.removeItem('chess:quest'); C.play.menu(); return out;
+        });
+        fx.same && fx.fixed && fx.tally && fx.kinds === '111' && fx.end && fx.kept ? ok(`review: a mistake is fixed by hand, then three "${fx.kind}" puzzles; the challenge set is left alone`) : fail(`${name}: fix your mistakes ${JSON.stringify(fx)}`);
         // how a robot picks: it takes a free queen it can see, and one that overlooks things does not always
         const br = await t.page.evaluate(async () => {
           const base = performance.getEntriesByType('resource').find(r => /chess\/match\.js/.test(r.name)).name, at = (f) => base.replace('match.js', f), { pickMove } = await import(at('brain.js')), { ROBOTS, LADDER } = await import(at('robots.js'));
