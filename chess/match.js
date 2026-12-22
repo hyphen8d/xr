@@ -13,7 +13,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)], TOCK = ROBOTS.tock.
 // if the engine can't run on this device: take the best piece on offer, or play anything legal
 export function simpleMove(game, rnd = Math.random) { const ms = game.moves({ verbose: true }); return ms.map(m => ({ m, v: (m.captured ? WORTH[m.captured] : 0) + rnd() })).sort((a, b) => b.v - a.v)[0].m.lan; }
 
-export function createMatch({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer }) {
+export function createMatch({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, practise }) {
   let id = 'tock', robot = ROBOTS.tock, me = 'w'; const seen = new Map(); // seen: what the engine said about each position of this game, for the review
   let game = null, turn = 0, note = '', rules = null, before = null; // turn: goes up whenever something changes, so a late answer can tell it is late
   const wins = (who = id) => ({ won: 0, lost: 0, drawn: 0, ...save.json('wins', {})[who] }), open_ = (i) => i <= 0 || !save.writing || wins(LADDER[i - 1]).won > 0; // beat one robot to meet the next (test links: all of them)
@@ -104,6 +104,6 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
       wrong(a) { tock.react('no'); ui.say(game.inCheck() ? 'Your king is in check. Move him, block it, or take the attacker.' : game.moves({ square: a }).length ? `The ${NAME[game.get(a).type]} cannot go there. Try a glowing square.` : 'That one is stuck for now. Try another piece.'); } });
     ui.say(old ? 'Welcome back. I kept the board just as it was.' : greet(wins().won ? 'again' : 'hello')); if (!old) tock.react('nod'); go();
   }
-  const review = createReview({ board, ui, tock, sfx, engine, save, enter, menu, closer, again: (r) => open(true, r) });
+  const review = createReview({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, practise, again: (r) => open(true, r) });
   const api = { last: null, open, pick: () => ladder(), review, saved, savedRobot, wins, unlocked: () => LADDER.filter((_, i) => open_(i)), stop() { turn++; game = null; review.stop(); tock.wear?.('tock'); }, get game() { return game; }, get robot() { return robot; }, get id() { return id; }, get side() { return me; } }; return api;
 }

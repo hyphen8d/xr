@@ -1,8 +1,8 @@
 // Chess Quest: retry your mistakes. In the game review, a mistake is handed back as a question: the position before your
 // move, and you find the better one yourself. Any strong move counts, not only the engine's favourite. A weak one plays out
 // what happens next, then you try again. lessonOf() names the idea behind a mistake, so the practice afterwards matches it.
-//   const retry = createRetry({ ...parts..., soon });   retry.open({ fen, pre, before, bad, kicker, title, next, back })
-//   before: the engine's answer for fen   bad: { m, j } the move you played and what coach.js said   next: the buttons once it is solved
+//   const retry = createRetry({ ...parts..., soon });   retry.open({ fen, pre, before, bad, kicker, title, tell, solved, next, back })
+//   before: the engine's answer for fen   bad: { m, j } the move you played and what coach.js said   solved(): called when he finds it   next: the buttons after that
 import { Chess } from './lib/chess.js';
 import { judge, NAME, WORTH } from './coach.js';
 
@@ -54,7 +54,7 @@ export function lessonOf(fen, m, before, after) {
 
 export function createRetry({ board, ui, control, tock, sfx, engine, soon: wait, rulesFor, apply, closer, menu }) {
   let turn = 0; const soon = (secs, fn) => { const t = turn; wait(secs, () => { if (t === turn) fn(); }); };
-  function open({ fen, pre, before, after, bad, kicker, title, tell, next, back }) {
+  function open({ fen, pre, before, after, bad, kicker, title, tell, solved, next, back }) {
     let game = null, hints = 0, slips = 0, rules = null; const best = before.best, { ask } = lessonOf(fen, bad.m, before, after);
     const leave = (fn) => () => { api.stop(); fn(); }, more = (list) => list.map(b => ({ ...b, on: leave(b.on) })), done = { label: 'Back', icon: 'back', on: leave(back) }, home = { label: 'Menu', on: leave(menu) };
     const look = () => (closer ? [{ label: 'Look Closer', icon: 'eye', on: () => { const was = ui.model, r = control.game, t = turn; closer.open(game, () => { if (t === turn) { ui.show(was); control.use(r); } }); } }] : []);
@@ -73,11 +73,11 @@ export function createRetry({ board, ui, control, tock, sfx, engine, soon: wait,
       });
     }
     function right(m, grade) {
-      const alone = !hints && !slips; api.fixed = (api.fixed || 0) + 1; board.trail([[m.from, 'good'], [m.to, 'good']]); sfx.coin?.(3); tock.react(alone ? 'cheer' : 'nod'); ui.say(alone ? pick(['You found it all by yourself.', 'That is the move I wanted to see.', 'Now that is how you fix a mistake.']) : 'There it is. You found it.');
+      const alone = !hints && !slips; solved(); board.trail([[m.from, 'good'], [m.to, 'good']]); sfx.coin?.(3); tock.react(alone ? 'cheer' : 'nod'); ui.say(alone ? pick(['You found it all by yourself.', 'That is the move I wanted to see.', 'Now that is how you fix a mistake.']) : 'There it is. You found it.');
       const b = grade === 'ok' ? play(new Chess(fen), best) : null, why = game.isCheckmate() ? 'That is checkmate.' : m.captured ? `It takes the ${NAME[m.captured]}.` : game.inCheck() ? 'It gives check.' : ''; // only what the board shows
       ui.show({ kicker, title: 'Fixed!', body: [`Stronger: ${tell(m)}.`, b ? `Best of all was ${tell(b)}.` : why].filter(Boolean), buttons: more(next) });
     }
     api.at = { best, get game() { return game; } }; tock.react('think'); ui.say('Same position, second chance. What would you play now?'); reset();
   }
-  const api = { open, at: null, fixed: 0, stop() { turn++; api.at = null; control.use(null); } }; return api;
+  const api = { open, at: null, stop() { turn++; api.at = null; control.use(null); } }; return api;
 }

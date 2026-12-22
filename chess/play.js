@@ -140,7 +140,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
     ui.show({ kicker: 'ENGINE TEST', title: 'Engine Speed', body: ['Measures how fast the chess engine thinks on this device. Takes under a minute.'], buttons: [{ label: 'Run Test', kind: 'gold', on: go }, { label: 'Menu', on: () => menu() }] }); ui.say('Shall we see how fast I think?');
   }
 
-  const parts = { board, ui, control, tock, sfx, engine, later, save: Save, rulesFor, apply, enter, menu, closer }; match = createMatch(parts); quest = createQuest(parts);
+  const parts = { board, ui, control, tock, sfx, engine, later, save: Save, rulesFor, apply, enter, menu, closer, practise: (...a) => quest.practise(...a) }; match = createMatch(parts); quest = createQuest(parts);
   const play = { menu, settings, tray, closer, lessons, lesson, free, match, quest, questCheck, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
   return play;
 }
