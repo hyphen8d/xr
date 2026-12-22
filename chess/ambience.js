@@ -1,9 +1,9 @@
-// Chess Quest: the hall's background sound, all made in the browser. The fire crackles from the fireplace and the
+// Chess Quest: the hall's background sound, made in the browser except the fire, which is a recording. It crackles from the fireplace and the
 // clock ticks from the grandfather clock (3D sound), rain is all round, and the music is a slow music box that
 // makes itself up as it goes. sfx.js owns the audio context and the sounds of the game itself.
 import * as THREE from 'three';
 
-const LOUD = { fire: 2, clocks: 2.5, music: 0.75, rain: 0.5 };          // at full volume (4)
+const LOUD = { fire: 2.5, clocks: 2.5, music: 0.75, rain: 0.5 };          // at full volume (4)
 const CHORDS = { // [bass, three soft notes] as semitones from D3, one a bar
   bright: [[0, 7, 14, 16], [-3, 7, 12, 16], [-7, 9, 12, 16], [-5, 7, 9, 16], [4, 11, 14, 19], [-3, 9, 12, 16], [2, 9, 12, 17], [-5, 5, 9, 14]],
   low: [[-3, 4, 12, 16], [-7, 4, 9, 16], [2, 9, 12, 17], [-5, 5, 9, 14], [-3, 7, 12, 16], [-7, 5, 12, 16], [0, 7, 14, 16], [-5, 4, 9, 14]],
@@ -24,10 +24,8 @@ export function createAmbience(spots) {
   }
   function build() {
     main = gain(0, ctx.destination); for (const k in LOUD) bus[k] = gain(loud(k), main);
-    loop(11, 1, (a, sr) => { // a low breath of flame, with snaps and pops
-      let b = 0, s = 0; for (let i = 0; i < a.length; i++) { b = b * 0.985 + R() * 0.015; s += (R() - s) * 0.18; a[i] = b * 1.5 * (0.8 + 0.2 * Math.sin(i / sr * 1.9)) + s * 0.012; }
-      const pops = Math.round(a.length / sr * 7); for (let k = 0; k < pops; k++) { const at = Math.floor(Math.random() * (a.length - 2000)), v = 0.05 + Math.random() ** 4 * 0.5, len = 60 + Math.random() * 500, w = 0.1 + Math.random() * 0.5; let y = 0; for (let i = 0; i < len * 4 && at + i < a.length; i++) { y += (R() - y) * w; a[at + i] += y * v * Math.exp(-i / len); } }
-    }, place(spots.fire, bus.fire, 3));
+    // a real wood fire (sounds/README.md says whose). If it can't load, the hall is just without it
+    fetch(new URL('./sounds/fire.mp3', import.meta.url)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(d => ctx.decodeAudioData(d)).then(b => { const a = b.getChannelData(0); loop(40, 1, o => o.set(a.subarray(0, o.length)), place(spots.fire, bus.fire, 3)); }).catch(() => {});
     loop(7, 2, (a, sr) => { // steady rain with single drops on the sill
       let l = 0, h = 0; for (let i = 0; i < a.length; i++) { const r = R(); l += (r - l) * 0.35; h += (l - h) * 0.03; a[i] = (l - h) * 0.4; }
       for (let k = 0; k < 90; k++) { const at = Math.floor(Math.random() * (a.length - 3000)), w = (900 + Math.random() * 1700) * Math.PI * 2 / sr, v = 0.02 + Math.random() * 0.07; for (let i = 0; i < 1400; i++) a[at + i] += Math.sin(i * w * (1 + i / 9000)) * v * Math.exp(-i / 260); }

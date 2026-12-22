@@ -588,6 +588,7 @@ chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   outside.js        the view from the windows (one shader): sky, clouds, city lights, rain on the glass; the times of day
   skylight.js       light through the glass roof, shooting stars, lightning far off
   ambience.js       fire, clock ticks, rain and the music box
+  sounds/           the fire recording (CC0, credit in sounds/README.md)
   kit.js            shape and texture helpers, bake() merges a model into a few draw calls
   engine.js         runs Stockfish in a worker: think(fen, { depth }), speedTest()
   sfx.js            WebAudio wood clicks, coins and chimes
