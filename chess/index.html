@@ -22,6 +22,7 @@
   #start { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; background: radial-gradient(ellipse at 50% 45%, rgba(18,20,40,.35), rgba(18,20,40,.72)); }
   .box { position: relative; width: 100%; max-width: 430px; margin: auto; padding: 22px 28px 36px; text-align: center; background: rgba(18,27,46,.94); border: 3px solid #f2b84b; border-radius: 26px; }
   h1 { margin: 0 0 14px; font: 400 48px/1 "Lilita One", system-ui, sans-serif; color: #f2b84b; } h1 img { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto; }
+  .box .from { margin: 0 0 14px; font: 400 clamp(12px, 3.4vw, 15px)/1.3 "Lilita One", system-ui, sans-serif; letter-spacing: .3px; color: #fbf4e4; text-wrap: balance; } .from svg { width: 1.15em; height: 1.15em; margin: 0 1px; vertical-align: -.22em; fill: #f2b84b; }
   .box p { margin: 0 0 20px; font-size: 18px; line-height: 1.4; color: #d3dcee; text-wrap: pretty; }
   .box button { display: block; width: 100%; margin: 0 0 12px; min-height: 58px; font-size: 25px; }
   .box #xrnote { min-height: 18px; margin: -4px 0 12px; font-size: 14px; color: #a9b5cf; }
@@ -72,7 +73,7 @@
     .big .btns { flex-wrap: nowrap; gap: 6px; } .big .btns button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; padding: 7px 2px; font-size: 14px; line-height: 1; border-radius: 16px; white-space: normal; } .big .btns .ic { width: 20px; height: 20px; }
   }
   @media (max-aspect-ratio: 95/100) and (max-height: 620px) { #taken { display: none; } }
-  @media (max-height: 480px) { body:not(.big) #card { overflow-y: auto; touch-action: pan-y; } body:not(.big) #main { flex: none; } #card { padding: 10px max(12px, env(safe-area-inset-right)) 10px 12px; } #face { height: 64px; margin-bottom: 8px; } .cap { min-height: 20px; font-size: 12px; } .got .ic { width: 18px; height: 18px; } #taken { margin-top: 4px; } #card h2 { font-size: 24px; margin: 4px 0; } #card p { font-size: 14px; margin: 0 0 3px; } .btns { gap: 6px; } #acts { padding-top: 8px; } .btns button { min-height: 44px; font-size: 14px; padding: 6px; gap: 5px; } #say { font-size: 13px; padding: 7px 11px; margin-bottom: 6px; } .tiles { gap: 6px; margin-top: 6px; } .tile { padding: 6px 2px; } .tile b { font-size: 15px; } .tile small { display: none; } .tile .ic { width: 28px; height: 28px; } .tile .bd { width: 42px; height: 44px; } .box { padding: 12px 22px 30px; } h1 { margin-bottom: 8px; } h1 img { width: auto; height: 34vh; } .box p { margin-bottom: 10px; font-size: 15px; } .box button { min-height: 46px; margin-bottom: 8px; font-size: 20px; } }
+  @media (max-height: 480px) { body:not(.big) #card { overflow-y: auto; touch-action: pan-y; } body:not(.big) #main { flex: none; } #card { padding: 10px max(12px, env(safe-area-inset-right)) 10px 12px; } #face { height: 64px; margin-bottom: 8px; } .cap { min-height: 20px; font-size: 12px; } .got .ic { width: 18px; height: 18px; } #taken { margin-top: 4px; } #card h2 { font-size: 24px; margin: 4px 0; } #card p { font-size: 14px; margin: 0 0 3px; } .btns { gap: 6px; } #acts { padding-top: 8px; } .btns button { min-height: 44px; font-size: 14px; padding: 6px; gap: 5px; } #say { font-size: 13px; padding: 7px 11px; margin-bottom: 6px; } .tiles { gap: 6px; margin-top: 6px; } .tile { padding: 6px 2px; } .tile b { font-size: 15px; } .tile small { display: none; } .tile .ic { width: 28px; height: 28px; } .tile .bd { width: 42px; height: 44px; } .box { padding: 12px 22px 30px; } h1 { margin-bottom: 6px; } .box .from { margin-bottom: 6px; font-size: 14px; } h1 img { width: auto; height: 34vh; } .box p { margin-bottom: 10px; font-size: 15px; } .box button { min-height: 46px; margin-bottom: 8px; font-size: 20px; } }
 </style>
 <script type="importmap">{ "imports": { "three": "../stomp/lib/three.module.js" } }</script>
 </head>
@@ -82,6 +83,7 @@
 <div id="start">
   <div class="box">
     <h1><img src="logo.svg" width="604" height="498" alt="Chess With Old Tock" draggable="false"></h1>
+    <div class="from">Made with <svg viewBox="0 0 24 24" role="img" aria-label="love"><path d="M12 21C5 15.5 2 12 2 8a5.3 5.3 0 0 1 10-2.6A5.3 5.3 0 0 1 22 8c0 4-3 7.5-10 13Z"/></svg> for Colson (and others) from his Dad</div>
     <p>Sit down across from Old Tock, the clockwork chess coach. Warm up your pieces, then try to beat him.</p>
     <button id="btnVR" class="gold" disabled>Enter VR</button>
     <div id="xrnote">Open this page on the Quest to play in VR.</div>
