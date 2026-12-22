@@ -1,15 +1,24 @@
 # Runs the headless smoke test and perf budget (tools/smoke.cjs) on every pull request,
 # so a broken load, a duplicate module or a big triangle jump shows up before merging.
+# The pages are shared out over several machines (PARTS in tools/smoke.cjs), so the wait is the longest part, not the sum.
 name: Check
 on:
   pull_request:
   workflow_dispatch:
+# a new push makes the older run of the same pull request pointless
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/7, 2/7, 3/7, 4/7, 5/7, 6/7, 7/7]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,8 +27,8 @@ jobs:
       - name: Install headless Chromium
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
-          npx playwright install --with-deps chromium
+          npx playwright install --only-shell chromium # the runner already has the libraries it needs
       - name: Smoke test and perf budget
-        run: node tools/smoke.cjs
+        run: node tools/smoke.cjs ${{ matrix.part }}
       - name: Deploy build works
         run: node tools/stamp.cjs /tmp/site test && test -f /tmp/site/stomp/index.html

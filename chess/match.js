@@ -13,7 +13,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)], TOCK = ROBOTS.tock.
 // if the engine can't run on this device: take the best piece on offer, or play anything legal
 export function simpleMove(game, rnd = Math.random) { const ms = game.moves({ verbose: true }); return ms.map(m => ({ m, v: (m.captured ? WORTH[m.captured] : 0) + rnd() })).sort((a, b) => b.v - a.v)[0].m.lan; }
 
-export function createMatch({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer }) {
+export function createMatch({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, inVR }) {
   let id = 'tock', robot = ROBOTS.tock; const seen = new Map(); // seen: what the engine said about each position of this game, for the review
   let game = null, turn = 0, note = '', rules = null, before = null; // turn: goes up whenever something changes, so a late answer can tell it is late
   const wins = (who = id) => ({ won: 0, lost: 0, drawn: 0, ...save.json('wins', {})[who] }), open_ = (i) => i <= 0 || !save.writing || wins(LADDER[i - 1]).won > 0; // beat one robot to meet the next (test links: all of them)
@@ -34,8 +34,11 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
   }
   function card() {
     const mine = game.turn() === 'w', p = points(), n = game.history().length;
-    ui.show({ kicker: `YOU VS ${robot.name.toUpperCase()}`, title: !mine ? `${robot.name} Is Thinking` : game.inCheck() ? 'You Are In Check' : 'Your Move', body: [note || 'You play White. White goes first.', p > 0 ? `You are ${p} ahead on pieces.` : p < 0 ? `He is ${-p} ahead on pieces.` : 'Pieces are even.'],
-      buttons: [...(mine && !game.isGameOver() ? [{ label: tips ? 'Show Me' : 'Hint', kind: 'gold', on: hint }] : []), ...(n > 1 || (n && mine) ? [{ label: 'Take Back', on: back }] : []), ...(n ? [{ label: 'New Game', on: sure }] : []), { label: coaching() ? 'Coach Off' : 'Coach On', on: () => { save.set('coach', !coaching()); sfx.click(); ui.say(coaching() ? 'I will speak up before a big mistake.' : 'Not a word from me, then. Good luck.'); if (mine) { before = coaching() ? look(game.fen()) : null; } card(); } }, { label: 'Menu', on: () => menu() }] });
+    ui.show({ kicker: `YOU VS ${robot.name.toUpperCase()}`, title: !mine ? `${robot.name} Is Thinking` : game.inCheck() ? 'You Are In Check' : 'Your Move', body: [note || 'You play White. White goes first.', p > 0 ? `You are ${p} ahead on pieces.` : p < 0 ? `He is ${-p} ahead on pieces.` : 'Pieces are even.'].slice(0, inVR() ? 2 : 1), lead: p,
+      buttons: [...(mine && !game.isGameOver() ? [{ label: tips ? 'Show Me' : 'Hint', kind: 'gold', on: hint }] : []), ...(n > 1 || (n && mine) ? [{ label: 'Take Back', on: back }] : []), ...(!inVR() ? [] : [...(n ? [{ label: 'New Game', on: sure }] : []), { label: coaching() ? 'Coach Off' : 'Coach On', on: () => { save.set('coach', !coaching()); sfx.click(); ui.say(coaching() ? 'I will speak up before a big mistake.' : 'Not a word from me, then. Good luck.'); if (mine) { before = coaching() ? look(game.fen()) : null; } card(); } }]), { label: 'Menu', on: () => menu() }] });
+  }
+  function renew() { // New Game on the menu, on a screen
+    const r = savedRobot(); if (!r) return ladder(); ui.show({ kicker: 'NEW GAME', title: 'Start Over?', body: [`Your game with ${ROBOTS[r].name} will be gone.`], buttons: [{ label: 'Keep Playing', kind: 'gold', on: () => open(false, r) }, { label: 'Start Over', on: () => open(true, r) }, { label: 'Pick A Robot', icon: 'tock', on: ladder }, { label: 'Menu', on: () => menu() }] });
   }
   function sure() { // never throw a game away on one press
     const t = ++turn; control.use(null); ui.show({ kicker: 'NEW GAME', title: 'Start Over?', body: ['This game will be gone.'], buttons: [{ label: 'Keep Playing', kind: 'gold', on: () => { if (t === turn) go(); } }, { label: 'Start Over', on: () => open(true, id) }] });
@@ -101,5 +104,5 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
     ui.say(old ? 'Welcome back. I kept the board just as it was.' : wins().won ? robot.say.again : robot.say.hello); if (!old) tock.react('nod'); go();
   }
   const review = createReview({ board, ui, tock, sfx, engine, save, enter, menu, closer, again: (r) => open(true, r) });
-  const api = { last: null, open, pick: ladder, review, saved, savedRobot, wins, unlocked: () => LADDER.filter((_, i) => open_(i)), stop() { turn++; game = null; review.stop(); tock.wear?.('tock'); }, get game() { return game; }, get robot() { return robot; }, get id() { return id; } }; return api;
+  const api = { last: null, open, pick: ladder, renew, review, saved, savedRobot, wins, unlocked: () => LADDER.filter((_, i) => open_(i)), stop() { turn++; game = null; review.stop(); tock.wear?.('tock'); }, get game() { return game; }, get robot() { return robot; }, get id() { return id; } }; return api;
 }
