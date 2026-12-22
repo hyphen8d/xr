@@ -1,4 +1,4 @@
-// Chess Quest: the card (what to do now + buttons) and Old Tock's speech bubble.
+// Chess Quest: the card (what to do now + buttons) and Old Tock's speech bubble. His words appear one at a time (reveal, driven by voice.js).
 // In VR both are signs drawn on a canvas; on a screen the same content is plain HTML over the view.
 //   ui.show({ kicker, title, body: [..], dots: { n, done }, buttons: [{ label, kind, tick, on }], tiles, rows })   ui.say('...')
 //   tiles: big choices with a picture: [{ label, sub, icon | badge, state, kind, tick, on }] (no `on` = can't be pressed yet)
@@ -20,7 +20,7 @@ const iconOf = (b) => b.icon || ICON[b.label] || (/^(Next|Continue|Try) /.test(b
 const pressables = (m) => [...(m?.buttons || []), ...(m?.tiles || []), ...(m?.rows || []).flatMap(r => r.options || [{ on: r.less }, { on: r.more }])];
 
 export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayout, swap }) {
-  let vr = false, model = null, hot = -1, zones = [], said = '', took = null;
+  let vr = false, model = null, hot = -1, zones = [], said = '', shown = Infinity, took = null;
   const main = document.getElementById('main'), acts = document.getElementById('acts'), lost = document.getElementById('taken');
   const sign = (w, h, m) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const o = new THREE.Mesh(new THREE.PlaneGeometry(m, m * h / w), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, fog: false })); o.visible = false; o.renderOrder = 5; scene.add(o); return { o, t, g: c.getContext('2d') }; };
   const A = sign(W, H, CW), B = sign(BW, BH, BM);
@@ -29,6 +29,10 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
   const wrap = (g, s, w) => { const out = ['']; for (const x of s.split(' ')) { const t = out[out.length - 1]; if (t && g.measureText(t + ' ' + x).width > w) out.push(x); else out[out.length - 1] = t ? t + ' ' + x : x; } return out; };
   const pill = (g, x, y, w, h, r, f, s, lw) => { g.beginPath(); g.roundRect(x, y, w, h, r); if (f) { g.fillStyle = f; g.fill(); } if (s) { g.strokeStyle = s; g.lineWidth = lw; g.stroke(); } };
   const edge = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false })); edge.visible = false; edge.position.z = 0.002; edge.renderOrder = 6; A.o.add(edge); // the outline round what you point at
+  // words he hasn't said yet are hidden behind patches in the bubble's own colour, so a new word never redraws the picture (that would stutter in the headset)
+  const MOST = 64, patch = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(MOST * 18), 3)), new THREE.MeshBasicMaterial({ color: CREAM, transparent: true, toneMapped: false, fog: false })); let words = 0; patch.position.z = 0.002; patch.renderOrder = 6; patch.frustumCulled = false; B.o.add(patch);
+  const cover = (x, y, w, h) => { if (words >= MOST) return; const k = BM / BW, a = (x - BW / 2) * k, b = (BH / 2 - y) * k, c = a + w * k, d = b - h * k; patch.geometry.attributes.position.array.set([a, d, 0, c, d, 0, c, b, 0, a, d, 0, c, b, 0, a, b, 0], words++ * 18); };
+  function reveal() { const n = Math.min(shown, words); patch.visible = n < words; patch.geometry.setDrawRange(n * 6, (words - n) * 6); [...bel.children].forEach((e, i) => { e.style.opacity = i < shown ? 1 : 0; }); }
   const dotsRow = (d, i) => i < d.done ? TEAL : i === d.done ? CREAM : '#44516d';
 
   const label = (g, x, y, w, h, b, px) => { // icon and words, together in the middle of a button; the words shrink if they have to
@@ -41,7 +45,7 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
     // measure everything first: the card is only as tall as it needs to be, and its bottom edge never moves
     const bh = 100, gap = 20, lines = [[]]; let x = 0; g.font = PLAIN.replace('{px}', 44); const text = (m.body || []).flatMap(s => wrap(g, s, wide));
     g.font = `48px ${LILITA}`; btns.forEach((b, i) => { const w = Math.min(wide, Math.max(210, g.measureText(b.label).width + 76 + (b.tick || iconOf(b) ? 58 : 0))); if (x && x + w > wide) { lines.push([]); x = 0; } lines.at(-1).push({ b, i, w }); x += w + gap; }); if (!btns.length) lines.pop();
-    const cols = tiles.length > 6 ? 4 : 3, trs = Math.ceil(tiles.length / cols), th = tiles.length > 6 ? 212 : tiles.length > 3 ? 262 : 330, rh = rows.length > 6 ? 90 : 100;
+    const cols = tiles.length > 6 ? 4 : 3, trs = Math.ceil(tiles.length / cols), th = tiles.length > 6 ? 212 : tiles.length > 3 ? 262 : 330, rh = rows.length > 8 ? 80 : rows.length > 6 ? 90 : 100;
     const head = 72 + 76 + 62 + text.length * 56 + (text.length ? 10 : 0), tall = Math.min(H - 16, head + trs * (th + gap) + rows.length * rh + (rows.length ? 18 : 0) + lines.length * (bh + gap) - gap + 48), y0 = H - 8 - tall; zones.top = y0;
     pill(g, 8, y0, W - 16, tall, 52, 'rgba(18,27,46,.96)', GOLD, 8);
     let y = y0 + 68; if (m.kicker) { g.font = PLAIN.replace('{px}', 38); g.fillStyle = GOLD; g.fillText(m.kicker, PAD, y); }
@@ -78,7 +82,7 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
   function drawBubble() {
     const g = B.g; g.clearRect(0, 0, BW, BH); let px = 58, lines; do { px -= 4; g.font = PLAIN.replace('{px}', px); lines = wrap(g, said, BW - 130); } while (lines.length * px * 1.25 > BH - 100 && px > 26);
     const h = BH - 56; g.fillStyle = CREAM; pill(g, 16, 12, BW - 32, h - 12, 46, CREAM); g.beginPath(); g.moveTo(BW - 210, h - 2); g.lineTo(BW - 120, h - 2); g.lineTo(BW - 66, BH - 8); g.fill();
-    g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'middle'; const y0 = 12 + (h - 12) / 2 - (lines.length - 1) * px * 0.625; lines.forEach((s, i) => g.fillText(s, 62, y0 + i * px * 1.25)); B.t.needsUpdate = true;
+    g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'middle'; const y0 = 12 + (h - 12) / 2 - (lines.length - 1) * px * 0.625; words = 0; lines.forEach((s, i) => { const y = y0 + i * px * 1.25; g.fillText(s, 62, y); let to = ''; for (const w of s.split(' ')) { cover(62 + g.measureText(to).width - 3, y - px * 0.62, g.measureText(w).width + 6, px * 1.24); to += w + ' '; } }); patch.geometry.attributes.position.needsUpdate = true; reveal(); B.t.needsUpdate = true;
   }
   function html() {
     const m = model, keep = main.scrollTop, same = el.dataset.title === m.title; main.innerHTML = acts.innerHTML = lost.innerHTML = ''; el.dataset.title = m.title; el.classList.toggle('long', !!m.rows || m.tiles?.length > 3);
@@ -101,7 +105,7 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
     main.scrollTop = same ? keep : 0;
   }
   function press(i) { const b = pressables(model)[i]; if (!b?.on) return; onPress?.(b); b.on(); }
-  function refresh() { A.o.visible = vr && !!model; B.o.visible = vr && !!said; el.classList.toggle('on', !vr && !!model); bel.style.display = !vr && said ? 'block' : 'none'; edge.visible = false; if (vr) { if (model) drawCard(); if (said) drawBubble(); } else { bel.textContent = said; if (model) html(); onLayout?.(); } }
+  function refresh() { A.o.visible = vr && !!model; B.o.visible = vr && !!said; el.classList.toggle('on', !vr && !!model); bel.style.display = !vr && said ? 'block' : 'none'; edge.visible = false; if (vr) { if (model) drawCard(); if (said) drawBubble(); } else { bel.replaceChildren(...said.split(' ').flatMap(w => { const e = document.createElement('span'); e.textContent = w; return [e, ' ']; })); reveal(); if (model) html(); onLayout?.(); } }
   const v = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Quaternion(), pl = new THREE.Plane(), hit = new THREE.Vector3();
   document.fonts?.load(`40px ${LILITA}`).then(refresh).catch(() => {});
   // which button is at this world point? -1 none, null = off the card. Leaves v in the card's own space.
@@ -110,10 +114,11 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
     get model() { return model; }, card: A.o, bubble: B.o, press,
     setVR(on) { vr = on; hot = -1; refresh(); },
     show(m) { model = m; hot = -1; refresh(); },
-    hide() { model = null; said = ''; refresh(); },
+    hide() { model = null; said = ''; refresh(); onSay?.(''); },
     took(t) { took = t; }, // the captured pieces listed on a screen: { who: ['You', 'Pip'], me: 'w' (your colour, listed first), w: ['n', 'p'], b: [] } or null. Shows with the next card
     redraw() { if (!vr) refresh(); },
-    say(s) { if (s === said) return; said = s; refresh(); if (s) onSay?.(s); },
+    say(s) { if (s === said) return; said = s; shown = onSay ? 0 : Infinity; refresh(); onSay?.(s); },
+    reveal(n) { shown = n; reveal(); }, // how many of his words can be seen
     // where a ray meets the card: { d, i } (i = which button, or -1), or null
     ray(r) { if (!A.o.visible) return null; A.o.getWorldQuaternion(q); n.set(0, 0, 1).applyQuaternion(q); pl.setFromNormalAndCoplanarPoint(n, A.o.position); if (r.direction.dot(n) > 0 || !r.intersectPlane(pl, hit)) return null; const i = under(v.copy(hit)); return i == null ? null : { d: hit.distanceTo(r.origin), i }; },
     // a fingertip close to the card: { d, i } with d = metres in front of it (below 0 = pushed through), or null

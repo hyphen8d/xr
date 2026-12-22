@@ -18,7 +18,7 @@ const NICE = ['Tidy.', 'Like clockwork.', 'Smooth as oil.', 'My springs approve.
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const PROMO = [['q', 'Queen'], ['r', 'Rook'], ['b', 'Bishop'], ['n', 'Knight']];
 
-export function createPlay({ board, ui, control, tock, sfx, engine, later, raise, inVR, V, hall, scene, camera, dolly, home, clock }) {
+export function createPlay({ board, ui, control, tock, sfx, voice, engine, later, raise, inVR, V, hall, scene, camera, dolly, home, clock }) {
   let match = null, quest = null, daily = null, run_ = null, learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
   const stepsDone = (l) => l.steps.filter((_, i) => learn[l.id]?.[i] != null).length, done = (l) => stepsDone(l) === l.steps.length;
   const soon = (secs, fn) => { const r = run; later(secs, () => { if (r === run) fn(); }); };
@@ -42,6 +42,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
     const rows = [
       ...(inVR() ? [{ label: 'Table Height', icon: 'height', value: cm ? `${cm > 0 ? '+' : '−'}${Math.abs(cm)} cm` : 'Normal', less: again(() => raise(-3)), more: again(() => raise(3)) }] : []),
       { label: 'Coach', icon: 'chat', options: [[true, 'On'], [false, 'Off']].map(([v, label]) => ({ label, sel: v === coach, on: again(() => Save.set('coach', v), v ? 'I will speak up before a big mistake.' : 'Not a word from me, then.') })) },
+      { label: 'Robot Voice', icon: 'tock', options: [[true, 'On'], [false, 'Off']].map(([v, label]) => ({ label, sel: v === voice.on, on: again(() => { voice.on = v; }, v ? 'Testing, testing. Ah, there I am.' : 'As quiet as a stopped clock.') })) },
       { label: 'Chess Set', icon: 'knight', options: sets.LIST.map(([id, label]) => ({ label, sel: id === sets.id, on: again(() => sets.use(id)) })) },
       ...(hall ? [{ label: 'Time Of Day', icon: 'sunset', options: hall.TIMES.map(([id, label]) => ({ label, sel: id === hall.time, on: again(() => hall.setTime(id)) })) }] : []),
       ...(hall ? hall.SOUNDS.filter(([id]) => id !== 'rain' || hall.time === 'rain').map(([id, label]) => { const n = hall.volume(id); return { label, icon: { fire: 'fire', clocks: 'clock', music: 'music', rain: 'rain' }[id] || 'music', level: n, less: again(() => hall.setVolume(id, Math.max(0, n - 1))), more: again(() => hall.setVolume(id, Math.min(4, n + 1))) }; }) : []),

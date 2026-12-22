@@ -96,17 +96,18 @@ export function createTock(scene) {
     neck.scale.set(...(L.head || [1, 1, 1])); ears.forEach(e => e.scale.setScalar(L.ears ?? 1)); mustache.forEach(b => b.scale.setScalar(L.mustache === false ? 0.001 : 1)); key.scale.setScalar(L.key === false ? 0.001 : 1);
   }
 
-  let t = 0, blink = 2, act = null, since = 9, yaw = 0, pitch = 0.18, lean = 0.02, talk = 0, feel = 'calm', feelFor = 0, wiggle = 0, drum = 6, lookFor = 0, spin = 0; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0), S = V(0, 0, 0), G = V(0, 0, 0), np = V(0, 0, 0), taps = [0, 0, 0, 0];
+  let t = 0, blink = 2, act = null, since = 9, yaw = 0, pitch = 0.18, lean = 0.02, talk = 0, bob = 0, sway = 1, feel = 'calm', feelFor = 0, wiggle = 0, drum = 6, lookFor = 0, spin = 0; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0), S = V(0, 0, 0), G = V(0, 0, 0), np = V(0, 0, 0), taps = [0, 0, 0, 0];
   const mood = (m, secs) => { feel = m; feelFor = secs; };
   const api = {
     root, neck, arms, mesh, mouth: V(0, 1.3, -0.6), mood, wear, get worn() { return worn; },
     react(kind, sq) { act = kind; since = 0; if (kind === 'cheer' || kind === 'nod') wiggle = kind === 'cheer' ? 2.2 : 0.8; if (FEEL[kind]) mood(...FEEL[kind]); }, // 'nod', 'think', 'no', 'cheer', 'reach'
     lookAt(p, secs = 1.5) { look.copy(p); lookFor = secs; },   // world position; goes back to you after a while
-    say(secs) { talk = Math.min(4, secs); },                    // jaw and mustache move along
+    syllable(hard = 1) { talk = hard; if (hard === 1) sway = -sway; }, // one beat of his voice (voice.js): jaw, mustache and head go with it, then settle
+    get feeling() { return feel; },
     // pick up piece o and go with it: his hand arrives after `wait` seconds and holds on for `secs`. board.move() slides the piece; he only follows it.
     carry(o, wait, secs) { if (!o) return; const a = arms[o.position.x > 0 ? 1 : 0], b = arms[o.position.x > 0 ? 0 : 1]; b.job = null; a.job = { o, t: 0, wait, secs, from: a.p.clone(), up: HEIGHT[o.userData.shown || o.userData.type] * o.scale.y * 0.74 }; act = 'carry'; since = 0; mood('sly', wait + secs); },
     update(dt, you) {
-      t += dt; since += dt; talk = Math.max(0, talk - dt); wiggle = Math.max(0, wiggle - dt); if ((feelFor -= dt) < 0) feel = 'calm';
+      t += dt; since += dt; talk *= Math.exp(-dt * 11); bob += (talk - bob) * (1 - Math.exp(-dt * 16)); wiggle = Math.max(0, wiggle - dt); if ((feelFor -= dt) < 0) feel = 'calm';
       const k = 1 - Math.exp(-dt * 7), d = new Date(), sec = d.getSeconds() + Math.min(1, d.getMilliseconds() / 120) - 1, m = d.getMinutes() + d.getSeconds() / 60, h = d.getHours() % 12 + m / 60; secHand.rotation.z = -sec / 60 * PI * 2; minHand.rotation.z = -m / 60 * PI * 2; hourHand.rotation.z = -h / 12 * PI * 2;
       const busy = act === 'think' && since < 5, pace = busy ? 3.2 : 1; spin += dt * pace; for (const w of wheels) w.b.rotation.z = spin * w.v * PI * 2; balance.rotation.z = Math.sin(spin * PI * 2) * 1.1; ears.forEach((e, i) => { e.rotation.x += dt * (busy ? 2.4 : 0.25) * (i ? 1 : -1); });
       key.rotation.y = Math.floor(t * 2) * 0.26 + Math.min(1, (t * 2 % 1) * 5) * 0.26; // turns a click at a time
@@ -115,11 +116,11 @@ export function createTock(scene) {
       const ty = clamp(Math.atan2(tmp.x, tmp.z), -0.6, 0.6), tp = clamp(-Math.atan2(tmp.y - 0.13, Math.hypot(tmp.x, tmp.z)) - lean * 0.6, -0.15, 0.45), ey = clamp(ty - yaw, -0.4, 0.4), ep = clamp(-Math.atan2(tmp.y - 0.13, Math.hypot(tmp.x, tmp.z)) - pitch - lean, -0.35, 0.35); yaw += (ty * 0.85 - yaw) * k * 0.7; pitch += (tp - pitch) * k * 0.7;
       let nx = 0, ny = 0, nz = Math.sin(t * 0.6) * 0.025; const e = Math.max(0, 1 - since / 1.3);
       if (act === 'nod') nx = Math.sin(since * 11) * 0.16 * e; else if (act === 'no') ny = Math.sin(since * 10) * 0.22 * e; else if (busy) nz += ease(since / 0.5) * ease((5 - since) / 0.5) * 0.13; else if (act === 'cheer') nx = Math.sin(since * 12) * 0.1 * e;
-      neck.rotation.set(pitch + nx, yaw + ny, nz, 'YXZ'); neck.position.y = 0.57 + Math.sin(t * 1.7) * 0.004;
+      nx += bob * 0.055; nz += bob * sway * 0.02; neck.rotation.set(pitch + nx, yaw + ny, nz, 'YXZ'); neck.position.y = 0.57 + Math.sin(t * 1.7) * 0.004;
       // face
       if ((blink -= dt) < 0) blink = 2.5 + Math.random() * 3.5; const shut = blink < 0.14 ? Math.sin(blink / 0.14 * PI) : 0, M = MOOD[feel];
       eyes.forEach((q, i) => { const w = M[i] || M[0]; q.v.forEach((x, n) => { q.v[n] += (w[n] - x) * k * 1.6; }); const [u, l, sl, by, bs] = q.v; q.e.rotation.set(ep, ey + q.s * -0.03, 0, 'YXZ'); q.up.rotation.set(u + ep * 0.5 + (0.28 - u) * shut, 0, sl * q.s, 'ZXY'); q.lo.rotation.set(-l + (0.28 + l) * shut, 0, 0); q.brow.position.y = H + 0.093 + by - shut * 0.003; q.brow.rotation.z = bs * q.s; });
-      const chat = talk > 0 ? Math.abs(Math.sin(t * 17)) * (0.6 + 0.4 * Math.sin(t * 5.3)) : 0; jaw.position.y = H - 0.1 - chat * 0.014; mustache.forEach((b, i) => { const s = i ? 1 : -1; b.rotation.z = s * (Math.sin(t * 1.1) * 0.012 + chat * 0.09 + (feel === 'happy' ? 0.1 : feel === 'worry' ? -0.12 : 0) + (wiggle > 0 ? Math.sin(t * 22 + i * 2) * 0.14 * Math.min(1, wiggle) : 0)); b.position.y = H - 0.06 + chat * 0.003; });
+      const chat = Math.min(1, bob * 1.6); jaw.position.y = H - 0.1 - chat * 0.014; mustache.forEach((b, i) => { const s = i ? 1 : -1; b.rotation.z = s * (Math.sin(t * 1.1) * 0.012 + chat * 0.09 + (feel === 'happy' ? 0.1 : feel === 'worry' ? -0.12 : 0) + (wiggle > 0 ? Math.sin(t * 22 + i * 2) * 0.14 * Math.min(1, wiggle) : 0)); b.position.y = H - 0.06 + chat * 0.003; });
       // body and arms
       const reach = Math.max(0, ...arms.map(a => a.job ? a.p.z - 0.5 : 0)); lean += (0.02 + Math.min(0.34, reach * 0.75) + Math.sin(t * 1.7) * 0.004 - lean) * k; torso.rotation.x = lean;
       if ((drum -= dt) < 0) drum = 7 + Math.random() * 9;
