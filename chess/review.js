@@ -6,7 +6,7 @@
 //   seen: Map of position -> engine answer already worked out during the game, so the wait is short
 import { Chess } from './lib/chess.js';
 import { judge, NAME } from './coach.js';
-import { ROBOTS } from './robots.js';
+import { LEVELS } from './levels.js';
 import { createRetry, lessonOf } from './retry.js';
 
 const DEPTH = 9, BAD = 4, GOOD = 2; // how far the engine looks, and how many mistakes and good moves he shows at most
@@ -35,12 +35,12 @@ export function topic(bad) {
 
 export function createReview({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, again, closer, practise }) {
   let run = 0; const retry = createRetry({ board, ui, control, tock, sfx, engine, soon: (secs, fn) => { const r = run; later(secs, () => { if (r === run) fn(); }); }, rulesFor, apply, closer, menu });
-  const last = () => { const r = save.json('review', null); return r && Array.isArray(r.moves) && r.moves.length > 1 && ROBOTS[r.robot] ? r : null; };
+  const last = () => { const r = save.json('review', null); return r && Array.isArray(r.moves) && r.moves.length > 1 && LEVELS[r.robot] ? r : null; };
   const at = (steps, n) => { const g = new Chess(); for (const s of steps.slice(0, n)) g.move(s.m.lan); return g; };
   const lit = (m, kind) => board.trail([[m.from, kind], [m.to, kind]]);
 
   async function open(rec = last(), seen = new Map()) {
-    if (!rec) return menu(); enter('review'); const my = ++run, robot = ROBOTS[rec.robot], steps = [], g = new Chess();
+    if (!rec) return menu(); enter('review'); const my = ++run, robot = LEVELS[rec.robot], steps = [], g = new Chess();
     try { for (const lan of rec.moves) { const fen = g.fen(); steps.push({ fen, m: g.move(lan) }); } } catch (e) { return menu(); }
     board.sit(rec.side || 'w'); board.clear(); board.sync(g); board.trail([]); tock.react('think'); ui.say('Let me wind the game back.');
     // what the engine thinks of every position, start to finish
@@ -50,7 +50,7 @@ export function createReview({ board, ui, control, tock, sfx, engine, later, sav
       if (!seen.has(fens[i])) { if (i % 4 === 0 || !ui.model || ui.model.title !== 'Winding Back') wait(i); try { seen.set(fens[i], await engine.think(fens[i], { depth: DEPTH, lines: 1 })); } catch (e) {} if (my !== run) return; }
       evals[i] = seen.get(fens[i]) || null;
     }
-    const M = moments(steps, evals, rec.side), L = M.list, who = robot.name, won = rec.result === 'won', fixed = new Set(), drill = topic(L.filter(isBad).map(x => ({ loss: x.j.loss, kind: lessonOf(steps[x.i].fen, x.m, evals[x.i], evals[x.i + 1]).kind })));
+    const M = moments(steps, evals, rec.side), L = M.list, who = `${robot.name} on ${robot.label}`, won = rec.result === 'won', fixed = new Set(), drill = topic(L.filter(isBad).map(x => ({ loss: x.j.loss, kind: lessonOf(steps[x.i].fen, x.m, evals[x.i], evals[x.i + 1]).kind })));
     const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     function summary() {
       board.sync(at(steps, steps.length)); lit(steps.at(-1).m, 'last');

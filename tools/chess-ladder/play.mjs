@@ -1,15 +1,15 @@
-// Plays the Chess Quest robots against each other (and against Stockfish at a set rating) to measure the ladder.
-//   node tools/chess-ladder/play.mjs tock pip 40        40 games, colours swapped every game
-// Players: a robot id from chess/robots.js, `old` (Old Tock's first move picker, kept here to compare) or `sf1500` (Stockfish held to that rating).
-// Prints the score, and for each robot how many pawns a move costs on average and how often it blunders (3 pawns or more).
+// Plays Old Tock's levels against each other (and against Stockfish at a set rating) to measure the ladder.
+//   node tools/chess-ladder/play.mjs 1 2 40        40 games, colours swapped every game
+// Players: a level, 1 to 6 (chess/levels.js), `old` (Old Tock's first move picker, kept here to compare) or `sf1500` (Stockfish held to that rating).
+// Prints the score, and for each level how many pawns a move costs on average and how often it blunders (3 pawns or more).
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Chess } from '../../chess/lib/chess.js';
 import { pickMove } from '../../chess/brain.js';
-import { ROBOTS } from '../../chess/robots.js';
+import { LEVELS, LADDER } from '../../chess/levels.js';
 
-const [A = 'tock', B = 'pip', N = '20'] = process.argv.slice(2), SF = fileURLToPath(new URL('../../chess/lib/stockfish/stockfish-19-lite-single.js', import.meta.url));
-if (process.env.TUNE) for (const [id, o] of Object.entries(JSON.parse(process.env.TUNE))) Object.assign(ROBOTS[id] ||= {}, o); // try other settings: TUNE='{"tock":{"blind":1.5}}'
+const [a = '1', b = '2', N = '20'] = process.argv.slice(2), [A, B] = [a, b].map(x => LADDER[x - 1] || x), SF = fileURLToPath(new URL('../../chess/lib/stockfish/stockfish-19-lite-single.js', import.meta.url));
+if (process.env.TUNE) for (const [id, o] of Object.entries(JSON.parse(process.env.TUNE))) Object.assign(LEVELS[id] ||= {}, o); // try other settings: TUNE='{"tock":{"blind":1.5}}'
 const sf = spawn(process.execPath, [SF]); let buf = '', waiting = null, lines = [];
 sf.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const s = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
   const m = s.match(/ multipv (\d+) score (cp|mate) (-?\d+).* pv (.+)/); if (m) lines[m[1] - 1] = { move: m[4].split(' ')[0], cp: m[2] === 'cp' ? +m[3] : null, mate: m[2] === 'mate' ? +m[3] : null, pv: m[4].split(' ') };
@@ -31,7 +31,7 @@ async function move(who, g, last) {
   const fen = g.fen(), n = g.moves().length, ply = g.history().length;
   if (who.startsWith('sf')) { tell('setoption name UCI_LimitStrength value true'); tell(`setoption name UCI_Elo value ${who.slice(2)}`); tell('setoption name MultiPV value 1'); tell(`position fen ${fen}`); const s = await ask('go movetime 60', 'bestmove'); tell('setoption name UCI_LimitStrength value false'); return s.split(' ')[1]; }
   if (who === 'old') { const ls = await think(fen, OLD.depth, n), mv = oldChoose(OLD, ls, ply), best = Math.max(...ls.map(val)); note(who, best - val(ls.find(l => l.move === mv)), ''); return mv; }
-  const r = pickMove(ROBOTS[who], fen, await think(fen, ROBOTS[who].depth, n), { ply, last }); note(who, r.loss, r.missed); return r.move;
+  const r = pickMove(LEVELS[who], fen, await think(fen, LEVELS[who].depth, n), { ply, last }); note(who, r.loss, r.missed); return r.move;
 }
 const score = { [A]: 0, [B]: 0 }; let draws = 0, plies = 0, cut = 0;
 await ask('uci', 'uciok');

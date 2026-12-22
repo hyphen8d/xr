@@ -87,7 +87,7 @@ export function createTock(scene) {
 
   const arms = [-1, 1].map(s => ({ ...createArm(rig, root, s, { body: BRASS, trim: COPPER, dark: DARK }), p: V(s * 0.31, 0.765, 0.43), turn: new THREE.Quaternion(), bend: 0.8, curl: 0, job: null, goal: FLAT, since: 0 }));
   const skin = drawSkin(), mesh = rig.build(scene, finishMaterial({ map: picture(skin) }), V(0, 1, -0.6), 1.1);
-  // ---- other robots (robots.js) are the same machine in other metal: repainted, renamed, and with a head of another shape
+  // ---- ON HOLD, nothing calls wear() now: other robots (robots.js) are the same machine in other metal: repainted, renamed, and with a head of another shape
   const paint0 = mesh.geometry.attributes.color.array.slice(), PAINT = new Map([[BRASS, 'body'], [COPPER, 'trim'], [DARK, 'dark'], [IRIS, 'eye'], [IVORY, 'hair'], [GOLD, 'gold'], [WHEEL[0], 'body'], [WHEEL[1], 'trim']]), tint = new THREE.Color(); let worn = 'tock';
   function wear(id) {
     if (id === worn || !ROBOTS[id]) return; worn = id; const L = ROBOTS[id].look || {}, col = mesh.geometry.attributes.color; let j = 0;

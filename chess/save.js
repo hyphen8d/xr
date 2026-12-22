@@ -4,8 +4,8 @@
 // to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?game, ?quest, ?daily, ?run, ?engine, ?time) call Save.off().
 export const KEYS = {
   learn: 'chess:learn', // { rook: [2, 4, null], ... } fewest moves used on each step of each lesson (lessons.js); null = not done yet
-  game: 'chess:game',   // { robot: 'tock', moves: ['e2e4', ...], side: 'b' } the full game being played, or null. side = your colour; games kept before you could play Black have none, and were White
-  wins: 'chess:wins',   // { tock: { won, lost, drawn }, pip: {...} } for each robot played (robots.js); a robot opens once the one before it is beaten
+  game: 'chess:game',   // { robot: 'tock' (the level, by its key in levels.js), moves: ['e2e4', ...], side: 'b' } the full game being played, or null. side = your colour; games kept before you could play Black have none, and were White
+  wins: 'chess:wins',   // { tock: { won, lost, drawn }, pip: {...} } for each level played, by its key in levels.js; a level opens once the one before it is beaten
   review: 'chess:review', // { robot, moves, side, result: 'won' | 'lost' | 'drawn' } the last finished game, for Old Tock's review (review.js), or null
   side: 'chess:side',   // 'w', 'b' or 'any' (Surprise Me): the colour you like to play in a new full game (match.js)
   coach: 'chess:coach', // false = Old Tock says nothing before a big mistake in a full game
