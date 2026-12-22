@@ -1,4 +1,4 @@
-// Chess Quest: how a robot picks its move. The engine scores every legal move truthfully; the robot then looks at that
+// Chess Quest: how Old Tock picks his move at each level. The engine scores every legal move truthfully; the robot then looks at that
 // list through its own eyes. A weak robot does not play random bad moves. It makes the mistakes people make:
 //   - it overlooks an attacker (a far-away bishop more easily than a pawn next door), so a move that loses a piece looks fine
 //   - it misses a quiet trick (a fork, a pin, a mate threat) much more often than a plain capture
@@ -6,7 +6,7 @@
 //   - it likes natural moves (develop, castle, grab things, give check) and misjudges the rest a little
 // What it overlooks is rolled once per attacker each turn, so if it has not seen your bishop, it has not seen it for any move.
 //   pickMove(robot, fen, lines, { ply, last, rnd }) -> { move, loss, missed }     lines: [{ move, cp, mate, pv }] for every legal move
-//   robot: { blind, wobble, sees, greed, checks, habit, mercy } (see robots.js)
+//   robot: { blind, wobble, sees, greed, checks, habit, mercy } one level from levels.js
 import { Chess } from './lib/chess.js';
 import { WORTH } from './coach.js';
 

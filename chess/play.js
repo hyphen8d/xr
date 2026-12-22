@@ -6,7 +6,7 @@ import { Save } from './save.js';
 import { speedTest } from './engine.js';
 import { HAND } from './tock.js';
 import { createMatch } from './match.js';
-import { ROBOTS } from './robots.js';
+import { LEVELS } from './levels.js';
 import { createQuest, questCheck } from './quest.js';
 import { createDaily, dailyCheck } from './daily.js';
 import { createRun } from './run.js';
@@ -32,7 +32,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
   function menu(hello = false) {
     enter('menu'); board.set(START()); const n = LESSONS.filter(done).length, r = quest.earned(), body = [n && `${n} of ${LESSONS.length} piece lessons finished.`, r && `${r} of ${quest.ranks} ranks earned.`].filter(Boolean);
     ui.show({ kicker: 'CHESS WITH OLD TOCK', title: 'What Shall We Do?', body: body.length ? body : ['Play a game, or solve some challenges.'],
-      tiles: [{ label: match.saved() ? 'Continue' : 'Play', sub: ROBOTS[match.savedRobot()]?.name || 'Six Robots', icon: 'tock', kind: 'gold', on: () => (match.saved() ? match.open() : match.pick()) }, { label: 'Challenges', sub: 'Find The Move', icon: 'target', kind: 'gold', on: () => quest.open() }, { label: 'Lessons', sub: 'Every Piece', icon: 'book', kind: 'gold', on: () => lessons() }],
+      tiles: [{ label: match.saved() ? 'Continue' : 'Play', sub: LEVELS[match.savedRobot()]?.label || 'Six Levels', icon: 'tock', kind: 'gold', on: () => (match.saved() ? match.open() : match.pick()) }, { label: 'Challenges', sub: 'Find The Move', icon: 'target', kind: 'gold', on: () => quest.open() }, { label: 'Lessons', sub: 'Every Piece', icon: 'book', kind: 'gold', on: () => lessons() }],
       buttons: [daily.button(), ...(match.saved() && !inVR() ? [{ label: 'New Game', on: () => match.renew() }] : []), { label: 'Free Board', on: () => free() }, ...(match.review.last() ? [{ label: 'Review Last Game', icon: 'chat', on: () => match.review.open() }] : []), { label: 'Settings', on: () => settings() }] });
     ui.say(hello ? `Good evening. I am Old Tock. ${daily.done ? 'No rush, I run on springs.' : 'A new puzzle came in today.'}` : 'What shall we do next?'); if (hello) tock.react('nod');
   }

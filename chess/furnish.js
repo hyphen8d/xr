@@ -46,7 +46,7 @@ function lantern(root, p) {
 function fireplace(root, deg) {
   const g = place(deg, 6.62, 0, root), k = matte(0x1a1216); // chimney breast with a stone surround
   for (const s of [-1, 1]) { rbox(0.52, 1.24, 0.62, 0.02, matte(0x6f5a68), s * 0.84, 0.62, 0, g, 0); rbox(0.24, 1.18, 0.1, 0.02, STONE, s * 0.68, 0.59, 0.34, g, 0); rbox(0.3, 0.14, 0.14, 0.02, STONE, s * 0.68, 0.07, 0.35, g, 0); rbox(0.3, 0.1, 0.14, 0.02, STONE, s * 0.68, 1.14, 0.35, g, 0); }
-  rbox(2.2, 4.75, 0.62, 0.02, matte(0x6f5a68), 0, 3.6, 0, g, 0); rbox(2.32, 0.14, 0.74, 0.03, BRASS, 0, 4.7, 0, g, 0); rbox(1.62, 0.26, 0.12, 0.02, STONE, 0, 1.1, 0.33, g, 0); rbox(0.24, 0.3, 0.06, 0.02, BRASS, 0, 1.09, 0.4, g, 0); rbox(2.1, 0.09, 0.42, 0.02, OAK, 0, 1.28, 0.36, g, 1); rbox(1.95, 0.05, 0.34, 0.01, DARK, 0, 1.21, 0.36, g, 0);
+  rbox(2.2, 4.75, 0.62, 0.02, matte(0x6f5a68), 0, 3.6, 0, g, 0); rbox(2.32, 0.14, 0.74, 0.03, BRASS, 0, 4.7, 0, g, 0); rbox(1.62, 0.26, 0.12, 0.02, STONE, 0, 1.1, 0.336, g, 0); rbox(0.24, 0.3, 0.06, 0.02, BRASS, 0, 1.09, 0.4, g, 0); rbox(2.1, 0.09, 0.42, 0.02, OAK, 0, 1.28, 0.36, g, 1); rbox(1.95, 0.05, 0.34, 0.01, DARK, 0, 1.21, 0.36, g, 0);
   rbox(1.2, 1.24, 0.04, 0.01, k, 0, 0.62, -0.2, g, 0); rbox(2.3, 0.06, 0.95, 0.02, STONE, 0, 0.03, 0.5, g, 0); rbox(1.12, 0.05, 0.5, 0.01, k, 0, 0.075, 0.0, g, 0);
   for (const [x, y, z, r, a] of [[0, 0.17, 0.06, 0.065, 0.1], [0.05, 0.17, -0.1, 0.07, -0.12], [-0.03, 0.29, -0.02, 0.06, 0.25]]) { const o = tube(r, r, 0.72, matte(0x4a2c1c), x, y, z, g, 9); o.rotation.set(0, a, Math.PI / 2); for (const s of [-1, 1]) { const e = tube(r * 0.8, r * 0.8, 0.01, matte(0xb5824f), s * 0.362, 0, 0, o, 9); e.position.set(0, s * 0.362, 0); } }
   for (let i = 0; i < 16; i++) ball(0.02 + rnd() * 0.02, glow(pick([0xff7a1e, 0xff4a12, 0xffa437])), (rnd() - 0.5) * 0.6, 0.11, (rnd() - 0.5) * 0.24, g, 5);
@@ -55,7 +55,7 @@ function fireplace(root, deg) {
   rbox(0.36, 0.3, 0.16, 0.05, OAK, 0, 1.475, 0.36, g, 1); // mantel clock (its face is added with the others)
   const p = group(0, 2.55, 0.33, g); frame(p, 1.0, 1.25); return g;
 }
-function frame(g, w, h) { for (const s of [-1, 1]) { rbox(0.07, h + 0.12, 0.05, 0.015, GOLD, s * (w / 2 + 0.02), 0, 0, g, 0); rbox(w + 0.12, 0.07, 0.05, 0.015, GOLD, 0, s * (h / 2 + 0.02), 0, g, 0); } }
+function frame(g, w, h) { for (const s of [-1, 1]) { rbox(0.07, h + 0.12, 0.05, 0.015, GOLD, s * (w / 2 + 0.02), 0, 0, g, 0); rbox(w + 0.12, 0.07, 0.044, 0.015, GOLD, 0, s * (h / 2 + 0.02), 0, g, 0); } } // a little thinner than the sides: two faces in one plane flicker when the camera moves
 function tallClock(root, deg) { // a grandfather clock; the pendulum swings behind the glass
   const g = place(deg, 6.62, 0, root); rbox(0.62, 0.45, 0.4, 0.02, OAK, 0, 0.225, 0, g, 0); rbox(0.68, 0.05, 0.44, 0.01, DARK, 0, 0.47, 0, g, 0); for (const s of [-1, 1]) rbox(0.09, 1.2, 0.32, 0.01, OAK, s * 0.2, 1.08, 0, g, 0); rbox(0.36, 1.2, 0.03, 0.01, INK, 0, 1.08, -0.12, g, 0); rbox(0.36, 0.1, 0.32, 0.01, OAK, 0, 1.66, 0, g, 0);
   rbox(0.64, 0.68, 0.42, 0.02, OAK, 0, 2.02, 0, g, 0); rbox(0.72, 0.06, 0.48, 0.01, DARK, 0, 2.38, 0, g, 0); any(new THREE.CylinderGeometry(0.3, 0.3, 0.36, 18, 1, false, 0, Math.PI), OAK, 0, 2.4, 0, g).rotation.set(Math.PI / 2, 0, Math.PI / 2, 'ZXY'); for (const x of [-0.31, 0, 0.31]) ball(0.035, BRASS, x, x ? 2.44 : 2.74, 0.1, g, 8);
