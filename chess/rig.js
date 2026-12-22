@@ -1,7 +1,7 @@
 // Chess Quest: the bones of a clockwork robot. A robot is one skinned mesh (1 draw call): every part rides on one
 // bone, so gears, lids and fingers all move on their own. Old Tock (tock.js) is built on this; later opponents can be too.
 //   const rig = createRig(); const head = rig.bone(parent, x, y, z); rig.add(head, geometry, BRASS, matrix); rig.build(scene, material)
-//   const arm = createArm(rig, root, side, look)   arm.pose(shoulder, grip, { pitch, yaw, curl })  the hand's grip point goes to `grip`
+//   const arm = createArm(rig, root, side, look)   arm.pose(shoulder, grip, { turn, curl })  the hand's grip point goes to `grip`
 import * as THREE from 'three';
 import { fuse } from './finish.js';
 
@@ -35,14 +35,20 @@ export function createArm(rig, root, s, { body, trim, dark }) {
     const a = rig.bone(hand, x, -0.004, z), b = rig.bone(a, 0, -0.034, 0); a.rotation.y = yaw; const d = Math.PI / 2;
     add(a, ball(0.0125, 8), trim); add(a, pipe(0.0095, 0.0085, 0.034, 8), body, at(0, 0, 0, d)); add(b, ball(0.0105, 8), trim); add(b, pipe(0.0085, 0.0075, 0.026, 8), dark, at(0, 0, 0, d)); add(b, ball(0.0095, 8), trim, at(0, -0.028, 0, 0, 0, 0, 1, 1.15, 1)); return { a, b, thumb: i === 3 };
   });
-  const w = V(), d = V(), e = V(), pole = V(), q = new THREE.Quaternion(), p = V();
+  const w = V(), d = V(), e = V(), pole = V(), f = V(), q = new THREE.Quaternion(), r = new THREE.Quaternion(), p = V();
   const aim = (b, from, dir, along = 0) => { b.position.copy(from).addScaledVector(dir, along); b.quaternion.copy(q); };
   return { hand, digits, side: s,
+    // turn: which way the hand faces (a quaternion; none = palm down, fingers toward you). bend: how far the wrist may fold, in radians: the hand gives way before it goes further
     // curl: 0 = resting flat, 1 = open above a piece, 2 = closed on it. tap: small lifts of each finger (0..1)
-    pose(shoulder, grip, { pitch = 0, yaw = 0, curl = 0, tap = null } = {}) {
-      hand.rotation.set(pitch, yaw, 0, 'YXZ'); p.set(0, GRIP, 0).applyQuaternion(hand.quaternion).add(grip); hand.position.copy(p); w.set(0, 0.02, -0.045).applyQuaternion(hand.quaternion).add(p);
-      d.copy(w).sub(shoulder); const D = d.length(); d.divideScalar(D); const L2 = clamp(D * 1.015 - UP, FORE, MAX), c = clamp((UP * UP + D * D - L2 * L2) / (2 * UP * D), -1, 1);
-      pole.set(s, -0.55, -0.25); pole.addScaledVector(d, -pole.dot(d)).normalize(); e.copy(shoulder).addScaledVector(d, UP * c).addScaledVector(pole, UP * Math.sqrt(1 - c * c)); // where the elbow goes
+    pose(shoulder, grip, { turn = null, bend = 0.8, curl = 0, tap = null } = {}) {
+      turn ? hand.quaternion.copy(turn) : hand.quaternion.identity();
+      for (let n = 0; n < 6; n++) { // the arm follows the hand and the hand follows the arm, so settle them together
+        p.set(0, GRIP, 0).applyQuaternion(hand.quaternion).add(grip); hand.position.copy(p); w.set(0, 0.02, -0.045).applyQuaternion(hand.quaternion).add(p);
+        d.copy(w).sub(shoulder); const D = d.length(); d.divideScalar(D); const L2 = clamp(D * 1.015 - UP, FORE, MAX), c = clamp((UP * UP + D * D - L2 * L2) / (2 * UP * D), -1, 1);
+        pole.set(s, -0.55, -0.25); pole.addScaledVector(d, -pole.dot(d)).normalize(); e.copy(shoulder).addScaledVector(d, UP * c).addScaledVector(pole, UP * Math.sqrt(1 - c * c)); // where the elbow goes
+        p.copy(w).sub(e).normalize(); f.copy(Z).applyQuaternion(hand.quaternion); const over = f.angleTo(p) - bend; if (over < 0.01) break;
+        q.setFromUnitVectors(f, p); hand.quaternion.premultiply(r.identity().slerp(q, over / (over + bend)));
+      }
       p.copy(e).sub(shoulder).normalize(); q.setFromUnitVectors(Z, p); aim(upper, shoulder, p); p.copy(w).sub(e); const len = p.length(); p.divideScalar(len); q.setFromUnitVectors(Z, p);
       aim(fore, e, p); aim(rod, w, p); aim(mid, e, p, Math.max(0, 0.035 + Math.max(0, len - 0.29) * 0.5));
       const k = Math.min(1, curl), g = Math.max(0, curl - 1); digits.forEach((f, i) => { const t = tap ? tap[i] * 0.35 : 0; f.a.rotation.x = f.thumb ? -1.1 + k * 1.75 - g * 0.3 : -1.32 + k * 0.42 + g * 0.42 - t; f.b.rotation.x = f.thumb ? 0.3 - k * 1.0 - g * 0.1 : 0.55 + k * 0.1 + g * 0.18; });
