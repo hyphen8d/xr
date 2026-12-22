@@ -1,10 +1,11 @@
-// Chess Quest: small sounds, all made in the browser (wooden pieces, coins, Old Tock's ticks and chirps).
+// Chess Quest: small sounds, all made in the browser (wooden pieces, coins, chimes). Old Tock's voice is in voice.js.
 export function createSfx() {
   let ctx = null, out = null, noise = null;
   const tone = (f, t, len, vol, type = 'sine', to = f) => { if (!ctx) return; const o = ctx.createOscillator(), g = ctx.createGain(), s = ctx.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(to, s + len); g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, s + len); o.connect(g).connect(out); o.start(s); o.stop(s + len + 0.02); };
   const knock = (f, t, len, vol, q = 3) => { if (!ctx) return; const b = ctx.createBufferSource(), k = ctx.createBiquadFilter(), g = ctx.createGain(), s = ctx.currentTime + t; b.buffer = noise; k.type = 'bandpass'; k.frequency.value = f; k.Q.value = q; g.gain.setValueAtTime(vol, s); g.gain.exponentialRampToValueAtTime(0.0001, s + len); b.connect(k).connect(g).connect(out); b.start(s); b.stop(s + len); };
   return {
     get ctx() { return ctx; }, // hall sounds share it (ambience.js)
+    get kit() { return ctx && { ctx, out, noise }; }, // what voice.js makes his voice with
     start() { // from a tap or click
       if (ctx) { ctx.resume?.(); return; }
       try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
@@ -19,6 +20,5 @@ export function createSfx() {
     win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.4, 0.14, 'triangle')); },
     tick() { knock(2400, 0, 0.03, 0.4, 5); tone(880, 0, 0.04, 0.05, 'triangle'); },
     click() { tone(660, 0, 0.05, 0.1, 'triangle'); },
-    say(n = 3) { for (let i = 0; i < Math.min(7, n); i++) { tone(300 + Math.random() * 190, i * 0.085, 0.06, 0.07, 'triangle', 260 + Math.random() * 200); knock(3200, i * 0.085, 0.02, 0.08, 6); } },
   };
 }

@@ -9,6 +9,7 @@ export const KEYS = {
   review: 'chess:review', // { robot, moves, side, result: 'won' | 'lost' | 'drawn' } the last finished game, for Old Tock's review (review.js), or null
   side: 'chess:side',   // 'w', 'b' or 'any' (Surprise Me): the colour you like to play in a new full game (match.js)
   coach: 'chess:coach', // false = Old Tock says nothing before a big mistake in a full game
+  voice: 'chess:voice', // false = Old Tock's words appear without a sound (voice.js)
   quest: 'chess:quest', // { skill, best: { pawn: 7 }, seen: [ids], set: { rank, ids, marks } | null, miss: { id: [found, day due] }, start: 'rook' } challenges (quest.js)
   daily: 'chess:daily', // { days: { 20444: 2 } } every Daily Puzzle solved, by day number: 2 = alone, 1 = with a hint or a second try (daily.js). The streak is counted from it, and the hub reads it
   run: 'chess:run',     // { best, runs, seen: [ids] } Beat The Clock: most solved in one run, runs finished, positions had lately (run.js)

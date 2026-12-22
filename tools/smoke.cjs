@@ -277,6 +277,11 @@ function check(name, t) {
         // the sky: a shooting star and a far flash both start, and both end by themselves
         const sk = await t.page.evaluate(() => { const H = window.__chess.hall, c = window.__chess.camera, out = []; for (const k of ['star', 'thunder']) { H.sky.now(k); H.update(0.05, c); out.push(H.sky.busy); for (let i = 0; i < 60; i++) H.update(0.05, c); out.push(H.sky.busy); } return out.join(); });
         sk === 'true,false,true,false' ? ok('hall: shooting star and thunder come and go') : fail(`${name}: hall sky ${sk}`);
+        // Old Tock's voice: words one at a time, a tap shows the rest, the whole line is on the page from the start, and the switch is kept
+        const vo = await t.page.evaluate(() => { const C = window.__chess, V = C.voice, seen = () => [...document.querySelectorAll('#say span')].filter(e => e.style.opacity === '1').length, out = [], real = V.update; V.update = () => {}; // this test owns his clock
+          C.ui.say('Good evening. I am a smoke test.'); out.push(seen(), document.getElementById('say').innerText.trim()); real(0); out.push(seen()); V.skip(); out.push(seen()); real(900); out.push(seen() > 1 && seen() < 7); dispatchEvent(new Event('pointerdown')); out.push(seen(), V.talking);
+          C.ui.say('Short one.'); real(0); real(5000); out.push(seen(), V.talking); V.on = false; out.push(localStorage.getItem('chess:voice')); V.on = true; V.update = real; return out.join('|'); });
+        vo === '0|Good evening. I am a smoke test.|1|1|true|7|false|2|false|false' ? ok('Old Tock talks a word at a time, a tap shows the rest, the switch is saved') : fail(`${name}: voice ${vo}`);
         const lc = await t.page.evaluate(() => window.__chess.lessonCheck());
         lc.bad.length ? fail('lessons: ' + lc.bad.join('; ')) : ok('every lesson step can be solved');
         const quick = () => t.page.evaluate(() => { window.__chess.renderer.render = () => {}; }); // the picture was measured above; without it the game's clock runs at full speed here

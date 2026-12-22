@@ -331,7 +331,8 @@ The home menu has three big choices, **Play**, **Challenges** and **Lessons**, w
 - **The chess clock.** In the headset, the clock beside the board has two real buttons: **Hint** (gold) and **Take Back** (blue). Push them with a finger, or point at them. They light up whenever they can be used, in games, challenges, lessons and on the Free Board.
 - **Captured pieces** line up beside the board: yours to the right, Old Tock's to the left.
 - **Rank badges.** Six clockwork badges, Pawn to King. Earning a rank lights up its badge and adds a ribbon.
-- **Settings.** Table height (in the headset) and Old Tock's coaching, plus the hall's time of day and volumes and the choice of chess set when those are there.
+- **Old Tock talks.** His words appear one at a time while he mumbles in a gruff, gear-like voice, a sound for every syllable, and his jaw and head go with it. Questions rise at the end, warnings are lower and praise is brighter. Tap, or pinch in the headset, to see the rest at once. A line he has said before goes by quicker. **Robot Voice** in Settings turns the sound off.
+- **Settings.** Table height (in the headset), Old Tock's coaching and his voice, plus the hall's time of day and volumes and the choice of chess set when those are there.
 - **Coach.** In a full game, Old Tock stops you before a big mistake, tells you why ("Black's bishop can take your queen on g4", or White's when you play Black) and lets you **Take Back** or **Keep It**. He also points out good finds, like a fork. **Coach Off** (in Settings) keeps him quiet.
 - **Challenges.** "What move should you make here?" Sets of eight positions in six ranks: **Pawn** (free pieces, getting out of check), **Knight** (bait or free, saving a piece), **Bishop** (checkmate in one), **Rook** (forks, pins, skewers), **Queen** (checkmate in two, removing a guard, discovered attacks) and **King** (no clue about the idea, like a real game). From Rook up, most questions take two moves: yours, Black's reply, and the one that wins the prize. A wrong move plays out what Black does next, then you try again. Hints come in three steps: a question, the piece, the square. Solve 6 of 8 on your own to earn the rank, and it's yours for good. The positions follow how well you're doing, and a set you leave waits for you.
 - **Daily Puzzle.** One special position a day, the same one on every device, on the gold button on the home menu. Each day of the week has its own idea, and they get harder from Monday (checkmate in one) to Sunday (no clues). Solve it to add a day to your streak: hints and second tries still count. A new one arrives at midnight, and the Chess With Old Tock tile on the hub shows if it's waiting and how long your streak is.
@@ -349,7 +350,7 @@ The home menu has three big choices, **Play**, **Challenges** and **Lessons**, w
 
 **On an iPad, iPhone or computer:** drag a piece, or tap it and then tap a square.
 
-**Saved:** the fewest moves you used on each lesson step, your ranks and the challenge set you're on, the days you solved the Daily Puzzle, your best Beat The Clock run, your chess set, your table height, Big Board or Table View, the hall's time of day and volumes, the game you're in the middle of, your wins against each robot, the colour you like to play and the last finished game for review (`chess/save.js`, same rules as Kaiju Stomp's). Test links never save progress.
+**Saved:** the fewest moves you used on each lesson step, your ranks and the challenge set you're on, the days you solved the Daily Puzzle, your best Beat The Clock run, your chess set, your table height, Robot Voice on or off, Big Board or Table View, the hall's time of day and volumes, the game you're in the middle of, your wins against each robot, the colour you like to play and the last finished game for review (`chess/save.js`, same rules as Kaiju Stomp's). Test links never save progress.
 
 ## How to play Kaiju Stomp
 
@@ -575,6 +576,7 @@ chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   clock.js          the chess clock on the table: Hint and Take Back buttons you can push
   tray.js           captured pieces lined up beside the board
   tock.js           Old Tock: model, clock and gears, moods, reactions, carry(), which moves a piece with his hand, and wear(), which repaints him into another robot (on hold, unused)
+  voice.js          how Old Tock talks: plan() times his words and syllables, mumble() makes the sound
   rig.js            robot bones and telescoping arms with jointed hands: a whole robot in one draw call
   pieces.js         the three chess sets (SETS), createFlock(), which draws every piece in the scene with one draw call per kind, and coins
   finish.js         one material for wood, marble, metal and lamps, and the pictures it uses
@@ -589,7 +591,7 @@ chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   kit.js            shape and texture helpers, bake() merges a model into a few draw calls
   engine.js         runs Stockfish in a worker: think(fen, { depth }), speedTest()
   sfx.js            WebAudio wood clicks, coins and chimes
-  save.js           the one door to saved chess progress (chess:learn, chess:quest, chess:daily, chess:run, chess:coach, chess:game, chess:side, chess:wins, chess:review, chess:set, chess:table, chess:view, chess:hall)
+  save.js           the one door to saved chess progress (chess:learn, chess:quest, chess:daily, chess:run, chess:coach, chess:voice, chess:game, chess:side, chess:wins, chess:review, chess:set, chess:table, chess:view, chess:hall)
   lib/              chess.js (rules, BSD-2) and Stockfish 19 lite (engine, GPL-3.0), with licences; see lib/README.md
 ```
 
