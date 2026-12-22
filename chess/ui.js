@@ -15,11 +15,13 @@ const BW = 900, BH = 330, BM = 0.52;                  // the bubble
 const FOOT = 0.97;                                    // the bottom edge of the card stays at this height, so the buttons don't jump about
 // the picture on a button, by what it says
 const ICON = { Hint: 'hint', 'Which Piece?': 'hint', 'Show Me': 'hint', 'Take Back': 'back', 'Start Over': 'again', 'Try Again': 'again', 'Play Again': 'again', 'New Game': 'again', 'New Set': 'again', 'New Board': 'again', Menu: 'home', 'All Lessons': 'list', 'All Ranks': 'list', 'Coach On': 'chat', 'Coach Off': 'hush', 'Free Board': 'board', Settings: 'gear', Next: 'next', 'See How You Did': 'next', 'Keep Playing': 'next', 'Keep It': 'check', 'Run Test': 'clock', Queen: 'queen', Rook: 'rook', Bishop: 'bishop', Knight: 'knight' };
+const PIECE = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' }, ORDER = 'qrbnp';
 const iconOf = (b) => b.icon || ICON[b.label] || (/^(Next|Continue|Try) /.test(b.label) ? 'next' : null);
 const pressables = (m) => [...(m?.buttons || []), ...(m?.tiles || []), ...(m?.rows || []).flatMap(r => r.options || [{ on: r.less }, { on: r.more }])];
 
-export function createUI({ scene, card: el, bubble: bel, onPress, onSay }) {
-  let vr = false, model = null, hot = -1, zones = [], said = '';
+export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayout, swap }) {
+  let vr = false, model = null, hot = -1, zones = [], said = '', took = null;
+  const main = document.getElementById('main'), acts = document.getElementById('acts'), lost = document.getElementById('taken');
   const sign = (w, h, m) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const o = new THREE.Mesh(new THREE.PlaneGeometry(m, m * h / w), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, fog: false })); o.visible = false; o.renderOrder = 5; scene.add(o); return { o, t, g: c.getContext('2d') }; };
   const A = sign(W, H, CW), B = sign(BW, BH, BM);
   A.o.position.set(0.465, FOOT + CW * H / W / 2, -0.3); A.o.rotation.y = -0.54; // turned to face you, about 90 cm away
@@ -79,8 +81,8 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay }) {
     g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'middle'; const y0 = 12 + (h - 12) / 2 - (lines.length - 1) * px * 0.625; lines.forEach((s, i) => g.fillText(s, 62, y0 + i * px * 1.25)); B.t.needsUpdate = true;
   }
   function html() {
-    const m = model, keep = el.scrollTop, same = el.dataset.title === m.title; el.innerHTML = ''; el.dataset.title = m.title; el.classList.toggle('long', !!m.rows || m.tiles?.length > 3);
-    const add = (tag, cls, text, to = el) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; to.appendChild(e); return e; }, pic = (to, svg, cls = 'ic') => { const e = add('span', cls, '', to); e.innerHTML = svg; return e; };
+    const m = model, keep = main.scrollTop, same = el.dataset.title === m.title; main.innerHTML = acts.innerHTML = lost.innerHTML = ''; el.dataset.title = m.title; el.classList.toggle('long', !!m.rows || m.tiles?.length > 3);
+    const add = (tag, cls, text, to = main) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; to.appendChild(e); return e; }, pic = (to, svg, cls = 'ic') => { const e = add('span', cls, '', to); e.innerHTML = svg; return e; };
     const top = add('div', 'top'); add('span', 'kick', m.kicker || '', top); if (m.dots) { const d = add('span', 'dots', '', top); for (let i = 0; i < m.dots.n; i++) add('i', '', '', d).style.background = dotsRow(m.dots, i); }
     add('h2', '', m.title); for (const s of m.body || []) add('p', '', s);
     const nb = m.buttons?.length || 0; let at = nb + (m.tiles?.length || 0);
@@ -90,11 +92,16 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay }) {
       const b = (text, cls, i, say) => { const e = add('button', cls, text, box); if (say) e.setAttribute('aria-label', say); e.onclick = () => press(i); return e; };
       if (r.options) for (const o of r.options) b(o.label, o.sel ? 'gold' : 'blue', at++).setAttribute('aria-pressed', !!o.sel); else { b('−', 'blue', at++, `${r.label} down`); if (r.level != null) { const p = add('span', 'pips', '', box); for (let k = 0; k < 4; k++) add('i', k < r.level ? 'on' : '', '', p); } else add('span', 'val', r.value, box); b('+', 'blue', at++, `${r.label} up`); }
     }
-    const row = add('div', 'btns'); (m.buttons || []).forEach((b, i) => { const e = add('button', b.kind || 'blue', '', row), ic = b.tick ? 'check' : iconOf(b); if (ic) pic(e, iconSVG(ic)); add('span', '', b.label, e); e.onclick = () => press(i); });
-    el.scrollTop = same ? keep : 0;
+    const put = (b, go) => { const e = add('button', b.kind || 'blue', '', acts), ic = b.tick ? 'check' : iconOf(b); if (ic) pic(e, iconSVG(ic)); add('span', '', b.label, e); e.onclick = go; return e; };
+    const more = /^(Menu|All )/.test(m.buttons?.at(-1)?.label) ? swap?.() : null; (m.buttons || []).forEach((b, i) => { if (more && i && i === nb - 1) put(more, () => { onPress?.(more); more.on(); }).dataset.swap = 1; put(b, () => press(i)); }); // Table View goes just before the last button (Menu, All Ranks...)
+    if (took) for (const [i, side] of ['w', 'b'].entries()) if (took[side].length) { // captured pieces, best first
+      const line = add('div', 'cap', '', lost), up = i ? -(m.lead || 0) : m.lead || 0; add('span', 'who', `${took.who[i]} took`, line); const box = add('span', `got ${side}`, '', line);
+      for (const t of [...took[side]].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))) pic(box, iconSVG(PIECE[t])); if (up > 0) add('b', '', `+${up}`, box);
+    }
+    main.scrollTop = same ? keep : 0;
   }
   function press(i) { const b = pressables(model)[i]; if (!b?.on) return; onPress?.(b); b.on(); }
-  function refresh() { A.o.visible = vr && !!model; B.o.visible = vr && !!said; el.style.display = !vr && model ? 'block' : 'none'; bel.style.display = !vr && said ? 'block' : 'none'; edge.visible = false; if (vr) { if (model) drawCard(); if (said) drawBubble(); } else { if (model) html(); bel.textContent = said; document.documentElement.style.setProperty('--card', (model ? el.offsetHeight : 0) + 'px'); } }
+  function refresh() { A.o.visible = vr && !!model; B.o.visible = vr && !!said; el.classList.toggle('on', !vr && !!model); bel.style.display = !vr && said ? 'block' : 'none'; edge.visible = false; if (vr) { if (model) drawCard(); if (said) drawBubble(); } else { bel.textContent = said; if (model) html(); onLayout?.(); } }
   const v = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Quaternion(), pl = new THREE.Plane(), hit = new THREE.Vector3();
   document.fonts?.load(`40px ${LILITA}`).then(refresh).catch(() => {});
   // which button is at this world point? -1 none, null = off the card. Leaves v in the card's own space.
@@ -104,6 +111,8 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay }) {
     setVR(on) { vr = on; hot = -1; refresh(); },
     show(m) { model = m; hot = -1; refresh(); },
     hide() { model = null; said = ''; refresh(); },
+    took(t) { took = t; }, // the captured pieces listed on a screen: { who: ['You', 'Pip'], w: ['n', 'p'], b: [] } or null. Shows with the next card
+    redraw() { if (!vr) refresh(); },
     say(s) { if (s === said) return; said = s; refresh(); if (s) onSay?.(s); },
     // where a ray meets the card: { d, i } (i = which button, or -1), or null
     ray(r) { if (!A.o.visible) return null; A.o.getWorldQuaternion(q); n.set(0, 0, 1).applyQuaternion(q); pl.setFromNormalAndCoplanarPoint(n, A.o.position); if (r.direction.dot(n) > 0 || !r.intersectPlane(pl, hit)) return null; const i = under(v.copy(hit)); return i == null ? null : { d: hit.distanceTo(r.origin), i }; },

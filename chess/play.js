@@ -20,9 +20,9 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
   let match = null, quest = null, learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
   const stepsDone = (l) => l.steps.filter((_, i) => learn[l.id]?.[i] != null).length, done = (l) => stepsDone(l) === l.steps.length;
   const soon = (secs, fn) => { const r = run; later(secs, () => { if (r === run) fn(); }); };
-  const enter = (v) => { view = v; run++; match?.stop(); quest?.stop(); closer.leave(); control.use(null); board.unmark(); tray.show(null); };
+  const enter = (v) => { view = v; run++; match?.stop(); quest?.stop(); closer.leave(); control.use(null); board.unmark(); tray.show(null); ui.took(null); };
   const closer = createCloser({ scene, camera, dolly, board, control, ui, sfx, inVR, home });
-  const tray = createTray(board.root), captured = (game, wait = 0.1) => tray.show(view === 'game' || view === 'free' ? game : null, wait); board.onSync = captured;
+  const tray = createTray(board.root), captured = (game, wait = 0.1) => { const g = view === 'game' || view === 'free' ? game : null; tray.show(g, wait); ui.took(g && { who: view === 'game' ? ['You', match.robot.name] : ['White', 'Black'], ...tray.list() }); }; board.onSync = captured;
   const glance = (s) => tock.lookAt(V(sqX(s), Y0, sqZ(s)));
   const START = () => { const m = {}; for (const row of new Chess().board()) for (const q of row) if (q) m[q.square] = q.color === 'w' ? q.type.toUpperCase() : q.type; return m; };
 
@@ -31,7 +31,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
     enter('menu'); board.set(START()); const n = LESSONS.filter(done).length, r = quest.earned(), body = [n && `${n} of ${LESSONS.length} piece lessons finished.`, r && `${r} of ${quest.ranks} ranks earned.`].filter(Boolean);
     ui.show({ kicker: 'CHESS QUEST', title: 'What Shall We Do?', body: body.length ? body : ['Play a game, or solve some challenges.'],
       tiles: [{ label: match.saved() ? 'Continue' : 'Play', sub: ROBOTS[match.savedRobot()]?.name || 'Six Robots', icon: 'tock', kind: 'gold', on: () => (match.saved() ? match.open() : match.pick()) }, { label: 'Challenges', sub: 'Find The Move', icon: 'target', kind: 'gold', on: () => quest.open() }, { label: 'Lessons', sub: 'Every Piece', icon: 'book', kind: 'gold', on: () => lessons() }],
-      buttons: [{ label: 'Free Board', on: () => free() }, ...(match.review.last() ? [{ label: 'Review Last Game', icon: 'chat', on: () => match.review.open() }] : []), { label: 'Settings', on: () => settings() }] });
+      buttons: [...(match.saved() && !inVR() ? [{ label: 'New Game', on: () => match.renew() }] : []), { label: 'Free Board', on: () => free() }, ...(match.review.last() ? [{ label: 'Review Last Game', icon: 'chat', on: () => match.review.open() }] : []), { label: 'Settings', on: () => settings() }] });
     ui.say(hello ? 'Good evening. I am Old Tock. No rush, I run on springs.' : 'What shall we do next?'); if (hello) tock.react('nod');
   }
   // ---- settings. The hall (hall.js) and the chess sets (pieces.js) say what they offer; a row is only here if they do.
@@ -140,7 +140,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
     ui.show({ kicker: 'ENGINE TEST', title: 'Engine Speed', body: ['Measures how fast the chess engine thinks on this device. Takes under a minute.'], buttons: [{ label: 'Run Test', kind: 'gold', on: go }, { label: 'Menu', on: () => menu() }] }); ui.say('Shall we see how fast I think?');
   }
 
-  const parts = { board, ui, control, tock, sfx, engine, later, save: Save, rulesFor, apply, enter, menu, closer }; match = createMatch(parts); quest = createQuest(parts);
+  const parts = { board, ui, control, tock, sfx, engine, later, save: Save, inVR, rulesFor, apply, enter, menu, closer }; match = createMatch(parts); quest = createQuest(parts);
   const play = { menu, settings, tray, closer, lessons, lesson, free, match, quest, questCheck, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
   return play;
 }
