@@ -333,6 +333,7 @@ The home menu has three big choices, **Play**, **Challenges** and **Lessons**, w
 - **Rank badges.** Six clockwork badges, Pawn to King. Earning a rank lights up its badge and adds a ribbon.
 - **Old Tock talks.** His words appear one at a time while he mumbles in a gruff, gear-like voice, a sound for every syllable, and his jaw and head go with it. Questions rise at the end, warnings are lower and praise is brighter. Tap, or pinch in the headset, to see the rest at once. A line he has said before goes by quicker. **Robot Voice** in Settings turns the sound off.
 - **The way in.** On an iPad, phone or computer the camera drifts slowly round the hall behind the start card, past the fire, the clocks and the glass roof. Press Play and it swoops down into your seat while Old Tock looks up at you. The full swoop takes about three seconds and plays once a day, then it's a short glide. Tap or press any key to skip it. Devices set to reduce motion keep a still view, and so does the headset.
+- **What's New.** The version in the corner of the start card opens a running list of what's new, better and fixed, newest version first, older ones folded up. A dot shows when there's something you haven't seen. It isn't in the headset's hall.
 - **Settings.** Table height (in the headset), Old Tock's coaching and his voice, plus the hall's time of day and volumes and the choice of chess set when those are there.
 - **Coach.** In a full game, Old Tock stops you before a big mistake, tells you why ("Black's bishop can take your queen on g4", or White's when you play Black) and lets you **Take Back** or **Keep It**. He also points out good finds, like a fork. **Coach Off** (in Settings) keeps him quiet.
 - **Challenges.** "What move should you make here?" Sets of eight positions in six ranks: **Pawn** (free pieces, getting out of check), **Knight** (bait or free, saving a piece), **Bishop** (checkmate in one), **Rook** (forks, pins, skewers), **Queen** (checkmate in two, removing a guard, discovered attacks) and **King** (no clue about the idea, like a real game). From Rook up, most questions take two moves: yours, Black's reply, and the one that wins the prize. A wrong move plays out what Black does next, then you try again. Hints come in three steps: a question, the piece, the square. Solve 6 of 8 on your own to earn the rank, and it's yours for good. The positions follow how well you're doing, and a set you leave waits for you.
@@ -575,6 +576,8 @@ chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   ui.js             the card (buttons, picture tiles, settings rows) and Old Tock's speech bubble: canvas signs in VR, HTML on a screen
   icons.js          every icon and the six rank badges, as paths drawn on canvas or as SVG
   flyby.js          the way in on a screen: the slow drift round the hall behind the start card (TOUR), then the swoop into the seat
+  news.js           the What's New card on the start page, and its lines (NEWS): every change adds one there
+  news-voice.jpg    its picture for Beta 3
   clock.js          the chess clock on the table: Hint and Take Back buttons you can push
   tray.js           captured pieces lined up beside the board
   tock.js           Old Tock: model, clock and gears, moods, reactions, carry(), which moves a piece with his hand, and wear(), which repaints him into another robot (on hold, unused)
@@ -594,7 +597,7 @@ chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   kit.js            shape and texture helpers, bake() merges a model into a few draw calls
   engine.js         runs Stockfish in a worker: think(fen, { depth }), speedTest()
   sfx.js            WebAudio wood clicks, coins and chimes
-  save.js           the one door to saved chess progress (chess:learn, chess:quest, chess:daily, chess:run, chess:coach, chess:voice, chess:game, chess:side, chess:wins, chess:review, chess:set, chess:table, chess:view, chess:intro, chess:hall)
+  save.js           the one door to saved chess progress (chess:learn, chess:quest, chess:daily, chess:run, chess:coach, chess:voice, chess:game, chess:side, chess:wins, chess:review, chess:set, chess:table, chess:view, chess:intro, chess:news, chess:hall)
   lib/              chess.js (rules, BSD-2) and Stockfish 19 lite (engine, GPL-3.0), with licences; see lib/README.md
 ```
 
@@ -604,7 +607,7 @@ To add a game, make a new folder next to `stomp/` and add a tile for it in the r
 
 ### Chess With Old Tock
 
-Chess With Old Tock has its own version number. From Beta 2 on, its notes are sorted into **New**, **Better** and **Fixed**.
+Chess With Old Tock has its own version number. From Beta 2 on, its notes are sorted into **New**, **Better** and **Fixed**. The version being built (Beta 3 now) collects its changes in [`chess/news.js`](chess/news.js), which the What's New card shows. They are copied here when Matthew says it's done.
 
 **Beta 2** (December 2026): more ways to play and practise, and a much bigger board on an iPad.
 
