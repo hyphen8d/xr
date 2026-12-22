@@ -50,7 +50,8 @@ export function createBoard(scene) {
     clear() { for (const o of [...Object.values(things), ...Object.values(coins), ...leaving.map(l => l.o)]) root.remove(o); for (const k in things) delete things[k]; for (const k in coins) delete coins[k]; leaving.length = tweens.length = 0; api.unmark(); api.trail([]); },
     set(map, stars = []) { api.clear(); for (const s in map) addPiece(s, map[s]); for (const s of stars) { const c = makeCoin(); c.scale.setScalar(SQ * 1.15); c.rotation.x = -0.35; put(c, s, SQ * 0.42); root.add(c); coins[s] = c; } },
     // make the board match a chess.js game, keeping the pieces that are already right
-    sync(game) { const want = {}; for (const row of game.board()) for (const q of row) if (q) want[q.square] = q.color === 'w' ? q.type.toUpperCase() : q.type; for (const s in things) { const u = things[s].userData; if (want[s] !== (u.color === 'w' ? u.type.toUpperCase() : u.type)) { root.remove(things[s]); delete things[s]; } } for (const s in want) if (!things[s]) addPiece(s, want[s]); },
+    sync(game) { const want = {}; for (const row of game.board()) for (const q of row) if (q) want[q.square] = q.color === 'w' ? q.type.toUpperCase() : q.type; for (const s in things) { const u = things[s].userData; if (want[s] !== (u.color === 'w' ? u.type.toUpperCase() : u.type)) { root.remove(things[s]); delete things[s]; } } for (const s in want) if (!things[s]) addPiece(s, want[s]); api.onSync?.(game); },
+    onSync: null, // called with the game each time the board is matched to it
     // wait: seconds before it sets off (Old Tock's hand has to get there first)
     move(from, to, { fast = false, wait = 0, secs = 0.38, hop = 0.05 } = {}) { const o = things[from]; if (!o || from === to) return; if (things[to]) api.take(to, wait && wait + secs * 0.7); delete things[from]; things[to] = o; go(o, goal(to), fast ? 0.12 : secs, fast ? 0 : hop, wait); },
     home(s) { if (things[s]) go(things[s], goal(s), 0.22, 0.01); },
