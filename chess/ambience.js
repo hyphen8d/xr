@@ -34,11 +34,17 @@ export function createAmbience(spots) {
     }, bus.rain);
     bus.tick = place(spots.clock, bus.clocks, 3);
     const n = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.06), ctx.sampleRate), nd = n.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = R(); bus.noise = n;
+    // thunder: a long low roll, far away (made here once, so nothing stutters when it comes)
+    const sr = ctx.sampleRate, roll = [[0, 1], [0.7, 0.7], [1.5, 0.85], [2.6, 0.5], [3.7, 0.35]]; bus.rumble = ctx.createBuffer(2, sr * 7, sr);
+    for (let c = 0; c < 2; c++) { const d = bus.rumble.getChannelData(c); let a = 0, b = 0, e = 0; for (let i = 0; i < d.length; i++) { if (i % 256 === 0) { const t = i / sr; e = 0; for (const [at, v] of roll) if (t > at) e += v * (1 - Math.exp(-(t - at) * 5)) * Math.exp(-(t - at) * 1.3); e *= Math.min(1, (7 - t) * 0.7); } a += (R() - a) * 0.03; b += (a - b) * 0.06; d[i] = b * e * 9; } }
     // a hall's echo for the music box
     const len = Math.floor(ctx.sampleRate * 2.4), ir = ctx.createBuffer(2, len, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < len; i++) { y += (R() - y) * 0.35; d[i] = y * (1 - i / len) ** 3; } } const cv = ctx.createConvolver(); cv.buffer = ir; cv.connect(gain(0.5, bus.music)); wet = cv;
   }
   function tick(t, tock) { // the escapement: a tiny knock with a wooden ring, lower on the tock
     const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = gain(0, bus.tick); s.buffer = bus.noise; b.type = 'bandpass'; b.frequency.value = tock ? 1250 : 1700; b.Q.value = 5; g.gain.setValueAtTime(1.6, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); s.connect(b).connect(g); s.start(t); s.stop(t + 0.06);
+  }
+  function thunder(wait) { // heard on the rain's volume
+    if (!on || !ctx || !loud('rain')) return; const s = ctx.createBufferSource(); s.buffer = bus.rumble; s.playbackRate.value = 0.85 + Math.random() * 0.3; s.connect(gain(0.8 + Math.random() * 0.5, bus.rain)); s.start(ctx.currentTime + wait);
   }
   const hz = (n) => 146.83 * 2 ** ((n + mood.key) / 12);
   function osc(type, fr, t, len, to, env) { const o = ctx.createOscillator(), g = gain(0, to); o.type = type; o.frequency.value = fr; env(g.gain); o.connect(g); o.start(t); o.stop(t + len); return o; }
@@ -53,6 +59,7 @@ export function createAmbience(spots) {
   }
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (on) ctx.resume(); });
   return {
+    thunder,
     get playing() { return on; }, get levels() { return Object.fromEntries(Object.keys(LOUD).map(k => [k, loud(k)])); },
     start(context) { if (!context) return; if (!ctx) { ctx = context; build(); } on = true; nextBar = ctx.currentTime + 1.5; nextTick = 0; glide(main, 1, 0.8); },
     stop() { on = false; if (ctx) glide(main, 0, 0.15); },

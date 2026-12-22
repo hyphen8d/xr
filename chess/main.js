@@ -7,7 +7,7 @@
 // closer.js Look Closer: shrink and stand on the board. icons.js the card's pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces.
 //
 // Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game (?game=pip, dot, rivet, vane, zenith: against that robot), ?quest=pawn (knight, bishop, rook, queen, king, or place for the placement round) a set of challenges,
-// ?engine=1 the engine speed test, ?time=night (sunset, rain) the time of day in the hall, ?set=marble (wood, robot) a chess set.
+// ?engine=1 the engine speed test, ?time=night (sunset, rain) the time of day in the hall (add &sky=1 for a shooting star or thunder every few seconds), ?set=marble (wood, robot) a chess set.
 import * as THREE from 'three';
 import { reflections } from './room.js';
 import { createHall } from './hall.js';
@@ -23,7 +23,7 @@ import { LESSONS, lessonCheck } from './lessons.js';
 import { Save } from './save.js';
 
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search);
-if (['lesson', 'free', 'game', 'quest', 'engine', 'time', 'set'].some(f => Q.has(f))) Save.off();
+if (['lesson', 'free', 'game', 'quest', 'engine', 'time', 'set', 'sky'].some(f => Q.has(f))) Save.off();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -33,7 +33,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.0
 scene.environment = reflections(renderer); scene.environmentIntensity = 0.55;
 
 const sfx = createSfx(), engine = createEngine();
-const hall = createHall({ scene, renderer, time: Q.get('time') }), board = createBoard(scene), tock = createTock(scene);
+const hall = createHall({ scene, renderer, time: Q.get('time'), often: Q.has('sky') }), board = createBoard(scene), tock = createTock(scene);
 const ui = createUI({ scene, card: $('card'), bubble: $('say'), onPress: () => sfx.click(), onSay: (s) => { sfx.say(Math.ceil(s.length / 9)); tock.say(0.4 + s.length * 0.045); } });
 const control = createControl({ renderer, scene, camera, dolly, board, ui, sfx });
 const clock = createClock({ scene, ui }); control.panels.push(clock); // its Hint and Take Back buttons can be pressed like the card's

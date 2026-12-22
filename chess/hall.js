@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { buildRoom, LANTERNS, FIRE, at } from './room.js';
 import { furnish } from './furnish.js';
 import { createOutside, noiseTexture, SKIES } from './outside.js';
+import { createSkylight } from './skylight.js';
 import { createAmbience } from './ambience.js';
 import { canvasTexture, merge, seeded } from './kit.js';
 import { Save } from './save.js';
@@ -37,11 +38,12 @@ function halos() { // soft glows round the lanterns and the fire, one draw call
   LANTERNS.forEach((p, i) => { o.position.copy(p).multiplyScalar(0.975); o.position.y = p.y; o.lookAt(0, 1.4, 0); o.scale.setScalar(1.15); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); o.position.copy(at(-80, 5.95, 0.5)); o.lookAt(0, 0.8, 0); o.scale.set(3, 2, 1); o.updateMatrix(); m.setMatrixAt(LANTERNS.length, o.matrix); m.frustumCulled = false; m.renderOrder = 4; return m;
 }
 
-export function createHall({ scene, renderer, time = null }) {
+export function createHall({ scene, renderer, time = null, often = false }) {
   const root = new THREE.Group(); scene.add(root); scene.background = new THREE.Color(0x1a1730); scene.fog = new THREE.Fog(0x2a2038, 6, 26);
   const hemi = new THREE.HemisphereLight(0xdcd4ff, 0x5c4a44, 1.6), key = new THREE.DirectionalLight(0xffecd2, 2.0), rim = new THREE.DirectionalLight(0xff9a62, 0.9); key.position.set(-1.2, 3.2, 1.6); rim.position.set(2, 1.4, -2.4); scene.add(hemi, key, rim);
   const things = furnish(buildRoom(scene, root), root), noise = noiseTexture(), out = createOutside(noise), fire = flames(noise), dust = motes(), glows = halos(); root.add(out.mesh, out.roof, fire.m, dust.m, glows);
   const sound = createAmbience({ fire: FIRE, clock: things.clock }), saved = Save.json('hall', null), set = { ...FIRST, ...(saved && typeof saved === 'object' ? saved : {}) }; if (time) set.time = time; if (!SKIES[set.time]) set.time = 'sunset';
+  const sky = createSkylight({ uniforms: out.uniforms, sound, often }); root.add(...sky.meshes);
   for (const [k] of SOUNDS) set[k] = Math.max(0, Math.min(4, Math.round(+set[k]) || 0)); // whatever was saved, stay in range
 
   // the time of day: every colour and number slides from where it is to where it should be
@@ -53,14 +55,14 @@ export function createHall({ scene, renderer, time = null }) {
   }
   paint(1); left = 0; for (const [k] of SOUNDS) sound.level(k, set[k]); sound.time(set.time);
   return {
-    root, TIMES, SOUNDS, sound,
+    root, TIMES, SOUNDS, sound, sky,
     get time() { return set.time; },
     setTime(id) { if (!SKIES[id] || id === set.time) return; set.time = id; left = 3; sound.time(id); Save.set('hall', set); },
     volume: (k) => set[k],
     setVolume(k, n) { if (!SOUNDS.some(s => s[0] === k)) return; set[k] = Math.max(0, Math.min(4, Math.round(n))); sound.level(k, set[k]); Save.set('hall', set); },
     update(dt, camera) {
       t += dt; if (left > 0) { left -= dt; paint(left <= 0 ? 1 : Math.min(1, dt * 2.2)); }
-      out.uniforms.uTime.value = fire.u.uTime.value = dust.u.uTime.value = t; dust.u.uH.value = renderer.xr.isPresenting ? 1760 : renderer.domElement.height; things.update();
+      out.uniforms.uTime.value = fire.u.uTime.value = dust.u.uTime.value = t; dust.u.uH.value = renderer.xr.isPresenting ? 1760 : renderer.domElement.height; things.update(); sky.update(dt, set.time);
       const f = 0.42 + 0.05 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 11.9 + 1) + 0.03 * Math.sin(t * 3.1); glows.setColorAt(LANTERNS.length, c.setRGB(1, 0.42, 0.12).multiplyScalar(f)); glows.instanceColor.needsUpdate = true;
       sound.update(camera, camera.getWorldPosition(head));
     },
