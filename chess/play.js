@@ -8,6 +8,7 @@ import { HAND } from './tock.js';
 import { createMatch } from './match.js';
 import { ROBOTS } from './robots.js';
 import { createQuest, questCheck } from './quest.js';
+import { createRun } from './run.js';
 import { createCloser } from './closer.js';
 import { createTray } from './tray.js';
 import { SETS } from './pieces.js';
@@ -16,11 +17,11 @@ const NICE = ['Tidy.', 'Like clockwork.', 'Smooth as oil.', 'My springs approve.
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const PROMO = [['q', 'Queen'], ['r', 'Rook'], ['b', 'Bishop'], ['n', 'Knight']];
 
-export function createPlay({ board, ui, control, tock, sfx, engine, later, raise, inVR, V, hall, scene, camera, dolly, home }) {
-  let match = null, quest = null, learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
+export function createPlay({ board, ui, control, tock, sfx, engine, later, raise, inVR, V, hall, scene, camera, dolly, home, clock }) {
+  let match = null, quest = null, run_ = null, learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
   const stepsDone = (l) => l.steps.filter((_, i) => learn[l.id]?.[i] != null).length, done = (l) => stepsDone(l) === l.steps.length;
   const soon = (secs, fn) => { const r = run; later(secs, () => { if (r === run) fn(); }); };
-  const enter = (v) => { view = v; run++; match?.stop(); quest?.stop(); closer.leave(); control.use(null); board.unmark(); tray.show(null); };
+  const enter = (v) => { view = v; run++; match?.stop(); quest?.stop(); run_?.stop(); closer.leave(); control.use(null); board.unmark(); tray.show(null); };
   const closer = createCloser({ scene, camera, dolly, board, control, ui, sfx, inVR, home });
   const tray = createTray(board.root), captured = (game, wait = 0.1) => tray.show(view === 'game' || view === 'free' ? game : null, wait); board.onSync = captured;
   const glance = (s) => tock.lookAt(V(sqX(s), Y0, sqZ(s)));
@@ -140,7 +141,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
     ui.show({ kicker: 'ENGINE TEST', title: 'Engine Speed', body: ['Measures how fast the chess engine thinks on this device. Takes under a minute.'], buttons: [{ label: 'Run Test', kind: 'gold', on: go }, { label: 'Menu', on: () => menu() }] }); ui.say('Shall we see how fast I think?');
   }
 
-  const parts = { board, ui, control, tock, sfx, engine, later, save: Save, rulesFor, apply, enter, menu, closer }; match = createMatch(parts); quest = createQuest(parts);
-  const play = { menu, settings, tray, closer, lessons, lesson, free, match, quest, questCheck, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
+  const parts = { board, ui, control, tock, sfx, engine, later, save: Save, rulesFor, apply, enter, menu, closer }; match = createMatch(parts); quest = createQuest({ ...parts, run: () => run_ }); run_ = createRun({ ...parts, quest, clock, inVR });
+  const play = { menu, settings, tray, closer, lessons, lesson, free, match, quest, run: run_, questCheck, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
   return play;
 }

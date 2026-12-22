@@ -35,7 +35,7 @@ export function createClock({ scene, ui }) {
   let hot = -1, model = null; const v = new THREE.Vector3(), o = new THREE.Vector3(), d = new THREE.Vector3(), box = new THREE.Box3(), local = new THREE.Ray(), inv = new THREE.Matrix4();
   const bounds = (k) => box.setFromCenterAndSize(v.set(k.m.position.x, REST, 0), o.set(CAP[0], CAP[1] + 0.012, CAP[2]));
   return {
-    root, keys,
+    root, keys, face, // face: the dials (run.js puts the time left there)
     ray(r) { inv.copy(root.matrixWorld).invert(); local.copy(r).applyMatrix4(inv); let best = null; keys.forEach((k, i) => { if (k.at < 0) return; if (local.intersectBox(bounds(k), d)) { const far = d.distanceTo(local.origin); if (!best || far < best.d) best = { d: far, i }; } }); return best; },
     // a fingertip above a button: how far above its resting top (below 0 = pushing it down)
     near(p) { root.worldToLocal(d.copy(p)); const top = REST + CAP[1] / 2, y = d.y - top; if (y > 0.045 || y < -0.05 || Math.abs(d.z) > CAP[2] / 2 + 0.006) return null; const i = keys.findIndex(k => k.at >= 0 && Math.abs(d.x - k.m.position.x) < CAP[0] / 2); return i < 0 ? null : { d: y, i }; },
