@@ -12,6 +12,7 @@ export const KEYS = {
   quest: 'chess:quest', // { skill, best: { pawn: 7 }, seen: [ids], set: { rank, ids, marks } | null, miss: { id: [found, day due] }, start: 'rook' } challenges (quest.js)
   set: 'chess:set',     // 'wood', 'marble' or 'robot': the pieces on the board (pieces.js)
   table: 'chess:table', // -20..20: how many cm higher (or lower) than usual this player likes the table in VR
+  view: 'chess:view',   // 'big' or 'table': the Big Board or the seat across from the robot, on a screen (screen.js)
   hall: 'chess:hall',   // { time: 'sunset' | 'night' | 'rain', fire, clocks, music, rain: 0..4 } the hall's look and background volumes (hall.js)
 };
 export const SCHEMA = 1;

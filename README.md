@@ -327,11 +327,12 @@ The home menu has three big choices, **Play**, **Challenges** and **Lessons**, w
 - **Mistakes like a person's.** The weaker robots don't play random bad moves. They overlook things the way people do: a bishop far across the board more easily than a pawn next door, a fork or a mate threat more easily than a plain capture. They don't always notice a free piece or a checkmate of their own, they like natural moves (develop, castle, grab, give check), and the first two relax when they're ahead, so a lost game can still turn. Each step up the ladder overlooks less.
 - **Game review.** After a game, **Review Game** has Old Tock wind it back. He counts your best moves, slips and big mistakes, then shows the moments that mattered: each mistake on the board with the reason, **Show Better** for the stronger move, and your best moves too. He ends with one thing to remember next time. **Review Last Game** on the menu brings the last finished game back.
 - **Fix your mistakes.** In the review, **Fix It** puts a mistake back on the board just before you made it, and you find the better move yourself. Any strong move counts, not only the engine's favourite. A weak one plays out what happens next, then you try again. Hints come in three steps. After the review, **Practice** gives you three puzzles of the kind you slipped on most: miss a fork and you get forks. They don't touch the challenge set you're in the middle of, and the ones you miss come back in Second Look.
-- **The chess clock.** The clock beside the board has two real buttons: **Hint** (gold) and **Take Back** (blue). Push them with a finger, or point at them. They light up whenever they can be used, in games, challenges, lessons and on the Free Board.
+- **On an iPad, phone or computer:** the **Big Board**. The camera moves up and closer so the squares are easy to tap, and one panel holds the robot's face (live), what he says, whose move it is and the captured pieces. The panel is on the right, or along the bottom when the device is upright. **Table View** goes back to the full view across from him, and your choice is remembered. New Game is in the menu and the coach is in Settings. With a keyboard: **H** hint, **Z** take back, **V** swaps the view, **M** or **Esc** opens the menu.
+- **The chess clock.** In the headset, the clock beside the board has two real buttons: **Hint** (gold) and **Take Back** (blue). Push them with a finger, or point at them. They light up whenever they can be used, in games, challenges, lessons and on the Free Board.
 - **Captured pieces** line up beside the board: yours to the right, Old Tock's to the left.
 - **Rank badges.** Six clockwork badges, Pawn to King. Earning a rank lights up its badge and adds a ribbon.
 - **Settings.** Table height (in the headset) and Old Tock's coaching, plus the hall's time of day and volumes and the choice of chess set when those are there.
-- **Coach.** In a full game, Old Tock stops you before a big mistake, tells you why ("Black's bishop can take your queen on g4", or White's when you play Black) and lets you **Take Back** or **Keep It**. He also points out good finds, like a fork. **Coach Off** keeps him quiet.
+- **Coach.** In a full game, Old Tock stops you before a big mistake, tells you why ("Black's bishop can take your queen on g4", or White's when you play Black) and lets you **Take Back** or **Keep It**. He also points out good finds, like a fork. **Coach Off** (in Settings) keeps him quiet.
 - **Challenges.** "What move should you make here?" Sets of eight positions in six ranks: **Pawn** (free pieces, getting out of check), **Knight** (bait or free, saving a piece), **Bishop** (checkmate in one), **Rook** (forks, pins, skewers), **Queen** (checkmate in two, removing a guard, discovered attacks) and **King** (no clue about the idea, like a real game). From Rook up, most questions take two moves: yours, Black's reply, and the one that wins the prize. A wrong move plays out what Black does next, then you try again. Hints come in three steps: a question, the piece, the square. Solve 6 of 8 on your own to earn the rank, and it's yours for good. The positions follow how well you're doing, and a set you leave waits for you.
 - **Find My Rank.** Twelve positions, one try each, harder when you get them right and easier when you don't. Then Old Tock suggests where to start. You can still pick any rank.
 - **Second Look.** A question you missed (or needed a hint for) comes back the next day, then 3 and 7 days after you find it. Up to two turn up in a new set of their rank, and the **Second Look** button brings them all.
@@ -346,7 +347,7 @@ The home menu has three big choices, **Play**, **Challenges** and **Lessons**, w
 
 **On an iPad, iPhone or computer:** drag a piece, or tap it and then tap a square.
 
-**Saved:** the fewest moves you used on each lesson step, your ranks and the challenge set you're on, your chess set, your table height, the hall's time of day and volumes, the game you're in the middle of, your wins against each robot, the colour you like to play and the last finished game for review (`chess/save.js`, same rules as Kaiju Stomp's). Test links never save progress.
+**Saved:** the fewest moves you used on each lesson step, your ranks and the challenge set you're on, your chess set, your table height, Big Board or Table View, the hall's time of day and volumes, the game you're in the middle of, your wins against each robot, the colour you like to play and the last finished game for review (`chess/save.js`, same rules as Kaiju Stomp's). Test links never save progress.
 
 ## How to play Kaiju Stomp
 
@@ -560,6 +561,7 @@ chess/              Chess Quest (uses stomp/lib's Three.js)
   puzzles.js        the 2,407 challenge positions, made by tools/chess-puzzles/ from the Lichess puzzle database (CC0)
   lessons.js        the seven lessons as data, and lessonCheck(), which proves each one can be solved
   board.js          the board: placing, moving and taking pieces, coins, glowing squares, shadows (no rules in here)
+  screen.js         the view on an iPad, phone or computer: Big Board, Table View, the panel and the live face in it
   control.js        picking up and placing: VR hands and pointer, mouse and touch; gloves and rumble
   hands.js          bare hands: one skinned glove per hand that follows the 25 tracked finger joints
   ui.js             the card (buttons, picture tiles, settings rows) and Old Tock's speech bubble: canvas signs in VR, HTML on a screen
@@ -581,7 +583,7 @@ chess/              Chess Quest (uses stomp/lib's Three.js)
   kit.js            shape and texture helpers, bake() merges a model into a few draw calls
   engine.js         runs Stockfish in a worker: think(fen, { depth }), speedTest()
   sfx.js            WebAudio wood clicks, coins and chimes
-  save.js           the one door to saved chess progress (chess:learn, chess:quest, chess:coach, chess:game, chess:side, chess:wins, chess:review, chess:set, chess:table, chess:hall)
+  save.js           the one door to saved chess progress (chess:learn, chess:quest, chess:coach, chess:game, chess:side, chess:wins, chess:review, chess:set, chess:table, chess:view, chess:hall)
   lib/              chess.js (rules, BSD-2) and Stockfish 19 lite (engine, GPL-3.0), with licences; see lib/README.md
 ```
 
