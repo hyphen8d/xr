@@ -94,7 +94,7 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
     }
     const put = (b, go) => { const e = add('button', b.kind || 'blue', '', acts), ic = b.tick ? 'check' : iconOf(b); if (ic) pic(e, iconSVG(ic)); add('span', '', b.label, e); e.onclick = go; return e; };
     const more = /^(Menu|All )/.test(m.buttons?.at(-1)?.label) ? swap?.() : null; (m.buttons || []).forEach((b, i) => { if (more && i && i === nb - 1) put(more, () => { onPress?.(more); more.on(); }).dataset.swap = 1; put(b, () => press(i)); }); // Table View goes just before the last button (Menu, All Ranks...)
-    if (took) for (const [i, side] of ['w', 'b'].entries()) if (took[side].length) { // captured pieces, best first
+    if (took) for (const [i, side] of (took.me === 'b' ? ['b', 'w'] : ['w', 'b']).entries()) if (took[side].length) { // captured pieces, best first
       const line = add('div', 'cap', '', lost), up = i ? -(m.lead || 0) : m.lead || 0; add('span', 'who', `${took.who[i]} took`, line); const box = add('span', `got ${side}`, '', line);
       for (const t of [...took[side]].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))) pic(box, iconSVG(PIECE[t])); if (up > 0) add('b', '', `+${up}`, box);
     }
@@ -111,7 +111,7 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
     setVR(on) { vr = on; hot = -1; refresh(); },
     show(m) { model = m; hot = -1; refresh(); },
     hide() { model = null; said = ''; refresh(); },
-    took(t) { took = t; }, // the captured pieces listed on a screen: { who: ['You', 'Pip'], w: ['n', 'p'], b: [] } or null. Shows with the next card
+    took(t) { took = t; }, // the captured pieces listed on a screen: { who: ['You', 'Pip'], me: 'w' (your colour, listed first), w: ['n', 'p'], b: [] } or null. Shows with the next card
     redraw() { if (!vr) refresh(); },
     say(s) { if (s === said) return; said = s; refresh(); if (s) onSay?.(s); },
     // where a ray meets the card: { d, i } (i = which button, or -1), or null

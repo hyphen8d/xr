@@ -1,7 +1,7 @@
 // Chess Quest: what happens on the board. The hall's menu, the piece refresher (lessons.js) and the Free Board. Full games are in match.js, challenges in quest.js.
 import { Chess } from './lib/chess.js';
 import { LESSONS, letterOf, reach, fewest, par } from './lessons.js';
-import { sqX, sqZ, Y0 } from './board.js';
+import { near, sqX, sqZ, Y0 } from './board.js';
 import { Save } from './save.js';
 import { speedTest } from './engine.js';
 import { HAND } from './tock.js';
@@ -22,9 +22,9 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
   let match = null, quest = null, daily = null, run_ = null, learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
   const stepsDone = (l) => l.steps.filter((_, i) => learn[l.id]?.[i] != null).length, done = (l) => stepsDone(l) === l.steps.length;
   const soon = (secs, fn) => { const r = run; later(secs, () => { if (r === run) fn(); }); };
-  const enter = (v) => { view = v; run++; match?.stop(); quest?.stop(); run_?.stop(); closer.leave(); control.use(null); board.unmark(); tray.show(null); ui.took(null); };
+  const enter = (v) => { view = v; run++; match?.stop(); quest?.stop(); run_?.stop(); closer.leave(); control.use(null); board.unmark(); tray.show(null); ui.took(null); board.sit('w'); };
   const closer = createCloser({ scene, camera, dolly, board, control, ui, sfx, inVR, home });
-  const tray = createTray(board.root), captured = (game, wait = 0.1) => { const g = view === 'game' || view === 'free' ? game : null; tray.show(g, wait); ui.took(g && { who: view === 'game' ? ['You', match.robot.name] : ['White', 'Black'], ...tray.list() }); }; board.onSync = captured;
+  const tray = createTray(board.root), captured = (game, wait = 0.1) => { const g = view === 'game' || view === 'free' ? game : null; tray.show(g, wait); ui.took(g && { who: view === 'game' ? ['You', match.robot.name] : ['White', 'Black'], me: near, ...tray.list() }); }; board.onSync = captured;
   const glance = (s) => tock.lookAt(V(sqX(s), Y0, sqZ(s)));
   const START = () => { const m = {}; for (const row of new Chess().board()) for (const q of row) if (q) m[q.square] = q.color === 'w' ? q.type.toUpperCase() : q.type; return m; };
 
