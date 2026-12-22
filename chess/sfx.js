@@ -17,6 +17,7 @@ export function createSfx() {
     coin(n = 0) { const f = 990 * 2 ** (n * 2 / 12); tone(f, 0, 0.09, 0.16, 'square'); tone(f * 1.335, 0.07, 0.28, 0.14, 'square'); },
     no() { tone(210, 0, 0.12, 0.16, 'triangle', 180); tone(165, 0.12, 0.18, 0.16, 'triangle', 140); },
     win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.4, 0.14, 'triangle')); },
+    tick() { knock(2400, 0, 0.03, 0.4, 5); tone(880, 0, 0.04, 0.05, 'triangle'); },
     click() { tone(660, 0, 0.05, 0.1, 'triangle'); },
     say(n = 3) { for (let i = 0; i < Math.min(7, n); i++) { tone(300 + Math.random() * 190, i * 0.085, 0.06, 0.07, 'triangle', 260 + Math.random() * 200); knock(3200, i * 0.085, 0.02, 0.08, 6); } },
   };
