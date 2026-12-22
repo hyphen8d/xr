@@ -18,7 +18,7 @@ WebXR games for Colson (a kid) to play on a Meta Quest 3S, served by GitHub Page
 
 ## Checking your change
 1. `python3 -m http.server` from the repo root, then open http://localhost:8000/stomp/ (desktop mode works without a headset).
-2. `node tools/smoke.cjs` (needs Playwright) loads the hub and every test link headless. It fails on JS errors, duplicate module loads, hand-written `?v=`, lost saves, or going over the triangle and draw-call budget. The same check runs on every PR. If your change legitimately needs more triangles, raise `BUDGET` in `tools/smoke.cjs` in the same PR and say why in the PR body. The Quest draws every view twice (no multiview), so treat tris as precious.
+2. `node tools/smoke.cjs` (needs Playwright) loads the hub and every test link headless. It fails on JS errors, duplicate module loads, hand-written `?v=`, lost saves, or going over the triangle and draw-call budget. The same check runs on every PR, split into the `PARTS` listed in that file: wrap a new page's block in `if (mine('its name'))` and add it to the lightest part. If your change legitimately needs more triangles, raise `BUDGET` in `tools/smoke.cjs` in the same PR and say why in the PR body. The Quest draws every view twice (no multiview), so treat tris as precious.
 3. `node tools/vrview.cjs out.jpg` renders what one eye sees in the headset, with posed claws (see its header for options).
 4. `window.__kaiju` in the console exposes game state and helpers (`startLevel(n)`, `givePower`, `startBoss`, `renderer`, ...). Smoke tests rely on it. Add new entries as their own `Object.assign(window.__kaiju, {...})` line near your module's setup instead of growing the big literal at the bottom of `main.js`.
 
