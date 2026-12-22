@@ -600,6 +600,8 @@ Chess Quest has its own version number. From Beta 2 on, its notes are sorted int
 **Coming in Beta 2** (live now, not released yet):
 
 - **New:** play full games as Black. The board turns round and the robot moves first.
+- **New:** Beat The Clock, a three-minute puzzle run with a best score to beat.
+- **New:** a Daily Puzzle with a streak.
 
 **Beta 1** (December 2026): the first full version.
 
