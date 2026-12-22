@@ -23,7 +23,7 @@ export function moments(steps, evals) {
   return { list: [...bad, ...good].sort((a, b) => a.i - b.i), moves: mine.length, best: n('best') + n('mate'), slips: n('slip'), blunders: n('blunder') };
 }
 
-export function createReview({ board, ui, tock, sfx, engine, save, enter, menu, again }) {
+export function createReview({ board, ui, tock, sfx, engine, save, enter, menu, again, closer }) {
   let run = 0;
   const last = () => { const r = save.json('review', null); return r && Array.isArray(r.moves) && r.moves.length > 1 && ROBOTS[r.robot] ? r : null; };
   const at = (steps, n) => { const g = new Chess(); for (const s of steps.slice(0, n)) g.move(s.m.lan); return g; };
@@ -48,12 +48,13 @@ export function createReview({ board, ui, tock, sfx, engine, save, enter, menu, 
       ui.show({ kicker: 'GAME REVIEW', title: 'How It Went', body, buttons: [...(L.length ? [{ label: 'Next', kind: 'gold', on: () => show(0) }] : []), { label: 'Play Again', kind: L.length ? 'blue' : 'gold', on: () => again(rec.robot) }, { label: 'Menu', on: () => menu() }] });
       ui.say(!L.length ? 'Nothing for me to grumble about. Like clockwork.' : M.blunders ? 'Let us wind back to the moments that mattered.' : 'Hardly a tick out of place. Here are the best bits.'); tock.react('nod');
     }
+    const near = (game, back) => (closer ? [{ label: 'Look Closer', icon: 'eye', on: () => closer.open(game, back) }] : []); // stand on the board and see what attacks what (closer.js)
     const nav = (k) => [{ label: 'Next', kind: 'gold', on: () => (k + 1 < L.length ? show(k + 1) : done()) }, ...(k ? [{ label: 'Back', icon: 'back', on: () => show(k - 1) }] : []), { label: 'Menu', on: () => menu() }];
     // one moment: the board just after your move
     function show(k) {
-      const x = L[k], bad = x.j.grade === 'blunder' || x.j.grade === 'slip', n = x.i / 2 + 1; board.sync(at(steps, x.i + 1)); lit(x.m, bad ? 'bad' : 'good');
+      const x = L[k], bad = x.j.grade === 'blunder' || x.j.grade === 'slip', n = x.i / 2 + 1, g = at(steps, x.i + 1); board.sync(g); lit(x.m, bad ? 'bad' : 'good');
       const why = x.j.why || (x.j.grade === 'mate' ? 'The king has no way out.' : '');
-      ui.show({ kicker: `GAME REVIEW: ${k + 1} OF ${L.length}`, title: `Move ${n}: ${TITLE[x.j.grade]}`, body: [`You played ${tell(x.m)}.`, why].filter(Boolean), buttons: [...(bad && evals[x.i].best ? [{ label: 'Show Better', kind: 'gold', icon: 'hint', on: () => better(k) }] : []), ...nav(k).map((b, i) => (bad && !i ? { ...b, kind: 'blue' } : b))] });
+      ui.show({ kicker: `GAME REVIEW: ${k + 1} OF ${L.length}`, title: `Move ${n}: ${TITLE[x.j.grade]}`, body: [`You played ${tell(x.m)}.`, why].filter(Boolean), buttons: [...(bad && evals[x.i].best ? [{ label: 'Show Better', kind: 'gold', icon: 'hint', on: () => better(k) }] : []), ...nav(k).map((b, i) => (bad && !i ? { ...b, kind: 'blue' } : b)).toSpliced(-1, 0, ...near(g, () => show(k)))] });
       if (bad) { tock.react('no'); ui.say(why); } else { tock.react('cheer'); sfx.coin?.(3); ui.say(x.j.grade === 'mate' ? 'And that was that. Beautifully done.' : pick(['I did not enjoy that one bit. Well played.', 'That is how it is done.', 'My gears skipped when you played that.'])); }
     }
     // the same moment with the move he would have played
