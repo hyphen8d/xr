@@ -22,7 +22,7 @@ export const ROBOTS = {
   vane: { name: 'Vane', tag: 'Sharp', look: { body: 0x4fa08c, trim: 0xf0c468, eye: 0xe8f6ff, head: [0.86, 1.16, 0.9], ears: 0.7, mustache: false }, depth: 8, blind: 0.42, wobble: 35, sees: 1,
     say: { hello: 'I am Vane. I always know which way the wind blows.', again: 'The wind has turned. Shall we?', take: ['Your {x} blew away.', 'I felt that {x} coming loose.', 'Swept up.'], check: 'Check. A cold gust for your king.',
       idle: ['I felt that coming.', 'The wind is picking up.', 'Which way will you turn?', 'Steady now.'], beaten: ['Checkmate. I did not see that storm coming.', 'Checkmate! You turned me right around.'], wins: 'Checkmate. The wind was at my back today.', draw: 'A draw. A still day.' } },
-  zenith: { name: 'Zenith', tag: 'Champion', look: { body: 0x2c3a78, trim: 0xf3cf7a, eye: 0xb48cff, hair: 0xf3cf7a, head: [1, 1.06, 1], ears: 1.2, key: false }, depth: 10, blind: 0.2, wobble: 20, sees: 1,
+  zenith: { name: 'Zenith', tag: 'Champion', look: { body: 0x2c3a78, trim: 0xf3cf7a, eye: 0xb48cff, hair: 0xf3cf7a, head: [1, 1.06, 1], ears: 1.2, key: false }, depth: 10, blind: 0.3, wobble: 28, sees: 1,
     say: { hello: 'I am Zenith. Few climb this high. Show me how you did it.', again: 'Once more, then. I have been watching the stars.', take: ['Your {x} has set.', 'One {x}, eclipsed.', 'As the charts foretold.'], check: 'Check.',
       idle: ['The stars agree.', 'I have seen this sky before.', 'Your move, climber.', 'Look further.'], beaten: ['Checkmate. The sky has a new brightest star.', 'Checkmate. Remarkable. The top of the ladder is yours.'], wins: 'Checkmate. The summit is still mine. Climb again.', draw: 'A draw with Zenith. Few can say that.' } },
 };
