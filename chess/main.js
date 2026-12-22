@@ -4,9 +4,9 @@
 // Who does what: hall.js the hall (room.js, furnish.js, outside.js, ambience.js), pieces.js the chess set, board.js the board, tock.js the coach,
 // ui.js the card and speech bubble, control.js picking up and placing, lessons.js the refresher's steps,
 // play.js the flow, match.js full games, quest.js the challenges (positions in puzzles.js), engine.js Stockfish, save.js saved progress.
-// icons.js the card's pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces.
+// closer.js Look Closer: shrink and stand on the board. icons.js the card's pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces.
 //
-// Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game, ?quest=pawn (knight, bishop) a set of challenges,
+// Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game, ?quest=pawn (knight, bishop, rook, queen, king, or place for the placement round) a set of challenges,
 // ?engine=1 the engine speed test, ?time=night (sunset, rain) the time of day in the hall, ?set=marble (wood, robot) a chess set.
 import * as THREE from 'three';
 import { reflections } from './room.js';
@@ -38,7 +38,7 @@ const ui = createUI({ scene, card: $('card'), bubble: $('say'), onPress: () => s
 const control = createControl({ renderer, scene, camera, dolly, board, ui, sfx });
 const clock = createClock({ scene, ui }); control.panels.push(clock); // its Hint and Take Back buttons can be pressed like the card's
 const timers = [], later = (secs, fn) => timers.push({ t: secs, fn });
-const play = createPlay({ board, ui, control, tock, sfx, engine, hall, later, raise: (cm) => raise(cm), inVR: () => mode === 'vr', V: (x, y, z) => new THREE.Vector3(x, y, z) });
+const play = createPlay({ board, ui, control, tock, sfx, engine, hall, later, raise: (cm) => raise(cm), scene, camera, dolly, home: () => mode === 'vr' ? seat() : frameScreen(), inVR: () => mode === 'vr', V: (x, y, z) => new THREE.Vector3(x, y, z) });
 
 // ---------------------------------------------------------------- the view on a screen
 const EYE = new THREE.Vector3(0, 1.22, 0.47); // where your eyes are in the headset, however tall you are or the chair is (lower = higher table; Colson found 1.34, 0.4 too low and too close)
@@ -51,7 +51,7 @@ function frameScreen() {
   // wide enough for the whole board side to side, tall enough for the board and Old Tock's face
   camera.fov = Math.max(56, 2 * Math.atan(Math.tan(23 * Math.PI / 180) / camera.aspect) * 180 / Math.PI);
   camera.position.set(0, 1.62, 0.74); camera.lookAt(0, 0.98, -0.2);
-  camera.setViewOffset(vw, vh, 0, 0, w, h); camera.updateProjectionMatrix();
+  camera.setViewOffset(vw, vh, 0, 0, w, h); camera.updateProjectionMatrix(); play.closer.aim();
 }
 addEventListener('resize', () => { if (!renderer.xr.isPresenting) frameScreen(); });
 
@@ -81,8 +81,8 @@ if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play 
 const you = new THREE.Vector3(); let last = 0, time = 0, since = 0;
 renderer.setAnimationLoop((now) => {
   const raw = now - last; last = now; const dt = Math.min(raw / 1000, 0.05); time += dt; play.frame?.(raw);
-  clock.update(dt); play.tray.update(dt);
-  if (mode === 'vr' && !placed && camera.position.lengthSq() > 0.01 && ++since > 3) { since = 0; placed = true; seat(); }
+  clock.update(dt); play.tray.update(dt); play.closer.update(dt);
+  if (mode === 'vr' && !placed && camera.position.lengthSq() > 0.01 && ++since > 3) { since = 0; placed = true; play.closer.on ? play.closer.recentre() : seat(); }
   for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
   dolly.updateMatrixWorld(); control.update(); board.update(dt, time); camera.getWorldPosition(you); tock.update(dt, you); hall.update(dt, camera);
   renderer.render(scene, camera);

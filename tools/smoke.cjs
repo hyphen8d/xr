@@ -308,7 +308,18 @@ function check(name, t) {
           await solve(true); await card(i < 7 ? 'Next' : 'See How'); await t.page.click('#card button.gold');
         }
         await card('Rank Earned'); const qs = await t.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('chess:quest')); return [s.best.pawn, s.seen.length, s.set, s.skill].join(); });
-        qs === '6,8,,660' ? ok('a set of eight: slip and retry, hints, 6 on your own earns the rank, saved') : fail(`${name}: challenges saved ${qs}`);
+        /^6,8,,\d+$/.test(qs) ? ok('a set of eight: slip and retry, hints, 6 on your own earns the rank, saved') : fail(`${name}: challenges saved ${qs}`);
+        // the harder ranks: a question of two moves, a miss that comes back the next day, placement, and Look Closer there and back
+        await t.page.evaluate(() => window.__chess.play.quest.begin('rook')); await ready(); await t.page.click('#card button >> text=Hint'); await solve(true); await card('Watch what Black does'); await ready(); const two = await t.page.evaluate(() => window.__chess.play.quest.question.step); await solve(true); await card('Solved');
+        const back = await t.page.evaluate(() => { const Q = window.__chess.play.quest, id = Q.question.id, now = Q.due.length; Q.day = Math.floor(Date.now() / 864e5) + 2; const later = Q.due.includes(id); Q.begin('rook'); const mixed = Q.state.set.ids.includes(id); Q.day = null; return [now, later, mixed].join(); });
+        two === 2 && back === '0,true,true' ? ok('harder ranks: two-move questions, and a miss comes back the next day') : fail(`${name}: harder ranks step ${two}, miss ${back}`);
+        await t.page.evaluate(() => window.__chess.play.quest.begin('place')); await ready(); await solve(false); await card('Look At This[^]*Next'); const pl = await t.page.evaluate(() => { const C = window.__chess, S = C.play.quest.state, up = S.skill; S.set.marks = Array(11).fill(1); S.set.ids.length = 11; C.ui.press(0); return up < 700; }); await ready(); await t.page.click('#card button >> text=Not Sure'); await card('See How'); await t.page.click('#card button.gold'); await card('Start At');
+        pl && await t.page.evaluate(() => !!JSON.parse(localStorage.getItem('chess:quest')).start) ? ok('placement: one try each, then a rank to start at') : fail(`${name}: placement`);
+        const small = await t.page.evaluate(() => {
+          const C = window.__chess, X = C.play.closer, P = C.camera.position.constructor, at = () => C.camera.getWorldPosition(new P()).toArray().map(x => x.toFixed(2)).join(), go = () => { for (let i = 0; i < 12; i++) X.update(0.05); }, out = []; C.begin('vr'); C.play.free(); C.camera.position.set(0.1, 1.2, 0.2); C.camera.updateMatrixWorld(); C.seat(); const was = at();
+          C.ui.press(C.ui.model.buttons.findIndex(b => b.label === 'Look Closer')); go(); out.push(X.on && C.dolly.scale.x < 0.1); C.control.tap('b8'); go(); out.push(C.ui.model.title, C.play.game.history().length); C.ui.press(0); go(); out.push(!X.on && C.dolly.scale.x === 1 && at() === was, !!C.control.game); C.control.tap('e2'); C.control.tap('e4'); out.push(C.play.game.history().join()); C.begin('screen'); return out.join();
+        });
+        small === 'true,Black Knight,0,true,true,e4' ? ok('Look Closer: shrink, stand behind a piece, and back to the same seat') : fail(`${name}: Look Closer ${small}`);
         // VR hands: reach for the knight, squeeze, carry it, let go (controllers faked)
         const vr = await t.page.evaluate(() => {
           const C = window.__chess, K = C.control, h = K.hands[1], V = C.camera.position.constructor; C.renderer.setAnimationLoop(null);

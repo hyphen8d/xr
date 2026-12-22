@@ -5,6 +5,7 @@
 // Screen: drag a piece, or tap it and then tap a square.
 // The game being played (set with use()) decides what is allowed:
 //   { canPick(sq), targets(sq) -> [squares], drop(from, to) -> true if it moved, hideTargets?, wrong?(from, to) }
+// A game with tap(sq) only wants to know which square you point at, and turn(dx, dy) when you drag (closer.js).
 import * as THREE from 'three';
 import { SQ, Y0, sqX, sqZ } from './board.js';
 import { createFingers } from './hands.js';
@@ -34,11 +35,11 @@ export function createControl({ renderer, scene, camera, dolly, board, ui, sfx }
     board.home(from); return false;
   }
   function tapSquare(s) { // point and click, on a screen or with a controller ray
-    if (!game) return; if (s && s !== sel && game.canPick(s)) return choose(s);
+    if (!game) return; if (game.tap) { if (s) game.tap(s); return; } if (s && s !== sel && game.canPick(s)) return choose(s);
     if (sel) { if (s === sel || !s) { choose(null); return; } putDown(s); }
   }
   // the piece or square a ray points at: tall pieces first, then the board itself
-  function aim(r) { let best = null, bd = 1e9; for (const s in board.things) { const h = board.height(s), x = sqX(s), z = sqZ(s); for (let k = 0.15; k <= 0.95; k += 0.2) { tmp.set(x, Y0 + h * k, z); const d = r.distanceToPoint(tmp), a = tmp.distanceTo(r.origin); if (d < SQ * (k > 0.4 ? 0.22 : 0.32) && a < bd) { bd = a; best = s; } } } if (best && (game?.canPick(best) || sel)) return best; return r.intersectPlane(plane, hit) ? board.at(hit) : best; }
+  function aim(r) { let best = null, bd = 1e9; for (const s in board.things) { const h = board.height(s), x = sqX(s), z = sqZ(s); for (let k = 0.15; k <= 0.95; k += 0.2) { tmp.set(x, Y0 + h * k, z); const d = r.distanceToPoint(tmp), a = tmp.distanceTo(r.origin); if (d < SQ * (k > 0.4 ? 0.22 : 0.32) && a < bd) { bd = a; best = s; } } } if (best && (game?.canPick(best) || sel || game?.tap)) return best; return r.intersectPlane(plane, hit) ? board.at(hit) : best; }
 
   // ---- screen: mouse and touch
   const el = renderer.domElement; let down = null;
@@ -48,10 +49,11 @@ export function createControl({ renderer, scene, camera, dolly, board, ui, sfx }
     if (mode !== 'screen' || !game) return; const r = toRay(e);
     if (!down) { const s = e.pointerType === 'mouse' ? aim(r) : null; el.style.cursor = s && (game.canPick(s) || (sel && game.targets(sel).includes(s))) ? 'pointer' : ''; return; }
     if (e.pointerId !== down.id) return;
+    if (game.turn) { if (down.moved || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) { game.turn(e.clientX - down.x, e.clientY - down.y); down.moved = true; down.x = e.clientX; down.y = e.clientY; } return; }
     if (!held && down.pick && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) lift(down.s);
     if (held) { plane.constant = -(Y0 + 0.02); if (r.intersectPlane(plane, hit)) { held.o.position.set(hit.x, Y0 + 0.02, hit.z); const s = board.at(hit); board.hover(s && s !== held.from && (game.hideTargets || game.targets(held.from).includes(s)) ? s : null); } plane.constant = -Y0; }
   });
-  const up = (e) => { if (!down || e.pointerId !== down.id) return; const d = down; down = null; if (!game) return; if (held) { putDown(e.type === 'pointercancel' ? null : board.at(held.o.position)); return; } if (e.type === 'pointercancel') return; if (d.pick) { if (d.was === d.s) choose(null); } else tapSquare(d.s); };
+  const up = (e) => { if (!down || e.pointerId !== down.id) return; const d = down; down = null; if (!game) return; if (held) { putDown(e.type === 'pointercancel' ? null : board.at(held.o.position)); return; } if (e.type === 'pointercancel' || d.moved) return; if (d.pick) { if (d.was === d.s) choose(null); } else tapSquare(d.s); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 
   // ---- VR: two hands
@@ -73,8 +75,8 @@ export function createControl({ renderer, scene, camera, dolly, board, ui, sfx }
     const heat = new Map(); let spot = null;
     for (const h of hands) {
       const bare = !!h.src?.hand, seen = bare ? h.fingers.update() : (h.fingers.hide(), false), on = !!h.src && (seen || h.aimAt.visible); h.glove.visible = on && !bare; h.beam.visible = false; h.near = null; h.over = null; h.sq = undefined; if (!on) { h.touching = null; continue; }
-      h.aimAt.getWorldQuaternion(h.q); (h.grip.visible ? h.grip : h.aimAt).getWorldPosition(h.tip); const f = tmp.set(0, 0, -1).applyQuaternion(h.q).clone(); seen ? h.tip.copy(h.fingers.pinch) : h.tip.addScaledVector(f, 0.075);
-      h.glove.position.copy(h.tip); h.glove.quaternion.copy(h.q);
+      h.aimAt.getWorldQuaternion(h.q); (h.grip.visible ? h.grip : h.aimAt).getWorldPosition(h.tip); const f = tmp.set(0, 0, -1).applyQuaternion(h.q).clone(); seen ? h.tip.copy(h.fingers.pinch) : h.tip.addScaledVector(f, 0.075 * dolly.scale.x);
+      h.glove.position.copy(h.tip); h.glove.quaternion.copy(h.q); h.glove.scale.copy(dolly.scale);
       if (held?.hand === h) { // the piece hangs from your fingers, always upright
         const o = held.o; o.position.set(h.tip.x, Math.max(Y0, h.tip.y - board.height(held.from) * 0.8), h.tip.z); const s = board.at(o.position); if (s && o.position.y < Y0 + 0.16 && s !== held.from && (game.hideTargets || game.targets(held.from).includes(s))) spot = s; if (s !== h.last) { h.last = s; if (spot) buzz(h, 0.15, 12); } continue;
       }
@@ -82,7 +84,7 @@ export function createControl({ renderer, scene, camera, dolly, board, ui, sfx }
       if (!h.near && !held && poke(h, bare ? h.fingers.point : h.tip, heat)) continue; // a finger on a button beats pointing
       if (h.near || !h.aimAt.visible) continue; // no pointing while the headset has lost the direction
       ray.ray.origin.copy(h.tip); ray.ray.direction.copy(f); let c = null, len = 0; for (const p of panels) { const x = p.ray(ray.ray); if (x && (!c || x.d < c.d)) c = { ...x, on: p }; }
-      if (c) { h.over = c; len = c.d; if (c.i >= 0) { heat.set(c.on, c.i); if (h.lastI !== c.i) buzz(h, 0.15, 12); } h.lastI = c.i; } else { h.lastI = -1; const overBoard = Math.abs(h.tip.x) < SQ * 4.6 && Math.abs(h.tip.z) < SQ * 4.6 && h.tip.y < Y0 + 0.18; if (game && !overBoard) { const s = aim(ray.ray); if (s) { h.sq = s; tmp.set(sqX(s), Y0, sqZ(s)); len = tmp.distanceTo(h.tip); if (game.canPick(s) || (sel && game.targets(sel).includes(s))) spot = s; } } }
+      if (c) { h.over = c; len = c.d; if (c.i >= 0) { heat.set(c.on, c.i); if (h.lastI !== c.i) buzz(h, 0.15, 12); } h.lastI = c.i; } else { h.lastI = -1; const overBoard = Math.abs(h.tip.x) < SQ * 4.6 && Math.abs(h.tip.z) < SQ * 4.6 && h.tip.y < Y0 + 0.18; if (game && (!overBoard || game.tap)) { const s = aim(ray.ray); if (s) { h.sq = s; tmp.set(sqX(s), Y0, sqZ(s)); len = tmp.distanceTo(h.tip); if (game.canPick(s) || game.tap || (sel && game.targets(sel).includes(s))) spot = s; } } }
       if (len) { h.beam.visible = true; h.beam.position.copy(h.tip); h.beam.quaternion.copy(h.q); h.beam.scale.set(1, 1, len); }
     }
     for (const p of panels) p.heat(heat.get(p) ?? -1); board.hover(spot);
