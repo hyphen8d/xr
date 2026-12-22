@@ -15,6 +15,7 @@ export const TUNE = {
   step: 60,                // the most one answer moves it
   place: [400, 320, 260, 210, 170, 150, 130, 110, 100, 90, 80, 70], // the same for each question of the placement round
   back: [1, 3, 7],         // days until a missed question returns, each time you find it
+  drill: 3,                // questions of one kind to practise after a game
   again: 2,                // the most missed questions mixed into a new set
 };
 const SET = TUNE.set, PASS = TUNE.pass;
@@ -43,7 +44,7 @@ export const RANKS = [
   { id: 'queen', name: 'Queen', about: 'Checkmate in two, and clever tricks.', mix: ['mate2', 'guard', 'disco', 'mate2', 'mate2', 'disco', 'guard', 'mate2'], from: 700, to: 1550, at: 1150 },
   { id: 'king', name: 'King', about: 'No clues, just like a real game.', mix: ['move', 'fork', 'move', 'mate2', 'move', 'guard', 'disco', 'move'], from: 1050, to: 1800, at: 1350, blind: true },
 ];
-const OTHER = { place: { id: 'place', name: 'Placement', kick: 'PLACEMENT' }, again: { id: 'again', name: 'Second Look', kick: 'SECOND LOOK' }, daily: { id: 'daily', name: 'Daily Puzzle', kick: 'DAILY PUZZLE' } }; // sets that are not a rank
+const OTHER = { place: { id: 'place', name: 'Placement', kick: 'PLACEMENT' }, again: { id: 'again', name: 'Second Look', kick: 'SECOND LOOK' }, daily: { id: 'daily', name: 'Daily Puzzle', kick: 'DAILY PUZZLE' }, drill: { id: 'drill', name: 'Practice', kick: 'PRACTICE' } }; // sets that are not a rank
 export const ALL = {}; for (const kind in PUZZLES) for (const s of PUZZLES[kind]) { const [id, fen, pre, ans, rating] = s.split('|'); ALL[id] = { id, kind, fen: fen + ' 0 1', pre, line: ans.split(' '), rating: +rating }; }
 
 // pick a set: each question near your level, a little harder towards the end, not one you had lately. due: missed ones that may come back
@@ -71,7 +72,7 @@ export function createQuest({ board, ui, control, tock, sfx, engine, later, save
   // miss = { id: [times found since, day it is due] }, start = the rank the placement round picked
   const state = () => ({ skill: 550, best: {}, seen: [], set: null, miss: {}, start: null, ...save.json('quest', {}) });
   let S = state(), turn = 0, live = false, game = null, q = null, step = 0, hints = 0, slips = 0, helped = false; // step: how far along the question's line you are
-  let solo = null; // a single question from outside (daily.js), used in place of S.set, so the set you left waits untouched
+  let solo = null; // a question from outside (daily.js, with done) or a few after a game (practise), used in place of S.set, so the set you left waits untouched
   const set = () => solo || S.set;
   const keep = () => save.set('quest', S), rankOf = (id) => RANKS.find(r => r.id === id) || OTHER[id], earned = (r) => (S.best[r.id] || 0) >= PASS;
   const soon = (secs, fn) => { const t = turn; later(secs, () => { if (live && t === turn) fn(); }); };
@@ -93,6 +94,10 @@ export function createQuest({ board, ui, control, tock, sfx, engine, later, save
   function fill(rank, ids, words) { solo = null; S.set = { rank, ids, marks: [] }; keep(); ui.say(words); ask(true); }
   const begin = (r) => fill(r.id, makeSet(r, S.skill, S.seen, due()), r.about), again = () => fill('again', due().slice(0, SET), 'These got away once. Not today.');
   function place() { S.skill = Math.max(S.skill, 700); fill('place', [], 'Twelve positions, one try each. Some will be hard. That is the idea.'); }
+  // three questions of one kind, for a mistake made in a game (review.js). name: what to call it   then: one more button for when they are done
+  function practise(id, name, then) {
+    if (!PUZZLES[id]) return open(); S = state(); solo = { rank: 'drill', ids: makeSet({ mix: Array(TUNE.drill).fill(id), from: TUNE.low, to: TUNE.high }, S.skill, S.seen, due()), marks: [], again: () => practise(id, name, then), name, then }; ui.say('Three of the same kind. You know what to look for.'); ask(true);
+  }
   function placeNext() { // right at your level, and a kind you have not had much of
     const had = S.set.ids.map(id => ALL[id].kind), far = (p) => Math.abs(p.rating - S.skill) + had.filter(k => k === p.kind).length * 90 + (had.at(-1) === p.kind ? 120 : 0) + Math.random() * 40 + (S.seen.includes(p.id) ? 300 : 0);
     return Object.values(ALL).filter(p => !S.set.ids.includes(p.id)).map(p => ({ id: p.id, d: far(p) })).sort((a, b) => a.d - b.d)[0].id;
@@ -101,7 +106,7 @@ export function createQuest({ board, ui, control, tock, sfx, engine, later, save
     const chance = 1 / (1 + 10 ** ((q.rating - S.skill) / 400)), size = placing() ? TUNE.place[marks().length] : TUNE.step; S.skill = Math.round(Math.max(TUNE.low, Math.min(TUNE.high, S.skill + size * ((alone ? 1 : 0) - chance))));
     S.seen = [q.id, ...S.seen.filter(x => x !== q.id)].slice(0, 300);
     if (!placing()) { const { [q.id]: was, ...miss } = S.miss, n = alone ? (was ? was[0] + 1 : TUNE.back.length) : 0; if (n < TUNE.back.length) miss[q.id] = [n, today() + TUNE.back[n]]; S.miss = miss; }
-    marks().push(alone ? 1 : 0); const last = marks().length === total(), r = rankOf(S.set.rank), had = earned(r), n = marks().filter(Boolean).length; if (last && RANKS.includes(r)) S.best = { ...S.best, [r.id]: Math.max(S.best[r.id] || 0, n) }; keep(); return { last, r, had, n };
+    marks().push(alone ? 1 : 0); const last = marks().length === total(), r = rankOf(set().rank), had = earned(r), n = marks().filter(Boolean).length; if (last && RANKS.includes(r)) S.best = { ...S.best, [r.id]: Math.max(S.best[r.id] || 0, n) }; keep(); return { last, r, had, n };
   }
 
   // ---- one question
@@ -142,19 +147,19 @@ export function createQuest({ board, ui, control, tock, sfx, engine, later, save
     board.trail([[m.from, 'good'], [m.to, 'good']]); tock.react('nod'); ui.say(pick(['Yes. Now watch.', 'That is the one. My turn.', 'Good. Hold that thought.'])); card(['Watch what Black does.'], []);
     soon(0.9, () => { apply(game, q.line[step + 1], false, true); step += 2; hints = 0; soon(HAND.done, ready); });
   }
-  const onward = (d) => [{ label: d.last ? 'See How You Did' : 'Next', kind: 'gold', on: () => d.last ? finish(d) : ask() }, look(), { label: 'All Ranks', on: open }];
+  const onward = (d) => [{ label: d.last ? 'See How You Did' : 'Next', kind: 'gold', on: () => d.last ? finish(d) : ask() }, look(), out()];
   function missed() { // placement only: one try each, so show the answer and go on
     control.use(null); turn++; rewind(); const d = mark(false), k = KINDS[q.kind], show = (buttons) => ui.show({ kicker: kick(d.r), title: 'Look At This', body: [k === KINDS.move ? 'This was the strongest move.' : `The idea here: ${k.title.replace(/^Find The /, '').toLowerCase()}.`], dots: dots(), buttons });
     board.trail([]); tock.react('think'); ui.say('No matter. Here is what I would play.'); show([]); soon(0.7, () => { const m = apply(game, now()); board.trail([[m.from, 'good'], [m.to, 'good']]); soon(0.5, () => show(onward(d))); });
   }
   function right(m) {
     const alone = !helped && !slips; board.trail([[m.from, 'good'], [m.to, 'good']]);
-    if (solo) { S.seen = [q.id, ...S.seen.filter(x => x !== q.id)].slice(0, 300); keep(); solo.done({ alone, words: KINDS[q.kind].done(m), look: look() }); return; }
+    if (solo?.done) { S.seen = [q.id, ...S.seen.filter(x => x !== q.id)].slice(0, 300); keep(); solo.done({ alone, words: KINDS[q.kind].done(m), look: look() }); return; }
     const d = mark(alone); sfx.coin(marks().length); tock.react('nod'); ui.say(alone ? pick(['Precisely so.', 'Like clockwork.', 'My springs approve.', 'Beautifully seen.']) : 'There it is. You found it.');
     ui.show({ kicker: kick(d.r), title: alone ? 'Got It' : 'Solved', body: [KINDS[q.kind].done(m), ...(alone ? [] : ['This one will be back another day.'])], dots: dots(), buttons: onward(d) });
   }
   function finish({ r, had, n }) {
-    start('quest'); const size = total(); S.set = null; keep(); if (r === OTHER.place) return placed(n); if (r === OTHER.again) return caught(n, size);
+    start('quest'); const size = total(); if (solo) return drilled(n, size); S.set = null; keep(); if (r === OTHER.place) return placed(n); if (r === OTHER.again) return caught(n, size);
     const won = n >= PASS && !had, next = RANKS[RANKS.indexOf(r) + 1]; if (n >= PASS) { sfx.win(); tock.react('cheer'); } else tock.react('nod');
     ui.say(won ? `The ${r.name} rank is yours. Bravo!` : n >= PASS ? 'Another fine set.' : 'A good workout. The gears are loosening up.');
     ui.show({ kicker: kick(r), title: won ? 'Rank Earned!' : 'Set Done', body: [`${n} of ${SET} on your own.`, n >= PASS ? r.about : earned(r) ? 'The rank is still yours.' : `${PASS} earns the rank.`],
@@ -164,10 +169,14 @@ export function createQuest({ board, ui, control, tock, sfx, engine, later, save
     const r = [...RANKS].reverse().find(r => S.skill >= r.at); S.start = r.id; keep(); const go = suggest() || r; sfx.win(); tock.react('cheer'); ui.say('Now I know where to begin. You can still pick any rank you like.');
     ui.show({ kicker: 'PLACEMENT', title: `Start At ${go.name}`, body: [`${n} of ${TUNE.place.length} right. They get harder when you do well.`, go.about], buttons: [{ label: `Try ${go.name}`, kind: 'gold', on: () => begin(go) }, { label: 'All Ranks', on: open }, { label: 'Menu', on: () => menu() }] });
   }
+  function drilled(n, size) {
+    const { name, again, then } = solo, all = n === size; if (all) { sfx.win(); tock.react('cheer'); } else tock.react('nod'); ui.say(all ? 'It will not get away from you next time.' : 'Better already. They will be back in your Second Look.');
+    ui.show({ kicker: 'PRACTICE', title: name, body: [`${n} of ${size} on your own.`, all ? 'Now look for it in your next game.' : 'What you missed comes back another day.'], buttons: [...(then ? [{ ...then, kind: 'gold' }] : []), { label: 'Three More', icon: 'again', kind: then ? 'blue' : 'gold', on: again }, { label: 'Menu', on: () => menu() }] });
+  }
   function caught(n, size) {
     const more = Math.min(SET, due().length), all = n === size; if (all) { sfx.win(); tock.react('cheer'); } else tock.react('nod'); ui.say(all ? 'Every one. They did not get away this time.' : 'Good hunting. The rest will be back.');
     ui.show({ kicker: 'SECOND LOOK', title: all ? 'All Caught' : 'Set Done', body: [`${n} of ${size} on your own this time.`], buttons: [...(more ? [{ label: `Second Look (${more})`, icon: 'again', kind: 'gold', on: again }] : []), { label: 'All Ranks', kind: more ? 'blue' : 'gold', on: open }, { label: 'Menu', on: () => menu() }] });
   }
-  const quest = { day: null, today, ranks: RANKS.length, open, one, begin: (id) => { const r = RANKS.find(r => r.id === id); id === 'place' ? place() : r ? begin(r) : open(); }, stop() { live = false; turn++; }, missed(id) { S.miss = { ...S.miss, [id]: [0, today() + TUNE.back[0]] }; keep(); }, earned: () => RANKS.filter(earned).length, get due() { return due(); }, get state() { return S; }, get question() { return q && { ...q, ans: now(), step }; }, get game() { return game; } };
+  const quest = { day: null, today, ranks: RANKS.length, open, one, practise, begin: (id) => { const r = RANKS.find(r => r.id === id); id === 'place' ? place() : r ? begin(r) : open(); }, stop() { live = false; turn++; }, missed(id) { S.miss = { ...S.miss, [id]: [0, today() + TUNE.back[0]] }; keep(); }, earned: () => RANKS.filter(earned).length, get due() { return due(); }, get state() { return S; }, get question() { return q && { ...q, ans: now(), step }; }, get game() { return game; } };
   return quest;
 }

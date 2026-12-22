@@ -31,7 +31,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
   // ---- the menu
   function menu(hello = false) {
     enter('menu'); board.set(START()); const n = LESSONS.filter(done).length, r = quest.earned(), body = [n && `${n} of ${LESSONS.length} piece lessons finished.`, r && `${r} of ${quest.ranks} ranks earned.`].filter(Boolean);
-    ui.show({ kicker: 'CHESS QUEST', title: 'What Shall We Do?', body: body.length ? body : ['Play a game, or solve some challenges.'],
+    ui.show({ kicker: 'CHESS WITH OLD TOCK', title: 'What Shall We Do?', body: body.length ? body : ['Play a game, or solve some challenges.'],
       tiles: [{ label: match.saved() ? 'Continue' : 'Play', sub: ROBOTS[match.savedRobot()]?.name || 'Six Robots', icon: 'tock', kind: 'gold', on: () => (match.saved() ? match.open() : match.pick()) }, { label: 'Challenges', sub: 'Find The Move', icon: 'target', kind: 'gold', on: () => quest.open() }, { label: 'Lessons', sub: 'Every Piece', icon: 'book', kind: 'gold', on: () => lessons() }],
       buttons: [daily.button(), ...(match.saved() && !inVR() ? [{ label: 'New Game', on: () => match.renew() }] : []), { label: 'Free Board', on: () => free() }, ...(match.review.last() ? [{ label: 'Review Last Game', icon: 'chat', on: () => match.review.open() }] : []), { label: 'Settings', on: () => settings() }] });
     ui.say(hello ? `Good evening. I am Old Tock. ${daily.done ? 'No rush, I run on springs.' : 'A new puzzle came in today.'}` : 'What shall we do next?'); if (hello) tock.react('nod');
@@ -46,7 +46,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
       ...(hall ? [{ label: 'Time Of Day', icon: 'sunset', options: hall.TIMES.map(([id, label]) => ({ label, sel: id === hall.time, on: again(() => hall.setTime(id)) })) }] : []),
       ...(hall ? hall.SOUNDS.filter(([id]) => id !== 'rain' || hall.time === 'rain').map(([id, label]) => { const n = hall.volume(id); return { label, icon: { fire: 'fire', clocks: 'clock', music: 'music', rain: 'rain' }[id] || 'music', level: n, less: again(() => hall.setVolume(id, Math.max(0, n - 1))), more: again(() => hall.setVolume(id, Math.min(4, n + 1))) }; }) : []),
     ];
-    ui.show({ kicker: 'CHESS QUEST', title: 'Settings', rows, buttons: [{ label: 'Menu', kind: 'gold', on: () => menu() }] }); ui.say(say);
+    ui.show({ kicker: 'CHESS WITH OLD TOCK', title: 'Settings', rows, buttons: [{ label: 'Menu', kind: 'gold', on: () => menu() }] }); ui.say(say);
   }
   function lessons() {
     enter('lessons'); board.set(START()); const n = LESSONS.filter(done).length, next = LESSONS.findIndex(l => !done(l));
@@ -142,7 +142,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
     ui.show({ kicker: 'ENGINE TEST', title: 'Engine Speed', body: ['Measures how fast the chess engine thinks on this device. Takes under a minute.'], buttons: [{ label: 'Run Test', kind: 'gold', on: go }, { label: 'Menu', on: () => menu() }] }); ui.say('Shall we see how fast I think?');
   }
 
-  const parts = { board, ui, control, tock, sfx, engine, later, save: Save, inVR, rulesFor, apply, enter, menu, closer }; match = createMatch(parts); quest = createQuest({ ...parts, run: () => run_ }); daily = createDaily({ ...parts, quest }); run_ = createRun({ ...parts, quest, clock });
+  const parts = { board, ui, control, tock, sfx, engine, later, save: Save, inVR, rulesFor, apply, enter, menu, closer, practise: (...a) => quest.practise(...a) }; match = createMatch(parts); quest = createQuest({ ...parts, run: () => run_ }); daily = createDaily({ ...parts, quest }); run_ = createRun({ ...parts, quest, clock });
   const play = { menu, settings, tray, closer, lessons, lesson, free, match, quest, questCheck, daily, dailyCheck, run: run_, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
   return play;
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Chess Quest</title>
+<title>Chess With Old Tock</title>
 <meta name="theme-color" content="#1a1730">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='8' width='84' height='84' rx='20' fill='%234f8380' stroke='%23152033' stroke-width='6'/><path d='M34 78h36l-4-12c6-14 2-34-14-42l-4-8-4 9c-10 5-18 15-20 24l6 6 12-5c0 8-8 12-8 28z' fill='%23fbf4e4' stroke='%23152033' stroke-width='4' stroke-linejoin='round'/></svg>">
 <link rel="preload" href="../assets/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
@@ -21,7 +21,7 @@
   button:disabled { background: #39435c; color: #8c97b0; cursor: default; }
   #start { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; background: radial-gradient(ellipse at 50% 45%, rgba(18,20,40,.35), rgba(18,20,40,.72)); }
   .box { width: 100%; max-width: 430px; margin: auto; padding: 26px 28px 18px; text-align: center; background: rgba(18,27,46,.94); border: 3px solid #f2b84b; border-radius: 26px; }
-  h1 { margin: 0 0 8px; font: 400 clamp(44px, 11vw, 58px)/1 "Lilita One", system-ui, sans-serif; color: #f2b84b; }
+  h1 { margin: 0 0 8px; font: 400 clamp(44px, 11vw, 58px)/1 "Lilita One", system-ui, sans-serif; color: #f2b84b; text-wrap: balance; }
   .box p { margin: 0 0 20px; font-size: 18px; line-height: 1.4; color: #d3dcee; }
   .box button { display: block; width: 100%; margin: 0 0 12px; min-height: 58px; font-size: 25px; }
   .box #xrnote { min-height: 18px; margin: -4px 0 12px; font-size: 14px; color: #a9b5cf; }
@@ -78,7 +78,7 @@
 <div id="view"></div>
 <div id="start">
   <div class="box">
-    <h1>Chess Quest</h1>
+    <h1>Chess With Old Tock</h1>
     <p>Sit down across from Old Tock, the clockwork chess coach. Warm up your pieces, then try to beat him.</p>
     <button id="btnVR" class="gold" disabled>Enter VR</button>
     <div id="xrnote">No headset here. Open this page on the Quest to play in VR.</div>

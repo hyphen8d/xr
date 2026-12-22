@@ -1,15 +1,18 @@
 // Chess Quest: game review. After a game Old Tock winds it back and shows the moments that mattered: your biggest
 // mistakes with the better move, and your best moves. He only says what coach.js can check on the board.
+// Each mistake can be fixed first (retry.js): he finds the better move himself. At the end come a few puzzles of the kind he slipped on most.
 // The last finished game is kept (chess:review), so it can be reviewed later from the menu too.
 //   const review = createReview({ ...parts..., again });   review.open(rec, seen)   rec: { robot, moves: ['e2e4', ...], side: 'w' | 'b' (none = 'w'), result: 'won' | 'lost' | 'drawn' }
 //   seen: Map of position -> engine answer already worked out during the game, so the wait is short
 import { Chess } from './lib/chess.js';
 import { judge, NAME } from './coach.js';
 import { ROBOTS } from './robots.js';
+import { createRetry, lessonOf } from './retry.js';
 
 const DEPTH = 9, BAD = 4, GOOD = 2; // how far the engine looks, and how many mistakes and good moves he shows at most
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export const tell = (m) => m.san === 'O-O' || m.san === 'O-O-O' ? 'castles' : `${NAME[m.piece]} ${m.captured ? `takes ${NAME[m.captured]} on` : 'to'} ${m.to}${m.promotion ? `, now a ${NAME[m.promotion]}` : ''}`;
+const isBad = (x) => x.j.grade === 'blunder' || x.j.grade === 'slip', hush = (why) => /^There is a free /.test(why) ? 'There was something better to take.' : why; // hush: don't give the answer away before he has looked for it
 const TITLE = { blunder: 'Big Mistake', slip: 'Slip', mate: 'Checkmate!', best: 'Great Move', good: 'Good Move' };
 // one thing to remember next time, from the kind of mistake that came up
 const TIPS = [[/can take your|attack .* at once/, 'Before you let go of a piece, ask: what can they do to it there?'], [/free /, 'Look at every capture before you move. Free pieces hide.'], [/checkmate/, 'Look at every check. One of them may be checkmate.'], [/draw/, 'When you are far ahead, leave their king a move.']];
@@ -23,8 +26,15 @@ export function moments(steps, evals, side = 'w') {
   return { list: [...bad, ...good].sort((a, b) => a.i - b.i), moves: mine.length, best: n('best') + n('mate'), slips: n('slip'), blunders: n('blunder') };
 }
 
-export function createReview({ board, ui, tock, sfx, engine, save, enter, menu, again, closer }) {
-  let run = 0;
+// what to practise after the game: the kind of mistake made most often, the costliest first. bad: [{ loss, kind }]
+export const TOPICS = { free: 'Free Pieces', escape: 'Escaping Check', bait: 'Spot The Bait', save: 'Saving Pieces', mate: 'Checkmates', mate2: 'Mate In Two', fork: 'Forks', pin: 'Pins', skewer: 'Skewers', guard: 'Remove The Guard', disco: 'Discovered Attacks', move: 'Strong Moves' };
+export function topic(bad) {
+  const sum = {}; for (const { loss, kind } of bad) { const t = sum[kind] ||= { n: 0, loss: 0 }; t.n++; t.loss += Math.min(loss, 1000); }
+  return Object.keys(sum).sort((a, b) => (a === 'move') - (b === 'move') || sum[b].n - sum[a].n || sum[b].loss - sum[a].loss)[0] || null; // 'move' (no clear idea) only when there is nothing better to say
+}
+
+export function createReview({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, again, closer, practise }) {
+  let run = 0; const retry = createRetry({ board, ui, control, tock, sfx, engine, soon: (secs, fn) => { const r = run; later(secs, () => { if (r === run) fn(); }); }, rulesFor, apply, closer, menu });
   const last = () => { const r = save.json('review', null); return r && Array.isArray(r.moves) && r.moves.length > 1 && ROBOTS[r.robot] ? r : null; };
   const at = (steps, n) => { const g = new Chess(); for (const s of steps.slice(0, n)) g.move(s.m.lan); return g; };
   const lit = (m, kind) => board.trail([[m.from, kind], [m.to, kind]]);
@@ -40,7 +50,7 @@ export function createReview({ board, ui, tock, sfx, engine, save, enter, menu, 
       if (!seen.has(fens[i])) { if (i % 4 === 0 || !ui.model || ui.model.title !== 'Winding Back') wait(i); try { seen.set(fens[i], await engine.think(fens[i], { depth: DEPTH, lines: 1 })); } catch (e) {} if (my !== run) return; }
       evals[i] = seen.get(fens[i]) || null;
     }
-    const M = moments(steps, evals, rec.side), L = M.list, who = robot.name, won = rec.result === 'won';
+    const M = moments(steps, evals, rec.side), L = M.list, who = robot.name, won = rec.result === 'won', fixed = new Set(), drill = topic(L.filter(isBad).map(x => ({ loss: x.j.loss, kind: lessonOf(steps[x.i].fen, x.m, evals[x.i], evals[x.i + 1]).kind })));
     const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     function summary() {
       board.sync(at(steps, steps.length)); lit(steps.at(-1).m, 'last');
@@ -52,10 +62,14 @@ export function createReview({ board, ui, tock, sfx, engine, save, enter, menu, 
     const nav = (k) => [{ label: 'Next', kind: 'gold', on: () => (k + 1 < L.length ? show(k + 1) : done()) }, ...(k ? [{ label: 'Back', icon: 'back', on: () => show(k - 1) }] : []), { label: 'Menu', on: () => menu() }];
     // one moment: the board just after your move
     function show(k) {
-      const x = L[k], bad = x.j.grade === 'blunder' || x.j.grade === 'slip', n = Math.floor(x.i / 2) + 1, g = at(steps, x.i + 1); board.sync(g); lit(x.m, bad ? 'bad' : 'good');
-      const why = x.j.why || (x.j.grade === 'mate' ? 'The king has no way out.' : '');
-      ui.show({ kicker: `GAME REVIEW: ${k + 1} OF ${L.length}`, title: `Move ${n}: ${TITLE[x.j.grade]}`, body: [`You played ${tell(x.m)}.`, why].filter(Boolean), buttons: [...(bad && evals[x.i].best ? [{ label: 'Show Better', kind: 'gold', icon: 'hint', on: () => better(k) }] : []), ...nav(k).map((b, i) => (bad && !i ? { ...b, kind: 'blue' } : b)).toSpliced(-1, 0, ...near(g, () => show(k)))] });
+      const x = L[k], bad = isBad(x), n = Math.floor(x.i / 2) + 1, g = at(steps, x.i + 1); board.sync(g); lit(x.m, bad ? 'bad' : 'good');
+      const why = fixed.has(k) ? 'You found the better move.' : hush(x.j.why) || (x.j.grade === 'mate' ? 'The king has no way out.' : '');
+      ui.show({ kicker: `GAME REVIEW: ${k + 1} OF ${L.length}`, title: `Move ${n}: ${TITLE[x.j.grade]}`, body: [`You played ${tell(x.m)}.`, why].filter(Boolean), buttons: [...(bad && evals[x.i].best ? [...(fixed.has(k) ? [] : [{ label: 'Fix It', kind: 'gold', icon: 'target', on: () => fix(k) }]), { label: 'Show Better', icon: 'hint', on: () => better(k) }] : []), ...nav(k).map((b, i) => (bad && !i && !fixed.has(k) ? { ...b, kind: 'blue' } : b)).toSpliced(-1, 0, ...(bad && !fixed.has(k) ? [] : near(g, () => show(k)))) /* Fix It has its own Look Closer */] });
       if (bad) { tock.react('no'); ui.say(why); } else { tock.react('cheer'); sfx.coin?.(3); ui.say(x.j.grade === 'mate' ? 'And that was that. Beautifully done.' : pick(['I did not enjoy that one bit. Well played.', 'That is how it is done.', 'My gears skipped when you played that.'])); }
+    }
+    // the position before your mistake, and you find the better move (retry.js)
+    function fix(k) {
+      const x = L[k]; retry.open({ fen: steps[x.i].fen, pre: steps[x.i - 1]?.m, before: evals[x.i], after: evals[x.i + 1], bad: x, tell, kicker: `GAME REVIEW: ${k + 1} OF ${L.length}`, title: `Fix Move ${Math.floor(x.i / 2) + 1}`, back: () => show(k), solved: () => fixed.add(k), next: nav(k) });
     }
     // the same moment with the move he would have played
     function better(k) {
@@ -67,10 +81,10 @@ export function createReview({ board, ui, tock, sfx, engine, save, enter, menu, 
     }
     function done() {
       board.sync(at(steps, steps.length)); lit(steps.at(-1).m, 'last'); const whys = L.map(x => x.j.why).join(' '), tip = TIPS.find(([re]) => re.test(whys))?.[1] || 'Play it just like that again.';
-      ui.show({ kicker: 'GAME REVIEW', title: 'Next Time', body: [tip], buttons: [{ label: 'Play Again', kind: 'gold', on: () => again(rec.robot) }, { label: 'Review Again', icon: 'again', on: summary }, { label: 'Menu', on: () => menu() }] });
-      ui.say(won ? 'A fine game. Shall we wind up another?' : 'Every game oils the gears. Another?'); tock.react('nod');
+      ui.show({ kicker: 'GAME REVIEW', title: 'Next Time', body: [...(fixed.size ? [`You fixed ${fixed.size} of ${count(L.filter(isBad).length, 'mistake', 'mistakes')}.`] : []), tip], buttons: [...(drill && practise ? [{ label: `Practice: ${TOPICS[drill]}`, kind: 'gold', icon: 'target', on: () => practise(drill, TOPICS[drill], { label: 'Play Again', on: () => again(rec.robot) }) }] : []), { label: 'Play Again', kind: drill && practise ? 'blue' : 'gold', on: () => again(rec.robot) }, { label: 'Review Again', icon: 'again', on: summary }, { label: 'Menu', on: () => menu() }] });
+      ui.say(drill && practise ? 'Three puzzles, just like the one that got away?' : won ? 'A fine game. Shall we wind up another?' : 'Every game oils the gears. Another?'); tock.react('nod');
     }
-    api.at = { moments: M, summary, show, better, done }; summary();
+    api.at = { moments: M, drill, retry, summary, show, better, fix, done }; summary();
   }
-  const api = { open, last, at: null, stop() { run++; api.at = null; board.trail([]); } }; return api;
+  const api = { open, last, at: null, stop() { run++; api.at = null; retry.stop(); board.trail([]); } }; return api;
 }
