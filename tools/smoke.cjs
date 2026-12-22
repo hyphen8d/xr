@@ -306,7 +306,12 @@ function check(name, t) {
         await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 });
         (await t.page.evaluate(() => window.__chess.hall.time === 'night' && window.__chess.play.learn.rook?.[0])) === 2 ? ok('progress kept after reload') : fail(`${name}: progress lost on reload`);
         // a full game: your move, Old Tock's answer, Take Back, kept over a reload, and a win that counts once
-        await quick(); await t.page.click('#btnScreen'); for (const b of ['Settings', 'Off', 'Menu']) await t.page.click(`#card button >> text=${b}`); await t.page.click('#card button >> text=Six Levels');
+        await quick(); await t.page.click('#btnScreen'); for (const b of ['Settings', 'Off', 'Menu']) await t.page.click(`#card button >> text=${b}`);
+        // Settings and its Sounds page: two short lists, every sound there, a change is kept, and the way back works
+        const press = (b) => t.page.click(`#card button >> text="${b}"`), rowsNow = () => t.page.evaluate(() => window.__chess.ui.model.rows.map(r => r.label).join());
+        await press('Settings'); const r1 = await rowsNow(); await press('Sounds'); const r2 = await rowsNow(); await t.page.click('#card button[aria-label="Clocks up"]'); const vol = await t.page.evaluate(() => JSON.parse(localStorage.getItem('chess:hall')).clocks === window.__chess.hall.volume('clocks')); await press('Settings'); const r3 = await rowsNow(); await press('Menu');
+        r1 === 'Coach,Chess Set,Time Of Day' && r3 === r1 && /^Robot Voice,Fire,Clocks,Music(,Rain)?$/.test(r2) && vol ? ok('settings: sounds have their own page') : fail(`${name}: settings ${r1} | ${r2} | ${r3} | ${vol}`);
+        await t.page.click('#card button >> text=Six Levels');
         const locked = await t.page.evaluate(() => [...document.querySelectorAll('#card button')].filter(b => /^Level [26]/.test(b.innerText.trim())).map(b => b.disabled).join()); await t.page.click('#card button >> text=Level 1');
         const tap2 = (a, b) => t.page.evaluate(([a, b]) => { window.__chess.control.tap(a); window.__chess.control.tap(b); }, [a, b]), yours = (n) => t.page.waitForFunction((n) => { const m = window.__chess.play.match, g = m.game; return g?.history().length === n && window.__chess.control.game; }, n, { timeout: 20000 });
         await yours(0);
