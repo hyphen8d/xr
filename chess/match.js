@@ -2,6 +2,7 @@
 // mistakes a beginner can punish. With the coach on, he also stops you before a big mistake and says why (coach.js). The game is kept (chess:game) until it ends, so taking the headset off is fine.
 //   const match = createMatch({ ...the parts play.js has..., rulesFor, apply, enter, menu });   match.open(fresh)
 import { Chess } from './lib/chess.js';
+import { HAND } from './tock.js';
 import { judge, NAME, WORTH } from './coach.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -51,8 +52,8 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
     if (game.turn() === 'w') { before = coaching() ? look(game.fen()) : null; control.use(rules); return; } // he studies your position while you do
     control.use(null); const t = turn, fen = game.fen(), at = performance.now(), n = game.moves().length, ply = game.history().length; tock.react('think');
     engine.think(fen, { depth: robot.depth, lines: n }).then(r => choose(robot, r.lines, ply)).catch(() => null).then(move => {
-      if (t !== turn) return; const wait = Math.max(0.05, 1.1 + Math.random() * 0.8 - (performance.now() - at) / 1000);
-      soon(wait, () => { let m; try { m = apply(game, move || simpleMove(game)); } catch (e) { m = apply(game, simpleMove(game)); } tock.react('reach', m.to); note = `${robot.name}: ${tell(m)}.`; keep(); comment(m); turn++; soon(0.45, go); });
+      if (t !== turn) return; const wait = Math.max(0.05, 0.9 + Math.random() * 0.7 - (performance.now() - at) / 1000);
+      soon(wait, () => { let m; try { m = apply(game, move || simpleMove(game), false, true); } catch (e) { m = apply(game, simpleMove(game), false, true); } note = `${robot.name}: ${tell(m)}.`; keep(); comment(m); turn++; soon(HAND.done, go); });
     });
   }
   const look = (fen) => engine.think(fen, { depth: DEPTH, lines: 1 }).then(r => ({ fen, r })).catch(() => null);

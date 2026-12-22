@@ -257,6 +257,8 @@ function check(name, t) {
         hl === '{"time":"night","fire":0,"clocks":1,"music":4,"rain":2} true true' ? ok('hall: time of day and volumes saved, sound playing') : fail(`${name}: hall ${hl}`);
         const lc = await t.page.evaluate(() => window.__chess.lessonCheck());
         lc.bad.length ? fail('lessons: ' + lc.bad.join('; ')) : ok('every lesson step can be solved');
+        const quick = () => t.page.evaluate(() => { window.__chess.renderer.render = () => {}; }); // the picture was measured above; without it the game's clock runs at full speed here
+        await quick();
         // first rook step: tap to a6, then drag to f6
         const spot = (sq) => t.page.evaluate((sq) => { const C = window.__chess, v = C.camera.position.clone().set(('abcdefgh'.indexOf(sq[0]) - 3.5) * 0.06, 0.82, (4.5 - sq[1]) * 0.06).project(C.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, sq);
         await t.page.click('#card button >> text=Piece Lessons'); await t.page.click('#card button >> text=Rook'); await settle(t.page, 200);
@@ -268,7 +270,6 @@ function check(name, t) {
         await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 });
         (await t.page.evaluate(() => window.__chess.hall.time === 'night' && window.__chess.play.learn.rook?.[0])) === 2 ? ok('progress kept after reload') : fail(`${name}: progress lost on reload`);
         // a full game: your move, Old Tock's answer, Take Back, kept over a reload, and a win that counts once
-        const quick = () => t.page.evaluate(() => { window.__chess.renderer.render = () => {}; }); // the picture was measured above; without it the game's clock runs at full speed here
         await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Play Old Tock');
         const tap2 = (a, b) => t.page.evaluate(([a, b]) => { window.__chess.control.tap(a); window.__chess.control.tap(b); }, [a, b]), yours = (n) => t.page.waitForFunction((n) => { const m = window.__chess.play.match, g = m.game; return g?.history().length === n && window.__chess.control.game; }, n, { timeout: 20000 });
         await yours(0); await t.page.click('#card button >> text=Coach Off'); await tap2('e2', 'e4'); await yours(2); await tap2('d2', 'd4'); await yours(4);
@@ -285,6 +286,10 @@ function check(name, t) {
         /bishop can take your queen on g4/.test(said) ? ok('coach warns before a big mistake and says why') : fail(`${name}: coach said ${said}`);
         await t.page.click('#card button >> text=Menu');
         kept === 2 && end === 'null {"tock":{"won":1,"lost":0,"drawn":0}} {"rook":[2,null,null]}' ? ok('full game: Old Tock answers, take back, kept after reload, win counted') : fail(`${name}: full game kept ${kept}, then ${end}`);
+        // chess sets: switch live and keep the choice; Old Tock's hand holds the piece he moves
+        const cs = await t.page.evaluate(async () => { const { SETS } = await import(performance.getEntriesByType('resource').find(r => /chess\/pieces\.js/.test(r.name)).name), C = window.__chess, out = []; for (const [id] of SETS.LIST) { SETS.use(id); C.board.update(0.01, 0); out.push(id + C.board.flock.kinds.wn.count + (C.board.flock.kinds.wn.geometry.index.count > 0) + JSON.parse(localStorage.getItem('chess:set'))); } SETS.use('wood');
+          const o = C.board.things.e7; C.board.move('e7', 'e5', { wait: 0.5, secs: 0.6 }); C.tock.carry(o, 0.5, 0.6); for (let i = 0; i < 48; i++) { C.board.update(1 / 60, 0); C.tock.update(1 / 60, null); } const a = C.tock.arms.find(a => a.job); return [out.join(), a ? Math.hypot(a.p.x - o.position.x, a.p.z - 0.84 - o.position.z) < 0.001 : 'no hand'].join(' '); });
+        cs === 'wood2truewood,marble2truemarble,robot2truerobot true' ? ok('chess sets switch and are saved; Old Tock carries his piece') : fail(`${name}: sets ${cs}`);
         // challenges: every position checked, a slip shown and retried, hints, a whole set to earn the rank, all saved
         const qc = await t.page.evaluate(() => window.__chess.play.questCheck()); qc.bad.length ? fail('challenges: ' + qc.bad.slice(0, 5).join('; ')) : ok(`${qc.n} challenge positions are sound`);
         await t.page.click('#card button >> text=Challenges'); await t.page.click('#card button >> text=Pawn');

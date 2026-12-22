@@ -8,6 +8,7 @@ export const KEYS = {
   wins: 'chess:wins',   // { tock: { won, lost, drawn } }
   coach: 'chess:coach', // false = Old Tock says nothing before a big mistake in a full game
   quest: 'chess:quest', // { skill, best: { pawn: 7 }, seen: [ids], set: { rank, ids, marks } | null } challenges (quest.js)
+  set: 'chess:set',     // 'wood', 'marble' or 'robot': the pieces on the board (pieces.js)
   table: 'chess:table', // -20..20: how many cm higher (or lower) than usual this player likes the table in VR
   hall: 'chess:hall',   // { time: 'sunset' | 'night' | 'rain', fire, clocks, music, rain: 0..4 } the hall's look and background volumes (hall.js)
 };

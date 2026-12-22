@@ -1,61 +1,133 @@
-// Chess Quest: Old Tock, the clockwork coach. Sits across the board. His chest clock shows the real time,
-// his wind-up key turns, he blinks, looks at what you're doing, and nods, tilts or shakes his head.
+// Chess Quest: Old Tock, the clockwork coach. Sits across the board. Behind the glass in his chest the gears turn under a
+// clock that shows the real time. He looks at what you're doing, his lids, brows and mustache show his mood, and he
+// moves his own pieces by hand (carry). Two draw calls: him, and the glass.
 import * as THREE from 'three';
-import { V, matte, metal, glow, group, rbox, tube, ring, ball, limb, bake } from './kit.js';
+import { roundedBox, seeded } from './kit.js';
+import { fin, finishMaterial, noiseField, pixels, picture } from './finish.js';
+import { gear, sweep } from './carve.js';
+import { createRig, createArm, at, pipe, ball, hoop } from './rig.js';
+import { HEIGHT } from './pieces.js';
 
-const BRASS = metal(0xd9a24a), COPPER = metal(0xb0653c), DARK = matte(0x2c2f3a), IVORY = matte(0xfaf1da), LAMP = glow(0xfff2c4);
+export const HAND = { wait: 0.55, secs: 0.6, done: 1.25 }; // seconds: his hand reaches a piece, carries it, and the move is over
+const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = THREE.MathUtils.clamp, ease = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+const BRASS = fin(0xdfaa50, { rough: 0.28, metal: 0.76, grain: 1 }), COPPER = fin(0xbd6a3e, { rough: 0.3, metal: 0.8, grain: 1 }), DARK = fin(0x2f3340, { rough: 0.5, metal: 0.5, grain: 0.5 }), PIT = fin(0x1a1512, { rough: 0.8 }), DIAL = fin(0xffffff, { rough: 0.4, grain: 1 });
+const IVORY = fin(0xf3e8cf, { rough: 0.42 }), GOLD = fin(0xf0c468, { rough: 0.22, metal: 0.85 }), STEEL = fin(0x18264f, { rough: 0.25, metal: 0.4 }), RUBY = fin(0xc21f3f, { rough: 0.15, glow: 0.12 });
+const WHEEL = [fin(0xe0ae58, { rough: 0.35, metal: 0.4, glow: 0.05 }), fin(0xc8703f, { rough: 0.35, metal: 0.4, glow: 0.05 })]; // the wheels sit in the dark, so they shine a little by themselves
+const EYE = fin(0xfff0cc, { rough: 0.3, glow: 0.14 }), IRIS = fin(0xf07c08, { rough: 0.3, glow: 0.14 }), PUPIL = fin(0x120c08, { rough: 0.1 }), GLINT = fin(0xffffff, { glow: 0.5 });
+
+// one picture for everything: worn brass on top, the clock's face and his engraved chest plate below, his name plate in the clock's empty middle
+function drawSkin() {
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'), N = noiseField(21, 256), rnd = seeded(33);
+  g.drawImage(pixels(1024, 512, (x, y) => { const t = clamp(N(x / 60, y / 60) * 0.7 + N(x / 17, y / 17) * 0.45 + N(x / 4, y / 4) * 0.2 - 0.62, 0, 1) * 1.5, s = N(x / 90 + y / 2.5, y / 120) > 0.95 ? 14 : 0; return [212 - t * 74 + s, 208 - t * 92 + s, 204 - t * 104 + s]; }), 0, 0);
+  const cut = (draw, w = 3) => { g.lineCap = 'round'; for (const [col, o, lw] of [['rgba(255,240,205,.75)', 1.8, w], ['rgba(48,24,8,.95)', 0, w]]) { g.save(); g.translate(o, o); g.strokeStyle = g.fillStyle = col; g.lineWidth = lw; draw(); g.restore(); } }; // a cut line with a lit edge
+  // the clock's face: 512 px = 0.28 m
+  g.save(); g.translate(256, 768); g.fillStyle = '#cfc5ac'; g.beginPath(); g.arc(0, 0, 256, 0, 7); g.fill(); g.strokeStyle = '#2a2018'; g.fillStyle = '#231a14';
+  for (const [r, w] of [[247, 3], [226, 2], [178, 3]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); } for (let i = 0; i < 60; i++) { g.save(); g.rotate(i * PI / 30); g.fillRect(i % 5 ? -1.5 : -4, -246, i % 5 ? 3 : 8, 19); g.restore(); }
+  g.font = '700 37px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; 'XII I II III IV V VI VII VIII IX X XI'.split(' ').forEach((s, i) => { g.save(); g.rotate(i * PI / 6); g.translate(0, -201); if (i > 3 && i < 9) g.rotate(PI); g.scale(s.length > 3 ? 0.8 : 1, 1); g.fillText(s, 0, 2); g.restore(); }); g.restore();
+  g.drawImage(c, 100, 100, 300, 72, 106, 732, 300, 72); cut(() => { g.strokeRect(116, 741, 280, 54); g.font = '700 38px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('OLD TOCK', 256, 769); }, 2.5);
+  // the chest plate: 512 px = 0.44 m, scrollwork in the corners
+  g.drawImage(c, 300, 0, 512, 512, 512, 512, 512, 512); g.save(); g.translate(768, 768);
+  cut(() => { g.beginPath(); g.roundRect(-198, -231, 396, 462, 62); g.stroke(); g.beginPath(); g.roundRect(-188, -221, 376, 442, 54); g.stroke(); }, 2.5);
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) { g.save(); g.scale(sx, sy); cut(() => {
+    const curl = (x, y, r, a, turns, dir) => { g.beginPath(); for (let i = 0; i <= 26; i++) { const t = i / 26, R = r * (1 - t * 0.86), q = a + dir * t * turns * 6.28; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(q) * R, y + Math.sin(q) * R); } g.stroke(); };
+    if (sy < 0) { curl(152, 184, 24, 2.4, 1.4, 1); curl(108, 206, 9, -0.4, 1.2, -1); return; } curl(138, 172, 30, 2.4, 1.4, 1); curl(166, 110, 17, 1.9, 1.3, -1); curl(82, 201, 15, -0.4, 1.3, -1); g.beginPath(); g.moveTo(178, 60); g.quadraticCurveTo(182, 90, 160, 124); g.moveTo(40, 208); g.quadraticCurveTo(72, 214, 112, 190); g.stroke();
+    for (const [x, y, a] of [[172, 74, 1.9], [168, 146, 2.6], [104, 205, 0.4], [58, 206, 3.4]]) { g.beginPath(); g.ellipse(x, y, 9, 3.4, a, 0, 7); g.fill(); } }, 3); g.restore(); }
+  g.restore(); for (let i = 0; i < 60; i++) { g.globalAlpha = 0.12; g.strokeStyle = '#fff6df'; g.lineWidth = 1; const x = rnd() * 1024, y = rnd() * 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 90, y + (rnd() - 0.5) * 30); g.stroke(); } return c;
+}
+const skinUV = (x, y, z) => [clamp(0.5 + (x + z * 0.6) * 1.15, 0.01, 0.99), clamp(0.75 + (y * 0.62 + z * 0.5), 0.515, 0.99)], dialUV = (x, y) => [0.25 + x / 0.28 * 0.5, 0.25 + y / 0.28 * 0.5], chestUV = (x, y) => [0.75 + x / 0.44 * 0.5, 0.25 + y / 0.44 * 0.5];
+const plan = (g, uv) => { const P = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, ...uv(P.getX(i), P.getY(i))); return g; }, own = (u, v) => [u, v];
+const swell = (g, k) => { const P = g.attributes.position, N = g.attributes.normal, n = V(0, 0, 0); for (let i = 0; i < P.count; i++) if (N.getZ(i) > 0.95) { n.set(P.getX(i) * k, P.getY(i) * k, 1).normalize(); N.setXYZ(i, n.x, n.y, n.z); } return g; }; // a flat plate that catches the light like a gently domed one
+function smoothCase(g, hw, hh, r, hy) { // round the case's edges with true curves, not facets
+  const P = g.attributes.position, N = g.attributes.normal, n = V(0, 0, 0); for (let i = 0; i < P.count; i++) { if (Math.abs(N.getZ(i)) > 0.95) continue; const x = P.getX(i), y = P.getY(i), z = P.getZ(i), in_ = Math.hypot(x, y - hy) < 0.17; in_ ? n.set(-x, hy - y, 0) : n.set(x - clamp(x, r - hw, hw - r), y - clamp(y, r - hh, hh - r), 0); const ez = clamp(z > 0.05 ? (z - 0.12) / 0.04 : (z + 0.08) / 0.04, -1, 1) * 0.97; n.normalize().multiplyScalar(Math.sqrt(1 - ez * ez)); N.setXYZ(i, n.x, n.y, ez); } }
+const pill = (w, h, r, hole) => { const s = new THREE.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, PI / 2, PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, PI, PI * 1.5); if (hole) { const h2 = new THREE.Path(); h2.absarc(0, hole[1], hole[0], 0, PI * 2, true); s.holes.push(h2); } return s; };
+
+// how a mood looks: [upper lid, lower lid, lid slant, brow lift, brow slant]; the second row, if any, is for his other eye
+const MOOD = { calm: [[-0.72, -0.95, 0, 0, 0]], happy: [[-0.7, -0.38, 0, 0.012, -0.12]], think: [[-0.06, -0.45, 0.05, -0.006, 0.12], [-0.72, -0.85, 0, 0.016, -0.1]], worry: [[-0.55, -0.9, -0.3, 0.008, -0.42]], wow: [[-1.05, -1.1, 0, 0.02, -0.05]], sly: [[-0.42, -0.5, 0.28, -0.007, 0.32]] };
+const FEEL = { nod: ['happy', 2], no: ['worry', 2.4], think: ['think', 5], cheer: ['happy', 3.2], reach: ['sly', 1.6] };
 
 export function createTock(scene) {
-  const root = group(0, 0, -0.84, scene);
-  // body
-  const b = group(); rbox(0.44, 0.5, 0.32, 0.1, BRASS, 0, 0.82, 0, b, 3);
-  tube(0.155, 0.155, 0.03, IVORY, 0, 0.87, 0.165, b, 32).rotation.x = Math.PI / 2; ring(0.16, 0.018, COPPER, 0, 0.87, 0.175, b, Math.PI * 2, 32);
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; rbox(0.009, i % 3 ? 0.018 : 0.034, 0.006, 0.002, DARK, Math.sin(a) * 0.128, 0.87 + Math.cos(a) * 0.128, 0.184, b, 0).rotation.z = -a; }
-  for (let i = 0; i < 7; i++) ball(0.011, COPPER, -0.15 + i * 0.05, 0.62, 0.16, b, 8);
-  tube(0.05, 0.06, 0.12, DARK, 0, 1.12, 0, b, 14); for (let i = 0; i < 3; i++) ring(0.057, 0.008, COPPER, 0, 1.09 + i * 0.03, 0, b, Math.PI * 2, 16).rotation.x = Math.PI / 2;
-  for (const s of [-1, 1]) ball(0.085, COPPER, s * 0.27, 1.0, 0, b, 16);
-  root.add(bake(b));
-  // clock hands (real time)
-  const hand = (len, w) => { const g = group(), h = group(0, 0.87, 0.19, root); rbox(w, len, 0.005, 0.002, DARK, 0, len / 2 - 0.012, 0, g, 0); ball(0.012, COPPER, 0, 0, 0, g, 8); h.add(bake(g)); return h; };
-  const hourHand = hand(0.085, 0.013), minHand = hand(0.12, 0.009);
-  // head (turns and nods around the neck)
-  const neck = group(0, 1.17, 0, root), hd = group(0, 0.13, 0);
-  rbox(0.36, 0.26, 0.28, 0.09, BRASS, 0, 0, 0, hd, 3); rbox(0.3, 0.15, 0.03, 0.05, DARK, 0, 0.015, 0.135, hd, 2);
-  for (const s of [-1, 1]) {
-    ring(0.05, 0.008, COPPER, s * 0.075, 0.02, 0.155, hd, Math.PI * 2, 20);
-    const e = group(s * 0.195, 0, 0, hd); tube(0.062, 0.062, 0.03, COPPER, 0, 0, 0, e, 16).rotation.z = Math.PI / 2; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; rbox(0.028, 0.022, 0.02, 0.004, COPPER, 0, Math.cos(a) * 0.066, Math.sin(a) * 0.066, e, 0).rotation.x = a; }
-    const m = ring(0.05, 0.02, IVORY, s * 0.05, -0.078, 0.15, hd, 2.5, 12); m.rotation.z = s > 0 ? 0.1 : 0.55; m.scale.y = 0.6;
-  }
-  tube(0.03, 0.03, 0.05, COPPER, 0, 0.15, 0, hd, 12); neck.add(bake(hd));
-  const eyes = group(0, 0.15, 0.152, neck), eg = group(); for (const s of [-1, 1]) tube(0.046, 0.046, 0.012, LAMP, s * 0.075, 0, 0, eg, 20).rotation.x = Math.PI / 2; eyes.add(bake(eg));
-  const key = group(0, 0.35, 0, neck), kg = group(); ring(0.05, 0.012, COPPER, 0, 0, 0, kg).scale.x = 1.35; key.add(bake(kg));
-  // arms resting by the board (each swings from the shoulder)
-  const arms = [-1, 1].map(s => {
-    const sh = group(s * 0.28, 0.98, 0.02, root), g = group(), el = V(s * 0.12, -0.21, 0.14), h = V(s * -0.03, -0.14, 0.34);
-    limb(V(0, 0, 0), el, 0.035, DARK, g); ball(0.055, BRASS, el.x, el.y, el.z, g, 14); limb(el, h, 0.034, DARK, g);
-    const c = tube(0.055, 0.045, 0.07, BRASS, h.x, h.y, h.z, g, 16); c.quaternion.setFromUnitVectors(V(0, 1, 0), h.clone().sub(el).normalize());
-    for (let i = -1; i < 2; i++) limb(V(h.x + i * 0.025, h.y, h.z + 0.04), V(h.x - s * 0.01 + i * 0.032, h.y - 0.015, h.z + 0.1), 0.013, COPPER, g, 0.013, 8);
-    sh.add(bake(g)); return sh;
-  });
+  const root = new THREE.Group(); root.position.set(0, 0, -0.84); scene.add(root);
+  const rig = createRig(skinUV), { add } = rig, rbox = (b, w, h, d, r, f, x, y, z, n = 2, m) => add(b, roundedBox(w, h, d, r, n), f, m || at(x, y, z));
+  // ---- body: a brass case with a round window. It leans from the hips. y 0 here is 0.6 above the floor
+  const torso = rig.bone(root, 0, 0.6, 0), CY = 0.27, case_ = new THREE.ExtrudeGeometry(pill(0.384, 0.444, 0.075, [0.163, CY - 0.22]), { depth: 0.2, bevelEnabled: true, bevelSize: 0.028, bevelThickness: 0.04, bevelSegments: 4, curveSegments: 9 }); case_.translate(0, 0, -0.08); smoothCase(case_, 0.192, 0.222, 0.075, CY - 0.22);
+  add(torso, swell(case_, 2.2), BRASS, at(0, 0.22, 0)); add(torso, swell(plan(new THREE.ShapeGeometry(pill(0.36, 0.42, 0.065, [0.166, CY - 0.22]), 10), chestUV), 2.2), BRASS, at(0, 0.22, 0.1612), own);
+  rbox(torso, 0.34, 0.4, 0.12, 0.05, BRASS, 0, 0.22, -0.15); add(torso, new THREE.CircleGeometry(0.15, 28), DARK, at(0, CY, 0.0)); add(torso, new THREE.CylinderGeometry(0.139, 0.139, 0.14, 28, 1, true), PIT, at(0, CY, 0.07, PI / 2, 0, 0, -1, 1, 1));
+  add(torso, hoop(0.153, 0.013, 40, 7), COPPER, at(0, CY, 0.165)); add(torso, hoop(0.139, 0.004, 40, 6), GOLD, at(0, CY, 0.15)); add(torso, plan(new THREE.RingGeometry(0.094, 0.138, 44), dialUV), DIAL, at(0, CY, 0.128), own); add(torso, hoop(0.094, 0.0035, 36, 5), GOLD, at(0, CY, 0.129));
+  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * PI * 2; add(torso, ball(0.0052, 6), GOLD, at(Math.sin(a) * 0.153, CY + Math.cos(a) * 0.153, 0.177)); }
+  for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) add(torso, ball(0.0075, 8), COPPER, at(s * 0.197, 0.08 + i * 0.058, 0.143)); add(torso, ball(0.083, 18), COPPER, at(s * 0.27, 0.4, 0)); add(torso, new THREE.SphereGeometry(0.095, 18, 6, 0, PI * 2, 0, PI * 0.42), BRASS, at(s * 0.272, 0.402, 0, 0, 0, -s * 0.55)); add(torso, hoop(0.0925, 0.005, 24, 6), GOLD, new THREE.Matrix4().multiplyMatrices(at(s * 0.272, 0.402, 0, 0, 0, -s * 0.55), at(0, 0.0235, 0, PI / 2))); add(torso, pipe(0.05, 0.05, 0.06, 16), DARK, at(s * 0.2, 0.4, 0, 0, s * PI / 2)); }
+  add(torso, pipe(0.1, 0.075, 0.03, 24), COPPER, at(0, 0.462, 0, -PI / 2)); add(torso, pipe(0.047, 0.047, 0.12, 14), DARK, at(0, 0.47, 0, -PI / 2)); for (let i = 0; i < 4; i++) add(torso, hoop(0.052 - i * 0.002, 0.0095, 18, 7), i % 2 ? BRASS : COPPER, at(0, 0.5 + i * 0.022, 0, PI / 2));
+  // ---- the works behind the glass: [x, y, z, radius, teeth, finish, turns a second]. Neighbours mesh, so small ones go faster, the other way
+  const wheels = [[-0.03, 0.022, 0.03, 0.06, 24, WHEEL[0], 0.05], [0.052, -0.02, 0.03, 0.0325, 13, WHEEL[1], -0.0923], [0.012, -0.066, 0.045, 0.028, 12, WHEEL[0], 0.1], [-0.052, -0.05, 0.05, 0.03, 12, WHEEL[1], -0.1], [0.045, 0.052, 0.05, 0.036, 15, WHEEL[0], -0.08]].map(([x, y, z, r, n, f, v]) => { const b = rig.bone(torso, x, CY + y, z); add(b, gear(r, n, 0.012, { spokes: r > 0.03 ? 5 : 4 }), f); add(b, ball(0.006, 8), RUBY, at(0, 0, 0.008)); return { b, v }; });
+  const balance = rig.bone(torso, 0.006, CY - 0.004, 0.068); add(balance, hoop(0.03, 0.0035, 24, 6), GOLD); add(balance, roundedBox(0.058, 0.005, 0.004, 0.001, 0), GOLD); for (let i = 0; i < 6; i++) add(balance, ball(0.0045, 6), COPPER, at(Math.cos(i * PI / 3) * 0.034, Math.sin(i * PI / 3) * 0.034, 0));
+  // ---- the hands of the clock: dark steel edged with gold, so they stand out over the wheels
+  const pointer = (len, w, z) => { const b = rig.bone(torso, 0, CY, z), leaf = (l, k, y0) => { const s = new THREE.Shape(); s.moveTo(-k * 0.35, -0.02 + y0); s.lineTo(k * 0.35, -0.02 + y0); s.lineTo(k * 0.4, l * 0.45); s.quadraticCurveTo(k * 1.5, l * 0.62, 0, l); s.quadraticCurveTo(-k * 1.5, l * 0.62, -k * 0.4, l * 0.45); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.0025, bevelEnabled: false, curveSegments: 4 }); }; add(b, leaf(len + 0.004, w + 0.0065, -0.003), GOLD); add(b, leaf(len, w, 0), STEEL, at(0, 0, 0.0016)); return b; };
+  const hourHand = pointer(0.082, 0.011, 0.133), minHand = pointer(0.124, 0.008, 0.138), secHand = rig.bone(torso, 0, CY, 0.143); add(secHand, roundedBox(0.0025, 0.14, 0.002, 0.0005, 0), RUBY, at(0, 0.045, 0)); add(secHand, ball(0.0095, 10), GOLD); add(secHand, ball(0.006, 8), RUBY, at(0, -0.03, 0));
+  const lens = new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 6, 0, PI * 2, 0, 0.5), new THREE.MeshStandardMaterial({ color: 0xeaf4ff, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.13, depthWrite: false, envMapIntensity: 3 })); lens.rotation.x = PI / 2; lens.position.set(0, CY, 0.186 - 0.3); lens.renderOrder = 2; torso.add(lens);
 
-  let t = 0, blink = 2, act = null, at = 0, arm = 0, yaw = 0, pitch = 0.18; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0); let lookFor = 0;
-  return {
-    root, neck, mouth: V(0, 1.3, -0.6),
-    react(kind, sq) { act = kind; at = 0; arm = sq && sq[0] > 'd' ? 1 : 0; }, // 'nod', 'think', 'no', 'cheer', 'reach' (with the arm nearer a square)
+  // ---- head
+  const neck = rig.bone(torso, 0, 0.57, 0), H = 0.13; // the head's middle, above the neck joint
+  rbox(neck, 0.36, 0.26, 0.28, 0.09, BRASS, 0, H, 0, 4); rbox(neck, 0.29, 0.135, 0.03, 0.05, DARK, 0, H + 0.018, 0.13);
+  add(neck, new THREE.PlaneGeometry(0.076, 0.0182), BRASS, at(0, H + 0.1, 0.136, -0.38), (u, v) => [(106 + u * 300) / 1024, 1 - (804 - v * 72) / 1024]); for (const s of [-1, 1]) add(neck, ball(0.0045, 8), COPPER, at(s * 0.043, H + 0.1, 0.1345));
+  add(neck, hoop(0.181, 0.005, 36, 6), COPPER, at(0, H, -0.02, 0, 0, 0, 1.005, 0.735, 1)); for (const s of [-1, 1]) for (const y of [-0.07, 0.075]) add(neck, ball(0.0065, 8), COPPER, at(s * 0.15, H + y, 0.108));
+  const ears = [-1, 1].map(s => { add(neck, pipe(0.05, 0.045, 0.022, 18), DARK, at(s * 0.172, H, 0, 0, s * PI / 2)); const e = rig.bone(neck, s * 0.2, H, 0); add(e, gear(0.06, 14, 0.018, { spokes: 5 }), COPPER, at(0, 0, 0, 0, PI / 2)); add(e, ball(0.018, 12), GOLD, at(s * 0.008, 0, 0, 0, 0, 0, 0.7, 1, 1)); return e; });
+  const eyes = [-1, 1].map(s => {
+    const x = s * 0.074, y = H + 0.022, z = 0.126, r = 0.045, e = rig.bone(neck, x, y, z), cap = (R, a) => { const g = new THREE.SphereGeometry(R, 20, 4, 0, PI * 2, 0, a); g.rotateX(PI / 2); return g; };
+    add(neck, hoop(0.053, 0.0085, 26, 8), COPPER, at(x, y, 0.148)); add(e, ball(r, 16), EYE); add(e, cap(r + 0.0006, 0.56), IRIS); add(e, cap(r + 0.0012, 0.3), PUPIL); add(e, ball(0.0048, 6), GLINT, at(0.012, 0.013, r - 0.0055)); // both glints on the same side: one lamp lights them
+    const lid = () => rig.bone(neck, x, y, z), dome = (up) => new THREE.SphereGeometry(r + 0.004, 20, 7, 0, PI * 2, up ? 0 : PI / 2, PI / 2), up = lid(), lo = lid(); add(up, dome(true), BRASS); add(up, hoop(r + 0.004, 0.0022, 22, 5), COPPER, at(0, 0, 0, PI / 2)); add(lo, dome(false), BRASS); add(lo, hoop(r + 0.004, 0.0022, 22, 5), COPPER, at(0, 0, 0, PI / 2));
+    const brow = rig.bone(neck, x, H + 0.093, 0.152); add(brow, sweep([[-0.024 * s, -0.004, 0.002], [-0.002 * s, 0.006, 0.006], [0.028 * s, 0.004, 0.0], [0.056 * s, -0.012, -0.012]], (t) => 0.0035 + 0.0085 * Math.sin(Math.min(1, t * 1.15 + 0.12) * PI), 12, 9, { ribs: 4, twist: 5 }), IVORY); return { s, e, up, lo, brow, v: [...MOOD.calm[0]] };
+  });
+  const jaw = rig.bone(neck, 0, H - 0.1, 0.1); rbox(jaw, 0.15, 0.035, 0.075, 0.016, COPPER, 0, -0.008, 0.008); rbox(neck, 0.12, 0.045, 0.02, 0.008, PIT, 0, H - 0.085, 0.132);
+  const mustache = [-1, 1].map(s => { const b = rig.bone(neck, 0, H - 0.06, 0.158); add(b, sweep([[0, 0.002, 0.004], [0.042 * s, -0.004, 0.014], [0.09 * s, -0.022, 0.006], [0.135 * s, -0.012, -0.012], [0.158 * s, 0.018, -0.02], [0.144 * s, 0.036, -0.018]], (t) => 0.003 + 0.0215 * Math.sin(Math.min(1, 0.22 + t * 0.95) * PI) ** 0.8 * (1 - t * 0.35), 26, 12, { ribs: 5, twist: 7, flat: 0.8 }), IVORY); return b; });
+  add(neck, ball(0.014, 12), COPPER, at(0, H - 0.045, 0.168)); // a rivet of a nose
+  add(neck, pipe(0.035, 0.024, 0.045, 14), COPPER, at(0, H + 0.12, 0, -PI / 2)); const key = rig.bone(neck, 0, H + 0.165, 0); add(key, pipe(0.011, 0.011, 0.045, 10), GOLD, at(0, 0, 0, -PI / 2)); for (const s of [-1, 1]) add(key, hoop(0.031, 0.0095, 20, 8), BRASS, at(s * 0.034, 0.068, 0)); add(key, ball(0.013, 10), COPPER, at(0, 0.055, 0));
+
+  const arms = [-1, 1].map(s => ({ ...createArm(rig, root, s, { body: BRASS, trim: COPPER, dark: DARK }), p: V(s * 0.31, 0.765, 0.43), pitch: 0, yaw: 0, curl: 0, job: null }));
+  const mesh = rig.build(scene, finishMaterial({ map: picture(drawSkin()) }), V(0, 1, -0.6), 1.1);
+
+  let t = 0, blink = 2, act = null, since = 9, yaw = 0, pitch = 0.18, lean = 0.02, talk = 0, feel = 'calm', feelFor = 0, wiggle = 0, drum = 6, lookFor = 0, spin = 0; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0), S = V(0, 0, 0), G = V(0, 0, 0), np = V(0, 0, 0), taps = [0, 0, 0, 0];
+  const mood = (m, secs) => { feel = m; feelFor = secs; };
+  const api = {
+    root, neck, arms, mesh, mouth: V(0, 1.3, -0.6), mood,
+    react(kind, sq) { act = kind; since = 0; if (kind === 'cheer' || kind === 'nod') wiggle = kind === 'cheer' ? 2.2 : 0.8; if (FEEL[kind]) mood(...FEEL[kind]); }, // 'nod', 'think', 'no', 'cheer', 'reach'
     lookAt(p, secs = 1.5) { look.copy(p); lookFor = secs; },   // world position; goes back to you after a while
+    say(secs) { talk = Math.min(4, secs); },                    // jaw and mustache move along
+    // pick up piece o and go with it: his hand arrives after `wait` seconds and holds on for `secs`. board.move() slides the piece; he only follows it.
+    carry(o, wait, secs) { if (!o) return; const a = arms[o.position.x > 0 ? 1 : 0], b = arms[o.position.x > 0 ? 0 : 1]; b.job = null; a.job = { o, t: 0, wait, secs, from: a.p.clone(), up: HEIGHT[o.userData.shown || o.userData.type] * o.scale.y * 0.74 }; act = 'carry'; since = 0; mood('sly', wait + secs); },
     update(dt, you) {
-      t += dt; at += dt;
-      const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60, h = d.getHours() % 12 + m / 60; minHand.rotation.z = -m / 60 * Math.PI * 2; hourHand.rotation.z = -h / 12 * Math.PI * 2;
+      t += dt; since += dt; talk = Math.max(0, talk - dt); wiggle = Math.max(0, wiggle - dt); if ((feelFor -= dt) < 0) feel = 'calm';
+      const k = 1 - Math.exp(-dt * 7), d = new Date(), sec = d.getSeconds() + Math.min(1, d.getMilliseconds() / 120) - 1, m = d.getMinutes() + d.getSeconds() / 60, h = d.getHours() % 12 + m / 60; secHand.rotation.z = -sec / 60 * PI * 2; minHand.rotation.z = -m / 60 * PI * 2; hourHand.rotation.z = -h / 12 * PI * 2;
+      const busy = act === 'think' && since < 5, pace = busy ? 3.2 : 1; spin += dt * pace; for (const w of wheels) w.b.rotation.z = spin * w.v * PI * 2; balance.rotation.z = Math.sin(spin * PI * 2) * 1.1; ears.forEach((e, i) => { e.rotation.x += dt * (busy ? 2.4 : 0.25) * (i ? 1 : -1); });
       key.rotation.y = Math.floor(t * 2) * 0.26 + Math.min(1, (t * 2 % 1) * 5) * 0.26; // turns a click at a time
-      if ((blink -= dt) < 0) blink = 2.5 + Math.random() * 3.5; eyes.scale.y = blink < 0.13 ? 0.12 : 1;
-      lookFor -= dt; tmp.copy(lookFor > 0 || !you ? look : you); neck.getWorldPosition(root.userData.p ||= V(0, 0, 0)); tmp.sub(root.userData.p);
-      const ty = Math.max(-0.6, Math.min(0.6, Math.atan2(tmp.x, tmp.z))), tp = Math.max(-0.15, Math.min(0.45, -Math.atan2(tmp.y - 0.13, Math.hypot(tmp.x, tmp.z)))), k = Math.min(1, dt * 5);
-      yaw += (ty - yaw) * k; pitch += (tp - pitch) * k;
-      let nx = 0, ny = 0, nz = Math.sin(t * 0.6) * 0.025, lift = 0; const e = Math.max(0, 1 - at / 1.3);
-      if (act === 'nod') nx = Math.sin(at * 11) * 0.16 * e; else if (act === 'no') ny = Math.sin(at * 10) * 0.22 * e; else if (act === 'think') nz += Math.sin(Math.min(1, at / 1.6) * Math.PI) * 0.2; else if (act === 'cheer') { nx = Math.sin(at * 12) * 0.1 * e; lift = Math.sin(Math.min(1, at / 1.2) * Math.PI); }
-      neck.rotation.set(pitch + nx, yaw + ny, nz, 'YXZ'); neck.position.y = 1.17 + Math.sin(t * 1.7) * 0.004;
-      const reach = act === 'reach' ? Math.sin(Math.min(1, at / 0.7) * Math.PI) : 0;
-      arms.forEach((a, i) => { a.rotation.x = -lift * 1.1 - (i === arm ? reach * 0.45 : 0) + Math.sin(t * 1.3 + i * 2) * 0.012; a.rotation.z = (i ? 1 : -1) * lift * 0.35; });
+      // where he looks: the piece in his hand, then whatever he was asked to look at, then you
+      const held = arms.find(a => a.job)?.job.o; if (held) look.copy(held.position); lookFor -= dt; tmp.copy(held || lookFor > 0 || !you ? look : you); neck.getWorldPosition(np); tmp.sub(np);
+      const ty = clamp(Math.atan2(tmp.x, tmp.z), -0.6, 0.6), tp = clamp(-Math.atan2(tmp.y - 0.13, Math.hypot(tmp.x, tmp.z)) - lean * 0.6, -0.15, 0.45), ey = clamp(ty - yaw, -0.4, 0.4), ep = clamp(-Math.atan2(tmp.y - 0.13, Math.hypot(tmp.x, tmp.z)) - pitch - lean, -0.35, 0.35); yaw += (ty * 0.85 - yaw) * k * 0.7; pitch += (tp - pitch) * k * 0.7;
+      let nx = 0, ny = 0, nz = Math.sin(t * 0.6) * 0.025; const e = Math.max(0, 1 - since / 1.3);
+      if (act === 'nod') nx = Math.sin(since * 11) * 0.16 * e; else if (act === 'no') ny = Math.sin(since * 10) * 0.22 * e; else if (busy) nz += ease(since / 0.5) * ease((5 - since) / 0.5) * 0.13; else if (act === 'cheer') nx = Math.sin(since * 12) * 0.1 * e;
+      neck.rotation.set(pitch + nx, yaw + ny, nz, 'YXZ'); neck.position.y = 0.57 + Math.sin(t * 1.7) * 0.004;
+      // face
+      if ((blink -= dt) < 0) blink = 2.5 + Math.random() * 3.5; const shut = blink < 0.14 ? Math.sin(blink / 0.14 * PI) : 0, M = MOOD[feel];
+      eyes.forEach((q, i) => { const w = M[i] || M[0]; q.v.forEach((x, n) => { q.v[n] += (w[n] - x) * k * 1.6; }); const [u, l, sl, by, bs] = q.v; q.e.rotation.set(ep, ey + q.s * -0.03, 0, 'YXZ'); q.up.rotation.set(u + ep * 0.5 + (0.28 - u) * shut, 0, sl * q.s, 'ZXY'); q.lo.rotation.set(-l + (0.28 + l) * shut, 0, 0); q.brow.position.y = H + 0.093 + by - shut * 0.003; q.brow.rotation.z = bs * q.s; });
+      const chat = talk > 0 ? Math.abs(Math.sin(t * 17)) * (0.6 + 0.4 * Math.sin(t * 5.3)) : 0; jaw.position.y = H - 0.1 - chat * 0.014; mustache.forEach((b, i) => { const s = i ? 1 : -1; b.rotation.z = s * (Math.sin(t * 1.1) * 0.012 + chat * 0.09 + (feel === 'happy' ? 0.1 : feel === 'worry' ? -0.12 : 0) + (wiggle > 0 ? Math.sin(t * 22 + i * 2) * 0.14 * Math.min(1, wiggle) : 0)); b.position.y = H - 0.06 + chat * 0.003; });
+      // body and arms
+      const reach = Math.max(0, ...arms.map(a => a.job ? a.p.z - 0.5 : 0)); lean += (0.02 + Math.min(0.34, reach * 0.75) + Math.sin(t * 1.7) * 0.004 - lean) * k; torso.rotation.x = lean;
+      if ((drum -= dt) < 0) drum = 7 + Math.random() * 9;
+      arms.forEach((a, i) => {
+        const s = a.side, j = a.job; S.set(s * 0.28, 0.38, 0.02).applyAxisAngle(X, lean).y += 0.6;
+        if (j) {
+          j.t += dt; if (!j.o.parent || j.t > j.wait + j.secs + 0.08) { a.job = null; } else {
+            G.copy(j.o.position).sub(root.position); G.y += j.up; const q = ease(j.t / j.wait);
+            if (j.t < j.wait) { a.p.lerpVectors(j.from, G, q); a.p.y += Math.sin(q * PI) * 0.09 + ease(q * 2) * ease(2 - q * 2) * 0.03; a.curl += (Math.min(1, q * 2) + ease((j.t - j.wait + 0.12) / 0.12) - a.curl) * Math.min(1, dt * 20); } else { a.p.copy(G); a.curl = j.t > j.wait + j.secs ? 1.3 : 2; }
+            a.pitch -= a.pitch * k; a.yaw -= a.yaw * k * 2;
+          }
+        }
+        if (!a.job) { // resting by the board, stroking his mustache, or both hands in the air
+          let c = 0, r = 0, y = 0; G.set(s * 0.31, 0.767, 0.43); if (busy && i && since > 0.15 && since < 4.6) { G.set(0.125 + Math.sin(t * 4) * 0.02, 1.165 + Math.sin(t * 4 + 1) * 0.012, 0.225); r = -1.35; y = 2.75; c = 1.2 + Math.sin(t * 4) * 0.4; } else if (act === 'cheer' && since < 2) { G.set(s * (0.4 + Math.sin(since * 13) * 0.03), 1.4 + Math.sin(since * 13 + i) * 0.05, 0.24); r = -1.45; } else G.y += Math.sin(t * 1.3 + i * 2) * 0.002;
+          const far = Math.hypot(G.x - a.p.x, G.z - a.p.z); a.p.lerp(G, 1 - Math.exp(-dt * 6)); if (!r && far > 0.06) a.p.y = Math.max(a.p.y, 0.83 + Math.min(0.06, far * 0.3)); a.pitch += (r - a.pitch) * k; a.yaw += (y - a.yaw) * k; a.curl += (c - a.curl) * k; // his hand stays above the pieces on its way home
+        }
+        for (let n = 0; n < 4; n++) taps[n] = !a.job && i === (Math.floor(drum) & 1) && drum < 1.6 && n < 3 ? Math.max(0, Math.sin((1.6 - drum) * 11 - n * 0.9)) : 0; a.pose(S, a.p, { pitch: a.pitch, yaw: a.yaw, curl: a.curl, tap: taps });
+      });
     },
   };
+  return api;
 }
+const X = new THREE.Vector3(1, 0, 0);

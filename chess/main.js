@@ -6,7 +6,7 @@
 // play.js the flow, match.js full games, quest.js the challenges (positions in puzzles.js), engine.js Stockfish, save.js saved progress.
 //
 // Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game, ?quest=pawn (knight, bishop) a set of challenges,
-// ?engine=1 the engine speed test, ?time=night (sunset, rain) the time of day in the hall.
+// ?engine=1 the engine speed test, ?time=night (sunset, rain) the time of day in the hall, ?set=marble (wood, robot) a chess set.
 import * as THREE from 'three';
 import { reflections } from './room.js';
 import { createHall } from './hall.js';
@@ -21,7 +21,7 @@ import { LESSONS, lessonCheck } from './lessons.js';
 import { Save } from './save.js';
 
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search);
-if (['lesson', 'free', 'game', 'quest', 'engine', 'time'].some(f => Q.has(f))) Save.off();
+if (['lesson', 'free', 'game', 'quest', 'engine', 'time', 'set'].some(f => Q.has(f))) Save.off();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -32,7 +32,7 @@ scene.environment = reflections(renderer); scene.environmentIntensity = 0.55;
 
 const sfx = createSfx(), engine = createEngine();
 const hall = createHall({ scene, renderer, time: Q.get('time') }), board = createBoard(scene), tock = createTock(scene);
-const ui = createUI({ scene, card: $('card'), bubble: $('say'), onPress: () => sfx.click(), onSay: (s) => sfx.say(Math.ceil(s.length / 9)) });
+const ui = createUI({ scene, card: $('card'), bubble: $('say'), onPress: () => sfx.click(), onSay: (s) => { sfx.say(Math.ceil(s.length / 9)); tock.say(0.4 + s.length * 0.045); } });
 const control = createControl({ renderer, scene, camera, dolly, board, ui, sfx });
 const timers = [], later = (secs, fn) => timers.push({ t: secs, fn });
 const play = createPlay({ board, ui, control, tock, sfx, engine, hall, later, raise: (cm) => raise(cm), inVR: () => mode === 'vr', V: (x, y, z) => new THREE.Vector3(x, y, z) });
