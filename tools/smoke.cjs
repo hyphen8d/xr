@@ -320,7 +320,7 @@ function check(name, t) {
         const mirror = (sq) => spot('hgfedcba'['abcdefgh'.indexOf(sq[0])] + (9 - sq[1])), text = () => t.page.evaluate(() => document.getElementById('card').innerText), said2 = (re) => t.page.waitForFunction((re) => new RegExp(re).test(document.getElementById('card').innerText), re, { timeout: 20000 });
         const wonBefore = await t.page.evaluate(() => { localStorage.setItem('chess:game', 'null'); window.__chess.play.match.pick(); return window.__chess.play.match.wins('tock').won; });
         await t.page.click('#card .opts button >> text=Black'); await t.page.click('#card button >> text=Old Tock'); await yours(1); const first = await text();
-        await t.page.mouse.click(...await mirror('e7')); await t.page.mouse.click(...await mirror('e5')); await yours(3); await t.page.click('#card button >> text=Take Back'); await yours(1);
+        await t.page.mouse.click(...await mirror('g8')); await t.page.mouse.click(...await mirror('f6')); await yours(3); await t.page.click('#card button >> text=Take Back'); await yours(1);
         const bk = await t.page.evaluate(() => { const C = window.__chess, T = C.board.things; return [T.e8.position.z > 0, T.a8.position.x > 0, C.play.match.side, JSON.parse(localStorage.getItem('chess:game')).side].join(); });
         await t.page.evaluate(() => { localStorage.setItem('chess:game', JSON.stringify({ robot: 'tock', moves: ['e2e4', 'e7e5', 'd2d3', 'd7d6', 'a2a3'], side: 'b' })); window.__chess.play.match.open(); });
         await yours(5); await tap2('d8', 'g5'); await said2('Look Again'); const warn = await text(); await t.page.click('#card button >> text=Take Back'); await yours(5);
