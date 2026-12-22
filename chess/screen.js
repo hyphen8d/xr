@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { SQ, Y0 } from './board.js';
 
-const PLAYING = new Set(['lesson', 'free', 'game', 'review', 'ask', 'engine']); // play.js's views with a board to play on
+const PLAYING = new Set(['lesson', 'free', 'game', 'review', 'ask', 'run', 'engine']); // play.js's views with a board to play on
 const EDGE = SQ * 4.6, TALL = Y0 + 0.12; // the board with its frame, and room for the tallest pieces on the last row
 const FIT = [[-EDGE, Y0, -EDGE], [EDGE, Y0, -EDGE], [-EDGE, Y0, EDGE], [EDGE, Y0, EDGE], [-SQ * 3.5, TALL, -SQ * 3.5], [SQ * 3.5, TALL, -SQ * 3.5]];
 const HEAD = [[-0.2, 1.13, -0.7], [0.2, 1.13, -0.7], [-0.2, 1.52, -0.7], [0.2, 1.52, -0.7]];
