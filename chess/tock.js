@@ -10,6 +10,9 @@ import { HEIGHT } from './pieces.js';
 import { ROBOTS } from './robots.js';
 
 export const HAND = { wait: 0.55, secs: 0.6, done: 1.25 }; // seconds: his hand reaches a piece, carries it, and the move is over
+// how his hand is turned: resting, waving, and at his chin (fingers up along the arm, palm to his face)
+const facing = (z, back) => { const y = new THREE.Vector3(...back), Z = new THREE.Vector3(...z).normalize(); y.addScaledVector(Z, -y.dot(Z)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(Z), y, Z)); };
+const FLAT = new THREE.Quaternion(), WAVE = facing([0, 1, 0.12], [0, 0, -1]), CHIN = facing([-0.6, 0.8, 0], [0.25, 0, 1]);
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = THREE.MathUtils.clamp, ease = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const BRASS = fin(0xdfaa50, { rough: 0.28, metal: 0.76, grain: 1 }), COPPER = fin(0xbd6a3e, { rough: 0.3, metal: 0.8, grain: 1 }), DARK = fin(0x2f3340, { rough: 0.5, metal: 0.5, grain: 0.5 }), PIT = fin(0x1a1512, { rough: 0.8 }), DIAL = fin(0xffffff, { rough: 0.4, grain: 1 });
 const IVORY = fin(0xf3e8cf, { rough: 0.42 }), GOLD = fin(0xf0c468, { rough: 0.22, metal: 0.85 }), STEEL = fin(0x18264f, { rough: 0.25, metal: 0.4 }), RUBY = fin(0xc21f3f, { rough: 0.15, glow: 0.12 });
@@ -82,7 +85,7 @@ export function createTock(scene) {
   add(neck, ball(0.014, 12), COPPER, at(0, H - 0.045, 0.168)); // a rivet of a nose
   add(neck, pipe(0.035, 0.024, 0.045, 14), COPPER, at(0, H + 0.12, 0, -PI / 2)); const key = rig.bone(neck, 0, H + 0.165, 0); add(key, pipe(0.011, 0.011, 0.045, 10), GOLD, at(0, 0, 0, -PI / 2)); for (const s of [-1, 1]) add(key, hoop(0.031, 0.0095, 20, 8), BRASS, at(s * 0.034, 0.068, 0)); add(key, ball(0.013, 10), COPPER, at(0, 0.055, 0));
 
-  const arms = [-1, 1].map(s => ({ ...createArm(rig, root, s, { body: BRASS, trim: COPPER, dark: DARK }), p: V(s * 0.31, 0.765, 0.43), pitch: 0, yaw: 0, curl: 0, job: null }));
+  const arms = [-1, 1].map(s => ({ ...createArm(rig, root, s, { body: BRASS, trim: COPPER, dark: DARK }), p: V(s * 0.31, 0.765, 0.43), turn: new THREE.Quaternion(), bend: 0.8, curl: 0, job: null, goal: FLAT, since: 0 }));
   const skin = drawSkin(), mesh = rig.build(scene, finishMaterial({ map: picture(skin) }), V(0, 1, -0.6), 1.1);
   // ---- other robots (robots.js) are the same machine in other metal: repainted, renamed, and with a head of another shape
   const paint0 = mesh.geometry.attributes.color.array.slice(), PAINT = new Map([[BRASS, 'body'], [COPPER, 'trim'], [DARK, 'dark'], [IRIS, 'eye'], [IVORY, 'hair'], [GOLD, 'gold'], [WHEEL[0], 'body'], [WHEEL[1], 'trim']]), tint = new THREE.Color(); let worn = 'tock';
@@ -126,14 +129,17 @@ export function createTock(scene) {
           j.t += dt; if (!j.o.parent || j.t > j.wait + j.secs + 0.08) { a.job = null; } else {
             G.copy(j.o.position).sub(root.position); G.y += j.up; const q = ease(j.t / j.wait);
             if (j.t < j.wait) { a.p.lerpVectors(j.from, G, q); a.p.y += Math.sin(q * PI) * 0.09 + ease(q * 2) * ease(2 - q * 2) * 0.03; a.curl += (Math.min(1, q * 2) + ease((j.t - j.wait + 0.12) / 0.12) - a.curl) * Math.min(1, dt * 20); } else { a.p.copy(G); a.curl = j.t > j.wait + j.secs ? 1.3 : 2; }
-            a.pitch -= a.pitch * k; a.yaw -= a.yaw * k * 2;
+            a.turn.slerp(FLAT, k); a.bend += (1.6 - a.bend) * k; a.goal = null; // a straight grip matters more than the wrist here
           }
         }
         if (!a.job) { // resting by the board, stroking his mustache, or both hands in the air
-          let c = 0, r = 0, y = 0; G.set(s * 0.31, 0.767, 0.43); if (busy && i && since > 0.15 && since < 4.6) { G.set(0.125 + Math.sin(t * 4) * 0.02, 1.165 + Math.sin(t * 4 + 1) * 0.012, 0.225); r = -1.35; y = 2.75; c = 1.2 + Math.sin(t * 4) * 0.4; } else if (act === 'cheer' && since < 2) { G.set(s * (0.4 + Math.sin(since * 13) * 0.03), 1.4 + Math.sin(since * 13 + i) * 0.05, 0.24); r = -1.45; } else G.y += Math.sin(t * 1.3 + i * 2) * 0.002;
-          const far = Math.hypot(G.x - a.p.x, G.z - a.p.z); a.p.lerp(G, 1 - Math.exp(-dt * 6)); if (!r && far > 0.06) a.p.y = Math.max(a.p.y, 0.83 + Math.min(0.06, far * 0.3)); a.pitch += (r - a.pitch) * k; a.yaw += (y - a.yaw) * k; a.curl += (c - a.curl) * k; // his hand stays above the pieces on its way home
+          let c = 0, goal = FLAT; G.set(s * 0.31, 0.767, 0.43);
+          if (busy && i && since > 0.15 && since < 4.6) { goal = CHIN; const rub = Math.sin(t * 4) * 0.012; G.set(0.112 - rub, 1.125 + rub * 0.8, 0.15); c = 0.75 + Math.sin(t * 4 + 1) * 0.2; }
+          else if (act === 'cheer' && since < 2) { goal = WAVE; G.set(s * (0.4 + Math.sin(since * 13) * 0.03), 1.4 + Math.sin(since * 13 + i) * 0.05, 0.24); } else G.y += Math.sin(t * 1.3 + i * 2) * 0.002;
+          if (a.goal !== goal) { a.goal = goal; a.since = 0; } a.since += dt; const soft = 1 - Math.exp(-dt * 7 * Math.min(1, a.since / 0.35)); // sets off gently
+          const far = Math.hypot(G.x - a.p.x, G.z - a.p.z); a.p.lerp(G, soft); if (goal === FLAT && far > 0.06) a.p.y = Math.max(a.p.y, 0.83 + Math.min(0.06, far * 0.3)); a.turn.slerp(goal, soft); a.bend += (0.8 - a.bend) * k; a.curl += (c - a.curl) * soft; // his hand stays above the pieces on its way home
         }
-        for (let n = 0; n < 4; n++) taps[n] = !a.job && i === (Math.floor(drum) & 1) && drum < 1.6 && n < 3 ? Math.max(0, Math.sin((1.6 - drum) * 11 - n * 0.9)) : 0; a.pose(S, a.p, { pitch: a.pitch, yaw: a.yaw, curl: a.curl, tap: taps });
+        for (let n = 0; n < 4; n++) taps[n] = !a.job && i === (Math.floor(drum) & 1) && drum < 1.6 && n < 3 ? Math.max(0, Math.sin((1.6 - drum) * 11 - n * 0.9)) : 0; a.pose(S, a.p, { turn: a.turn, bend: a.bend, curl: a.curl, tap: taps });
       });
     },
   };
