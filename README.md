@@ -337,7 +337,7 @@ The home menu has three big choices, **Play**, **Challenges** and **Lessons**, w
 - **Lessons.** Seven short lessons: Rook, Bishop, Queen, Knight, King, Pawn and Special Moves (castling, en passant, promotion). Most steps ask you to collect every coin with one piece, and tell you the fewest moves it can be done in. The rest ask for the right move in a real position, with a **Hint** button. Do them in any order and skip what you know.
 - **Free Board.** Move both sides by the real rules, with check, checkmate, draws, promotion and **Take Back**.
 - **Three chess sets:** Classic Wood, Marble and Robot, each with its own board. Every kind of piece keeps its height and its hat in all three (ball, battlements, horse, slit, crown points, cross), so what you learn in one set works in the others.
-- **The hall.** Three times of day (Sunset, Night, Rainy Evening) and four background sounds, each with its own volume: the fire, the ticking clocks, a slow music box that never plays quite the same tune twice, and rain. The windows look out over a city that stays far away when you lean.
+- **The hall.** High on the left hangs a portrait of **Old Old Tock**, the way he looked before he was rebuilt. Three times of day (Sunset, Night, Rainy Evening) and four background sounds, each with its own volume: the fire, the ticking clocks, a slow music box that never plays quite the same tune twice, and rain. The windows look out over a city that stays far away when you lean.
 - **Legal squares glow** when you pick up a piece. A move that isn't allowed goes back to where it came from.
 
 **On the Quest:** tap **Enter VR** and stay seated. Bare hands work best: pinch a piece with your thumb and pointer finger, then let go over a square. The gloves bend with your real fingers. With controllers, squeeze the grip or trigger instead. You can also point at a piece from further away. Point at the card and pinch (or pull the trigger) to press a button, or push it with your finger. Hold the Quest button to recentre if the table is in the wrong place. **Table Height** in Settings moves the table a little each time, and your height is remembered.
@@ -567,7 +567,8 @@ chess/              Chess Quest (uses stomp/lib's Three.js)
   carve.js          shaping tools: turned and carved solids, gears, tapered tubes
   hall.js           puts the hall together and runs it: lights, fire, dust, time of day, saved choices (window.__chess.hall)
   room.js           the bare hall (floor, walls, roof, window frames, painted lamplight) and the table
-  furnish.js        what stands in the hall: shelves, fireplace, armchairs, trophies, clocks, lanterns, rugs
+  furnish.js        what stands in the hall: shelves, fireplace, armchairs, trophies, clocks, lanterns, rugs, pictures
+  old-tock.jpg      the painting of the first Old Tock
   outside.js        the view from the windows (one shader): sky, clouds, city lights, rain on the glass; the times of day
   ambience.js       fire, clock ticks, rain and the music box
   kit.js            shape and texture helpers, bake() merges a model into a few draw calls
