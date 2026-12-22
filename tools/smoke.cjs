@@ -266,7 +266,16 @@ function check(name, t) {
       const t = await open(browser, base, name);
       try {
         await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 });
-        await t.page.click('#btnScreen'); await settle(t.page, 500);
+        // the way in on a screen: the camera drifts round the hall, stays in the room and under the budget, swoops into the seat, and a tap skips it. Short after the first time that day, never in VR
+        const wy = await t.page.evaluate(() => {
+          const C = window.__chess, F = C.fly, c = C.camera, I = C.renderer.info.render, at = () => c.position.toArray().map(x => +x.toFixed(2)).join(), out = { tour: document.body.classList.contains('tour'), tris: 0, calls: 0, far: 0, near: 9 };
+          const room = () => { out.far = Math.max(out.far, Math.hypot(c.position.x, c.position.z)); out.near = Math.min(out.near, Math.hypot(c.position.x, c.position.y - 1.3, c.position.z + 0.84)); };
+          for (let i = 0; i < 90; i++) { for (let j = 0; j < 9; j++) { F.update(0.1, 'menu'); room(); } if (i % 10 === 0) { C.renderer.render(C.scene, c); out.tris = Math.max(out.tris, I.triangles); out.calls = Math.max(out.calls, I.calls); } }
+          C.begin('screen'); out.long = F.flying && F.long; for (let i = 0; i < 40; i++) { F.update(0.1, 'screen'); room(); } out.sat = !F.flying && at(); out.kept = +localStorage.getItem('chess:intro') > 20000;
+          C.leave(); F.update(0.1, 'menu'); C.begin('screen'); out.short = F.flying && !F.long; F.update(0.1, 'screen'); dispatchEvent(new PointerEvent('pointerdown')); out.skip = !F.flying && at() === out.sat && !document.body.classList.contains('flying'); C.leave(); C.begin('vr'); out.vr = !F.flying; C.leave(); return out;
+        });
+        const wl = `the way in: ${Math.round(wy.tris / 1000)}k tris, ${wy.calls} draws at most`; wy.tour && wy.long && wy.sat === '0,1.62,0.74' && wy.kept && wy.short && wy.skip && wy.vr && wy.far < 5.5 && wy.near > 1.2 && wy.tris <= CHESS_BUDGET.tris && wy.calls <= CHESS_BUDGET.calls ? ok(wl) : fail(`${name}: the way in ${JSON.stringify(wy)}`);
+        await t.page.click('#btnScreen'); await t.page.keyboard.press('Shift'); await settle(t.page, 500);
         const s = await t.page.evaluate(() => { const i = window.__chess.renderer.info.render; return { tris: i.triangles, calls: i.calls }; });
         const line = `full board: ${Math.round(s.tris / 1000)}k tris, ${s.calls} draws (budget ${CHESS_BUDGET.tris / 1000}k, ${CHESS_BUDGET.calls})`;
         if (s.tris > CHESS_BUDGET.tris || s.calls > CHESS_BUDGET.calls) fail(line); else ok(line);

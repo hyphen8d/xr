@@ -13,7 +13,7 @@ const EDGE = SQ * 4.6, TALL = Y0 + 0.12; // the board with its frame, and room f
 const FIT = [[-EDGE, Y0, -EDGE], [EDGE, Y0, -EDGE], [-EDGE, Y0, EDGE], [EDGE, Y0, EDGE], [-SQ * 3.5, TALL, -SQ * 3.5], [SQ * 3.5, TALL, -SQ * 3.5]];
 const HEAD = [[-0.2, 1.13, -0.7], [0.2, 1.13, -0.7], [-0.2, 1.52, -0.7], [0.2, 1.52, -0.7]];
 
-export function createScreen({ renderer, scene, camera, dolly, tock, clock, play, ui, save, mode }) {
+export function createScreen({ renderer, scene, camera, dolly, tock, clock, play, ui, save, mode, fly }) {
   const $ = (id) => document.getElementById(id), panel = $('card'), slot = $('face'), body = document.body.classList;
   const mug = new THREE.PerspectiveCamera(40, 1, 0.1, 60), v = new THREE.Vector3(); mug.position.set(0, 1.36, 0.35); mug.lookAt(0, 1.33, -0.7);
   let table = save.json('view', 'big') === 'table', key = '', window_ = null, room = null; // window_: where the face goes; room: the part of the page the board has (none when a menu fills it). Both [x, y, w, h]
@@ -38,7 +38,7 @@ export function createScreen({ renderer, scene, camera, dolly, tock, clock, play
       camera.position.set(0, 1.62, 0.74); camera.lookAt(0, 0.98, -0.2); camera.setViewOffset(vw, vh, 0, 0, w, h); camera.updateProjectionMatrix(); play.closer.aim();
     }
     const r = body.contains('faced') ? slot.getBoundingClientRect() : null; window_ = r && r.width > 4 ? [r.left, r.top, r.width, r.height] : null;
-    if (window_) fit(mug, HEAD, [0, 0, r.width, r.height], r.width, r.height); key = now();
+    if (window_) fit(mug, HEAD, [0, 0, r.width, r.height], r.width, r.height); key = now(); fly.aim();
   }
   const now = () => [mode(), play.view, table, play.closer.on, panel.offsetWidth, panel.offsetHeight, panel.classList.contains('long')].join();
   function tidy() { clock.root.visible = mode() !== 'screen'; play.tray.hide(big()); } // on a screen the panel has Hint, Take Back and the captured pieces
@@ -55,7 +55,7 @@ export function createScreen({ renderer, scene, camera, dolly, tock, clock, play
     swap: () => playing() ? { label: table ? 'Big Board' : 'Table View', icon: table ? 'board' : 'eye', on: () => { table = !table; save.set('view', table ? 'table' : 'big'); ui.redraw(); } } : null,
     gaze: () => on() && window_ ? mug.position : null,
     face() {
-      if (!on()) { renderer.setScissorTest(false); return true; } const h = innerHeight; renderer.setScissorTest(true);
+      if (!on() || fly.flying) { renderer.setScissorTest(false); return true; } const h = innerHeight; renderer.setScissorTest(true);
       if (window_) { const [x, y, a, b] = window_; renderer.setViewport(x, h - y - b, a, b); renderer.setScissor(x, h - y - b, a, b); renderer.render(scene, mug); renderer.setViewport(0, 0, innerWidth, h); }
       if (!room) return false; const [x, y, a, b] = room; renderer.setScissor(x, h - y - b, a, b); return true;
     },

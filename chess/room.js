@@ -50,7 +50,7 @@ export function buildRoom(scene, hall) {
   for (const d of WINDOWS) {
     const w = group(0, 0, 0, root); w.position.copy(at(d, 6.8, 1.2)); w.lookAt(0, 1.2, 0);
     ring(0.72, 0.06, trim, 0, 2, 0.03, w, Math.PI, 14); for (const s of [-1, 1]) rbox(0.12, 2, 0.12, 0.02, trim, s * 0.72, 1, 0.03, w, 0);
-    rbox(1.7, 0.1, 0.3, 0.02, trim, 0, 0, 0.09, w, 0); rbox(0.04, 2.7, 0.04, 0.01, trim, 0, 1.35, 0.03, w, 0); for (const y of [0.68, 1.36, 2.02]) rbox(1.4, 0.035, 0.04, 0.01, trim, 0, y, 0.03, w, 0);
+    rbox(1.7, 0.1, 0.3, 0.02, trim, 0, 0, 0.09, w, 0); rbox(0.04, 2.7, 0.04, 0.01, trim, 0, 1.35, 0.03, w, 0); for (const y of [0.68, 1.36, 2.02]) rbox(1.4, 0.035, 0.034, 0.01, trim, 0, y, 0.03, w, 0);
   }
   for (let i = 0; i < 9; i++) { // pillars
     const c = group(0, 0, 0, root); c.position.copy(at(i * 40 + 20, 6.6)); const m = matte(0x8a6c80);

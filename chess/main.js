@@ -4,10 +4,10 @@
 // Who does what: hall.js the hall (room.js, furnish.js, outside.js, ambience.js), pieces.js the chess set, board.js the board, tock.js the coach, voice.js how he talks,
 // ui.js the card and speech bubble, control.js picking up and placing, lessons.js the refresher's steps,
 // play.js the flow, match.js full games, quest.js the challenges (positions in puzzles.js), daily.js the Daily Puzzle and its streak, run.js Beat The Clock, engine.js Stockfish, save.js saved progress.
-// closer.js Look Closer: shrink and stand on the board. icons.js the card's pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces. screen.js the view and the panel on an iPad, phone or computer.
+// closer.js Look Closer: shrink and stand on the board. icons.js the card's pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces. screen.js the view and the panel on an iPad, phone or computer, flyby.js the way in there: round the hall, then down into the seat.
 //
 // Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game (1 to 6: the level; add &side=black to play Black), ?quest=pawn (knight, bishop, rook, queen, king, or place for the placement round) a set of challenges, ?daily=5 the Daily Puzzle as if it were day 5 of a streak,
-// ?run=1 Beat The Clock, ?engine=1 the engine speed test, ?time=night (sunset, rain) the time of day in the hall (add &sky=1 for a shooting star or thunder every few seconds), ?set=marble (wood, robot) a chess set.
+// ?run=1 Beat The Clock, ?engine=1 the engine speed test, ?time=night (sunset, rain) the time of day in the hall (add &sky=1 for a shooting star or thunder every few seconds), ?set=marble (wood, robot) a chess set, ?intro=1 the full swoop into the seat every time.
 import * as THREE from 'three';
 import { reflections } from './room.js';
 import { createHall } from './hall.js';
@@ -23,9 +23,10 @@ import { createEngine } from './engine.js';
 import { LESSONS, lessonCheck } from './lessons.js';
 import { Save } from './save.js';
 import { createScreen } from './screen.js';
+import { createFlyby } from './flyby.js';
 
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search);
-if (['lesson', 'free', 'game', 'side', 'quest', 'daily', 'run', 'engine', 'time', 'set', 'sky'].some(f => Q.has(f))) Save.off();
+if (['lesson', 'free', 'game', 'side', 'quest', 'daily', 'run', 'engine', 'time', 'set', 'sky', 'intro'].some(f => Q.has(f))) Save.off();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -50,12 +51,13 @@ let lift = THREE.MathUtils.clamp(+Save.json('table', 0) || 0, -20, 20); // the m
 addEventListener('resize', () => { if (!renderer.xr.isPresenting) { ui.redraw(); screen.frame(); } });
 
 // ---------------------------------------------------------------- starting and stopping
-let mode = 'menu', placed = false; screen = createScreen({ renderer, scene, camera, dolly, tock, clock, play, ui, save: Save, mode: () => mode });
+const fly = createFlyby({ renderer, camera, save: Save, start: $('start'), always: Q.has('intro'), onArrive: () => tock.react('nod') });
+let mode = 'menu', placed = false; screen = createScreen({ renderer, scene, camera, dolly, tock, clock, play, ui, save: Save, mode: () => mode, fly }); fly.settle = () => screen.frame();
 function begin(m) {
-  mode = m; sfx.start(); hall.sound.start(sfx.ctx); document.body.classList.toggle('playing', m === 'screen'); $('start').style.display = 'none'; ui.setVR(m === 'vr'); control.setMode(m); placed = false; if (m === 'screen') screen.frame(); else screen.tidy();
-  const l = LESSONS.findIndex(x => x.id === Q.get('lesson')); if (Q.has('engine')) play.engineTest(); else if (Q.has('free')) play.free(); else if (Q.has('game')) play.match.open(true, Q.get('game'), { black: 'b', white: 'w' }[Q.get('side')]); else if (Q.has('quest')) play.quest.begin(Q.get('quest')); else if (Q.has('daily')) { play.daily.pretend(+Q.get('daily') || 1); play.daily.open(); } else if (Q.has('run')) play.run.open(); else if (l >= 0) play.lesson(l); else play.menu(true);
+  mode = m; if (m === 'vr') fly.stop(); sfx.start(); hall.sound.start(sfx.ctx); document.body.classList.toggle('playing', m === 'screen'); $('start').style.display = 'none'; ui.setVR(m === 'vr'); control.setMode(m); placed = false; if (m === 'screen') screen.frame(); else screen.tidy();
+  const l = LESSONS.findIndex(x => x.id === Q.get('lesson')); if (Q.has('engine')) play.engineTest(); else if (Q.has('free')) play.free(); else if (Q.has('game')) play.match.open(true, Q.get('game'), { black: 'b', white: 'w' }[Q.get('side')]); else if (Q.has('quest')) play.quest.begin(Q.get('quest')); else if (Q.has('daily')) { play.daily.pretend(+Q.get('daily') || 1); play.daily.open(); } else if (Q.has('run')) play.run.open(); else if (l >= 0) play.lesson(l); else { play.menu(true); if (m === 'screen') fly.swoop(); }
 }
-function leave() { mode = 'menu'; hall.sound.stop(); timers.length = 0; document.body.classList.remove('playing'); play.leave(); control.setMode('off'); ui.setVR(false); $('start').style.display = 'flex'; screen.frame(); }
+function leave() { mode = 'menu'; fly.stop(); hall.sound.stop(); timers.length = 0; document.body.classList.remove('playing'); play.leave(); control.setMode('off'); ui.setVR(false); $('start').style.display = 'flex'; screen.frame(); }
 // sit the player at the table: head at EYE, facing Old Tock (at the start, and when they recentre)
 const p = new THREE.Vector3(), f = new THREE.Vector3();
 function seat() { camera.getWorldDirection(f); const yaw = Math.atan2(-f.x, -f.z) - dolly.rotation.y; dolly.rotation.y = -yaw; p.copy(camera.position).applyAxisAngle(dolly.up, -yaw); dolly.position.copy(EYE).sub(p); dolly.position.y -= lift / 100; }
@@ -78,9 +80,9 @@ renderer.setAnimationLoop((now) => {
   clock.update(dt); play.tray.update(dt); play.closer.update(dt); play.run.update(dt);
   if (mode === 'vr' && !placed && camera.position.lengthSq() > 0.01 && ++since > 3) { since = 0; placed = true; play.closer.on ? play.closer.recentre() : seat(); }
   for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
-  dolly.updateMatrixWorld(); control.update(); board.update(dt, time); camera.getWorldPosition(you); voice.update(now); tock.update(dt, screen.gaze() || you); hall.update(dt, camera);
+  dolly.updateMatrixWorld(); control.update(); board.update(dt, time); camera.getWorldPosition(you); voice.update(now); tock.update(dt, fly.gaze() || screen.gaze() || you); fly.update(raw / 1000, mode); hall.update(dt, camera);
   if (screen.face()) renderer.render(scene, camera);
 });
 screen.frame(); board.set({ a1: 'R', b1: 'N', c1: 'B', d1: 'Q', e1: 'K', f1: 'B', g1: 'N', h1: 'R', a2: 'P', b2: 'P', c2: 'P', d2: 'P', e2: 'P', f2: 'P', g2: 'P', h2: 'P', a8: 'r', b8: 'n', c8: 'b', d8: 'q', e8: 'k', f8: 'b', g8: 'n', h8: 'r', a7: 'p', b7: 'p', c7: 'p', d7: 'p', e7: 'p', f7: 'p', g7: 'p', h7: 'p' });
 
-window.__chess = { renderer, scene, camera, dolly, board, tock, hall, ui, voice, control, play, screen, engine, LESSONS, lessonCheck, begin, leave, seat, get lift() { return lift; }, get mode() { return mode; } };
+window.__chess = { renderer, scene, camera, dolly, board, tock, hall, ui, voice, control, play, screen, fly, engine, LESSONS, lessonCheck, begin, leave, seat, get lift() { return lift; }, get mode() { return mode; } };
