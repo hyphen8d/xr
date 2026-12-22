@@ -6,7 +6,7 @@
 // In VR the dolly shrinks, with you inside it, so your hands and the space between your eyes shrink too. Distances in the
 // fog are measured in your own size, so the fog has to stretch by the same amount.
 import * as THREE from 'three';
-import { SQ, Y0, FILES, sqX, sqZ } from './board.js';
+import { SQ, Y0, FILES, near, sqX, sqZ } from './board.js';
 
 const TINY = 1 / 15, EYE = 2.5, BEHIND = 1.9; // your size; eye height and how far behind the piece, in squares
 const CARD = TINY * 6;                          // how big the card is up there: it looks as big as it does at the table
@@ -37,8 +37,8 @@ export function createCloser({ scene, camera, dolly, board, control, ui, sfx, in
   function edge() { eye.set(0, Y0 + SQ * 3, SQ * 5.1); yaw = turn = 0; tilt = -0.3; board.unmark(); aim(); show('On The Board', ['Point at any piece to stand behind it and see what it attacks.']); }
   function stand(s) {
     const o = game.get(s); if (!o) { eye.set(sqX(s), Y0 + SQ * EYE, sqZ(s)); board.unmark(); aim(); show('An Empty Square', ['Point at any piece to stand behind it.'], true); return; }
-    const side = o.color === 'w' ? 1 : -1, a = attacks(game, s), names = (l) => { const n = {}; for (const t of l) { const k = NAME[game.get(t).type].toLowerCase(); n[k] = (n[k] || 0) + 1; } return list(Object.entries(n).map(([k, c]) => c > 1 ? `${['two', 'three', 'four', 'five'][c - 2] || c} ${k}s` : `the ${k}`)); };
-    eye.set(sqX(s), Y0 + SQ * EYE, sqZ(s) + side * SQ * BEHIND); yaw = o.color === 'w' ? 0 : Math.PI; turn = 0; tilt = -0.42;
+    const side = o.color === near ? 1 : -1, a = attacks(game, s), names = (l) => { const n = {}; for (const t of l) { const k = NAME[game.get(t).type].toLowerCase(); n[k] = (n[k] || 0) + 1; } return list(Object.entries(n).map(([k, c]) => c > 1 ? `${['two', 'three', 'four', 'five'][c - 2] || c} ${k}s` : `the ${k}`)); };
+    eye.set(sqX(s), Y0 + SQ * EYE, sqZ(s) + side * SQ * BEHIND); yaw = side > 0 ? 0 : Math.PI; turn = 0; tilt = -0.42;
     board.unmark(); for (const t of a.empty) board.mark(t, 'from'); for (const t of a.takes) board.mark(t, 'bad'); for (const t of a.guards) board.mark(t, 'good'); aim();
     show(`${o.color === 'w' ? 'White' : 'Black'} ${NAME[o.type]}`, [a.takes.length ? `Red: it attacks ${names(a.takes)}.` : 'It attacks no piece right now.', a.guards.length ? `Green: it guards ${names(a.guards)}.` : '', a.empty.length ? 'Gold: the empty squares it watches.' : ''].filter(Boolean), true);
   }

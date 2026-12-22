@@ -16,12 +16,13 @@ function targets(g, sq) {
 const safe = (g, m) => !g.moves({ verbose: true }).some(x => x.to === m.to); // after m: nobody can legally take the piece that moved
 const both = (t) => t[0].type === t[1].type ? `both ${NAME[t[0].type]}s` : `the ${NAME[t[0].type]} and the ${NAME[t[1].type]}`;
 
-function whyBad(g, before, after, was) { // g: after the move, Black to answer
+function whyBad(g, before, after, was) { // g: after the move, the other side to answer
+  const They = g.turn() === 'w' ? 'White' : 'Black';
   const top = after.lines[0], had = before.lines[0], r = (() => { try { return g.move(after.best); } catch (e) { return null; } })();
-  if (r && g.isCheckmate()) return `Black's ${NAME[r.piece]} can go to ${r.to}, and that is checkmate.`;
+  if (r && g.isCheckmate()) return `${They}'s ${NAME[r.piece]} can go to ${r.to}, and that is checkmate.`;
   if (had?.mate === 1) return 'You have checkmate in one here. Can you see it?';
-  if (r?.captured && (safe(g, r) || WORTH[r.captured] > WORTH[r.piece])) return `Black's ${NAME[r.piece]} can take your ${NAME[r.captured]} on ${r.to}.`;
-  if (r && safe(g, r)) { const t = targets(g, r.to); if (t.length > 1) return `Black's ${NAME[r.piece]} can go to ${r.to} and attack ${both(t)} at once.`; }
+  if (r?.captured && (safe(g, r) || WORTH[r.captured] > WORTH[r.piece])) return `${They}'s ${NAME[r.piece]} can take your ${NAME[r.captured]} on ${r.to}.`;
+  if (r && safe(g, r)) { const t = targets(g, r.to); if (t.length > 1) return `${They}'s ${NAME[r.piece]} can go to ${r.to} and attack ${both(t)} at once.`; }
   if (top?.mate > 0) return 'Your king would be in real trouble.';
   const h = new Chess(was); let b = null; try { b = h.move(before.best); } catch (e) {}
   if (b?.captured && WORTH[b.captured] >= 3 && safe(h, b)) return `There is a free ${NAME[b.captured]} on ${b.to}.`;
