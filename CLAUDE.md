@@ -7,7 +7,7 @@ WebXR games for Colson (a kid) to play on a Meta Quest 3S, served by GitHub Page
 - **Never write `?v=` numbers** in imports or script tags. The deploy (`.github/workflows/deploy.yml` running `tools/stamp.cjs`) stamps every script with the commit id. Hand-written numbers break this and fail the check.
 - **Many threads merge in parallel.** Keep diffs small and local. Put a new feature in its own module (`stomp/<feature>.js`) and add only short hook calls in `main.js`. Don't reformat or reorder code you aren't changing.
 - **Saved progress** goes only through `stomp/save.js`. Add new keys to `KEYS`. Never change what an existing key holds: bump `SCHEMA` and add a `MIGRATE` step. Test flags (`?lvl`, `?sb`, `?boss`) must never write saves. Losing Colson's progress is the worst bug we can ship.
-- **Version label** lives only in `version.js`. Bump it only when Matthew names a release.
+- **Version labels** live only in `version.js`: `XR_VERSION` for the site, and `GAME_VERSIONS` for a game with its own (Chess Quest). Chess Quest's release notes in the README are sorted into New, Better and Fixed. Bump it only when Matthew names a release.
 
 ## Game rules from Matthew (don't undo these)
 - Citizens are never hurt or killed. Any hit makes them hop, scatter or run away. No gore, and no odd hair-colour "wig" effects.

@@ -403,7 +403,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - **No build step.** Every page is plain static HTML and JavaScript modules. Edit a file and reload.
 - **Three.js is vendored** in each game's `lib/` folder (r187), so nothing loads from a CDN.
 - **Hosting:** GitHub Pages at https://hyphen8d.github.io/xr/. Merging to `main` runs the Deploy to Pages action ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)), which publishes the site.
-- **Version:** lives in one place, [`version.js`](version.js). The hub and the Kaiju Stomp menu show it in the bottom-right corner. Bump it there for a new release.
+- **Version:** lives in one place, [`version.js`](version.js). The hub and every game's start screen show it in the bottom-right corner. Chess Quest has its own version there (`GAME_VERSIONS`), the rest share `XR_VERSION`. Bump it there for a new release.
 - **Cache busting is automatic.** Never write `?v=` numbers by hand. On deploy, [`tools/stamp.cjs`](tools/stamp.cjs) adds `?v=<commit>` to every script link, so browsers always load fresh, matching code.
 - **Checks:** every pull request runs [`tools/smoke.cjs`](tools/smoke.cjs) headless. It loads every test link, fails on errors, duplicate modules or lost saves, and keeps triangles and draw calls under a budget, both at the start of a city and while smashing it. Run it yourself with `node tools/smoke.cjs`.
 - **Saved progress** goes through each game's own `save.js` only ([`stomp/save.js`](stomp/save.js), [`pond/save.js`](pond/save.js), [`robot/save.js`](robot/save.js), [`chess/save.js`](chess/save.js)). It has a schema number and makes a backup before migrating.
@@ -438,7 +438,7 @@ Then open http://localhost:8000/. Desktop and touch modes work locally. VR needs
 
 ```
 index.html          the hub (game picker)
-version.js          the version number shown on the menus
+version.js          the version numbers shown on the menus (the site's, and Chess Quest's own)
 testmode.js         hidden Test Mode panel on the hub (tap the version 5 times)
 assets/             shared font (Lilita One) used by the hub and game menus
 stomp/              Kaiju Stomp
@@ -584,6 +584,26 @@ chess/              Chess Quest (uses stomp/lib's Three.js)
 To add a game, make a new folder next to `stomp/` and add a tile for it in the root `index.html`.
 
 ## Release history
+
+### Chess Quest
+
+Chess Quest has its own version number. From Beta 2 on, its notes are sorted into **New**, **Better** and **Fixed**.
+
+**Beta 1** (December 2026): the first full version.
+
+- **Play:** full games against six robots, each harder to beat than the last (Old Tock, Pip, Dot, Rivet, Vane, Zenith), with mistakes like a person's. Hint, Take Back, and a game that waits for you.
+- **Coach:** Old Tock warns you before a big mistake and says why, and points out good finds.
+- **Game review:** the moments that mattered in your last game, with the stronger move and one tip.
+- **Challenges:** 2,407 positions in six ranks, Pawn to King, with three-step hints. Find My Rank picks where to start, and Second Look brings missed questions back on later days.
+- **Lessons:** seven short ones, from Rook to Special Moves.
+- **Look Closer:** shrink, stand behind any piece and see what it attacks.
+- **Free Board:** move both sides by the real rules.
+- **Hands:** bare hands with gloves that follow your fingers, controllers, touch or mouse. Table Height moves the table to suit you.
+- **The place:** a clock tower hall with a glass roof, three times of day, and background sounds with their own volumes.
+- **The table:** three chess sets, captured pieces beside the board, and a chess clock with real Hint and Take Back buttons.
+- **Saved progress:** lessons, ranks, wins, your current game and your settings.
+
+### The site, Kaiju Stomp, Blossom Pond and Runaway Robot
 
 - **Beta 3** (December 2026): **Runaway Robot** arrived as a new game: pump your arms to run a small robot down a winding chase track that's new every run, away from goofy Crusher Drones. It has bolts in rows with a Row Bonus, low pipes to really duck under, crate walls to climb hand over hand, jump pads and slides, short stages that get longer, a combo meter, power-ups (Rocket Boost, Magnet, Shield), CLOSE ONE! near misses, a best-run ghost, chase music that speeds up with you, and a Garage to spend bolts on paint, stripes, antennas, stickers and parts (saved). A Dev mode (`?dev=1`) has toggles and tuning sliders in the headset. Kaiju Stomp got themed cities with a fresh layout every visit, keep smashing after a city falls (Next City or Victory Lap), and iPhone and iPad layouts. Blossom Pond got 1 to 20 minute sessions with a minute Gong, Silent Sit, streak and koi progress, Rain, Day/Night by the real clock, the Gratitude Lantern that rises into a star, detailed koi, fireflies and butterflies, more cherry trees, hand tracking, a Stats page and an iPhone pass. Before that: Kaiju Stomp rumble, wobble and crunch, new armoured hands, golden Kaiju King claws, detailed vehicles, the monster's shadow, comic pop-ups, one kind of progress (monster level), the What's New screen, and the hub's Test Mode panel.
 - **Beta 2** (December 2026): smoother and calmer (about half the triangles drawn, an open space around you at the start of each city, at most 3 pop-up words at once with a combo counter, banners that wait their turn, and a new Blue Dusk twilight), the Trophy Room with star unlocks and saved progress (Continue City N), tiny citizens (runners, cheering fans, breath reactions), Monster Level Ups (XP and a new power each level), monster personality (blinks, snorts, fidgets, victory poses) and grab-and-throw cars and buses. Also everything below that landed after Beta 1.
