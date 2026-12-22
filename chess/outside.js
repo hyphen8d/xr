@@ -3,7 +3,7 @@
 // two rows of buildings with lights that come and go, and rain on the glass.
 import * as THREE from 'three';
 import { merge, seeded } from './kit.js';
-import { at, WINDOWS } from './room.js';
+import { at, WINDOWS, ROOF } from './room.js';
 
 // Everything that changes with the time of day. hemi, rim and lamp are used by hall.js; the light on the board (key) stays nearly the same.
 const T = (o) => { for (const k in o) if (typeof o[k] === 'string') o[k] = new THREE.Color(o[k]); return o; };
@@ -68,5 +68,33 @@ export function createOutside(noise) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
-  return { mesh: new THREE.Mesh(g, mat), uniforms };
+  // the glass roof: the same sky overhead, laid out flat above you so it has no pinched middle, and rain running down the slope
+  const cone = new THREE.ConeGeometry(ROOF.r, ROOF.h, 36, 1, true); cone.translate(0, ROOF.y + ROOF.h / 2, 0);
+  const roof = new THREE.Mesh(cone, new THREE.ShaderMaterial({ uniforms, side: THREE.BackSide,
+    vertexShader: 'varying vec3 vP; void main() { vP = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }',
+    fragmentShader: `
+      uniform sampler2D uNoise; uniform float uTime, clouds, stars, lamp, rain; uniform vec3 top, mid, low, sun, cloud; varying vec3 vP;
+      float hash(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+      void main() {
+        vec3 d = normalize(vP - cameraPosition); float wet = 0.;
+        if (rain > 0.01) { // streams down each pane, and drops landing on the glass
+          float r = length(vP.xz), a = atan(vP.x, vP.z) * 38.2, id = floor(a), h = hash(vec2(id, 5.)), f = fract(r * 0.5 - uTime * (0.1 + 0.12 * h) + h * 9.);
+          wet = 0.6 * smoothstep(0.1 + 0.06 * f, 0.02, abs(fract(a) - 0.5 + 0.09 * sin(r * 2.3 + h * 30.) + 0.3 * (h - 0.5))) * smoothstep(0.35, 0.95, f) * smoothstep(1., 0.98, f) * step(0.5, h) * smoothstep(1., 3., r);
+          vec2 q = vP.xz * 5., c = floor(q); float t = uTime * 0.8 + hash(c) * 20., n = floor(t), k = fract(t); vec2 o = vec2(hash(c + n), hash(c + n + 9.)) * 0.5 + 0.25; float dl = length(fract(q) - o);
+          wet += smoothstep(0.05, 0.02, abs(dl - k * 0.24)) * (1. - k) * step(0.5, hash(c + n * 1.7)); wet *= rain; d.xz += wet * 0.06;
+        }
+        vec2 p = d.xz / (max(d.y, 0.) + 0.3); float up = smoothstep(0.35, 1., d.y);
+        vec3 c = mix(mix(mid, top, 0.55), top, up); c += sun * 0.22 * smoothstep(0.2, 2.2, -p.y);
+        for (float i = 0.; i < 2.; i++) { // a few bright stars and many small ones
+          vec2 s = p * (15. + 22. * i) + i * 7., sc = floor(s); float h = hash(sc + 40.), z = hash(sc + 11.); c += stars * step(0.84 - 0.24 * i, h) * (0.25 + 0.75 * z * z) * smoothstep(0.05 + 0.06 * z, 0.015, length(fract(s) - 0.5 - 0.7 * (vec2(hash(sc), hash(sc + 3.)) - 0.5))) * (0.75 + 0.25 * sin(uTime * (0.4 + h) + h * 90.));
+        }
+        float band = p.x * 0.75 + p.y * 0.66 + 0.25; c += stars * vec3(0.10, 0.11, 0.2) * exp(-band * band * 5.) * (0.25 + texture2D(uNoise, p * 0.6).r) * smoothstep(0.3, 1., stars); // the Milky Way, only at night
+        float k = texture2D(uNoise, p * 0.2 + vec2(uTime * 0.0012, 0.)).r * 0.65 + texture2D(uNoise, p * 0.47 + vec2(uTime * 0.002, 0.3)).r * 0.35;
+        c = mix(c, cloud * (0.6 + 0.5 * k), clouds * smoothstep(0.48, 0.74, k) * 0.7); c += wet * 0.16 * low;
+        c += vec3(1., 0.62, 0.3) * 0.018 * lamp * smoothstep(0.75, 0.2, d.y); // a breath of lamplight on the lower glass
+        gl_FragColor = vec4(c, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` }));
+  return { mesh: new THREE.Mesh(g, mat), roof, uniforms };
 }

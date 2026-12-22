@@ -67,9 +67,10 @@ function armchair(root, x, z, tx, tz) {
   for (let i = 0; i < 6; i++) ball(0.013, BRASS, -0.2 + (i % 3) * 0.2, 0.86 + Math.floor(i / 3) * 0.2, -0.235 - Math.floor(i / 3) * 0.028, g, 5);
 }
 
-const A = { rug: [0, 0, 1024, 1024], face: [1024, 0, 512, 512], king: [1536, 0, 512, 512], hearth: [1024, 512, 512, 512], tower: [1536, 512, 512, 512] }; // where each drawing sits in the sheet
+const A = { rug: [0, 0, 1024, 1024], face: [1024, 0, 512, 512], king: [1536, 0, 512, 512], hearth: [1024, 512, 512, 512], tower: [1536, 512, 512, 512], tock: [0, 1024, 512, 640], plate: [512, 1024, 512, 96] }; // where each drawing sits in the sheet
+const TOCK = new Image(); TOCK.src = new URL('old-tock.jpg', import.meta.url).href; // a painting of the first Old Tock (the tock.js of PR 138 to 142), made from a render of him
 function sheet() {
-  return canvasTexture(2048, 1024, (g) => {
+  let pen; const t = canvasTexture(2048, 1664, (g) => { pen = g;
     const cut = (k, f) => { const [x, y, w, h] = A[k]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(w, h); g.restore(); }, disc = (r, f, s, lw) => { g.beginPath(); g.arc(0, 0, r, 0, 7); if (f) { g.fillStyle = f; g.fill(); } if (s) { g.strokeStyle = s; g.lineWidth = lw; g.stroke(); } };
     const weave = (w, h) => { g.globalAlpha = 0.07; for (let i = 0; i < h; i += 3) { g.fillStyle = i % 2 ? '#000' : '#fff'; g.fillRect(0, i, w, 1); } for (let i = 0; i < w; i += 3) { g.fillStyle = i % 2 ? '#000' : '#fff'; g.fillRect(i, 0, 1, h); } g.globalAlpha = 1; };
     cut('rug', (w, h) => { // round rug: rings, a band of little chess squares, a compass star under the table
@@ -87,16 +88,22 @@ function sheet() {
     });
     cut('tower', (w, h) => { const k = g.createLinearGradient(0, 0, 0, h); k.addColorStop(0, '#5c7fa6'); k.addColorStop(0.6, '#e3b98a'); k.addColorStop(1, '#58705a'); g.fillStyle = k; g.fillRect(0, 0, w, h); for (const [y, c] of [[330, '#7d8a86'], [380, '#5c7462'], [440, '#435a46']]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x / 60 + y) * 26); g.lineTo(w, h); g.fill(); }
       g.fillStyle = '#4a3a3c'; g.fillRect(226, 170, 70, 270); g.beginPath(); g.moveTo(212, 172); g.lineTo(261, 70); g.lineTo(310, 172); g.fill(); g.fillStyle = '#f6ead0'; g.beginPath(); g.arc(261, 216, 25, 0, 7); g.fill(); g.strokeStyle = '#2a2028'; g.lineWidth = 4; g.beginPath(); g.moveTo(261, 200); g.lineTo(261, 216); g.lineTo(273, 222); g.stroke(); });
+    cut('tock', (w, h) => { g.fillStyle = '#4a3220'; g.fillRect(0, 0, w, h); });
+    cut('plate', (w, h) => { g.fillStyle = '#d8ac58'; g.fillRect(0, 0, w, h); g.fillStyle = '#2a1a10'; g.font = '700 50px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Old Old Tock', w / 2, h / 2 + 2); });
   });
+  TOCK.decode().then(() => { pen.drawImage(TOCK, A.tock[0], A.tock[1], A.tock[2], A.tock[3]); t.needsUpdate = true; }).catch(() => {}); return t;
 }
 
 export function furnish(root, hall) {
   const flats = [], clocks = [], tick = []; // clocks: { o: face centre, r, sec }, tick: pendulums { o, len }
-  const flat = (k, g, parent, x, y, z) => { const o = group(x, y, z, parent), [ax, ay, aw, ah] = A[k], u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (ax + 2 + u.getX(i) * (aw - 4)) / 2048, 1 - (ay + 2 + (1 - u.getY(i)) * (ah - 4)) / 1024); flats.push({ g, o }); return o; };
+  const flat = (k, g, parent, x, y, z) => { const o = group(x, y, z, parent), [ax, ay, aw, ah] = A[k], u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (ax + 2 + u.getX(i) * (aw - 4)) / 2048, 1 - (ay + 2 + (1 - u.getY(i)) * (ah - 4)) / 1664); flats.push({ g, o }); return o; };
   const clock = (parent, x, y, z, r, sec = true, rim = BRASS) => { if (rim) { ring(r * 1.04, r * 0.1, rim, x, y, z, parent, Math.PI * 2, r > 0.28 ? 22 : 16); tube(r, r, 0.03, DARK, x, y, z - 0.02, parent, 16).rotation.x = Math.PI / 2; } clocks.push({ o: flat('face', new THREE.CircleGeometry(r, 28), parent, x, y, z + 0.006), r, sec }); };
   for (const p of LANTERNS) lantern(root, p);
   // ahead: calm shelves beside the windows, a clock over some of them (no moving second hands in front of you)
-  for (const d of [0, 40, -40, -120]) for (const s of [-1, 1]) shelf(root, d + s * 12.6);
+  for (const d of [0, 40, -40, -120]) for (const s of [-1, 1]) if (d || s < 0) shelf(root, d + s * 12.6);
+  // behind Old Tock, on your right of the window: Old Old Tock over a sideboard, instead of a bookshelf
+  const old = place(12.6, 6.86, 2.32, root); frame(old, 0.84, 1.05); flat('tock', new THREE.PlaneGeometry(0.84, 1.05), old, 0, 0, 0.012); rbox(0.5, 0.1, 0.03, 0.01, GOLD, 0, -0.62, 0.03, old, 0); flat('plate', new THREE.PlaneGeometry(0.47, 0.08), old, 0, -0.62, 0.047); limb(V(0, 0.55, 0.02), V(0, 0.61, 0.16), 0.01, GOLD, old, 0.01, 6); tube(0.03, 0.03, 0.4, GOLD, 0, 0.615, 0.17, old, 8).rotation.z = Math.PI / 2; rbox(0.36, 0.012, 0.03, 0.004, glow(0xffe0a0), 0, 0.587, 0.165, old, 0); // with a picture lamp
+  const sb = place(12.6, 6.66, 0, root); rbox(1.0, 0.78, 0.34, 0.02, OAK, 0, 0.45, 0, sb, 0); rbox(1.08, 0.05, 0.42, 0.015, DARK, 0, 0.865, 0, sb, 0); for (const s of [-1, 1]) { rbox(0.42, 0.6, 0.02, 0.008, DARK, s * 0.235, 0.46, 0.172, sb, 0); rbox(0.025, 0.025, 0.03, 0.005, BRASS, s * 0.05, 0.5, 0.19, sb, 0); rbox(0.08, 0.08, 0.3, 0.01, DARK, s * 0.44, 0.04, 0, sb, 0); tube(0.024, 0.024, 0.2, matte(0xf3ead2), s * 0.38, 1.03, 0, sb, 8); tube(0.05, 0.06, 0.04, BRASS, s * 0.38, 0.91, 0, sb, 8); ball(0.013, glow(0xffd27a), s * 0.38, 1.15, 0, sb, 5).scale.y = 1.9; } king(sb, 0, 0.89, 0, 0.3, GOLD);
   clock(place(-12.6, 6.85, 3.62, root), 0, 0, 0, 0.3, false); clock(place(12.6, 6.85, 3.62, root), 0, 0, 0, 0.3, false); clock(place(52.6, 6.85, 3.7, root), 0, 0, 0, 0.36, false, GOLD); clock(place(-52.6, 6.85, 3.7, root), 0, 0, 0, 0.36, false, GOLD);
   // left: the fireplace, armchairs and a globe
   const f = fireplace(root, -80); flat('king', new THREE.PlaneGeometry(1.0, 1.25), f, 0, 2.55, 0.335); clock(f, 0, 1.485, 0.45, 0.115, false);
@@ -117,7 +124,7 @@ export function furnish(root, hall) {
 
   // bake: paint lamplight onto everything, then 3 meshes (wood and stone, metal, glow)
   const baked = bake(root, { matte: new THREE.MeshLambertMaterial({ vertexColors: true }), metal: MATS.metal, glow: MATS.glow }); baked.children.forEach(m => { if (m.material !== MATS.glow) light(m.geometry); }); hall.add(baked);
-  const fg = merge(flats.map(({ g, o }) => ({ g, matrix: o.matrixWorld }))); light(fg); const c = fg.attributes.color, y = fg.attributes.position; for (let i = 0; i < c.count; i++) { const k = y.getY(i) < 0.01 ? 0.72 : 1.25; c.setXYZ(i, Math.min(1, c.getX(i) * k), Math.min(1, c.getY(i) * k), Math.min(1, c.getZ(i) * k)); } // pictures and clocks a little brighter, the rug under the board darker, so the board stands out
+  const fg = merge(flats.map(({ g, o }) => ({ g, matrix: o.matrixWorld }))); light(fg); const c = fg.attributes.color, y = fg.attributes.position; for (let i = 0; i < c.count; i++) { if (fg.attributes.uv.getY(i) < 640 / 1664) { c.setXYZ(i, 1.75, 1.55, 1.3); continue; } const k = y.getY(i) < 0.01 ? 0.72 : 1.25; c.setXYZ(i, Math.min(1, c.getX(i) * k), Math.min(1, c.getY(i) * k), Math.min(1, c.getZ(i) * k)); } // pictures and clocks a little brighter, the rug under the board darker, so the board stands out; Old Old Tock has his own lamp
   hall.add(new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ map: sheet(), vertexColors: true })));
 
   // moving parts: hour, minute and second hands (turned once a second) and pendulums
