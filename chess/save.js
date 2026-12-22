@@ -1,7 +1,7 @@
 // Chess Quest: the one door to saved progress, built the same way as stomp/save.js.
 //   Save.json('learn', {})   Save.set('learn', {...})
 // Rules: add new keys to KEYS. Never change what an existing key holds in place: bump SCHEMA and add a step
-// to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?game, ?quest, ?engine, ?time) call Save.off().
+// to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?game, ?quest, ?daily, ?engine, ?time) call Save.off().
 export const KEYS = {
   learn: 'chess:learn', // { rook: [2, 4, null], ... } fewest moves used on each step of each lesson (lessons.js); null = not done yet
   game: 'chess:game',   // { robot: 'tock', moves: ['e2e4', ...], side: 'b' } the full game being played, or null. side = your colour; games kept before you could play Black have none, and were White
@@ -10,6 +10,7 @@ export const KEYS = {
   side: 'chess:side',   // 'w', 'b' or 'any' (Surprise Me): the colour you like to play in a new full game (match.js)
   coach: 'chess:coach', // false = Old Tock says nothing before a big mistake in a full game
   quest: 'chess:quest', // { skill, best: { pawn: 7 }, seen: [ids], set: { rank, ids, marks } | null, miss: { id: [found, day due] }, start: 'rook' } challenges (quest.js)
+  daily: 'chess:daily', // { days: { 20444: 2 } } every Daily Puzzle solved, by day number: 2 = alone, 1 = with a hint or a second try (daily.js). The streak is counted from it, and the hub reads it
   set: 'chess:set',     // 'wood', 'marble' or 'robot': the pieces on the board (pieces.js)
   table: 'chess:table', // -20..20: how many cm higher (or lower) than usual this player likes the table in VR
   view: 'chess:view',   // 'big' or 'table': the Big Board or the seat across from the robot, on a screen (screen.js)

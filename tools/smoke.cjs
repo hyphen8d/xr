@@ -2,6 +2,7 @@
 // about a minute, locally or on every pull request (.github/workflows/check.yml).
 //
 //   node tools/smoke.cjs            (needs Playwright: npm i playwright && npx playwright install chromium)
+//   node tools/smoke.cjs 3/7        only part 3 of the 7 in PARTS below. The pull request check runs all the parts side by side
 //
 // Fails when:
 //   - any page throws a JavaScript error or logs a console error
@@ -23,6 +24,21 @@ const ROBOT_BUDGET = { tris: 150000, calls: 100 }; // Runaway Robot, per view. 2
 const CHESS_BUDGET = { tris: 170000, calls: 85 }; // Chess Quest, per view. 2026-12-21: 95k/75 before the furnished hall. Shared out: hall 57k/13, pieces and Old Tock 100k/55, cards and hands the rest
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' };
+// Who tests what when the check is split over several machines. Sized to finish together: software drawing makes each page
+// take 10 to 60 s there. A page that isn't listed runs in the last part, so a new one is never skipped.
+// Change the number of parts here and in .github/workflows/check.yml together (a mismatch fails).
+const PARTS = [
+  ['stomp/', 'stomp/?sb=1'],
+  ['hub', 'stomp/?boss=1', 'stomp/?lvl=5', 'robot/?touch=1&short=1'],
+  ['stomp/?touch=1', 'stomp/?news=1', 'robot/?bolts=500'],
+  ['stomp/?paper=1', 'pond/', 'pond/?fast=1'],
+  ['pond/?unlock=1&season=night&rain=1', 'pond/?phone=1', 'robot/'],
+  ['chess/'],
+  ['chess/?engine=1', 'robot/?dev=1&short=1', 'saved progress'],
+];
+const PART = process.argv[2];
+if (PART && !PARTS.some((_, i) => PART === `${i + 1}/${PARTS.length}`)) { console.error(`unknown part ${PART}: there are ${PARTS.length} (see PARTS)`); process.exit(1); }
+const mine = (name) => { if (!PART) return true; const i = PARTS.findIndex(p => p.includes(name)); return parseInt(PART) === (i < 0 ? PARTS.length : i + 1); };
 const fails = [];
 const fail = (msg) => { fails.push(msg); console.log('  FAIL ' + msg); };
 const ok = (msg) => console.log('  ok   ' + msg);
@@ -79,11 +95,11 @@ function check(name, t) {
   const base = `http://127.0.0.1:${srv.address().port}/`;
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   try {
-    console.log('hub');
-    { const t = await open(browser, base, ''); await settle(t.page, 1000); check('hub', t); if (!t.errs.length) ok('loads'); await t.page.close(); }
+    if (mine('hub')) { console.log('hub'); const t = await open(browser, base, ''); await settle(t.page, 1000); check('hub', t); if (!t.errs.length) ok('loads'); await t.page.close(); }
 
     for (const q of ['', '?sb=1', '?boss=1', '?lvl=5', '?touch=1', '?news=1', '?paper=1']) {
       const name = 'stomp/' + q;
+      if (!mine(name)) continue;
       console.log(name);
       const t = await open(browser, base, name);
       try {
@@ -154,6 +170,7 @@ function check(name, t) {
 
     for (const q of ['', '?fast=1', '?unlock=1&season=night&rain=1', '?phone=1']) {
       const name = 'pond/' + q;
+      if (!mine(name)) continue;
       console.log(name);
       const t = await open(browser, base, name);
       try {
@@ -178,6 +195,7 @@ function check(name, t) {
 
     for (const q of ['', '?touch=1&short=1', '?dev=1&short=1']) {
       const name = 'robot/' + q;
+      if (!mine(name)) continue;
       console.log(name);
       const t = await open(browser, base, name);
       try {
@@ -213,7 +231,7 @@ function check(name, t) {
       await t.page.close();
     }
 
-    {
+    if (mine('robot/?bolts=500')) {
       // Runaway Robot Garage: opens, buys with test bolts, wears it, and a test flag saves nothing
       const name = 'robot/?bolts=500';
       console.log(name);
@@ -241,7 +259,7 @@ function check(name, t) {
       await t.page.close();
     }
 
-    {
+    if (mine('chess/')) {
       // Chess Quest: a lesson by tapping, dragging with a mouse, VR hands, a whole game by the rules, saves
       const name = 'chess/';
       console.log(name);
@@ -348,6 +366,12 @@ function check(name, t) {
         }
         await card('Rank Earned'); const qs = await t.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('chess:quest')); return [s.best.pawn, s.seen.length, s.set, s.skill].join(); });
         /^6,8,,\d+$/.test(qs) ? ok('a set of eight: slip and retry, hints, 6 on your own earns the rank, saved') : fail(`${name}: challenges saved ${qs}`);
+        // the Daily Puzzle: a slip and a hint still count, the set in progress is left alone, the streak grows, breaks after a missed day, and the hub shows it
+        const dl = await t.page.evaluate(() => { const C = window.__chess, Q = C.play.quest, d = Q.today(); localStorage.setItem('chess:daily', JSON.stringify({ days: { [d - 1]: 2, [d - 2]: 1, [d - 5]: 2 } })); Q.begin('pawn'); const out = { bad: C.play.dailyCheck(d).slice(0, 3).join(), set: JSON.stringify(Q.state.set) }; C.play.menu(); C.play.daily.open(); return out; });
+        await ready(); await solve(false); await card('Try Again'); await t.page.click('#card button >> text=Try Again'); await ready(); await t.page.click('#card button >> text=Hint'); while (await t.page.evaluate(() => { const Q = window.__chess.play.quest.question; return Q.step + 1 < Q.line.length; })) { await solve(true); await card('Watch what Black does'); await ready(); } await solve(true); await card('3 Days In A Row');
+        const da = await t.page.evaluate((set) => { const C = window.__chess, Q = C.play.quest, D = C.play.daily, d = Q.today(), saved = JSON.parse(localStorage.getItem('chess:daily')).days, out = [Object.keys(saved).length, saved[d], D.done, D.streak, JSON.stringify(JSON.parse(localStorage.getItem('chess:quest')).set) === set]; Q.day = d + 1; out.push(D.done, D.streak); Q.day = d + 2; out.push(D.streak, D.best); Q.day = null; return out.join(); }, dl.set);
+        const tile = await t.page.evaluate(async () => { const f = document.createElement('iframe'); f.src = '../'; await new Promise(r => { f.onload = r; document.body.append(f); }); const s = f.contentDocument.getElementById('chessProg').textContent; f.remove(); return s; });
+        !dl.bad && da === '4,1,true,3,true,false,3,0,3' && /3 Day Streak/.test(tile) ? ok('daily puzzle: help still counts, the streak grows and breaks, your set is left alone, the hub shows it') : fail(`${name}: daily puzzle ${dl.bad} ${da} ${tile}`);
         // the harder ranks: a question of two moves, a miss that comes back the next day, placement, and Look Closer there and back
         await t.page.evaluate(() => window.__chess.play.quest.begin('rook')); await ready(); await t.page.click('#card button >> text=Hint'); await solve(true); await card('Watch what Black does'); await ready(); const two = await t.page.evaluate(() => window.__chess.play.quest.question.step); await solve(true); await card('Solved');
         const back = await t.page.evaluate(() => { const Q = window.__chess.play.quest, id = Q.question.id, now = Q.due.length; Q.day = Math.floor(Date.now() / 864e5) + 2; const later = Q.due.includes(id); Q.begin('rook'); const mixed = Q.state.set.ids.includes(id); Q.day = null; return [now, later, mixed].join(); });
@@ -387,7 +411,7 @@ function check(name, t) {
       check(name, t);
       await t.page.close();
     }
-    {
+    if (mine('chess/?engine=1')) {
       // Chess Quest rules on the Free Board (castling, en passant, promotion, checkmate), and the engine
       const name = 'chess/?engine=1';
       console.log(name);
@@ -409,8 +433,8 @@ function check(name, t) {
       await t.page.close();
     }
 
-    console.log('saved progress');
-    {
+    if (mine('saved progress')) console.log('saved progress');
+    if (mine('saved progress')) {
       // an old (pre-schema) save must survive untouched and be backed up first
       const old = { 'kaiju:save': '{"level":4,"score":12345,"bossCount":1}', 'kaiju:stars': '17', 'kaiju:xp': '900', 'kaiju:monster': 'zazzra', 'kaiju:equip': '{"trail":null,"hat":null,"skin":"classic"}' };
       const t = await open(browser, base, 'stomp/', { seed: old });
@@ -427,7 +451,7 @@ function check(name, t) {
       check('saved progress', t);
       await t.page.close();
     }
-    {
+    if (mine('saved progress')) {
       // Blossom Pond streak: 5 minutes or more keeps it even when you end early, less doesn't, and it is saved
       const d = new Date(), pad = (n) => String(n).padStart(2, '0'), y = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
       const yk = `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}`;
@@ -438,7 +462,7 @@ function check(name, t) {
       check('pond streak', t);
       await t.page.close();
     }
-    {
+    if (mine('saved progress')) {
       // Daily Challenge (daily.js): finishing today after yesterday grows the streak, and it is saved
       const d = new Date(), pad = (n) => String(n).padStart(2, '0'), y = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
       const yk = `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}`;

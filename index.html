@@ -90,6 +90,7 @@
   .prog { position: absolute; top: 12px; right: 12px; z-index: 2; padding: 6px 14px 5px; font-size: 24px; letter-spacing: .5px; color: #222; background: #fff;
     border: 4px solid #222; border-radius: 999px; box-shadow: 0 4px 0 #222; transform: rotate(3deg); white-space: nowrap; }
   .prog[hidden] { display: none; }
+  #chessProg { top: auto; bottom: 10px; font-size: 20px; } /* low, so Old Tock's face shows */
   .prog .lv { color: #ff8a1f; -webkit-text-stroke: 1.5px #222; paint-order: stroke fill; }
 
   /* Blossom Pond tile: petals drift down, the pond ripples */
@@ -327,6 +328,7 @@
   </a>
   <a class="game chess" href="chess/">
     <div class="art" style="background: #4a3658;">
+      <div class="prog" id="chessProg" hidden></div>
       <svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <defs><linearGradient id="cqsky" x2="0" y2="1"><stop stop-color="#2c2f72"/><stop offset=".55" stop-color="#c8668c"/><stop offset="1" stop-color="#ffb46b"/></linearGradient><radialGradient id="cqglow"><stop stop-color="#ffdf94" stop-opacity=".75"/><stop offset="1" stop-color="#ffdf94" stop-opacity="0"/></radialGradient></defs>
         <path d="M0 132H400V230H0Z" fill="#54382e"/><path d="M0 134H400" stroke="#222" stroke-width="9"/><path d="M0 134H400" stroke="#c98f3a" stroke-width="4"/><path d="M36 146v84M92 146v84M308 146v84M364 146v84" stroke="#3d271f" stroke-width="5"/>
@@ -427,6 +429,15 @@
       p.textContent = streak > 0 ? `🌸 ${streak} Day Streak` : `🌸 ${koi} Koi`;
       p.hidden = false;
     }
+  } catch (e) {}
+
+  // Chess Quest: is today's puzzle still waiting, and the streak (chess/daily.js counts it the same way; the hub only reads the key)
+  try {
+    const days = (JSON.parse(localStorage.getItem('chess:daily') || 'null') || {}).days || {}, now = new Date();
+    const today = Math.floor((now - now.getTimezoneOffset() * 6e4) / 864e5), p = document.getElementById('chessProg');
+    let n = 0; for (let d = days[today] ? today : today - 1; days[d]; d--) n++;
+    p.textContent = days[today] ? `♟️ ${n} Day Streak` : n ? `♟️ Puzzle: Day ${n + 1}` : '♟️ New Puzzle';
+    p.hidden = false;
   } catch (e) {}
 })();
 </script>
