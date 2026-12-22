@@ -270,7 +270,8 @@ function check(name, t) {
         await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 });
         (await t.page.evaluate(() => window.__chess.hall.time === 'night' && window.__chess.play.learn.rook?.[0])) === 2 ? ok('progress kept after reload') : fail(`${name}: progress lost on reload`);
         // a full game: your move, Old Tock's answer, Take Back, kept over a reload, and a win that counts once
-        await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Old Tock');
+        await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Six Robots');
+        const locked = await t.page.evaluate(() => [...document.querySelectorAll('#card button')].filter(b => /^(Pip|Zenith)/.test(b.innerText.trim())).map(b => b.disabled).join()); await t.page.click('#card button >> text=Old Tock');
         const tap2 = (a, b) => t.page.evaluate(([a, b]) => { window.__chess.control.tap(a); window.__chess.control.tap(b); }, [a, b]), yours = (n) => t.page.waitForFunction((n) => { const m = window.__chess.play.match, g = m.game; return g?.history().length === n && window.__chess.control.game; }, n, { timeout: 20000 });
         await yours(0); await t.page.click('#card button >> text=Coach Off'); await tap2('e2', 'e4'); await yours(2); await tap2('d2', 'd4'); await yours(4);
         await t.page.click('#card button >> text=Take Back'); await yours(2);
@@ -279,6 +280,21 @@ function check(name, t) {
         await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 }); await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Continue');
         await yours(6); await tap2('h5', 'f7'); await t.page.waitForFunction(() => /You Won/.test(document.getElementById('card').innerText), null, { timeout: 20000 });
         const end = await t.page.evaluate(() => [localStorage.getItem('chess:game'), localStorage.getItem('chess:wins'), localStorage.getItem('chess:learn')].join(' '));
+        // the ladder and the review: the win opens the next robot, who looks and sounds different, and Old Tock walks back through the game
+        const lad = await t.page.evaluate(async () => {
+          const C = window.__chess, M = C.play.match, card = () => document.getElementById('card').innerText, out = { next: /Pip is ready/.test(card()), open: M.unlocked().join() };
+          [...document.querySelectorAll('#card button')].find(b => /Review Game/.test(b.innerText)).click(); for (let i = 0; i < 400 && !/How It Went/.test(card()); i++) await new Promise(r => setTimeout(r, 50));
+          out.sum = /You beat Old Tock in 4 moves/.test(card()); M.review.at?.show(0); out.mate = /Move 4: Checkmate!/.test(card()); out.kept = JSON.parse(localStorage.getItem('chess:review')).moves.length;
+          M.open(true, 'pip'); out.pip = M.robot.name + C.tock.worn + /YOU VS PIP/.test(card()); C.play.menu(); out.back = C.tock.worn + localStorage.getItem('chess:game'); return out;
+        });
+        locked === 'true,true' && lad.next && lad.open === 'tock,pip' && lad.sum && lad.mate && lad.kept === 7 && lad.pip === 'Pippiptrue' && lad.back === 'tocknull' ? ok('ladder: next robot opens after a win; review walks back through the game') : fail(`${name}: ladder ${locked} ${JSON.stringify(lad)}`);
+        // how a robot picks: it takes a free queen it can see, and one that overlooks things does not always
+        const br = await t.page.evaluate(async () => {
+          const base = performance.getEntriesByType('resource').find(r => /chess\/match\.js/.test(r.name)).name, at = (f) => base.replace('match.js', f), { pickMove } = await import(at('brain.js')), { ROBOTS, LADDER } = await import(at('robots.js'));
+          const fen = 'rnb1kbnr/pppp1ppp/8/4p1q1/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 1', r = await window.__chess.engine.think(fen, { depth: 6, lines: 40 }); let s = 1; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, n = (id) => { let k = 0; for (let i = 0; i < 60; i++) if (pickMove(ROBOTS[id], fen, r.lines, { ply: 20, last: 'd8g5', rnd }).move === 'f3g5') k++; return k; };
+          return { top: n(LADDER.at(-1)), low: n(LADDER[0]), lines: r.lines.length };
+        });
+        br.top === 60 && br.low > 5 && br.low < 60 ? ok(`robot brains: the top robot always takes a free queen, Old Tock ${br.low} times in 60`) : fail(`${name}: robot brains ${JSON.stringify(br)}`);
         // the coach: stops a hung queen, says why, and takes it back
         await t.page.evaluate(() => { localStorage.setItem('chess:coach', 'true'); localStorage.setItem('chess:game', JSON.stringify({ robot: 'tock', moves: ['e2e4', 'e7e5', 'a2a3', 'd7d5'] })); window.__chess.play.match.open(); });
         await yours(4); await tap2('d1', 'g4'); await t.page.waitForFunction(() => /Look Again/.test(document.getElementById('card').innerText), null, { timeout: 20000 });

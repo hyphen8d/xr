@@ -6,6 +6,7 @@ import { Save } from './save.js';
 import { speedTest } from './engine.js';
 import { HAND } from './tock.js';
 import { createMatch } from './match.js';
+import { ROBOTS } from './robots.js';
 import { createQuest, questCheck } from './quest.js';
 import { createCloser } from './closer.js';
 import { createTray } from './tray.js';
@@ -29,8 +30,8 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
   function menu(hello = false) {
     enter('menu'); board.set(START()); const n = LESSONS.filter(done).length, r = quest.earned(), body = [n && `${n} of ${LESSONS.length} piece lessons finished.`, r && `${r} of ${quest.ranks} ranks earned.`].filter(Boolean);
     ui.show({ kicker: 'CHESS QUEST', title: 'What Shall We Do?', body: body.length ? body : ['Play a game, or solve some challenges.'],
-      tiles: [{ label: match.saved() ? 'Continue' : 'Play', sub: 'Old Tock', icon: 'tock', kind: 'gold', on: () => match.open() }, { label: 'Challenges', sub: 'Find The Move', icon: 'target', kind: 'gold', on: () => quest.open() }, { label: 'Lessons', sub: 'Every Piece', icon: 'book', kind: 'gold', on: () => lessons() }],
-      buttons: [{ label: 'Free Board', on: () => free() }, { label: 'Settings', on: () => settings() }] });
+      tiles: [{ label: match.saved() ? 'Continue' : 'Play', sub: ROBOTS[match.savedRobot()]?.name || 'Six Robots', icon: 'tock', kind: 'gold', on: () => (match.saved() ? match.open() : match.pick()) }, { label: 'Challenges', sub: 'Find The Move', icon: 'target', kind: 'gold', on: () => quest.open() }, { label: 'Lessons', sub: 'Every Piece', icon: 'book', kind: 'gold', on: () => lessons() }],
+      buttons: [{ label: 'Free Board', on: () => free() }, ...(match.review.last() ? [{ label: 'Review Last Game', icon: 'chat', on: () => match.review.open() }] : []), { label: 'Settings', on: () => settings() }] });
     ui.say(hello ? 'Good evening. I am Old Tock. No rush, I run on springs.' : 'What shall we do next?'); if (hello) tock.react('nod');
   }
   // ---- settings. The hall (hall.js) and the chess sets (pieces.js) say what they offer; a row is only here if they do.

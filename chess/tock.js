@@ -7,6 +7,7 @@ import { fin, finishMaterial, noiseField, pixels, picture } from './finish.js';
 import { gear, sweep } from './carve.js';
 import { createRig, createArm, at, pipe, ball, hoop } from './rig.js';
 import { HEIGHT } from './pieces.js';
+import { ROBOTS } from './robots.js';
 
 export const HAND = { wait: 0.55, secs: 0.6, done: 1.25 }; // seconds: his hand reaches a piece, carries it, and the move is over
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = THREE.MathUtils.clamp, ease = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
@@ -24,7 +25,7 @@ function drawSkin() {
   g.save(); g.translate(256, 768); g.fillStyle = '#cfc5ac'; g.beginPath(); g.arc(0, 0, 256, 0, 7); g.fill(); g.strokeStyle = '#2a2018'; g.fillStyle = '#231a14';
   for (const [r, w] of [[247, 3], [226, 2], [178, 3]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); } for (let i = 0; i < 60; i++) { g.save(); g.rotate(i * PI / 30); g.fillRect(i % 5 ? -1.5 : -4, -246, i % 5 ? 3 : 8, 19); g.restore(); }
   g.font = '700 37px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; 'XII I II III IV V VI VII VIII IX X XI'.split(' ').forEach((s, i) => { g.save(); g.rotate(i * PI / 6); g.translate(0, -201); if (i > 3 && i < 9) g.rotate(PI); g.scale(s.length > 3 ? 0.8 : 1, 1); g.fillText(s, 0, 2); g.restore(); }); g.restore();
-  g.drawImage(c, 100, 100, 300, 72, 106, 732, 300, 72); cut(() => { g.strokeRect(116, 741, 280, 54); g.font = '700 38px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('OLD TOCK', 256, 769); }, 2.5);
+  c.plate = (name) => { g.globalAlpha = 1; g.drawImage(c, 100, 100, 300, 72, 106, 732, 300, 72); cut(() => { g.strokeRect(116, 741, 280, 54); g.font = '700 38px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name.toUpperCase(), 256, 769); }, 2.5); }; c.plate('Old Tock'); // the name plate can be engraved again for another robot
   // the chest plate: 512 px = 0.44 m, scrollwork in the corners
   g.drawImage(c, 300, 0, 512, 512, 512, 512, 512, 512); g.save(); g.translate(768, 768);
   cut(() => { g.beginPath(); g.roundRect(-198, -231, 396, 462, 62); g.stroke(); g.beginPath(); g.roundRect(-188, -221, 376, 442, 54); g.stroke(); }, 2.5);
@@ -82,12 +83,20 @@ export function createTock(scene) {
   add(neck, pipe(0.035, 0.024, 0.045, 14), COPPER, at(0, H + 0.12, 0, -PI / 2)); const key = rig.bone(neck, 0, H + 0.165, 0); add(key, pipe(0.011, 0.011, 0.045, 10), GOLD, at(0, 0, 0, -PI / 2)); for (const s of [-1, 1]) add(key, hoop(0.031, 0.0095, 20, 8), BRASS, at(s * 0.034, 0.068, 0)); add(key, ball(0.013, 10), COPPER, at(0, 0.055, 0));
 
   const arms = [-1, 1].map(s => ({ ...createArm(rig, root, s, { body: BRASS, trim: COPPER, dark: DARK }), p: V(s * 0.31, 0.765, 0.43), pitch: 0, yaw: 0, curl: 0, job: null }));
-  const mesh = rig.build(scene, finishMaterial({ map: picture(drawSkin()) }), V(0, 1, -0.6), 1.1);
+  const skin = drawSkin(), mesh = rig.build(scene, finishMaterial({ map: picture(skin) }), V(0, 1, -0.6), 1.1);
+  // ---- other robots (robots.js) are the same machine in other metal: repainted, renamed, and with a head of another shape
+  const paint0 = mesh.geometry.attributes.color.array.slice(), PAINT = new Map([[BRASS, 'body'], [COPPER, 'trim'], [DARK, 'dark'], [IRIS, 'eye'], [IVORY, 'hair'], [GOLD, 'gold'], [WHEEL[0], 'body'], [WHEEL[1], 'trim']]), tint = new THREE.Color(); let worn = 'tock';
+  function wear(id) {
+    if (id === worn || !ROBOTS[id]) return; worn = id; const L = ROBOTS[id].look || {}, col = mesh.geometry.attributes.color; let j = 0;
+    for (const { fin: f, n } of mesh.userData.spans) { const to = L[PAINT.get(f)]; let r = 1, g = 1, b = 1; if (to != null) { tint.set(to); r = tint.r / f.color.r; g = tint.g / f.color.g; b = tint.b / f.color.b; } for (let e = j + n; j < e; j++) { col.array[j * 3] = paint0[j * 3] * r; col.array[j * 3 + 1] = paint0[j * 3 + 1] * g; col.array[j * 3 + 2] = paint0[j * 3 + 2] * b; } }
+    col.needsUpdate = true; skin.plate(ROBOTS[id].name); mesh.material.map.needsUpdate = true;
+    neck.scale.set(...(L.head || [1, 1, 1])); ears.forEach(e => e.scale.setScalar(L.ears ?? 1)); mustache.forEach(b => b.scale.setScalar(L.mustache === false ? 0.001 : 1)); key.scale.setScalar(L.key === false ? 0.001 : 1);
+  }
 
   let t = 0, blink = 2, act = null, since = 9, yaw = 0, pitch = 0.18, lean = 0.02, talk = 0, feel = 'calm', feelFor = 0, wiggle = 0, drum = 6, lookFor = 0, spin = 0; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0), S = V(0, 0, 0), G = V(0, 0, 0), np = V(0, 0, 0), taps = [0, 0, 0, 0];
   const mood = (m, secs) => { feel = m; feelFor = secs; };
   const api = {
-    root, neck, arms, mesh, mouth: V(0, 1.3, -0.6), mood,
+    root, neck, arms, mesh, mouth: V(0, 1.3, -0.6), mood, wear, get worn() { return worn; },
     react(kind, sq) { act = kind; since = 0; if (kind === 'cheer' || kind === 'nod') wiggle = kind === 'cheer' ? 2.2 : 0.8; if (FEEL[kind]) mood(...FEEL[kind]); }, // 'nod', 'think', 'no', 'cheer', 'reach'
     lookAt(p, secs = 1.5) { look.copy(p); lookFor = secs; },   // world position; goes back to you after a while
     say(secs) { talk = Math.min(4, secs); },                    // jaw and mustache move along

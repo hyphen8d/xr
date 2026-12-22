@@ -30,6 +30,9 @@
     ['Chess Quest', [
       ['Engine Speed Test', 'chess/?engine=1'],
       ['Play Old Tock', 'chess/?game=1'],
+      ['Play Pip (Robot 2)', 'chess/?game=pip'],
+      ['Play Rivet (Robot 4)', 'chess/?game=rivet'],
+      ['Play Zenith (Top Robot)', 'chess/?game=zenith'],
       ['Pawn Challenges', 'chess/?quest=pawn'],
       ['Checkmate Challenges', 'chess/?quest=bishop'],
       ['Rook Challenges', 'chess/?quest=rook'],

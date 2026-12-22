@@ -17,7 +17,7 @@ export function createRig(uv) {
     bone(parent, x = 0, y = 0, z = 0) { const b = new THREE.Group(); b.position.set(x, y, z); parent.add(b); b.userData.n = bones.push(b) - 1; return b; },
     add(b, g, f, matrix, own) { parts.push({ g, fin: f, matrix, uv: own, bone: b.userData.n }); },
     build(scene, material, centre, radius) { // parts are modelled around their own bone, so there is nothing to un-bend
-      const m = new THREE.SkinnedMesh(fuse(parts, uv), material); m.bindMode = THREE.DetachedBindMode; m.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4()); m.boundingSphere = new THREE.Sphere(centre, radius); scene.add(m); return m;
+      const m = new THREE.SkinnedMesh(fuse(parts, uv), material); m.bindMode = THREE.DetachedBindMode; m.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4()); m.boundingSphere = new THREE.Sphere(centre, radius); m.userData.spans = parts.map(p => ({ fin: p.fin, n: p.g.attributes.position.count })); scene.add(m); return m; // spans: which finish each run of points has, so a robot can be repainted
     } };
 }
 
