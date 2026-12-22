@@ -3,7 +3,7 @@
 // makes itself up as it goes. sfx.js owns the audio context and the sounds of the game itself.
 import * as THREE from 'three';
 
-const LOUD = { fire: 2, clocks: 2.5, music: 0.75, rain: 0.5 };          // at full volume (4)
+const LOUD = { fire: 3, clocks: 2.5, music: 0.75, rain: 0.5 };          // at full volume (4)
 const CHORDS = { // [bass, three soft notes] as semitones from D3, one a bar
   bright: [[0, 7, 14, 16], [-3, 7, 12, 16], [-7, 9, 12, 16], [-5, 7, 9, 16], [4, 11, 14, 19], [-3, 9, 12, 16], [2, 9, 12, 17], [-5, 5, 9, 14]],
   low: [[-3, 4, 12, 16], [-7, 4, 9, 16], [2, 9, 12, 17], [-5, 5, 9, 14], [-3, 7, 12, 16], [-7, 5, 12, 16], [0, 7, 14, 16], [-5, 4, 9, 14]],
@@ -24,9 +24,16 @@ export function createAmbience(spots) {
   }
   function build() {
     main = gain(0, ctx.destination); for (const k in LOUD) bus[k] = gain(loud(k), main);
-    loop(11, 1, (a, sr) => { // a low breath of flame, with snaps and pops
-      let b = 0, s = 0; for (let i = 0; i < a.length; i++) { b = b * 0.985 + R() * 0.015; s += (R() - s) * 0.18; a[i] = b * 1.5 * (0.8 + 0.2 * Math.sin(i / sr * 1.9)) + s * 0.012; }
-      const pops = Math.round(a.length / sr * 7); for (let k = 0; k < pops; k++) { const at = Math.floor(Math.random() * (a.length - 2000)), v = 0.05 + Math.random() ** 4 * 0.5, len = 60 + Math.random() * 500, w = 0.1 + Math.random() * 0.5; let y = 0; for (let i = 0; i < len * 4 && at + i < a.length; i++) { y += (R() - y) * w; a[at + i] += y * v * Math.exp(-i / len); } }
+    loop(19, 1, (a, sr) => { // burning wood: nothing but crackles, snaps and pops. No steady noise underneath, because that sounds like wind
+      const snap = (t, v, ms, hz, ring) => { // one split in the wood: a sharp edge, then a short woody ring at hz
+        const at = Math.floor(t * sr), len = ms / 1000 * sr, w = hz * Math.PI * 2 / sr, p = Math.random() * 6; let y = 0;
+        for (let i = 0; i < len * 6 && at + i < a.length; i++) { const r = R(); y += (r - y) * 0.3; a[at + i] += ((r - y) * (1 - ring) + Math.sin(i * w + p) * ring) * v * Math.min(1, (i + 1) / 6) * Math.exp(-i / len); }
+      };
+      const secs = a.length / sr, any = (lo, hi) => lo + Math.random() * (hi - lo);
+      for (let k = 0; k < secs * 75; k++) snap(any(0, secs), 0.02 + Math.random() ** 3 * 0.13, any(0.4, 2.2), any(2500, 6000), 0.3);                          // the fine crackle that never stops
+      for (let k = 0; k < secs * 2; k++) { let t = any(0, secs); for (let n = any(4, 16); n > 0; n--) { snap(t, any(0.08, 0.3), any(0.6, 2.5), any(1400, 4200), 0.4); t += Math.random() ** 2 * 0.11 + 0.004; } } // little runs of it
+      for (let k = 0; k < secs * 1.6; k++) snap(any(0, secs), any(0.25, 0.55), any(1.5, 4), any(800, 2200), 0.55);                         // snaps
+      for (let k = 0; k < secs * 0.35; k++) { const t = any(0, secs), v = any(0.3, 0.5); snap(t, v, any(3, 6), any(500, 1000), 0.6); snap(t, v * 0.3, 9, any(130, 200), 0.97); } // a log pops
     }, place(spots.fire, bus.fire, 3));
     loop(7, 2, (a, sr) => { // steady rain with single drops on the sill
       let l = 0, h = 0; for (let i = 0; i < a.length; i++) { const r = R(); l += (r - l) * 0.35; h += (l - h) * 0.03; a[i] = (l - h) * 0.4; }
