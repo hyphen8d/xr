@@ -111,7 +111,7 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
     setVR(on) { vr = on; hot = -1; refresh(); },
     show(m) { model = m; hot = -1; refresh(); },
     hide() { model = null; said = ''; refresh(); },
-    took(t) { took = t; }, // the captured pieces listed on a screen: { who: ['You', 'Pip'], me: 'w' (your colour, listed first), w: ['n', 'p'], b: [] } or null. Shows with the next card
+    took(t) { took = t; }, // the captured pieces listed on a screen: { who: ['You', 'Old Tock'], me: 'w' (your colour, listed first), w: ['n', 'p'], b: [] } or null. Shows with the next card
     redraw() { if (!vr) refresh(); },
     say(s) { if (s === said) return; said = s; refresh(); if (s) onSay?.(s); },
     // where a ray meets the card: { d, i } (i = which button, or -1), or null
