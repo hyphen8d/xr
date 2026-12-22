@@ -26,13 +26,19 @@
   .box button { display: block; width: 100%; margin: 0 0 12px; min-height: 58px; font-size: 25px; }
   .box #xrnote { min-height: 18px; margin: -4px 0 12px; font-size: 14px; color: #a9b5cf; }
   a.home { display: inline-block; padding: 10px 14px; color: #3fd0c0; text-decoration: none; }
-  #card { display: none; position: fixed; z-index: 3; right: max(14px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); width: min(350px, 34vw); max-height: calc(100vh - 28px); overflow-y: auto; padding: 18px 20px 20px; background: rgba(18,27,46,.94); border: 3px solid #f2b84b; border-radius: 22px; touch-action: pan-y; }
+  /* the panel: docked to the right, or along the bottom when the page is upright (screen.js). It has no background of its own: #face is a window to the robot drawn behind it, and the window's huge shadow paints the rest */
+  #card { display: none; position: fixed; z-index: 3; right: 0; top: 0; bottom: 0; width: clamp(280px, 30vw, 370px); overflow: hidden; padding: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) 18px; border-left: 3px solid #f2b84b; }
+  #card.on { display: flex; flex-direction: column; }
+  body:not(.faced) #card { background: rgba(18,27,46,.995); } #face { display: none; flex: none; height: 24vh; margin-bottom: 14px; border-radius: 18px; box-shadow: 0 0 0 200vmax #121b2e; } .faced #face { display: block; }
+  #say, #main, #taken, #acts { position: relative; } #main { min-height: 0; overflow-y: auto; touch-action: pan-y; }
+  #acts { margin-top: auto; padding-top: 14px; } #taken:empty { display: none; } #taken { margin-top: 10px; } body:not(.big) #taken { display: none; }
+  .cap { display: flex; align-items: center; min-height: 30px; font-size: 14px; font-weight: 700; color: #a9b5cf; } .cap .who { flex: 0 0 104px; } .got { display: flex; flex-wrap: wrap; align-items: center; } .got .ic { width: 24px; height: 24px; margin-right: -4px; } .got.w { color: #c98a5c; } .got.b { color: #fbf4e4; } .got b { margin-left: 10px; color: #3fd0c0; font-size: 15px; }
   #card .top { display: flex; justify-content: space-between; align-items: center; min-height: 18px; }
   #card .kick { color: #f2b84b; font-weight: 700; font-size: 14px; letter-spacing: .5px; }
   #card .dots { display: flex; gap: 7px; } #card .dots i { width: 11px; height: 11px; border-radius: 50%; }
   #card h2 { margin: 8px 0 6px; font: 400 32px/1.05 "Lilita One", system-ui, sans-serif; }
   #card p { margin: 0 0 6px; font-size: 17px; line-height: 1.35; color: #d3dcee; }
-  .btns { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; } .btns button { flex: 1 1 auto; padding: 10px 16px; font-size: 19px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 9px; } .btns button { flex: 1 1 40%; padding: 8px 10px; font-size: 19px; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 12px; } .tiles.many { grid-template-columns: repeat(12, 1fr); } .tiles.many .tile { grid-column: span 3; } .tiles.many .tile:nth-child(5):nth-last-child(3), .tiles.many .tile:nth-child(5):nth-last-child(3) ~ .tile { grid-column: span 4; }
   .tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 12px 4px 10px; border-radius: 18px; } .tile b { font-weight: 400; font-size: 19px; } .tile small { font: 700 12px/1.2 system-ui, sans-serif; letter-spacing: 0; }
   .tile .ic { width: 50px; height: 50px; } .tile .bd { width: 74px; height: 78px; } .many .tile b { font-size: 16px; } .many .tile .ic { width: 34px; height: 34px; } .many .tile small { font-size: 11px; } .many .tile .bd { width: 52px; height: 55px; } .tile:disabled { background: #1e2a45; color: #8794b3; }
@@ -40,18 +46,35 @@
   .row { margin-top: 12px; --behind: #121b2e; } .row .what { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; font: 400 18px/1 "Lilita One", system-ui, sans-serif; } .row .what .ic { color: #f2b84b; font-size: 21px; }
   .opts, .step { display: flex; align-items: center; gap: 7px; } .opts button { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 6px 4px; border-radius: 14px; font-size: 16px; } .step button { flex: 0 0 62px; min-height: 46px; padding: 0; border-radius: 14px; font-size: 26px; }
   .step .val, .pips { flex: 1; text-align: center; font: 400 18px/1 "Lilita One", system-ui, sans-serif; } .pips { display: flex; gap: 6px; } .pips i { flex: 1; height: 16px; border-radius: 6px; background: #33405e; } .pips i.on { background: #3fd0c0; }
-  #say { display: none; position: fixed; z-index: 2; left: max(16px, env(safe-area-inset-left)); top: max(66px, calc(env(safe-area-inset-top) + 58px)); max-width: min(290px, 28vw); padding: 13px 18px; background: #fbf4e4; color: #152033; font-size: 18px; font-weight: 700; line-height: 1.35; border-radius: 20px 20px 4px 20px; pointer-events: none; }
+  #say { display: none; flex: none; margin-bottom: 14px; padding: 12px 16px; background: #fbf4e4; color: #152033; font-size: 17px; font-weight: 700; line-height: 1.35; border-radius: 18px; }
   #btnMenu { display: none; position: fixed; z-index: 4; left: max(14px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); min-height: 44px; padding: 8px 18px; font-size: 18px; background: rgba(18,27,46,.9); border: 2px solid #f2b84b; }
-  #run { position: fixed; z-index: 3; top: max(12px, env(safe-area-inset-top)); left: calc(50% - min(190px, 18vw)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 7px 18px; background: rgba(18,27,46,.94); border: 2px solid #f2b84b; border-radius: 999px; font: 400 20px/1 "Lilita One", system-ui, sans-serif; white-space: nowrap; pointer-events: none; } #run[hidden] { display: none; }
-  #run b { min-width: 2.1em; font-weight: 400; font-size: 30px; color: #f2b84b; } #run.low b { color: #ff8d7a; } #run i { display: flex; gap: 5px; font-style: normal; } #run u { width: 20px; height: 20px; border-radius: 50%; background: #44516d; font: 700 13px/20px system-ui, sans-serif; text-align: center; text-decoration: none; } #run u.x { background: #d9503d; }
-  .playing #btnMenu { display: block; } .playing .ver { display: none; }
+  /* Beat The Clock's time, score and misses (run.js). Upright, it stands where the captured pieces go: a run has none */
+  #run { position: relative; flex: none; grid-area: taken; align-self: start; display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font: 400 20px/1 "Lilita One", system-ui, sans-serif; white-space: nowrap; } #run[hidden] { display: none; } #run span { margin-right: auto; }
+  #run b { min-width: 2.1em; font-weight: 400; font-size: 40px; color: #f2b84b; } #run.low b { color: #ff8d7a; } #run i { display: flex; gap: 5px; } #run u { width: 22px; height: 22px; border-radius: 50%; background: #44516d; font: 700 13px/22px system-ui, sans-serif; text-align: center; text-decoration: none; } #run u.x { background: #d9503d; }
+  .playing.home #btnMenu { display: block; } .playing .ver { display: none; }
+  .box { display: flex; flex-direction: column; } .novr #btnVR { display: none; } .novr #xrnote { order: 1; margin: 0 0 4px; } .novr a.home { order: 2; } .novr #btnScreen { --behind: #f2b84b; background: #f2b84b; color: #152033; }
   .ver { position: fixed; right: 12px; bottom: 8px; z-index: 6; color: rgba(255,255,255,.55); font-size: 13px; pointer-events: none; }
-  @media (max-aspect-ratio: 95/100) { #card { left: 10px; right: 10px; top: auto; bottom: max(10px, env(safe-area-inset-bottom)); transform: none; width: auto; max-height: 40vh; } #run { left: 50%; } @media (max-width: 560px) { #run { left: auto; right: 10px; transform: none; gap: 9px; padding: 6px 12px; } } #say { left: 12px; right: auto; top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--card, 0px) + 10px); max-width: calc(100vw - 24px); font-size: 16px; padding: 10px 14px; border-radius: 16px; } .btns button { min-height: 46px; } #card.long { max-height: 62vh; } .tile { padding: 8px 4px; } .tile .ic { width: 40px; height: 40px; } .tile .bd { width: 58px; height: 61px; } }
-  @media (max-height: 480px) { #card { padding: 10px 14px 12px; } #card h2 { font-size: 24px; margin: 4px 0; } #card p { font-size: 14px; margin: 0 0 3px; } .btns { gap: 6px; margin-top: 8px; } .btns button { min-height: 44px; font-size: 16px; padding: 6px 12px; } #say { font-size: 14px; padding: 8px 12px; } .tiles { gap: 6px; margin-top: 6px; } .tile { padding: 6px 2px; } .tile b { font-size: 15px; } .tile small { display: none; } .tile .ic { width: 28px; height: 28px; } .tile .bd { width: 42px; height: 44px; } .box { padding: 14px 22px 8px; } h1 { font-size: 38px; } .box p { margin-bottom: 10px; font-size: 15px; } .box button { min-height: 46px; margin-bottom: 8px; font-size: 20px; } }
+  @media (min-width: 1500px) and (min-height: 820px) and (min-aspect-ratio: 95/100) { /* a big monitor: read from further away */
+    #card { width: clamp(400px, 25vw, 520px); padding: 26px; } #say { font-size: 21px; padding: 16px 20px; } #card .kick { font-size: 16px; } #card h2 { font-size: 40px; } #card p { font-size: 21px; } .cap { font-size: 17px; min-height: 36px; } .cap .who { flex-basis: 128px; } .got .ic { width: 30px; height: 30px; }
+    .btns button { font-size: 22px; min-height: 58px; } .tile b { font-size: 22px; } .tile small { font-size: 14px; } .many .tile b { font-size: 18px; } .row .what { font-size: 20px; }
+  }
+  @media (max-aspect-ratio: 95/100) {
+    #card { left: 0; top: auto; width: auto; height: clamp(250px, 27vh, 300px); padding: 14px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-left: 0; border-top: 3px solid #f2b84b; }
+    #card.on { display: grid; grid-template: "face say say" auto "face main taken" minmax(0, 1fr) "acts acts acts" auto / auto minmax(0, 1fr) auto; } body:not(.big) #card { height: auto; max-height: 62vh; }
+    #face { grid-area: face; width: 150px; height: 150px; margin: 0 16px 0 0; } #say { grid-area: say; margin-bottom: 10px; padding: 10px 14px; } #main { grid-area: main; } #taken { grid-area: taken; margin: 0 0 0 14px; max-width: 290px; } #acts { grid-area: acts; padding-top: 12px; } .btns button { flex: 1 1 auto; }
+    .playing #card.long { top: 0; height: auto; max-height: none; border: 0; display: flex; flex-direction: column; justify-content: center; padding: 24px max(16px, 50vw - 330px); } #card.long #face { width: auto; height: 22vh; margin: 0 0 14px; } #card.long #acts { margin-top: 0; }
+  }
+  @media (max-aspect-ratio: 95/100) and (max-width: 600px) { /* a phone held upright: the buttons become a row of pictures with small words */
+    .big #card { height: clamp(250px, 40vh, 310px); } #card .kick { display: none; } #card .top { min-height: 0; } #face { width: 84px; height: 84px; margin: 0 12px 8px 0; } .faced #card.long { background: rgba(18,27,46,.995); } #card.long #face { display: none; } #say { font-size: 15px; padding: 8px 12px; margin-bottom: 8px; } #card h2 { font-size: 25px; margin: 2px 0; } #card p { font-size: 15px; margin: 0; } .tile { padding: 8px 4px; }
+    #card.on:not(.long) { grid-template: "face say" auto "main main" minmax(0, 1fr) "taken taken" auto "acts acts" auto / auto minmax(0, 1fr); } #taken { margin: 4px 0 0; max-width: none; } .cap { min-height: 22px; font-size: 13px; } .got .ic { width: 20px; height: 20px; }
+    .big .btns { flex-wrap: nowrap; gap: 6px; } .big .btns button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; padding: 7px 2px; font-size: 14px; line-height: 1; border-radius: 16px; white-space: normal; } .big .btns .ic { width: 20px; height: 20px; }
+  }
+  @media (max-aspect-ratio: 95/100) and (max-height: 620px) { #taken { display: none; } }
+  @media (max-height: 480px) { body:not(.big) #card { overflow-y: auto; touch-action: pan-y; } body:not(.big) #main { flex: none; } #card { padding: 10px max(12px, env(safe-area-inset-right)) 10px 12px; } #face { height: 64px; margin-bottom: 8px; } .cap { min-height: 20px; font-size: 12px; } .got .ic { width: 18px; height: 18px; } #taken { margin-top: 4px; } #card h2 { font-size: 24px; margin: 4px 0; } #card p { font-size: 14px; margin: 0 0 3px; } .btns { gap: 6px; } #acts { padding-top: 8px; } .btns button { min-height: 44px; font-size: 14px; padding: 6px; gap: 5px; } #say { font-size: 13px; padding: 7px 11px; margin-bottom: 6px; } .tiles { gap: 6px; margin-top: 6px; } .tile { padding: 6px 2px; } .tile b { font-size: 15px; } .tile small { display: none; } .tile .ic { width: 28px; height: 28px; } .tile .bd { width: 42px; height: 44px; } .box { padding: 14px 22px 8px; } h1 { font-size: 38px; } .box p { margin-bottom: 10px; font-size: 15px; } .box button { min-height: 46px; margin-bottom: 8px; font-size: 20px; } }
 </style>
 <script type="importmap">{ "imports": { "three": "../stomp/lib/three.module.js" } }</script>
 </head>
-<body>
+<body class="novr">
 <div id="view"></div>
 <div id="start">
   <div class="box">
@@ -64,9 +87,14 @@
   </div>
 </div>
 <button id="btnMenu">◀ Back</button>
-<div id="say" role="status"></div>
-<div id="run" role="timer" hidden></div>
-<div id="card"></div>
+<div id="card">
+  <div id="face"></div>
+  <div id="say" role="status"></div>
+  <div id="run" role="timer" hidden></div>
+  <div id="main"></div>
+  <div id="taken"></div>
+  <div id="acts" class="btns"></div>
+</div>
 <div class="ver" data-version="chess"></div>
 <script src="../version.js"></script>
 <script type="module" src="main.js"></script>

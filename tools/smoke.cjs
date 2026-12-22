@@ -274,10 +274,14 @@ function check(name, t) {
         await t.page.reload(); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 });
         (await t.page.evaluate(() => window.__chess.hall.time === 'night' && window.__chess.play.learn.rook?.[0])) === 2 ? ok('progress kept after reload') : fail(`${name}: progress lost on reload`);
         // a full game: your move, Old Tock's answer, Take Back, kept over a reload, and a win that counts once
-        await quick(); await t.page.click('#btnScreen'); await t.page.click('#card button >> text=Six Robots');
+        await quick(); await t.page.click('#btnScreen'); for (const b of ['Settings', 'Off', 'Menu']) await t.page.click(`#card button >> text=${b}`); await t.page.click('#card button >> text=Six Robots');
         const locked = await t.page.evaluate(() => [...document.querySelectorAll('#card button')].filter(b => /^(Pip|Zenith)/.test(b.innerText.trim())).map(b => b.disabled).join()); await t.page.click('#card button >> text=Old Tock');
         const tap2 = (a, b) => t.page.evaluate(([a, b]) => { window.__chess.control.tap(a); window.__chess.control.tap(b); }, [a, b]), yours = (n) => t.page.waitForFunction((n) => { const m = window.__chess.play.match, g = m.game; return g?.history().length === n && window.__chess.control.game; }, n, { timeout: 20000 });
-        await yours(0); await t.page.click('#card button >> text=Coach Off'); await tap2('e2', 'e4'); await yours(2); await tap2('d2', 'd4'); await yours(4);
+        await yours(0);
+        // on a screen: the Big Board fills most of the space beside the panel, his face is in the panel, and Table View is one tap away and remembered
+        const wide = async () => (await spot('h1'))[0] - (await spot('a1'))[0], bigW = await wide(), face = await t.page.evaluate(() => document.getElementById('face').offsetHeight > 60 && !!window.__chess.screen.gaze()); await t.page.keyboard.press('v'); const tableW = await wide(), kept_ = await t.page.evaluate(() => localStorage.getItem('chess:view') + window.__chess.screen.big); await t.page.click('#card button >> text=Big Board');
+        bigW > tableW * 1.5 && face && kept_ === '"table"false' && await wide() === bigW ? ok('Big Board and Table View swap, and the choice is saved') : fail(`${name}: Big Board ${[bigW, tableW, face, kept_]}`);
+        await tap2('e2', 'e4'); await yours(2); await tap2('d2', 'd4'); await yours(4);
         await t.page.click('#card button >> text=Take Back'); await yours(2);
         const kept = await t.page.evaluate(() => JSON.parse(localStorage.getItem('chess:game')).moves.length);
         await t.page.evaluate(() => localStorage.setItem('chess:game', JSON.stringify({ robot: 'tock', moves: ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6'] })));

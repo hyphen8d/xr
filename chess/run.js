@@ -1,7 +1,7 @@
 // Chess Quest: Beat The Clock. Solve as many challenge positions as you can before three minutes are up or you miss three, and try to
 // beat your best. They start easy and get harder with every one you solve, the same way each run, so scores can be compared.
 // Your clock only runs on your turn, like a real chess clock: never while Black moves or an answer is shown, so slow hands and
-// slow animations cost nothing. The time stands on the chess clock beside the board (clock.js), and on a screen also at the top.
+// slow animations cost nothing. The time stands on the chess clock beside the board (clock.js), and on a screen in the panel (#run).
 // What you miss goes into Second Look (quest.js). Positions and their first hints come from quest.js too.
 //   const run = createRun({ ...the parts play.js has..., rulesFor, apply, enter, menu, quest, clock });   run.open()   run.begin()   run.update(dt)
 import * as THREE from 'three';
@@ -23,18 +23,18 @@ export function nextId(solved, seen = [], used = [], rnd = Math.random) {
   return best;
 }
 
-// the time, the score and the misses: on the chess clock's dials, and in a strip at the top of a screen
+// the time, the score and the misses: on the chess clock's dials, and in the panel on a screen
 function createReadout(face, inVR) {
   const W = 1024, H = 372, dials = face.material.map, tex = canvasTexture(W, H, () => {}), g = tex.image.getContext('2d'), el = document.getElementById('run'); let shown = '';
   const dial = (x, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, 186, 183, 0, 7); g.fill(); }; // the brass rings are this big
   return {
-    show(time, solved, missed, low) {
-      const key = [time, solved, missed, low].join(); if (key === shown) return; shown = key;
+    show(time, solved, missed, low, over = false) { // over: the card has the result, so only the dials show it
+      const key = [time, solved, missed, low, over].join(); if (key === shown) return; shown = key;
       g.clearRect(0, 0, W, H); dial(256, low ? '#ff9c8a' : '#fbf1da'); dial(768, '#fbf1da');
       g.fillStyle = '#152033'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '150px "Lilita One", system-ui, sans-serif'; g.fillText(time, 256, 194); g.fillText(solved, 768, 150);
       for (let i = 0; i < RULES.misses; i++) { const x = 768 + (i - (RULES.misses - 1) / 2) * 76, y = 272; g.beginPath(); g.arc(x, y, 28, 0, 7); g.fillStyle = i < missed ? '#c8402f' : '#c3ae7c'; g.fill(); if (i < missed) { g.strokeStyle = '#fbf1da'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 11, y - 11); g.lineTo(x + 11, y + 11); g.moveTo(x + 11, y - 11); g.lineTo(x - 11, y + 11); g.stroke(); } }
       tex.needsUpdate = true; face.material.map = tex;
-      if (el) { el.hidden = inVR(); el.classList.toggle('low', low); el.innerHTML = `<b>${time}</b><span>${solved} Solved</span><i aria-label="${missed} missed">${'<u class="x">✕</u>'.repeat(missed)}${'<u></u>'.repeat(RULES.misses - missed)}</i>`; }
+      if (el) { el.hidden = over || inVR(); el.classList.toggle('low', low); el.innerHTML = `<b>${time}</b><span>${solved} Solved</span><i aria-label="${missed} missed">${'<u class="x">✕</u>'.repeat(missed)}${'<u></u>'.repeat(RULES.misses - missed)}</i>`; }
     },
     hide() { shown = ''; face.material.map = dials; if (el) el.hidden = true; },
   };
@@ -49,7 +49,7 @@ export function createRun({ board, ui, control, tock, sfx, later, save, rulesFor
 
   function open() { // the rules, and the best so far
     enter('run'); S = state(); board.clear();
-    ui.show({ kicker: 'BEAT THE CLOCK', title: 'Three Minutes', body: ['Solve as many as you can. Three misses end the run.', 'The clock only runs on your turn. They get harder as you go.', S.best ? `Your best: ${S.best}.` : 'No best yet. Set one!'],
+    ui.show({ kicker: 'BEAT THE CLOCK', title: 'Three Minutes', body: ['Solve as many as you can. Three misses end the run.', 'The clock only runs on your turn.', S.best ? `Your best: ${S.best}.` : 'No best yet. Set one!'],
       buttons: [{ label: 'Start', icon: 'clock', kind: 'gold', on: begin }, { label: 'All Ranks', on: () => quest.open() }, { label: 'Menu', on: () => menu() }] });
     ui.say(S.best ? `${S.best} is the number to beat.` : 'I will wind the clock. You find the moves.');
   }
@@ -79,7 +79,7 @@ export function createRun({ board, ui, control, tock, sfx, later, save, rulesFor
     soon(0.5, () => { board.sync(game); soon(0.25, () => { const m = apply(game, q.line[step]); board.trail([[m.from, 'good'], [m.to, 'good']]); soon(1.5, () => missed < RULES.misses ? ask() : finish('missed')); }); });
   }
   function finish(why) {
-    const n = solved, gone = missed, best = n > was; enter('run'); S.runs++; keep(); face.show(mmss(left), n, gone, false);
+    const n = solved, gone = missed, best = n > was; enter('run'); S.runs++; keep(); face.show(mmss(left), n, gone, false, true);
     if (best) { sfx.win(); tock.react('cheer'); } else tock.react('nod');
     ui.say(best ? (was ? 'A new best! The whole hall heard that tick.' : 'A fine first run. Now there is a number to beat.') : n === was && n ? 'Level with your best. One more next time.' : 'Good run. The clock is ready when you are.');
     ui.show({ kicker: 'BEAT THE CLOCK', title: best ? 'New Best!' : { time: 'Time Is Up', missed: 'Three Misses', ended: 'Run Done' }[why], body: [`You solved ${n}. ${best ? (was ? `Your old best was ${was}.` : 'That is your first best.') : `Your best is ${S.best}.`}`, ...(gone ? [`${gone === 1 ? 'The one' : `The ${gone}`} you missed will be back tomorrow in Second Look.`] : [])],
