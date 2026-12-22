@@ -1,7 +1,7 @@
 // Chess Quest: learn chess across the board from Old Tock, a clockwork coach. Seated, VR first, iPad and
 // computer too. So far: the piece refresher, a Free Board and full games against Old Tock.
 //
-// Who does what: hall.js the hall (room.js, furnish.js, outside.js, ambience.js), pieces.js the chess set, board.js the board, tock.js the coach,
+// Who does what: hall.js the hall (room.js, furnish.js, outside.js, ambience.js), pieces.js the chess set, board.js the board, tock.js the coach, voice.js how he talks,
 // ui.js the card and speech bubble, control.js picking up and placing, lessons.js the refresher's steps,
 // play.js the flow, match.js full games, quest.js the challenges (positions in puzzles.js), daily.js the Daily Puzzle and its streak, run.js Beat The Clock, engine.js Stockfish, save.js saved progress.
 // closer.js Look Closer: shrink and stand on the board. icons.js the card's pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces. screen.js the view and the panel on an iPad, phone or computer, flyby.js the way in there: round the hall, then down into the seat.
@@ -18,6 +18,7 @@ import { createControl } from './control.js';
 import { createClock } from './clock.js';
 import { createPlay } from './play.js';
 import { createSfx } from './sfx.js';
+import { createVoice } from './voice.js';
 import { createEngine } from './engine.js';
 import { LESSONS, lessonCheck } from './lessons.js';
 import { Save } from './save.js';
@@ -36,11 +37,13 @@ scene.environment = reflections(renderer); scene.environmentIntensity = 0.55;
 
 const sfx = createSfx(), engine = createEngine();
 const hall = createHall({ scene, renderer, time: Q.get('time'), often: Q.has('sky') }), board = createBoard(scene), tock = createTock(scene);
-const ui = createUI({ scene, card: $('card'), bubble: $('say'), onPress: () => sfx.click(), onSay: (s) => { sfx.say(Math.ceil(s.length / 9)); tock.say(0.4 + s.length * 0.045); }, onLayout: () => screen?.layout(), swap: () => screen?.swap() });
+const ui = createUI({ scene, card: $('card'), bubble: $('say'), onPress: () => sfx.click(), onSay: (s) => voice.say(s), onLayout: () => screen?.layout(), swap: () => screen?.swap() });
+const voice = createVoice({ sfx, tock, reveal: (n) => ui.reveal(n) }); // a tap or a pinch anywhere shows the rest of what he's saying
+addEventListener('pointerdown', () => voice.skip(), true); for (const i of [0, 1]) renderer.xr.getController(i).addEventListener('selectstart', () => voice.skip());
 const control = createControl({ renderer, scene, camera, dolly, board, ui, sfx });
 const clock = createClock({ scene, ui }); control.panels.push(clock); // its Hint and Take Back buttons can be pressed like the card's
 let screen = null; const timers = [], later = (secs, fn) => timers.push({ t: secs, fn });
-const play = createPlay({ board, ui, control, tock, sfx, engine, hall, later, raise: (cm) => raise(cm), scene, camera, dolly, clock, home: () => mode === 'vr' ? seat() : screen.frame(), inVR: () => mode === 'vr', V: (x, y, z) => new THREE.Vector3(x, y, z) });
+const play = createPlay({ board, ui, control, tock, sfx, voice, engine, hall, later, raise: (cm) => raise(cm), scene, camera, dolly, clock, home: () => mode === 'vr' ? seat() : screen.frame(), inVR: () => mode === 'vr', V: (x, y, z) => new THREE.Vector3(x, y, z) });
 
 // ---------------------------------------------------------------- where you sit
 const EYE = new THREE.Vector3(0, 1.22, 0.47); // where your eyes are in the headset, however tall you are or the chair is (lower = higher table; Colson found 1.34, 0.4 too low and too close)
@@ -77,9 +80,9 @@ renderer.setAnimationLoop((now) => {
   clock.update(dt); play.tray.update(dt); play.closer.update(dt); play.run.update(dt);
   if (mode === 'vr' && !placed && camera.position.lengthSq() > 0.01 && ++since > 3) { since = 0; placed = true; play.closer.on ? play.closer.recentre() : seat(); }
   for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
-  dolly.updateMatrixWorld(); control.update(); board.update(dt, time); camera.getWorldPosition(you); tock.update(dt, fly.gaze() || screen.gaze() || you); fly.update(raw / 1000, mode); hall.update(dt, camera);
+  dolly.updateMatrixWorld(); control.update(); board.update(dt, time); camera.getWorldPosition(you); voice.update(now); tock.update(dt, fly.gaze() || screen.gaze() || you); fly.update(raw / 1000, mode); hall.update(dt, camera);
   if (screen.face()) renderer.render(scene, camera);
 });
 screen.frame(); board.set({ a1: 'R', b1: 'N', c1: 'B', d1: 'Q', e1: 'K', f1: 'B', g1: 'N', h1: 'R', a2: 'P', b2: 'P', c2: 'P', d2: 'P', e2: 'P', f2: 'P', g2: 'P', h2: 'P', a8: 'r', b8: 'n', c8: 'b', d8: 'q', e8: 'k', f8: 'b', g8: 'n', h8: 'r', a7: 'p', b7: 'p', c7: 'p', d7: 'p', e7: 'p', f7: 'p', g7: 'p', h7: 'p' });
 
-window.__chess = { renderer, scene, camera, dolly, board, tock, hall, ui, control, play, screen, fly, engine, LESSONS, lessonCheck, begin, leave, seat, get lift() { return lift; }, get mode() { return mode; } };
+window.__chess = { renderer, scene, camera, dolly, board, tock, hall, ui, voice, control, play, screen, fly, engine, LESSONS, lessonCheck, begin, leave, seat, get lift() { return lift; }, get mode() { return mode; } };
