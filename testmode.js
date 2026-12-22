@@ -27,7 +27,7 @@
       ['Touch Pad', 'robot/?touch=1'],
       ['Garage With 2000 Bolts', 'robot/?bolts=2000'],
     ]],
-    ['Chess Quest', [
+    ['Chess With Old Tock', [
       ['Engine Speed Test', 'chess/?engine=1'],
       ['Play Old Tock', 'chess/?game=1'],
       ['Play Pip (Robot 2)', 'chess/?game=pip'],

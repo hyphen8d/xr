@@ -13,7 +13,7 @@ Everything runs in the browser, so there's nothing to install. The games also wo
 | Kaiju Stomp | [/xr/stomp/](https://hyphen8d.github.io/xr/stomp/) | Be a giant monster and smash a tiny city |
 | Blossom Pond | [/xr/pond/](https://hyphen8d.github.io/xr/pond/) | Breathe with a glowing blossom in a cherry blossom garden |
 | Runaway Robot | [/xr/robot/](https://hyphen8d.github.io/xr/robot/) | Pump your arms to run a winding chase track: duck, climb, combo, dodge goofy drones |
-| Chess Quest | [/xr/chess/](https://hyphen8d.github.io/xr/chess/) | Learn chess at a clockwork robot's table: a refresher on every piece, and full games against him |
+| Chess With Old Tock | [/xr/chess/](https://hyphen8d.github.io/xr/chess/) | Learn chess at a clockwork robot's table: a refresher on every piece, and full games against him |
 
 ---
 
@@ -316,7 +316,7 @@ Open [`/xr/robot/?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) (or **Robo
 - **Reset To Defaults** puts everything back. Your settings are kept on that device (localStorage `robot:dev`) for the next `?dev=1` visit, and are never used without `?dev=1`, so normal play always uses the defaults. The panel lists what you changed, so you can read the numbers out to be baked in.
 - For code: `robot/tune.js` holds the live values; a module registers its own group with `tune('name', { defaults }, { key: [min, max, step, 'Label', 'run'] })` and reads the values live. A plain object on `window.__robot.tune` shows up too.
 
-## Chess Quest
+## Chess With Old Tock
 
 You sit at a wooden table in a clock tower hall, with a crackling fireplace, bookshelves, trophies and clocks that all show the right time. Across from you is **Old Tock**, a clockwork chess coach with a moustache. Gears turn behind the glass in his chest, under a real clock (it shows the right time). His eyelids, brows and moustache show his mood, he strokes his moustache when he thinks, and he picks up his own pieces by hand and carries them across the board.
 
@@ -334,7 +334,7 @@ The home menu has three big choices, **Play**, **Challenges** and **Lessons**, w
 - **Settings.** Table height (in the headset) and Old Tock's coaching, plus the hall's time of day and volumes and the choice of chess set when those are there.
 - **Coach.** In a full game, Old Tock stops you before a big mistake, tells you why ("Black's bishop can take your queen on g4", or White's when you play Black) and lets you **Take Back** or **Keep It**. He also points out good finds, like a fork. **Coach Off** (in Settings) keeps him quiet.
 - **Challenges.** "What move should you make here?" Sets of eight positions in six ranks: **Pawn** (free pieces, getting out of check), **Knight** (bait or free, saving a piece), **Bishop** (checkmate in one), **Rook** (forks, pins, skewers), **Queen** (checkmate in two, removing a guard, discovered attacks) and **King** (no clue about the idea, like a real game). From Rook up, most questions take two moves: yours, Black's reply, and the one that wins the prize. A wrong move plays out what Black does next, then you try again. Hints come in three steps: a question, the piece, the square. Solve 6 of 8 on your own to earn the rank, and it's yours for good. The positions follow how well you're doing, and a set you leave waits for you.
-- **Daily Puzzle.** One special position a day, the same one on every device, on the gold button on the home menu. Each day of the week has its own idea, and they get harder from Monday (checkmate in one) to Sunday (no clues). Solve it to add a day to your streak: hints and second tries still count. A new one arrives at midnight, and the Chess Quest tile on the hub shows if it's waiting and how long your streak is.
+- **Daily Puzzle.** One special position a day, the same one on every device, on the gold button on the home menu. Each day of the week has its own idea, and they get harder from Monday (checkmate in one) to Sunday (no clues). Solve it to add a day to your streak: hints and second tries still count. A new one arrives at midnight, and the Chess With Old Tock tile on the hub shows if it's waiting and how long your streak is.
 - **Find My Rank.** Twelve positions, one try each, harder when you get them right and easier when you don't. Then Old Tock suggests where to start. You can still pick any rank.
 - **Second Look.** A question you missed (or needed a hint for) comes back the next day, then 3 and 7 days after you find it. Up to two turn up in a new set of their rank, and the **Second Look** button brings them all.
 - **Beat The Clock.** Three minutes on the clock, and three misses end the run. Solve as many positions as you can and try to beat your best. They start easy and get harder with every one you solve, the same way each time, and new runs bring new positions. The clock only runs on your turn, never while Black moves or an answer is shown. The chess clock on the table shows the time, your score and your misses (on a screen they're in the panel). A miss shows you the right move, then comes back the next day in Second Look.
@@ -401,14 +401,14 @@ Open the same link in Safari. Touch controls turn on automatically (add `?touch=
 
 ## The hub
 
-The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big tile per game under a twinkling night sky. The Kaiju Stomp tile shows your monster level, the Blossom Pond tile shows your streak (or koi), and the Runaway Robot tile has a little robot running from a drone, and the Chess Quest tile has Old Tock at his board and shows today's puzzle and your streak. The version label sits bottom-right; tap it 5 times for the Test Mode panel (see [Test links](#test-links)).
+The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big tile per game under a twinkling night sky. The Kaiju Stomp tile shows your monster level, the Blossom Pond tile shows your streak (or koi), and the Runaway Robot tile has a little robot running from a drone, and the Chess With Old Tock tile has Old Tock at his board and shows today's puzzle and your streak. The version label sits bottom-right; tap it 5 times for the Test Mode panel (see [Test links](#test-links)).
 
 ## For developers
 
 - **No build step.** Every page is plain static HTML and JavaScript modules. Edit a file and reload.
 - **Three.js is vendored** in each game's `lib/` folder (r187), so nothing loads from a CDN.
 - **Hosting:** GitHub Pages at https://hyphen8d.github.io/xr/. Merging to `main` runs the Deploy to Pages action ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)), which publishes the site.
-- **Version:** lives in one place, [`version.js`](version.js). The hub and every game's start screen show it in the bottom-right corner. Chess Quest has its own version there (`GAME_VERSIONS`), the rest share `XR_VERSION`. Bump it there for a new release.
+- **Version:** lives in one place, [`version.js`](version.js). The hub and every game's start screen show it in the bottom-right corner. Chess With Old Tock has its own version there (`GAME_VERSIONS`), the rest share `XR_VERSION`. Bump it there for a new release.
 - **Cache busting is automatic.** Never write `?v=` numbers by hand. On deploy, [`tools/stamp.cjs`](tools/stamp.cjs) adds `?v=<commit>` to every script link, so browsers always load fresh, matching code.
 - **Checks:** every pull request runs [`tools/smoke.cjs`](tools/smoke.cjs) headless. It loads every test link, fails on errors, duplicate modules or lost saves, and keeps triangles and draw calls under a budget, both at the start of a city and while smashing it. Run it yourself with `node tools/smoke.cjs`. On GitHub the pages are shared out over seven machines (`PARTS` in that file), which takes about 2 minutes.
 - **Saved progress** goes through each game's own `save.js` only ([`stomp/save.js`](stomp/save.js), [`pond/save.js`](pond/save.js), [`robot/save.js`](robot/save.js), [`chess/save.js`](chess/save.js)). It has a schema number and makes a backup before migrating.
@@ -428,7 +428,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
 - Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start, [`?phone=1`](https://hyphen8d.github.io/xr/pond/?phone=1) the phone menu sheet on a computer (`?phone=0` turns it off on a phone), [`?stats=1`](https://hyphen8d.github.io/xr/pond/?stats=1) opens the Stats page with ten weeks of made-up practice. [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
 - Runaway Robot (`?short`, `?seed`, `?drones`, `?pipes`, `?climb`, `?ramps`, `?bolts` and `?dev` never save): [`?short=1`](https://hyphen8d.github.io/xr/robot/?short=1) a short 120 m track with one drone, [`?seed=42`](https://hyphen8d.github.io/xr/robot/?seed=42) the same track every run, [`?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) the Dev panel (toggles and tuning sliders, see Dev mode above), [`?climb=0`](https://hyphen8d.github.io/xr/robot/?climb=0) no crate walls, [`?drones=0`](https://hyphen8d.github.io/xr/robot/?drones=0) no drones, [`?pipes=0`](https://hyphen8d.github.io/xr/robot/?pipes=0) no pipes, [`?ramps=0`](https://hyphen8d.github.io/xr/robot/?ramps=0) no jump pads or slides, [`?music=0`](https://hyphen8d.github.io/xr/robot/?music=0) chase music off (M key toggles it on a computer), [`?touch=1`](https://hyphen8d.github.io/xr/robot/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/robot/?touch=0) the Run pad on or off, [`?bolts=2000`](https://hyphen8d.github.io/xr/robot/?bolts=2000) start with 2000 bolts to try the Garage (nothing is saved)
-- Chess Quest (none of these save): [`?engine=1`](https://hyphen8d.github.io/xr/chess/?engine=1) times the chess engine on this device, [`?lesson=knight`](https://hyphen8d.github.io/xr/chess/?lesson=knight) opens one lesson (rook, bishop, queen, knight, king, pawn, special), [`?free=1`](https://hyphen8d.github.io/xr/chess/?free=1) opens the Free Board, [`?game=1`](https://hyphen8d.github.io/xr/chess/?game=1) starts a new game against Old Tock ([`?game=pip`](https://hyphen8d.github.io/xr/chess/?game=pip), dot, rivet, vane or zenith for another robot; every robot is open on these links; add `&side=black` to play Black), [`?quest=pawn`](https://hyphen8d.github.io/xr/chess/?quest=pawn) starts a set of challenges (pawn, knight, bishop, rook, queen, king, or place for Find My Rank), [`?daily=5`](https://hyphen8d.github.io/xr/chess/?daily=5) opens the Daily Puzzle as if it were day 5 of a streak, [`?run=1`](https://hyphen8d.github.io/xr/chess/?run=1) opens Beat The Clock, [`?time=night`](https://hyphen8d.github.io/xr/chess/?time=night) sets the time of day in the hall (sunset, night, rain); add `&sky=1` for a shooting star or thunder every few seconds, [`?set=marble`](https://hyphen8d.github.io/xr/chess/?set=marble) shows a chess set (wood, marble, robot)
+- Chess With Old Tock (none of these save): [`?engine=1`](https://hyphen8d.github.io/xr/chess/?engine=1) times the chess engine on this device, [`?lesson=knight`](https://hyphen8d.github.io/xr/chess/?lesson=knight) opens one lesson (rook, bishop, queen, knight, king, pawn, special), [`?free=1`](https://hyphen8d.github.io/xr/chess/?free=1) opens the Free Board, [`?game=1`](https://hyphen8d.github.io/xr/chess/?game=1) starts a new game against Old Tock ([`?game=pip`](https://hyphen8d.github.io/xr/chess/?game=pip), dot, rivet, vane or zenith for another robot; every robot is open on these links; add `&side=black` to play Black), [`?quest=pawn`](https://hyphen8d.github.io/xr/chess/?quest=pawn) starts a set of challenges (pawn, knight, bishop, rook, queen, king, or place for Find My Rank), [`?daily=5`](https://hyphen8d.github.io/xr/chess/?daily=5) opens the Daily Puzzle as if it were day 5 of a streak, [`?run=1`](https://hyphen8d.github.io/xr/chess/?run=1) opens Beat The Clock, [`?time=night`](https://hyphen8d.github.io/xr/chess/?time=night) sets the time of day in the hall (sunset, night, rain); add `&sky=1` for a shooting star or thunder every few seconds, [`?set=marble`](https://hyphen8d.github.io/xr/chess/?set=marble) shows a chess set (wood, marble, robot)
 - **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
 
 ### Run it locally
@@ -443,7 +443,7 @@ Then open http://localhost:8000/. Desktop and touch modes work locally. VR needs
 
 ```
 index.html          the hub (game picker)
-version.js          the version numbers shown on the menus (the site's, and Chess Quest's own)
+version.js          the version numbers shown on the menus (the site's, and Chess With Old Tock's own)
 testmode.js         hidden Test Mode panel on the hub (tap the version 5 times)
 assets/             shared font (Lilita One) used by the hub and game menus
 stomp/              Kaiju Stomp
@@ -548,7 +548,7 @@ robot/              Runaway Robot (uses stomp/lib's Three.js)
   sfx.js            WebAudio clanks, bolt dings, drone horn, buzz and BOING, pipe BONK and WHOOSH, escape jingle
   music.js          upbeat chase music that follows your running speed, start and finish stings
   ui.js             the look of every floating sign and pop-up (cartoon cards in Lilita One), the headset Stage Clear board, the screen stat tiles
-chess/              Chess Quest (uses stomp/lib's Three.js)
+chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   index.html        start card, screen card and speech bubble styles
   main.js           start, seat and recentre in VR, screen framing, loop, window.__chess
   play.js           the menu, lesson steps, Free Board, promotion card, engine speed test
@@ -595,14 +595,15 @@ To add a game, make a new folder next to `stomp/` and add a tile for it in the r
 
 ## Release history
 
-### Chess Quest
+### Chess With Old Tock
 
-Chess Quest has its own version number. From Beta 2 on, its notes are sorted into **New**, **Better** and **Fixed**.
+Chess With Old Tock has its own version number. From Beta 2 on, its notes are sorted into **New**, **Better** and **Fixed**.
 
 **Beta 2** (December 2026): more ways to play and practise, and a much bigger board on an iPad.
 
 **New**
 
+- **A new name:** Chess Quest is now **Chess With Old Tock**. Same address, and everything you've earned is still there. (Comments in the code still say Chess Quest.)
 - **Play as Black**, White or Surprise Me. The board turns round and the robot moves first.
 - **Fix It** in the game review: find the better move for your own mistakes. Then **Practice**: three puzzles of the kind you slipped on most.
 - **Beat The Clock:** a three-minute puzzle run with a best score to beat.
