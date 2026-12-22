@@ -35,11 +35,11 @@ function shafts(uniforms) { // beams from single panes down to the floor, wide s
   panes.forEach(([x, z, w], i) => { const y = ROOF.y + ROOF.h * (1 - Math.hypot(x, z) / ROOF.r), o = P.length / 3; for (const v of [0, 1]) for (const u of [-1, 1]) { P.push(x, y, z); U.push(u, v); S.push(w, i / panes.length); } I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('shape', new THREE.Float32BufferAttribute(S, 2)); g.setIndex(I);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute vec2 shape; uniform float beamX, beamZ; varying vec2 vU; varying float vS;
-      void main() { vU = uv; vS = shape.y; vec3 down = vec3(beamX, 1., beamZ), p = position - down * position.y * uv.y; p += normalize(cross(down, vec3(0., 1.2, 0.5) - p)) * uv.x * shape.x * (1. + 0.35 * uv.y); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
-    fragmentShader: `uniform sampler2D uNoise; uniform float uTime, shaft; uniform vec3 beam; varying vec2 vU; varying float vS;
+    vertexShader: `attribute vec2 shape; uniform float beamX, beamZ; varying vec2 vU; varying float vS; varying vec3 vW;
+      void main() { vU = uv; vS = shape.y; vec3 down = vec3(beamX, 1., beamZ), p = position - down * position.y * uv.y; p += normalize(cross(down, vec3(0., 1.2, 0.5) - p)) * uv.x * shape.x * (1. + 0.35 * uv.y); vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+    fragmentShader: `uniform sampler2D uNoise; uniform float uTime, shaft; uniform vec3 beam; varying vec2 vU; varying float vS; varying vec3 vW;
       void main() { float e = 1. - vU.x * vU.x; e *= e; float d = texture2D(uNoise, vec2(vU.x * 0.16 + vS + uTime * 0.002, vU.y * 0.8 - uTime * 0.004)).r, k = texture2D(uNoise, vec2(vS * 3.7, uTime * 0.006)).r; // d: dust hanging in the light, k: each beam slowly comes and goes
-        gl_FragColor = vec4(beam * shaft * e * (0.45 + 0.9 * d) * smoothstep(0.25, 0.65, k) * smoothstep(0., 0.12, vU.y) * smoothstep(1., 0.55, vU.y), 1.);
+        gl_FragColor = vec4(beam * shaft * e * (0.45 + 0.9 * d) * smoothstep(0.25, 0.65, k) * smoothstep(0., 0.12, vU.y) * smoothstep(1., 0.55, vU.y) * smoothstep(0.4, 1.4, distance(vW, cameraPosition)), 1.); // thins out right in front of a camera flying through (flyby.js); every beam is further than that from the chair
         #include <colorspace_fragment>
       }` })); m.frustumCulled = false; m.renderOrder = 2; return m;
 }

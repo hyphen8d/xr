@@ -1,7 +1,7 @@
 // Chess Quest: the one door to saved progress, built the same way as stomp/save.js.
 //   Save.json('learn', {})   Save.set('learn', {...})
 // Rules: add new keys to KEYS. Never change what an existing key holds in place: bump SCHEMA and add a step
-// to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?game, ?quest, ?daily, ?run, ?engine, ?time) call Save.off().
+// to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?game, ?quest, ?daily, ?run, ?engine, ?time, ?intro) call Save.off().
 export const KEYS = {
   learn: 'chess:learn', // { rook: [2, 4, null], ... } fewest moves used on each step of each lesson (lessons.js); null = not done yet
   game: 'chess:game',   // { robot: 'tock', moves: ['e2e4', ...], side: 'b' } the full game being played, or null. side = your colour; games kept before you could play Black have none, and were White
@@ -15,6 +15,7 @@ export const KEYS = {
   set: 'chess:set',     // 'wood', 'marble' or 'robot': the pieces on the board (pieces.js)
   table: 'chess:table', // -20..20: how many cm higher (or lower) than usual this player likes the table in VR
   view: 'chess:view',   // 'big' or 'table': the Big Board or the seat across from the robot, on a screen (screen.js)
+  intro: 'chess:intro', // the day number of the last full swoop into the seat on a screen: only a short glide for the rest of that day (flyby.js)
   hall: 'chess:hall',   // { time: 'sunset' | 'night' | 'rain', fire, clocks, music, rain: 0..4 } the hall's look and background volumes (hall.js)
 };
 export const SCHEMA = 1;

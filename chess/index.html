@@ -48,6 +48,9 @@
   .step .val, .pips { flex: 1; text-align: center; font: 400 18px/1 "Lilita One", system-ui, sans-serif; } .pips { display: flex; gap: 6px; } .pips i { flex: 1; height: 16px; border-radius: 6px; background: #33405e; } .pips i.on { background: #3fd0c0; }
   #say { display: none; flex: none; margin-bottom: 14px; padding: 12px 16px; background: #fbf4e4; color: #152033; font-size: 17px; font-weight: 700; line-height: 1.35; border-radius: 18px; }
   #btnMenu { display: none; position: fixed; z-index: 4; left: max(14px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); min-height: 44px; padding: 8px 18px; font-size: 18px; background: rgba(18,27,46,.9); border: 2px solid #f2b84b; }
+  /* the way in (flyby.js): while the hall drifts by, the start card stands to the right, or along the bottom of an upright page. The panel waits until you're nearly in your seat */
+  .tour #start { background: radial-gradient(ellipse at 50% 45%, rgba(18,20,40,0) 45%, rgba(18,20,40,.5)); } .tour .box { margin: auto max(8px, min(4vw, 60px)) auto auto; } @media (max-aspect-ratio: 95/100) { .tour .box { margin: auto auto max(8px, env(safe-area-inset-bottom)); } }
+  #card, #btnMenu { transition: opacity .4s; } .flying #card, .flying #btnMenu { opacity: 0; pointer-events: none; transition: none; }
   /* Beat The Clock's time, score and misses (run.js). Upright, it stands where the captured pieces go: a run has none */
   #run { position: relative; flex: none; grid-area: taken; align-self: start; display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font: 400 20px/1 "Lilita One", system-ui, sans-serif; white-space: nowrap; } #run[hidden] { display: none; } #run span { margin-right: auto; }
   #run b { min-width: 2.1em; font-weight: 400; font-size: 40px; color: #f2b84b; } #run.low b { color: #ff8d7a; } #run i { display: flex; gap: 5px; } #run u { width: 22px; height: 22px; border-radius: 50%; background: #44516d; font: 700 13px/22px system-ui, sans-serif; text-align: center; text-decoration: none; } #run u.x { background: #d9503d; }
@@ -75,6 +78,7 @@
 <script type="importmap">{ "imports": { "three": "../stomp/lib/three.module.js" } }</script>
 </head>
 <body class="novr">
+<script>if (!/OculusBrowser/.test(navigator.userAgent) && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.body.classList.add('tour'); // the card's place from the first moment (flyby.js)</script>
 <div id="view"></div>
 <div id="start">
   <div class="box">
