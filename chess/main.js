@@ -3,10 +3,10 @@
 //
 // Who does what: hall.js the hall (room.js, furnish.js, outside.js, ambience.js), pieces.js the chess set, board.js the board, tock.js the coach,
 // ui.js the card and speech bubble, control.js picking up and placing, lessons.js the refresher's steps,
-// play.js the flow, match.js full games, quest.js the challenges (positions in puzzles.js), engine.js Stockfish, save.js saved progress.
+// play.js the flow, match.js full games, quest.js the challenges (positions in puzzles.js), daily.js the Daily Puzzle and its streak, engine.js Stockfish, save.js saved progress.
 // closer.js Look Closer: shrink and stand on the board. icons.js the card's pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces. screen.js the view and the panel on an iPad, phone or computer.
 //
-// Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game (?game=pip, dot, rivet, vane, zenith: against that robot), ?quest=pawn (knight, bishop, rook, queen, king, or place for the placement round) a set of challenges,
+// Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game (?game=pip, dot, rivet, vane, zenith: against that robot), ?quest=pawn (knight, bishop, rook, queen, king, or place for the placement round) a set of challenges, ?daily=5 the Daily Puzzle as if it were day 5 of a streak,
 // ?engine=1 the engine speed test, ?time=night (sunset, rain) the time of day in the hall (add &sky=1 for a shooting star or thunder every few seconds), ?set=marble (wood, robot) a chess set.
 import * as THREE from 'three';
 import { reflections } from './room.js';
@@ -24,7 +24,7 @@ import { Save } from './save.js';
 import { createScreen } from './screen.js';
 
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search);
-if (['lesson', 'free', 'game', 'quest', 'engine', 'time', 'set', 'sky'].some(f => Q.has(f))) Save.off();
+if (['lesson', 'free', 'game', 'quest', 'daily', 'engine', 'time', 'set', 'sky'].some(f => Q.has(f))) Save.off();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -50,7 +50,7 @@ addEventListener('resize', () => { if (!renderer.xr.isPresenting) { ui.redraw();
 let mode = 'menu', placed = false; screen = createScreen({ renderer, scene, camera, dolly, tock, clock, play, ui, save: Save, mode: () => mode });
 function begin(m) {
   mode = m; sfx.start(); hall.sound.start(sfx.ctx); document.body.classList.toggle('playing', m === 'screen'); $('start').style.display = 'none'; ui.setVR(m === 'vr'); control.setMode(m); placed = false; if (m === 'screen') screen.frame(); else screen.tidy();
-  const l = LESSONS.findIndex(x => x.id === Q.get('lesson')); if (Q.has('engine')) play.engineTest(); else if (Q.has('free')) play.free(); else if (Q.has('game')) play.match.open(true, Q.get('game')); else if (Q.has('quest')) play.quest.begin(Q.get('quest')); else if (l >= 0) play.lesson(l); else play.menu(true);
+  const l = LESSONS.findIndex(x => x.id === Q.get('lesson')); if (Q.has('engine')) play.engineTest(); else if (Q.has('free')) play.free(); else if (Q.has('game')) play.match.open(true, Q.get('game')); else if (Q.has('quest')) play.quest.begin(Q.get('quest')); else if (Q.has('daily')) { play.daily.pretend(+Q.get('daily') || 1); play.daily.open(); } else if (l >= 0) play.lesson(l); else play.menu(true);
 }
 function leave() { mode = 'menu'; hall.sound.stop(); timers.length = 0; document.body.classList.remove('playing'); play.leave(); control.setMode('off'); ui.setVR(false); $('start').style.display = 'flex'; screen.frame(); }
 // sit the player at the table: head at EYE, facing Old Tock (at the start, and when they recentre)
