@@ -20,7 +20,7 @@ export function createPlay({ board, ui, control, tock, sfx, engine, later, raise
   let match = null, quest = null, learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
   const stepsDone = (l) => l.steps.filter((_, i) => learn[l.id]?.[i] != null).length, done = (l) => stepsDone(l) === l.steps.length;
   const soon = (secs, fn) => { const r = run; later(secs, () => { if (r === run) fn(); }); };
-  const enter = (v) => { view = v; run++; match?.stop(); quest?.stop(); closer.leave(); control.use(null); board.unmark(); tray.show(null); };
+  const enter = (v) => { view = v; run++; match?.stop(); quest?.stop(); closer.leave(); control.use(null); board.unmark(); tray.show(null); board.sit('w'); };
   const closer = createCloser({ scene, camera, dolly, board, control, ui, sfx, inVR, home });
   const tray = createTray(board.root), captured = (game, wait = 0.1) => tray.show(view === 'game' || view === 'free' ? game : null, wait); board.onSync = captured;
   const glance = (s) => tock.lookAt(V(sqX(s), Y0, sqZ(s)));
