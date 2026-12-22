@@ -256,6 +256,9 @@ function check(name, t) {
         const hl = await t.page.evaluate(() => { const H = window.__chess.hall; H.setTime('night'); H.setTime('noon'); H.setVolume('music', 9); H.setVolume('fire', 0); H.setVolume('drums', 2); return [localStorage.getItem('chess:hall'), H.sound.playing, H.sound.levels.fire === 0 && H.sound.levels.music > 0].join(' '); });
         hl === '{"time":"night","fire":0,"clocks":1,"music":4,"rain":2} true true' ? ok('hall: time of day and volumes saved, sound playing') : fail(`${name}: hall ${hl}`);
         const ver = await t.page.evaluate(() => [document.querySelector('.ver').textContent, window.GAME_VERSIONS.chess, window.XR_VERSION]); ver[0] && ver[0] === ver[1] ? ok(`shows its own version, ${ver[0]} (the site is ${ver[2]})`) : fail(`${name}: version label ${ver}`);
+        // the sky: a shooting star and a far flash both start, and both end by themselves
+        const sk = await t.page.evaluate(() => { const H = window.__chess.hall, c = window.__chess.camera, out = []; for (const k of ['star', 'thunder']) { H.sky.now(k); H.update(0.05, c); out.push(H.sky.busy); for (let i = 0; i < 60; i++) H.update(0.05, c); out.push(H.sky.busy); } return out.join(); });
+        sk === 'true,false,true,false' ? ok('hall: shooting star and thunder come and go') : fail(`${name}: hall sky ${sk}`);
         const lc = await t.page.evaluate(() => window.__chess.lessonCheck());
         lc.bad.length ? fail('lessons: ' + lc.bad.join('; ')) : ok('every lesson step can be solved');
         const quick = () => t.page.evaluate(() => { window.__chess.renderer.render = () => {}; }); // the picture was measured above; without it the game's clock runs at full speed here
