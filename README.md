@@ -408,7 +408,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - **No build step.** Every page is plain static HTML and JavaScript modules. Edit a file and reload.
 - **Three.js is vendored** in each game's `lib/` folder (r187), so nothing loads from a CDN.
 - **Hosting:** GitHub Pages at https://hyphen8d.github.io/xr/. Merging to `main` runs the Deploy to Pages action ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)), which publishes the site.
-- **Version:** lives in one place, [`version.js`](version.js). The hub and every game's start screen show it in the bottom-right corner. Chess With Old Tock has its own version there (`GAME_VERSIONS`), the rest share `XR_VERSION`. Bump it there for a new release.
+- **Version:** lives in one place, [`version.js`](version.js). The hub and every game's start screen show it in the bottom-right corner. On Chess With Old Tock's start screen it sits in the corner of the card. Chess With Old Tock has its own version there (`GAME_VERSIONS`), the rest share `XR_VERSION`. Bump it there for a new release.
 - **Cache busting is automatic.** Never write `?v=` numbers by hand. On deploy, [`tools/stamp.cjs`](tools/stamp.cjs) adds `?v=<commit>` to every script link, so browsers always load fresh, matching code.
 - **Checks:** every pull request runs [`tools/smoke.cjs`](tools/smoke.cjs) headless. It loads every test link, fails on errors, duplicate modules or lost saves, and keeps triangles and draw calls under a budget, both at the start of a city and while smashing it. Run it yourself with `node tools/smoke.cjs`. On GitHub the pages are shared out over seven machines (`PARTS` in that file), which takes about 2 minutes.
 - **Saved progress** goes through each game's own `save.js` only ([`stomp/save.js`](stomp/save.js), [`pond/save.js`](pond/save.js), [`robot/save.js`](robot/save.js), [`chess/save.js`](chess/save.js)). It has a schema number and makes a backup before migrating.
@@ -550,6 +550,7 @@ robot/              Runaway Robot (uses stomp/lib's Three.js)
   ui.js             the look of every floating sign and pop-up (cartoon cards in Lilita One), the headset Stage Clear board, the screen stat tiles
 chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   index.html        start card, screen card and speech bubble styles
+  logo.svg          the start screen's logo: Old Tock's head over the game's name, the letters drawn as shapes
   main.js           start, seat and recentre in VR, screen framing, loop, window.__chess
   play.js           the menu, lesson steps, Free Board, promotion card, engine speed test
   match.js          full games against a robot: the ladder card, the robot's turn, take back, saving, wins

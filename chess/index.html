@@ -12,20 +12,19 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1730; color: #fbf4e4; font-family: system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
   canvas { display: block; }
-  button, a.home { font: 400 21px/1.1 "Lilita One", system-ui, sans-serif; letter-spacing: .4px; cursor: pointer; }
+  button { font: 400 21px/1.1 "Lilita One", system-ui, sans-serif; letter-spacing: .4px; cursor: pointer; }
   button { min-height: 50px; padding: 10px 22px; border: 0; border-radius: 999px; background: #33507f; color: #fbf4e4; }
   button:active { transform: translateY(2px); }
-  button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   button { --behind: #33507f; } button.gold { --behind: #f2b84b; background: #f2b84b; color: #152033; } button.teal { background: #3fd0c0; color: #152033; }
   .ic { display: inline-block; width: 1.05em; height: 1.05em; } .ic svg, .bd svg, .tick svg { display: block; width: 100%; height: 100%; }
   button:disabled { background: #39435c; color: #8c97b0; cursor: default; }
   #start { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; background: radial-gradient(ellipse at 50% 45%, rgba(18,20,40,.35), rgba(18,20,40,.72)); }
-  .box { width: 100%; max-width: 430px; margin: auto; padding: 26px 28px 18px; text-align: center; background: rgba(18,27,46,.94); border: 3px solid #f2b84b; border-radius: 26px; }
-  h1 { margin: 0 0 8px; font: 400 clamp(44px, 11vw, 58px)/1 "Lilita One", system-ui, sans-serif; color: #f2b84b; text-wrap: balance; }
-  .box p { margin: 0 0 20px; font-size: 18px; line-height: 1.4; color: #d3dcee; }
+  .box { position: relative; width: 100%; max-width: 430px; margin: auto; padding: 22px 28px 36px; text-align: center; background: rgba(18,27,46,.94); border: 3px solid #f2b84b; border-radius: 26px; }
+  h1 { margin: 0 0 14px; font: 400 48px/1 "Lilita One", system-ui, sans-serif; color: #f2b84b; } h1 img { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto; }
+  .box p { margin: 0 0 20px; font-size: 18px; line-height: 1.4; color: #d3dcee; text-wrap: pretty; }
   .box button { display: block; width: 100%; margin: 0 0 12px; min-height: 58px; font-size: 25px; }
   .box #xrnote { min-height: 18px; margin: -4px 0 12px; font-size: 14px; color: #a9b5cf; }
-  a.home { display: inline-block; padding: 10px 14px; color: #3fd0c0; text-decoration: none; }
   /* the panel: docked to the right, or along the bottom when the page is upright (screen.js). It has no background of its own: #face is a window to the robot drawn behind it, and the window's huge shadow paints the rest */
   #card { display: none; position: fixed; z-index: 3; right: 0; top: 0; bottom: 0; width: clamp(280px, 30vw, 370px); overflow: hidden; padding: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) 18px; border-left: 3px solid #f2b84b; }
   #card.on { display: flex; flex-direction: column; }
@@ -51,9 +50,9 @@
   /* Beat The Clock's time, score and misses (run.js). Upright, it stands where the captured pieces go: a run has none */
   #run { position: relative; flex: none; grid-area: taken; align-self: start; display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font: 400 20px/1 "Lilita One", system-ui, sans-serif; white-space: nowrap; } #run[hidden] { display: none; } #run span { margin-right: auto; }
   #run b { min-width: 2.1em; font-weight: 400; font-size: 40px; color: #f2b84b; } #run.low b { color: #ff8d7a; } #run i { display: flex; gap: 5px; } #run u { width: 22px; height: 22px; border-radius: 50%; background: #44516d; font: 700 13px/22px system-ui, sans-serif; text-align: center; text-decoration: none; } #run u.x { background: #d9503d; }
-  .playing.home #btnMenu { display: block; } .playing .ver { display: none; }
-  .box { display: flex; flex-direction: column; } .novr #btnVR { display: none; } .novr #xrnote { order: 1; margin: 0 0 4px; } .novr a.home { order: 2; } .novr #btnScreen { --behind: #f2b84b; background: #f2b84b; color: #152033; }
-  .ver { position: fixed; right: 12px; bottom: 8px; z-index: 6; color: rgba(255,255,255,.55); font-size: 13px; pointer-events: none; }
+  .playing.home #btnMenu { display: block; }
+  .box { display: flex; flex-direction: column; } .novr #btnVR { display: none; } .novr #xrnote { order: 1; margin: 0; } .novr #btnScreen { --behind: #f2b84b; background: #f2b84b; color: #152033; }
+  .ver { position: absolute; right: 20px; bottom: 11px; color: #a9b5cf; font-size: 13px; pointer-events: none; }
   @media (min-width: 1500px) and (min-height: 820px) and (min-aspect-ratio: 95/100) { /* a big monitor: read from further away */
     #card { width: clamp(400px, 25vw, 520px); padding: 26px; } #say { font-size: 21px; padding: 16px 20px; } #card .kick { font-size: 16px; } #card h2 { font-size: 40px; } #card p { font-size: 21px; } .cap { font-size: 17px; min-height: 36px; } .cap .who { flex-basis: 128px; } .got .ic { width: 30px; height: 30px; }
     .btns button { font-size: 22px; min-height: 58px; } .tile b { font-size: 22px; } .tile small { font-size: 14px; } .many .tile b { font-size: 18px; } .row .what { font-size: 20px; }
@@ -70,7 +69,7 @@
     .big .btns { flex-wrap: nowrap; gap: 6px; } .big .btns button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; padding: 7px 2px; font-size: 14px; line-height: 1; border-radius: 16px; white-space: normal; } .big .btns .ic { width: 20px; height: 20px; }
   }
   @media (max-aspect-ratio: 95/100) and (max-height: 620px) { #taken { display: none; } }
-  @media (max-height: 480px) { body:not(.big) #card { overflow-y: auto; touch-action: pan-y; } body:not(.big) #main { flex: none; } #card { padding: 10px max(12px, env(safe-area-inset-right)) 10px 12px; } #face { height: 64px; margin-bottom: 8px; } .cap { min-height: 20px; font-size: 12px; } .got .ic { width: 18px; height: 18px; } #taken { margin-top: 4px; } #card h2 { font-size: 24px; margin: 4px 0; } #card p { font-size: 14px; margin: 0 0 3px; } .btns { gap: 6px; } #acts { padding-top: 8px; } .btns button { min-height: 44px; font-size: 14px; padding: 6px; gap: 5px; } #say { font-size: 13px; padding: 7px 11px; margin-bottom: 6px; } .tiles { gap: 6px; margin-top: 6px; } .tile { padding: 6px 2px; } .tile b { font-size: 15px; } .tile small { display: none; } .tile .ic { width: 28px; height: 28px; } .tile .bd { width: 42px; height: 44px; } .box { padding: 14px 22px 8px; } h1 { font-size: 38px; } .box p { margin-bottom: 10px; font-size: 15px; } .box button { min-height: 46px; margin-bottom: 8px; font-size: 20px; } }
+  @media (max-height: 480px) { body:not(.big) #card { overflow-y: auto; touch-action: pan-y; } body:not(.big) #main { flex: none; } #card { padding: 10px max(12px, env(safe-area-inset-right)) 10px 12px; } #face { height: 64px; margin-bottom: 8px; } .cap { min-height: 20px; font-size: 12px; } .got .ic { width: 18px; height: 18px; } #taken { margin-top: 4px; } #card h2 { font-size: 24px; margin: 4px 0; } #card p { font-size: 14px; margin: 0 0 3px; } .btns { gap: 6px; } #acts { padding-top: 8px; } .btns button { min-height: 44px; font-size: 14px; padding: 6px; gap: 5px; } #say { font-size: 13px; padding: 7px 11px; margin-bottom: 6px; } .tiles { gap: 6px; margin-top: 6px; } .tile { padding: 6px 2px; } .tile b { font-size: 15px; } .tile small { display: none; } .tile .ic { width: 28px; height: 28px; } .tile .bd { width: 42px; height: 44px; } .box { padding: 12px 22px 30px; } h1 { margin-bottom: 8px; } h1 img { width: auto; height: 34vh; } .box p { margin-bottom: 10px; font-size: 15px; } .box button { min-height: 46px; margin-bottom: 8px; font-size: 20px; } }
 </style>
 <script type="importmap">{ "imports": { "three": "../stomp/lib/three.module.js" } }</script>
 </head>
@@ -78,12 +77,12 @@
 <div id="view"></div>
 <div id="start">
   <div class="box">
-    <h1>Chess With Old Tock</h1>
+    <h1><img src="logo.svg" width="604" height="498" alt="Chess With Old Tock" draggable="false"></h1>
     <p>Sit down across from Old Tock, the clockwork chess coach. Warm up your pieces, then try to beat him.</p>
     <button id="btnVR" class="gold" disabled>Enter VR</button>
-    <div id="xrnote">No headset here. Open this page on the Quest to play in VR.</div>
+    <div id="xrnote">Open this page on the Quest to play in VR.</div>
     <button id="btnScreen">Play On Screen</button>
-    <a class="home" href="../">◀ All Games</a>
+    <div class="ver" data-version="chess"></div>
   </div>
 </div>
 <button id="btnMenu">◀ Back</button>
@@ -95,7 +94,6 @@
   <div id="taken"></div>
   <div id="acts" class="btns"></div>
 </div>
-<div class="ver" data-version="chess"></div>
 <script src="../version.js"></script>
 <script type="module" src="main.js"></script>
 </body>
