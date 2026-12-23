@@ -19,17 +19,20 @@ import { createTrophies } from './trophies.js';
 import { createSparks } from './sparks.js';
 import { createNotebook } from './notebook.js';
 import { createTrain } from './train.js';
+import { createMachine } from './machine.js';
+import { createSkills } from './skills.js';
 
 const NICE = ['Tidy.', 'Like clockwork.', 'Smooth as oil.', 'My springs approve.', 'Precisely so.'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const PROMO = [['q', 'Queen'], ['r', 'Rook'], ['b', 'Bishop'], ['n', 'Knight']];
 
 export function createPlay({ board, ui, control, tock, sfx, voice, engine, later, raise, inVR, V, hall, scene, camera, dolly, home, clock, renderer }) {
-  let match = null, quest = null, daily = null, run_ = null, train = null, learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
+  let match = null, quest = null, daily = null, run_ = null, train = null, skills = null, learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
   const stepsDone = (l) => l.steps.filter((_, i) => learn[l.id]?.[i] != null).length, done = (l) => stepsDone(l) === l.steps.length;
   const soon = (secs, fn) => { const r = run; later(secs, () => { if (r === run) fn(); }); };
-  const enter = (v) => { view = v; run++; train?.entered(v); match?.stop(); quest?.stop(); run_?.stop(); closer.leave(); control.use(null); board.unmark(); tray.show(null); ui.took(null); board.sit('w'); party.stop(); trophies.home(); };
+  const enter = (v) => { view = v; run++; train?.entered(v); match?.stop(); quest?.stop(); run_?.stop(); closer.leave(); control.use(null); board.unmark(); tray.show(null); ui.took(null); board.sit('w'); party.stop(); trophies.home(); machine.hide(); board.root.visible = true; };
   const closer = createCloser({ scene, camera, dolly, board, control, ui, sfx, inVR, home });
+  const machine = createMachine({ scene, sfx }); control.panels.push(machine); // his skill machine stands where the board does
   const tray = createTray(board.root), captured = (game, wait = 0.1) => { const g = view === 'game' || view === 'free' ? game : null; tray.show(g, wait); ui.took(g && { who: view === 'game' ? ['You', match.robot.name] : ['White', 'Black'], me: near, ...tray.list() }); }; board.onSync = captured;
   const reactions = createReactions({ tock, board, control, ui, sfx }), trophies = createTrophies({ scene, save: Save }), sparks = createSparks({ scene, renderer });
   const party = createCelebration({ scene, camera, board, tock, ui, sfx, hall, control, trophies, sparks, inVR, home, stage: (on) => { view = on ? 'won' : 'game'; } }); // 'won' is the seat across from him, also when you play on the Big Board
@@ -41,7 +44,7 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
     enter('menu'); board.set(START());
     ui.show({ kicker: 'CHESS WITH OLD TOCK', title: 'What Shall We Do?', hero: train.hero(),
       tiles: [{ label: match.saved() ? 'Continue' : 'Play', sub: LEVELS[match.savedRobot()]?.label || 'Six Levels', icon: 'tock', on: () => (match.saved() ? match.open() : match.pick()) }, { label: 'Challenges', sub: 'Find The Move', icon: 'target', on: () => quest.open() }, { label: 'Lessons', sub: 'Every Piece', icon: 'book', on: () => lessons() }],
-      buttons: [daily.button(), ...(match.saved() && !inVR() ? [{ label: 'New Game', on: () => match.renew() }] : []), { label: 'Free Board', on: () => free() }, ...(match.review.last() ? [{ label: 'Review Last Game', icon: 'chat', on: () => match.review.open() }] : []), { label: 'Settings', on: () => settings() }] });
+      buttons: [skills.button(), daily.button(), ...(match.saved() && !inVR() ? [{ label: 'New Game', on: () => match.renew() }] : []), { label: 'Free Board', on: () => free() }, ...(match.review.last() ? [{ label: 'Review Last Game', icon: 'chat', on: () => match.review.open() }] : []), { label: 'Settings', on: () => settings() }] });
     ui.say(hello ? `Good evening. I am Old Tock. ${train.count ? 'Shall we train?' : 'Ten minutes with me, and your gears will shine.'}` : train.words()); if (hello) tock.react('nod'); book.wake();
   }
   // ---- settings. The hall (hall.js) and the chess sets (pieces.js) say what they offer; a row is only here if they do.
@@ -157,8 +160,8 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
     ui.show({ kicker: 'ENGINE TEST', title: 'Engine Speed', body: ['Measures how fast the chess engine thinks on this device. Takes under a minute.'], buttons: [{ label: 'Run Test', kind: 'gold', on: go }, { label: 'Menu', on: () => menu() }] }); ui.say('Shall we see how fast I think?');
   }
 
-  const book = createNotebook({ save: Save, engine, resting: () => ['menu', 'none', 'settings', 'lessons', 'lesson', 'ladder', 'trophies', 'quest', 'train'].includes(view) }); // he reads your games when nothing else needs the engine
-  const parts = { board, ui, control, tock, sfx, engine, later, save: Save, inVR, rulesFor, apply, enter, menu, closer, reactions, party, trophies, book, train: () => train, practise: (...a) => quest.practise(...a) }; match = createMatch(parts); quest = createQuest({ ...parts, run: () => run_ }); daily = createDaily({ ...parts, quest }); run_ = createRun({ ...parts, quest, clock }); train = createTrain({ ...parts, quest, match, start: START, stage: (on) => { view = on ? 'trained' : 'game'; } });
-  const play = { menu, settings, tray, closer, reactions, party, trophies, sparks, book, lessons, lesson, free, match, quest, questCheck, daily, dailyCheck, run: run_, train, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
+  const book = createNotebook({ save: Save, engine, resting: () => ['menu', 'none', 'settings', 'lessons', 'lesson', 'ladder', 'trophies', 'quest', 'train', 'skills'].includes(view) }); // he reads your games when nothing else needs the engine
+  const parts = { board, ui, control, tock, sfx, engine, later, save: Save, inVR, rulesFor, apply, enter, menu, closer, reactions, party, trophies, book, train: () => train, practise: (...a) => quest.practise(...a) }; match = createMatch(parts); quest = createQuest({ ...parts, run: () => run_ }); daily = createDaily({ ...parts, quest }); run_ = createRun({ ...parts, quest, clock }); train = createTrain({ ...parts, quest, match, start: START, skills: () => skills, stage: (on) => { view = on ? 'trained' : 'game'; } }); skills = createSkills({ ...parts, quest, machine });
+  const play = { menu, settings, tray, closer, reactions, party, trophies, sparks, book, lessons, lesson, free, match, quest, questCheck, daily, dailyCheck, run: run_, train, skills, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
   return play;
 }
