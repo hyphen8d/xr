@@ -351,7 +351,7 @@ The home menu has three big choices, **Play**, **Challenges** and **Lessons**, w
 - **The hall.** Overhead is a glass roof open to the same sky as the windows: sunset beams, moonlight or the shadows of running rain fall across the floor. Every few minutes a shooting star crosses it at night, and distant thunder rolls on rainy evenings (on the Rain volume). On the wall behind Old Tock hangs a portrait of **Old Old Tock**, the way he looked before he was rebuilt. Three times of day (Sunset, Night, Rainy Evening) and four background sounds, each with its own volume: the fire, the ticking clocks, a slow music box that never plays quite the same tune twice, and rain. The windows look out over a city that stays far away when you lean.
 - **Legal squares glow** when you pick up a piece. A move that isn't allowed goes back to where it came from.
 
-**On the Quest:** tap **Enter VR** and stay seated. Bare hands work best: pinch a piece with your thumb and pointer finger, then let go over a square. The gloves bend with your real fingers. With controllers, squeeze the grip or trigger instead. You can also point at a piece from further away. Point at the card and pinch (or pull the trigger) to press a button, or push it with your finger. Hold the Quest button to recentre if the table is in the wrong place. **Table Height** in Settings moves the table a little each time, and your height is remembered.
+**On the Quest:** tap **Enter VR** and stay seated. Bare hands work best: pinch a piece with your thumb and pointer finger, then let go over a square. The gloves are purple leather with gold stitches, brass knuckles and a little gear, and they bend with your real fingers. With controllers, squeeze the grip or trigger instead, and the glove's fingers close. You can also point at a piece from further away. Point at the card and pinch (or pull the trigger) to press a button, or push it with your finger. Hold the Quest button to recentre if the table is in the wrong place. **Table Height** in Settings moves the table a little each time, and your height is remembered.
 
 **On an iPad, iPhone or computer:** drag a piece, or tap it and then tap a square.
 
@@ -575,7 +575,8 @@ chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   board.js          the board: placing, moving and taking pieces, coins, glowing squares, shadows (no rules in here)
   screen.js         the view on an iPad, phone or computer: Big Board, Table View, the panel and the live face in it
   control.js        picking up and placing: VR hands and pointer, mouse and touch; gloves and rumble
-  hands.js          bare hands: one skinned glove per hand that follows the 25 tracked finger joints
+  hands.js          your hands: one skinned glove each, following the 25 tracked finger joints or closing on a controller
+  glove.js          how the gloves look: purple leather, gold stitches, brass studs, gear and cuff; the pose with a controller
   ui.js             the card (buttons, picture tiles, settings rows) and Old Tock's speech bubble: canvas signs in VR, HTML on a screen
   icons.js          every icon and the six rank badges, as paths drawn on canvas or as SVG
   flyby.js          the way in on a screen: the slow drift round the hall behind the start card (TOUR), then the swoop into the seat
