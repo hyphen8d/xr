@@ -32,7 +32,7 @@ export function createCups({ scene, board, ui, tock, sfx, sparks, store, enter, 
     prize = new THREE.Mesh(merge([{ g: gear(0.04, 12, 0.014, { spokes: 5 }).rotateX(-Math.PI / 2), color: 0xf2bd55 }]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.6, emissive: 0x5a3500 })); root.add(prize);
     const dark = canvasTexture(64, 64, (g) => { const k = g.createRadialGradient(32, 32, 14, 32, 32, 32); k.addColorStop(0, 'rgba(0,0,0,.6)'); k.addColorStop(0.55, 'rgba(0,0,0,.3)'); k.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); }); shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(WIDE * 3, WIDE * 3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: dark, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 3); shade.frustumCulled = false; shade.renderOrder = 1; root.add(shade);
   }
-  const other = { label: 'Other Games', icon: 'list', on: () => exit() }, show = (title, body, buttons = []) => ui.show({ kicker: 'CUPS', title, body, buttons: [...buttons, other] }), run = () => (score().best ? `Your best is *round ${score().best}*.` : 'One miss and the run is over.');
+  const other = { label: 'Other Games', icon: 'list', on: () => exit() }, show = (title, body, buttons = [], tone = null) => ui.show({ kicker: 'CUPS', title, body, tone, buttons: [...buttons, other] }), run = () => (score().best ? `Your best is *round ${score().best}*.` : 'One miss and the run is over.');
   function open() {
     enter('cups'); if (!root) build(); on = true; board.root.visible = false; root.visible = true; round = 1; line(); cups[home].up = 0.14; phase = 'ready';
     ui.say(score().plays ? 'My hands are quicker than your eyes. Shall we see?' : 'I hide a gear under a cup, and round they go. Follow it!'); show('Follow The Gear', ['Watch the cup with the gear while I slide them about, then point to it.', `Every round is faster. ${run()}`], [{ label: 'Start', kind: 'gold', icon: 'next', on: () => hide() }]);
@@ -57,9 +57,9 @@ export function createCups({ scene, board, ui, tock, sfx, sparks, store, enter, 
     if (!on || phase !== 'pick' || !cups[i]) return; turn++; phase = 'open'; hot = -1; cups[i].up = 0.14; sfx.pick(); show('Is It There?', [`Round ${round}.`]);
     if (i === home) return wait(0.4, () => {
       const s = score(), best = round > s.best; if (best) keep({ best: round }); sfx.win(); tock.react(round % 5 ? 'no' : 'cheer'); sparks.burst(p.copy(cups[i].p).setY(TOP + 0.05), best ? 70 : 36, 0.7, { life: 0.9, g: 0.6 }); if (round % 5 === 0) { sparks.gears(16, 0.8); tock.whirl(1.5); } ui.say(pick(SAY[best && s.best ? 'best' : 'right'])); round++;
-      show('You Found It!', [best && s.best ? `*Round ${round - 1}*, your best ever!` : `Round ${round - 1} done. The next one is a little faster.`], [{ label: `Round ${round}`, kind: 'gold', icon: 'next', on: hide }]);
+      show('You Found It!', [best && s.best ? `*Round ${round - 1}*, your best ever!` : `Round ${round - 1} done. The next one is a little faster.`], [{ label: `Round ${round}`, kind: 'gold', icon: 'next', on: hide }], 'win');
     });
-    wait(0.45, () => sfx.no()); wait(0.9, () => { const s = score(), got = round - 1; cups[home].up = 0.14; keep({ plays: s.plays + 1 }); tock.react('nod'); ui.say(pick(SAY.wrong)); round = 1; show('Not That One', [got ? `You followed it for *${got}* ${got === 1 ? 'round' : 'rounds'}.` : 'That was a tricky start.', run()], [{ label: 'Play Again', kind: 'gold', on: hide }]); });
+    wait(0.45, () => sfx.no()); wait(0.9, () => { const s = score(), got = round - 1; cups[home].up = 0.14; keep({ plays: s.plays + 1 }); tock.react('nod'); ui.say(pick(SAY.wrong)); round = 1; show('Not That One', [got ? `You followed it for *${got}* ${got === 1 ? 'round' : 'rounds'}.` : 'That was a tricky start.', run()], [{ label: 'Play Again', kind: 'gold', on: hide }], 'him'); });
   }
   function stop() { if (!on) return; turn++; on = false; phase = 'off'; queue = []; now = null; tock.both = null; root.visible = false; board.root.visible = true; }
 

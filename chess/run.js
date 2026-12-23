@@ -82,7 +82,7 @@ export function createRun({ board, ui, control, tock, sfx, later, save, rulesFor
     const n = solved, gone = missed, best = n > was; enter('run'); S.runs++; keep(); face.show(mmss(left), n, gone, false, true);
     if (best) { sfx.win(); tock.react('cheer'); } else tock.react('nod');
     ui.say(best ? (was ? 'A new best! The whole hall heard that tick.' : 'A fine first run. Now there is a number to beat.') : n === was && n ? 'Level with your best. One more next time.' : 'Good run. The clock is ready when you are.');
-    ui.show({ kicker: 'BEAT THE CLOCK', title: best ? 'New Best!' : { time: 'Time Is Up', missed: 'Three Misses', ended: 'Run Done' }[why], body: [`You solved *${n}*. ${best ? (was ? `Your old best was ${was}.` : 'That is your first best.') : `Your best is *${S.best}*.`}`, ...(gone ? [`${gone === 1 ? 'The one' : `The ${gone}`} you missed will be back tomorrow in Second Look.`] : [])],
+    ui.show({ kicker: 'BEAT THE CLOCK', title: best ? 'New Best!' : { time: 'Time Is Up', missed: 'Three Misses', ended: 'Run Done' }[why], tone: best ? 'win' : null, body: [`You solved *${n}*. ${best ? (was ? `Your old best was ${was}.` : 'That is your first best.') : `Your best is *${S.best}*.`}`, ...(gone ? [`${gone === 1 ? 'The one' : `The ${gone}`} you missed will be back tomorrow in Second Look.`] : [])],
       buttons: [{ label: 'Go Again', icon: 'again', kind: 'gold', on: begin }, { label: 'All Ranks', on: () => quest.open() }, { label: 'Menu', on: () => menu() }] });
   }
   return {

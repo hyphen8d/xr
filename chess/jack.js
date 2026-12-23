@@ -45,7 +45,9 @@ export function createJack({ scene, board, ui, tock, sfx, sparks, store, enter, 
   }
 
   // ---- a hand
-  const other = { label: 'Other Games', icon: 'list', on: () => exit() }, count = (h) => { const t = total(h); return t.soft && t.n < 21 ? `${t.n} (or ${t.n - 10})` : `${t.n}`; }, show = (title, body, buttons) => ui.show({ kicker: 'BLACKJACK', title, body, buttons: [...buttons, other] });
+  const other = { label: 'Other Games', icon: 'list', on: () => exit() }, show = (title, body, buttons, more = {}) => ui.show({ kicker: 'BLACKJACK', title, body, buttons: [...buttons, other], ...more });
+  // the two hands on number wheels, and the gears. hidden: his face down card isn't counted
+  const table = (hidden) => { const t = total(you), h = hidden ? (him[0].r === 1 ? 11 : Math.min(10, him[0].r)) : total(him).n; return { versus: true, counts: [{ n: t.n, label: hidden && t.soft && t.n < 21 ? `You, Or ${t.n - 10}` : 'You' }, { n: h, label: hidden ? 'He Shows' : 'Old Tock' }], bank: [{ n: bet, label: 'Your Bet' }, { n: score().gears - bet, label: 'Your Gears' }] }; };
   function open() {
     enter('jack'); if (!root) build(); on = true; board.root.visible = false; root.visible = true; clear(); coins = []; const s = score(); money(s.gears, 0); for (const c of coins) c.p.copy(c.to);
     return s.taught ? betting() : lesson();
@@ -64,31 +66,31 @@ export function createJack({ scene, board, ui, tock, sfx, sparks, store, enter, 
   function clear() { cards.clear(); cards.add({ r: 1, s: 0 }, PACK, false); you = []; him = []; bet = 0; }
   function betting() {
     turn++; phase = 'bet'; let { gears } = score(); clear(); if (gears < BETS[0]) { gears = START; keep({ gears }); ui.say(pick(SAY.broke)); tock.react('nod'); sfx.coin(3); money(gears, 0, 0.05); } else { ui.say(pick(SAY.bet)); money(gears, 0); }
-    show('Place Your Bet', [`You have *${gears}* brass gears.`], BETS.filter(b => b <= gears).map(b => ({ label: `Bet ${b}`, kind: b === Math.min(score().bet, gears) ? 'gold' : 'blue', icon: 'gear', on: () => deal(b) })).concat({ label: 'How To Play', icon: 'chat', on: lesson }, gears !== START ? { label: 'Start Over', on: sure } : []));
+    show('Place Your Bet', [], BETS.filter(b => b <= gears).map(b => ({ label: `Bet ${b}`, kind: b === Math.min(score().bet, gears) ? 'gold' : 'blue', icon: 'gear', on: () => deal(b) })).concat({ label: 'How To Play', icon: 'chat', on: lesson }, gears !== START ? { label: 'Start Over', on: sure } : []), { bank: [{ n: gears, label: 'Your Gears' }, { n: score().best, label: 'Your Best' }] });
   }
   function sure() { // never throw his gears away on one press
     const { gears, best } = score(); show('Start Over?', [`Your *${gears}* gears go back, and you begin again with ${START}.`, `Your best, *${best}* gears, is kept.`], [{ label: 'Keep Playing', kind: 'gold', on: betting }, { label: 'Start Over', on: () => { keep({ gears: START }); sfx.coin(3); betting(); } }]);
   }
   function deal(b, rigged) { // rigged: the cards to come, last one first, for tests
-    turn++; phase = 'deal'; clear(); bet = b; keep({ bet: b }); pack = rigged || deck(); money(score().gears - b, b); sfx.coin(0); ui.say(pick(SAY.deal)); show('Dealing', [`*${b}* gears on the table.`], []);
+    turn++; phase = 'deal'; clear(); bet = b; keep({ bet: b }); pack = rigged || deck(); money(score().gears - b, b); sfx.coin(0); ui.say(pick(SAY.deal)); show('Dealing', [], [], { bank: [{ n: b, label: 'Your Bet' }, { n: score().gears - b, label: 'Your Gears' }] });
     [[0, true], [1, true], [0, true], [1, false]].forEach(([side, up], k) => wait(0.35 + k * 0.5, () => give(side, up))); wait(2.7, () => (natural(you) || natural(him) ? reveal() : yours()));
   }
   function yours() {
     turn++; phase = 'yours'; const t = total(you); if (t.n > 21) return settleUp(); if (t.n === 21) { ui.say('Twenty-one! I had better be good.'); return wait(0.9, reveal); }
-    show(`You Have ${count(you)}`, [`Old Tock shows ${him[0].r === 1 ? '*an ace*' : `*${Math.min(10, him[0].r)}*`}. *${bet}* gears on the table.`], [{ label: 'Hit', kind: 'gold', icon: 'next', on: hit }, { label: 'Stand', kind: 'teal', icon: 'check', on: () => { ui.say(pick(SAY.stand)); reveal(); } }, { label: 'Hint', on: hint }]);
+    show('Hit Or Stand?', [], [{ label: 'Hit', kind: 'gold', icon: 'next', on: hit }, { label: 'Stand', kind: 'teal', icon: 'check', on: () => { ui.say(pick(SAY.stand)); reveal(); } }, { label: 'Hint', on: hint }], table(true));
   }
-  function hit() { if (phase !== 'yours') return; turn++; phase = 'wait'; give(0); ui.say(pick(SAY.hit)); show(`You Have ${count(you)}`, [`*${bet}* gears on the table.`], []); wait(0.75, yours); }
+  function hit() { if (phase !== 'yours') return; turn++; phase = 'wait'; give(0); ui.say(pick(SAY.hit)); show('One More Card', [], [], table(true)); wait(0.75, yours); }
   function hint() { const more = advice(you, him[0]), { n, soft } = total(you); tock.react('think'); ui.say(more ? (soft ? 'Your ace can still turn into a 1. Take a card, it is safe!' : n < 12 ? 'You cannot go over with one card. Hit!' : 'Risky, but mine looks strong. I would hit.') : n > 16 ? 'That is a fine hand. I would stand.' : 'My card looks weak. Stand, and let me spill over!'); }
   function reveal() { // his face down card turns over, then he draws to 17
-    turn++; phase = 'his'; him[1].item.up = true; sfx.place(); show(`You Have ${count(you)}`, [`Old Tock has *${count(him)}*.`], []); const more = !natural(you) && !natural(him) && draws(him);
+    turn++; phase = 'his'; him[1].item.up = true; sfx.place(); show('My Turn', [], [], { ...table(), tone: 'him' }); const more = !natural(you) && !natural(him) && draws(him);
     wait(1, more ? draw : settleUp);
   }
-  function draw() { turn++; give(1); tock.react('think'); show(`You Have ${count(you)}`, [`Old Tock has *${count(him)}*.`], []); wait(0.95, draws(him) ? draw : settleUp); }
+  function draw() { turn++; give(1); tock.react('think'); show('My Turn', [], [], { ...table(), tone: 'him' }); wait(0.95, draws(him) ? draw : settleUp); }
   function settleUp() {
     turn++; phase = 'over'; const r = result(you, him), s = score(), a = total(you).n, b = total(him).n, gears = s.gears + r * bet, now = { ...s, gears, best: Math.max(s.best, gears), won: s.won + (r > 0), lost: s.lost + (r < 0), tied: s.tied + (r === 0) }; keep(now); money(gears, 0, r > 0 ? 0.03 : 0);
     if (r > 0) { sfx.win(); tock.react(r > 1 ? 'cheer' : 'no'); if (r > 1) { tock.whirl(1.5); sparks.gears(16, 0.8); } sparks.burst(p.copy(BET).setY(TOP + 0.05), r > 1 ? 80 : 36, 0.6, { life: 0.9, g: 0.6 }); } else if (r < 0) { sfx.no(); tock.react('tip'); } else { sfx.place(); tock.react('nod'); }
     ui.say(pick(SAY[r > 1 ? 'jack' : r > 0 ? (b > 21 ? 'his' : 'won') : r === 0 ? 'tie' : a > 21 ? 'bust' : natural(him) ? 'hisJack' : 'lost']));
-    show(r > 1 ? 'Blackjack!' : r > 0 ? 'You Won!' : r === 0 ? 'A Tie' : a > 21 ? 'Over 21' : 'Old Tock Wins', [a > 21 ? `You have ${a}.` : `You have ${a}, he has ${b}.`, `${r > 0 ? `You win *${r * bet}*. ` : ''}You have *${gears}* gears${gears > s.best && r > 0 ? ', your most ever!' : '.'}`], gears < BETS[0] ? [{ label: 'More Gears', kind: 'gold', icon: 'gear', on: betting }] : [...(bet <= gears ? [{ label: `Bet ${bet} Again`, kind: 'gold', icon: 'again', on: () => deal(bet) }] : []), { label: 'Change Bet', icon: 'gear', kind: bet <= gears ? 'blue' : 'gold', on: betting }]);
+    show(r > 1 ? 'Blackjack!' : r > 0 ? 'You Won!' : r === 0 ? 'A Tie' : a > 21 ? 'Over 21' : 'Old Tock Wins', gears > s.best && r > 0 ? [`*${gears}* gears, your most ever!`] : [], gears < BETS[0] ? [{ label: 'More Gears', kind: 'gold', icon: 'gear', on: betting }] : [...(bet <= gears ? [{ label: `Bet ${bet} Again`, kind: 'gold', icon: 'again', on: () => deal(bet) }] : []), { label: 'Change Bet', icon: 'gear', kind: bet <= gears ? 'blue' : 'gold', on: betting }], { ...table(a > 21), tone: r > 0 ? 'win' : r ? 'him' : null, bank: [{ n: r > 0 ? `+${r * bet}` : r ? `−${bet}` : 0, label: r > 0 ? 'Won' : r ? 'Lost' : 'Even' }, { n: gears, label: 'Your Gears' }] });
   }
   function stop() { if (!on) return; turn++; on = false; phase = 'off'; root.visible = false; board.root.visible = true; }
 

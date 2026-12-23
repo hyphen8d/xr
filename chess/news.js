@@ -33,6 +33,7 @@ export const NEWS = [
       ['news', 'This list.', 'Tap the version on the start card to see what has changed.'],
     ],
     better: [
+      ['brass', 'Brass, gears and number wheels.', 'Every panel looks like part of Old Tock\'s workshop now, and scores turn on clockwork wheels.'],
       ['kind', 'Kinder when you lose.', 'Old Tock tips his key and tells you something you did well.'],
       ['sounds', 'Sounds have their own page.', 'Settings is shorter, and its buttons are bigger in the headset.'],
       ['hall', 'More to see in the hall.', 'A clockmaker\'s workbench, a telescope, a cosy sofa and curtains.'],
