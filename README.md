@@ -598,7 +598,8 @@ chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   hall.js           puts the hall together and runs it: lights, fire, dust, time of day, saved choices (window.__chess.hall)
   room.js           the bare hall (floor, walls, roof, window frames, painted lamplight) and the table
   furnish.js        what stands in the hall: shelves, fireplace, armchairs, trophies, clocks, lanterns, rugs, pictures
-  curios.js         the rest of what stands there: the clock collection, workbench, drawer cabinet, sofa, telescope, reading table, curtains, plants, and the painted band under the roof
+  curios.js         the rest of what stands there: the clock collection, workbench, drawer cabinet, sofa, telescope, reading table, globe, curtains, plants, and the painted band under the roof
+  globe.js          the map on the globe: real coastlines, thinned out from Natural Earth (public domain)
   old-tock.jpg      the painting of the first Old Tock
   outside.js        the view from the windows (one shader): sky, clouds, city lights, rain on the glass; the times of day
   skylight.js       light through the glass roof, shooting stars, lightning far off

@@ -34,14 +34,14 @@ export function buildRoom(scene, hall) {
   const wood = canvasTexture(512, 512, (g, w, h) => { for (let i = 0; i < 4; i++) { grain(g, 0, i * h / 4, w, h / 4, ['#5a4638', '#62503f', '#544236', '#5e4a3b'][i], '#2a1c14', rnd, 16); g.fillStyle = 'rgba(20,8,4,.55)'; g.fillRect(0, i * h / 4, w, 2); } });
   wood.wrapS = wood.wrapT = THREE.RepeatWrapping;
   // floor: lamplight pools round the table and fades to the walls (colours on the vertices)
-  const fg = new THREE.RingGeometry(0.01, 7, 60, 14), fp = fg.attributes.position, fc = new Float32Array(fp.count * 3), uv = fg.attributes.uv;
+  const fg = new THREE.RingGeometry(0.01, 7, 54, 12), fp = fg.attributes.position, fc = new Float32Array(fp.count * 3), uv = fg.attributes.uv;
   for (let i = 0; i < fp.count; i++) { const x = fp.getX(i), y = fp.getY(i), r = Math.hypot(x, y), l = 0.42 + 0.75 * Math.exp(-((r / 2.6) ** 2)) - 0.45 * Math.exp(-((r / 0.6) ** 2)); lamplight(x, 0.6, -y, lc); fc.set([l * 0.6 + lc.r * 0.45, l * 0.57 + lc.g * 0.42, l * 0.54 + lc.b * 0.38], i * 3); uv.setXY(i, x * 0.8, y * 0.8); }
   fg.setAttribute('color', new THREE.BufferAttribute(fc, 3));
   const floor = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ map: wood, vertexColors: true })); floor.rotation.x = -Math.PI / 2; hall.add(floor);
   // walls: wood panels below, plum plaster above, darker toward the ceiling
-  const wall = (y0, y1, c0, c1, n) => { const g = new THREE.CylinderGeometry(7, 7, y1 - y0, 72, n, true), p = g.attributes.position, c = new Float32Array(p.count * 3), a = new THREE.Color(c0), b = new THREE.Color(c1); g.translate(0, (y0 + y1) / 2, 0); for (let i = 0; i < p.count; i++) lc.lerpColors(a, b, (p.getY(i) - y0) / (y1 - y0)).toArray(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return light(g); };
+  const wall = (y0, y1, c0, c1, n) => { const g = new THREE.CylinderGeometry(7, 7, y1 - y0, 54, n, true), p = g.attributes.position, c = new Float32Array(p.count * 3), a = new THREE.Color(c0), b = new THREE.Color(c1); g.translate(0, (y0 + y1) / 2, 0); for (let i = 0; i < p.count; i++) lc.lerpColors(a, b, (p.getY(i) - y0) / (y1 - y0)).toArray(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return light(g); };
   const wm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.BackSide });
-  for (const g of [wall(0, 0.92, 0x4a342b, 0x6d5143, 2), wall(0.92, 6, 0x6b5478, 0x2c2340, 12)]) hall.add(new THREE.Mesh(g, wm));
+  for (const g of [wall(0, 0.92, 0x4a342b, 0x6d5143, 2), wall(0.92, 6, 0x6b5478, 0x2c2340, 10)]) hall.add(new THREE.Mesh(g, wm));
   for (const y of [0.92, 4.7]) { const t = any(new THREE.TorusGeometry(6.92, 0.05, 5, 54), trim, 0, y, 0, root); t.rotation.x = Math.PI / 2; }
   // glass roof: a rafter from every pillar, thinner ribs between them, two hoops and a brass boss (the glass itself is in outside.js)
   const iron = matte(0x7a6a5c), slope = (deg, f) => at(deg, ROOF.r * (1 - f), ROOF.y + ROOF.h * f - 0.06), bar = (a, b, w, h, m = iron) => { const o = rbox(w, h, a.distanceTo(b) + w * 0.4, 0.01, m, 0, 0, 0, root, 0); o.position.copy(a).lerp(b, 0.5); o.lookAt(b); };
@@ -52,10 +52,15 @@ export function buildRoom(scene, hall) {
     ring(0.72, 0.06, trim, 0, 2, 0.03, w, Math.PI, 14); for (const s of [-1, 1]) rbox(0.12, 2, 0.12, 0.02, trim, s * 0.72, 1, 0.03, w, 0);
     rbox(1.7, 0.1, 0.3, 0.02, trim, 0, 0, 0.09, w, 0); rbox(0.04, 2.7, 0.04, 0.01, trim, 0, 1.35, 0.03, w, 0); for (const y of [0.68, 1.36, 2.02]) rbox(1.4, 0.035, 0.034, 0.01, trim, 0, y, 0.03, w, 0);
   }
-  for (let i = 0; i < 9; i++) { // pillars
-    const c = group(0, 0, 0, root); c.position.copy(at(i * 40 + 20, 6.6)); const m = matte(0x8a6c80);
-    tube(0.17, 0.2, 5.2, m, 0, 2.6, 0, c, 16); rbox(0.62, 0.18, 0.62, 0.03, matte(0x4a342b), 0, 0.09, 0, c, 0); tube(0.24, 0.28, 0.14, trim, 0, 0.25, 0, c, 16); any(new THREE.TorusGeometry(0.19, 0.03, 5, 14), trim, 0, 0.36, 0, c).rotation.x = Math.PI / 2;
-    tube(0.3, 0.18, 0.3, trim, 0, 5.2, 0, c, 16); rbox(0.66, 0.14, 0.66, 0.02, matte(0x5a3d2c), 0, 5.42, 0, c, 0);
+  // pillars: each stands under a big rafter and carries it, with a block on its head and a curved brass bracket reaching further in
+  const under = (r) => ROOF.y + ROOF.h * (1 - r / ROOF.r) - 0.155, H = 5.6; // the underside of a big rafter, r metres from the middle
+  const brace = new THREE.BoxGeometry(0.11, 0.06, 1, 1, 1, 6), bp = brace.attributes.position, foot = 6.44, tip = 5.55, low = 4.75; // from the shaft (foot, low) up and in to the rafter at tip
+  for (let i = 0; i < bp.count; i++) { const a = (bp.getZ(i) + 0.5) * Math.PI / 2, rise = under(tip) - low - 0.02, q = bp.getY(i), n = Math.hypot(Math.cos(a) / (foot - tip), Math.sin(a) / rise); bp.setXYZ(i, bp.getX(i), low + Math.sin(a) * rise + q * Math.sin(a) / rise / n, 6.6 - (tip + Math.cos(a) * (foot - tip) + q * Math.cos(a) / (foot - tip) / n)); } brace.computeVertexNormals();
+  for (let i = 0; i < 9; i++) {
+    const c = group(0, 0, 0, root); c.position.copy(at(i * 40 + 20, 6.6)); c.lookAt(0, 0, 0); const m = matte(0x8a6c80), cap = matte(0x5a3d2c); // +z: into the room
+    tube(0.17, 0.2, H, m, 0, H / 2, 0, c, 16); rbox(0.62, 0.18, 0.62, 0.03, matte(0x4a342b), 0, 0.09, 0, c, 0); tube(0.24, 0.28, 0.14, trim, 0, 0.25, 0, c, 16); any(new THREE.TorusGeometry(0.19, 0.03, 5, 14), trim, 0, 0.36, 0, c).rotation.x = Math.PI / 2;
+    tube(0.27, 0.18, 0.26, trim, 0, H - 0.05, 0, c, 16); rbox(0.6, 0.1, 0.6, 0.02, cap, 0, H + 0.12, 0, c, 0); rbox(0.26, 0.24, 0.5, 0.02, cap, 0, under(6.6) - 0.06, 0.02, c, 0).rotation.x = -Math.atan(ROOF.h / ROOF.r);
+    any(brace, trim, 0, 0, 0, c); rbox(0.17, 0.26, 0.07, 0.015, trim, 0, low + 0.02, 0.19, c, 0); rbox(0.17, 0.05, 0.3, 0.012, trim, 0, under(tip) - 0.005, 6.6 - tip, c, 0).rotation.x = -Math.atan(ROOF.h / ROOF.r);
   }
   // the table
   const top = canvasTexture(1024, 1024, (g, w, h) => { grain(g, 0, 0, w, h, '#7a5238', '#35200f', rnd, 90); const k = g.createRadialGradient(w / 2, h / 2, w * 0.1, w / 2, h / 2, w * 0.52); k.addColorStop(0, 'rgba(255,220,160,.16)'); k.addColorStop(0.7, 'rgba(0,0,0,0)'); k.addColorStop(1, 'rgba(20,6,0,.4)'); g.fillStyle = k; g.fillRect(0, 0, w, h); });

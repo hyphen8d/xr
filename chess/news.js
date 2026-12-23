@@ -26,11 +26,13 @@ export const NEWS = [
       ['fire', 'A real crackling fire.', 'The sound comes from a real fireplace now.'],
       ['sounds', 'Sounds have their own page.', 'Settings is shorter, and its buttons are bigger in the headset.'],
       ['hall', 'More to see in the hall.', 'A clockmaker\'s workbench, a telescope, a cosy sofa and curtains.'],
+      ['globe', 'A globe of the real world.', 'It stands by the fire. Can you find where you live?'],
       ['logo', 'A new logo.', 'With Old Tock\'s own face on it.'],
       ['heart', 'A gold heart.', 'Look just under the logo on the start card.'],
     ],
     fixed: [
       ['stool', 'Old Tock was floating!', 'From behind, you could see he had no seat. Now he has a stool.'],
+      ['pillars', 'The pillars hold up the roof.', 'They used to stop just short of it. Now each one carries a beam.'],
       ['trays', 'Captured pieces stay on the table.', 'Their trays used to hang over the edge, and they vanished on the Big Board.'],
     ] },
   { version: 'Beta 2', date: 'December 2026',
