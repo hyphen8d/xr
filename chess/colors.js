@@ -13,7 +13,7 @@ import { HAND, MOST, COLORS, LEVELS, pack, shuffle, fits, sort, name, wants, cho
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)], PILE = V(0, TOP + 0.005, -0.01), PACK = V(-0.235, TOP + 0.0415, -0.01), BELL = V(0.24, TOP, 0), RING = 5, KEEP = 8; // RING: seconds to ring the bell. KEEP: cards of the pile that are really there
 const FACES = [[-0.3, 1.5, -0.7], [0.3, 1.5, -0.7], [-0.33, TOP, -0.01], [0.33, TOP, -0.01], [0, TOP, 0.6]], SEAT = [[0, 1.98, 0.72], [0, 0.98, -0.3]]; // what a screen has to show, and from where. The front of the table is left free for the hand
-const HIS = { r: 0.42, z: -0.655, step: 0.1, y: TOP + 0.118 }, MINE = { r: 0.4, z: 0.6, size: 0.5, tilt: -0.5, y: TOP + 0.066, up: 0.05 }, MW = CARD.w * MINE.size, MH = CARD.h * MINE.size; // the two stands: arcs round him and round you
+const HIS = { r: 0.42, z: -0.655, step: 0.1, turn: 0.16, y: TOP + 0.118 }, MINE = { r: 0.4, z: 0.6, size: 0.5, tilt: -0.5, turn: 0.03, y: TOP + 0.066, up: 0.05 }, MW = CARD.w * MINE.size, MH = CARD.h * MINE.size; // the two stands: arcs round him and round you. turn: every card twists a little, so each lies in front of the one beside it instead of cutting through it
 const turned = (x, y, z = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')), FLAT = (a) => turned(-Math.PI / 2, a), DOWN = turned(Math.PI / 2, 0, Math.PI);
 const SAY = {
   deal: ['Seven for you, seven for me.', 'Fresh from the shuffle!', 'Click, clack, cards on the stack.'], yours: ['Your turn, my friend.', 'What have you got?', 'Over to you.'], no: ['Not that one, my friend.', 'That one does not match.'], none: ['Hmm. I must take one.', 'Nothing! Another card for me.'],
@@ -39,9 +39,9 @@ export function createColors({ scene, camera, board, ui, tock, sfx, sparks, stor
   // ---- where cards go
   const spread = (n, most, all) => Math.min(most, all / Math.max(1, n - 1));
   function settle() { // everyone's cards into place
-    him.forEach((d, i) => { const n = him.length, a = (i - (n - 1) / 2) * spread(n, HIS.step, 0.72), r = HIS.r + i * 0.0014; d.o.to.p.set(Math.sin(a) * r, HIS.y, HIS.z + Math.cos(a) * r); d.o.to.q.copy(turned(-0.12, a + Math.PI)); });
+    him.forEach((d, i) => { const n = him.length, a = (i - (n - 1) / 2) * spread(n, HIS.step, 0.72), r = HIS.r + i * 0.0014; d.o.to.p.set(Math.sin(a) * r, HIS.y, HIS.z + Math.cos(a) * r); d.o.to.q.copy(turned(-0.12, a + Math.PI + HIS.turn)); });
     const may = phase === 'yours'; if (!vr) return hand.show(you, { on: may, ok });
-    const n = you.length, step = spread(n, MW * 0.92 / MINE.r, 1.24); you.forEach((d, i) => { const a = (i - (n - 1) / 2) * step, up = may && (hot === i + 2 ? MINE.up : ok(d) ? 0.018 : 0), q = turned(MINE.tilt, -a); d.a = a; d.o.to.p.set(Math.sin(a) * MINE.r, MINE.y, MINE.z - Math.cos(a) * MINE.r).add(p.set(0, up, i * 0.0012).applyQuaternion(q)); d.o.to.q.copy(q); d.o.to.size = MINE.size; d.o.dim = may && !ok(d) ? 0.3 : 1; });
+    const n = you.length, step = spread(n, MW * 0.92 / MINE.r, 1.24); you.forEach((d, i) => { const a = (i - (n - 1) / 2) * step, up = may && (hot === i + 2 ? MINE.up : ok(d) ? 0.018 : 0), q = turned(MINE.tilt, MINE.turn - a); d.a = a; d.o.to.p.set(Math.sin(a) * MINE.r, MINE.y, MINE.z - Math.cos(a) * MINE.r).add(p.set(0, up, i * 0.0012).applyQuaternion(q)); d.o.to.q.copy(q); d.o.to.size = MINE.size; d.o.dim = may && !ok(d) ? 0.3 : 1; });
   }
   const ok = (d) => fits(d, top, want) && (!only || only(d));
   const spots = () => new THREE.Vector3(PILE.x, PILE.y + pile.length * 0.0009, PILE.z), corners = (at, q) => { camera.updateMatrixWorld(); return [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]].map(([x, y]) => { p.set(x * CARD.w, y * CARD.h, 0).applyQuaternion(q).add(at).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }); };
@@ -134,11 +134,11 @@ export function createColors({ scene, camera, board, ui, tock, sfx, sparks, stor
   // ---- pointing and pushing
   const v = V(0, 0, 0), o = V(0, 0, 0), q = new THREE.Quaternion(), local = new THREE.Ray(), sphere = new THREE.Sphere(BELL.clone().setY(TOP + 0.035), 0.055), plate = new THREE.Box3(V(PACK.x - CARD.w / 2, TOP, PACK.z - CARD.h / 2), V(PACK.x + CARD.w / 2, PACK.y + 0.004, PACK.z + CARD.h / 2)), mine = () => on && phase === 'yours';
   // your cards in the stand: which strip a place is on, standing still so it doesn't flicker as a card rises
-  function frame(i, at) { const { a } = you[i]; q.copy(turned(MINE.tilt, -a)).invert(); return at.sub(o.set(Math.sin(a) * MINE.r, MINE.y, MINE.z - Math.cos(a) * MINE.r)).applyQuaternion(q); }
+  function frame(i, at) { const { a } = you[i]; q.copy(turned(MINE.tilt, MINE.turn - a)).invert(); return at.sub(o.set(Math.sin(a) * MINE.r, MINE.y, MINE.z - Math.cos(a) * MINE.r)).applyQuaternion(q); }
   function strip(i, x, y) { const wide = i === you.length - 1 ? MW : Math.min(MW, (you[i + 1].a - you[i].a) * MINE.r); return x > -MW / 2 - 0.002 && x < -MW / 2 + wide && y > -MH / 2 - 0.01 && y < MH / 2 + MINE.up + 0.01; }
   return {
     open, stop, update, ring, deal, give, FACES, SEAT, placed: (w, h) => hand?.place(w, h), get on() { return on; }, get hand() { return hand; }, get state() { return { phase, you, him, top, want, slip, drew, deck, used, only: !!only }; }, set slip(x) { slip = x; }, play, draw, his, yours, settle,
-    get sub() { const s = score(); return s.won + s.lost ? `You ${s.won}, Old Tock ${s.lost}` : 'Match And Ring'; },
+    get sub() { const s = score(); return s.won + s.lost ? `You ${s.won}, Him ${s.lost}` : 'Match And Ring'; },
     ray(r) {
       if (!on) return null; let out = null; const see = (i, at) => { const d = at.distanceTo(r.origin); if (!out || d < out.d) out = { d, i }; }; if (r.intersectSphere(sphere, v)) see(1, v); if (mine() && r.intersectBox(plate, v)) see(0, v);
       if (vr && mine()) for (let i = 0; i < you.length; i++) { local.origin.copy(frame(i, v.copy(r.origin))); local.direction.copy(r.direction).applyQuaternion(q); const t = -local.origin.z / local.direction.z; if (t > 0 && local.direction.z < 0) { const x = local.origin.x + local.direction.x * t, y = local.origin.y + local.direction.y * t; if (strip(i, x, y) && (!out || t < out.d)) out = { d: t, i: i + 2 }; } } return out;
