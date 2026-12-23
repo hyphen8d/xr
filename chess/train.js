@@ -20,12 +20,12 @@ export const SKILLS = [
   { id: 'trick', name: 'Clever Tricks', icon: 'special', kinds: ['guard', 'disco'], from: 850 },
 ];
 const left = (had) => { const n = Math.max(1, PLAN.moves - had); return `${n} ${n === 1 ? 'move' : 'moves'} to go`; }, skillOf = (id) => SKILLS.find(s => s.id === id), NUM = ['No', 'One', 'Two', 'Three'];
-// how much a skill needs training, about 0 to 1.3. lines: [[day, score 0 to 2, ...]], oldest first
-export function needOf(lines, day) {
-  if (!lines.length) return 0.55; const L = lines.slice(-PLAN.lately), right = (L.reduce((n, l) => n + l[1] / 2, 0) + 1.2) / (L.length + 2); // two made-up answers in between, so one slip isn't everything
+// how much a skill needs training, about 0 to 1.3. lines: [[day, score 0 to 2, ...]], oldest first. before: solved before there was a notebook
+export function needOf(lines, day, before = 0) {
+  if (!lines.length) return 0.55 - Math.min(before, 8) * 0.03; const L = lines.slice(-PLAN.lately), right = (L.reduce((n, l) => n + l[1] / 2, 0) + 1.2) / (L.length + 2); // two made-up answers in between, so one slip isn't everything
   return 1 - right + Math.min(14, Math.max(0, day - L.at(-1)[0])) / 14 * 0.35;
 }
-export const wordFor = (lines, day) => !lines.length ? 'New' : day - lines.at(-1)[0] >= PLAN.rust ? 'Rusty' : needOf(lines, day) < 0.3 ? 'Strong' : 'Getting There';
+export const wordFor = (lines, day, before = 0) => !lines.length ? (before ? 'Getting There' : 'New') : day - lines.at(-1)[0] >= PLAN.rust ? 'Rusty' : needOf(lines, day) < 0.3 ? 'Strong' : 'Getting There';
 
 // The goal of the game: one question to ask before each move. What counts is only what happened on the board.
 const GOALS = {
@@ -60,7 +60,7 @@ export function createTrain({ board, ui, tock, sfx, save, enter, menu, book, que
   const linesOf = (s) => s.kinds.flatMap(k => book.log(k)).sort((a, b) => a[0] - b[0]);
   function pick() { // the skill that needs it most, but not the same one time after time
     const lately = S.last.slice(-2).map(l => l[1]), rating = quest.level;
-    return SKILLS.map((s, i) => { const L = linesOf(s); return { s, n: !L.length && rating < s.from ? -1 : needOf(L, day()) - (lately.at(-1) === s.id ? 0.4 : lately.includes(s.id) ? 0.15 : 0) - i * 0.001 }; }).sort((a, b) => b.n - a.n)[0].s;
+    return SKILLS.map((s, i) => { const L = linesOf(s); return { s, n: !L.length && rating < s.from ? -1 : needOf(L, day(), quest.solved(s.kinds)) - (lately.at(-1) === s.id ? 0.4 : lately.includes(s.id) ? 0.15 : 0) - i * 0.001 }; }).sort((a, b) => b.n - a.n)[0].s;
   }
   const skill = () => skillOf(going()?.skill) || pick();
   const level = () => LEVELS[match.savedRobot() || match.unlocked().at(-1)];
@@ -80,12 +80,12 @@ export function createTrain({ board, ui, tock, sfx, save, enter, menu, book, que
   function open(words = '') {
     fresh(); const n = at(), s = skill(), L = linesOf(s), rusty = wordFor(L, day()) === 'Rusty';
     show({ kicker: 'TRAINING', title: 'Today With Old Tock', plan: steps(n), buttons: [{ label: n ? 'Carry On' : 'Start Training', icon: n ? 'next' : 'key', kind: 'gold', on: go }, ...(n < 2 ? [{ label: 'Pick Another Skill', icon: 'list', on: choose }] : []), MENU] });
-    ui.say(words || (n ? 'Right where we stopped.' : !L.length ? `${s.name}. We have not tried that yet.` : rusty ? `${s.name}. A little rusty lately. Let us fix that.` : `${s.name} today. Three puzzles, then a game.`)); tock.react(n ? 'nod' : 'think');
+    ui.say(words || (n ? 'Right where we stopped.' : !L.length && !quest.solved(s.kinds) ? `${s.name}. We have not tried that yet.` : rusty ? `${s.name}. A little rusty lately. Let us fix that.` : `${s.name} today. Three puzzles, then a game.`)); tock.react(n ? 'nod' : 'think');
   }
   function begin(id) { S.on = going() ? { ...S.on, skill: id } : { day: day(), skill: id, warm: null, drill: null, had: 0, goal: null }; keep(); }
   function put(what) { S.on = { ...S.on, ...what, day: day() }; keep(); } // still today's, even if midnight passes on the way
   function choose() {
-    const now = skill(); show({ kicker: 'TRAINING', title: 'Pick A Skill', body: ['What would you like to work on today?'], tiles: SKILLS.map(s => ({ label: s.name, icon: s.icon, sub: wordFor(linesOf(s), day()), kind: s === now ? 'gold' : 'blue', on: () => { begin(s.id); open(`${s.name} it is.`); } })), buttons: [{ label: 'Back', icon: 'back', on: () => open() }, MENU] }); ui.say('Your choice. I like all of them.');
+    const now = skill(); show({ kicker: 'TRAINING', title: 'Pick A Skill', body: ['What would you like to work on today?'], tiles: SKILLS.map(s => ({ label: s.name, icon: s.icon, sub: wordFor(linesOf(s), day(), quest.solved(s.kinds)), kind: s === now ? 'gold' : 'blue', on: () => { begin(s.id); open(`${s.name} it is.`); } })), buttons: [{ label: 'Back', icon: 'back', on: () => open() }, MENU] }); ui.say('Your choice. I like all of them.');
   }
   function go() { if (!going()) begin(pick().id); [warm, drill, goal][at()](); }
 
