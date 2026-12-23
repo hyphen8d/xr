@@ -12,7 +12,7 @@ import { Save } from './save.js';
 import { holoKit, holoShape, holoMaterial } from './holo.js';
 import { TOP } from './room.js';
 
-export const HEIGHT = { p: 1.02, r: 1.15, n: 1.27, b: 1.46, q: 1.63, k: 1.95 }; // in squares
+export const HEIGHT = { p: 1.02, r: 1.15, n: 1.27, b: 1.46, q: 1.63, k: 1.95, m: 0.2, M: 0.65 }; // in squares. m and M: a checkers man and king (checkers.js)
 const M4 = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s));
 const TURN = { w: 0.3, b: -0.45 }; // knights stand nearly side-on to you: that is the view everyone knows them by
 const once = (f) => { let v; return () => v ||= f(); };
