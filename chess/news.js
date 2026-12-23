@@ -22,6 +22,7 @@ export const NEWS = [
       ['holo', 'Hologram chess pieces!', 'Colson\'s own idea. Pick Hologram in Settings, then take a piece and watch the sparks.'],
       ['gloves', 'New purple gloves in the headset.', 'Purple leather with gold stitches, brass knuckles and a gear on the back. They bend just like your own hands.'],
       ['clocks', 'A clock collection.', 'Find the cuckoo clock, and the one with chess pieces for numbers.'],
+      ['dad', 'Someone you know is on the wall.', 'Look at the portraits behind Old Tock. Nice hat!'],
       ['news', 'This list.', 'Tap the version on the start card to see what has changed.'],
     ],
     better: [
