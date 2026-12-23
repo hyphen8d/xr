@@ -24,6 +24,7 @@ import { createEngine } from './engine.js';
 import { LESSONS, lessonCheck } from './lessons.js';
 import { Save } from './save.js';
 import { createScreen } from './screen.js';
+import { createAround } from './around.js';
 import { createFlyby } from './flyby.js';
 import { createNews } from './news.js';
 
@@ -54,7 +55,7 @@ addEventListener('resize', () => { if (!renderer.xr.isPresenting) { ui.redraw();
 
 // ---------------------------------------------------------------- starting and stopping
 const fly = createFlyby({ renderer, camera, save: Save, start: $('start'), always: Q.has('intro'), onArrive: () => tock.react('nod') });
-let mode = 'menu', placed = false; screen = createScreen({ renderer, scene, camera, dolly, tock, clock, play, ui, save: Save, mode: () => mode, fly }); fly.settle = () => screen.frame();
+let mode = 'menu', placed = false; screen = createScreen({ renderer, scene, camera, dolly, tock, clock, play, ui, save: Save, mode: () => mode, fly }); fly.settle = () => screen.frame(); const around = createAround({ renderer, camera, screen, play, mode: () => mode });
 function begin(m) {
   mode = m; if (m === 'vr') fly.stop(); sfx.start(); hall.sound.start(sfx.ctx); document.body.classList.toggle('playing', m === 'screen'); $('start').style.display = 'none'; ui.setVR(m === 'vr'); control.setMode(m); placed = false; if (m === 'screen') screen.frame(); else screen.tidy();
   const l = LESSONS.findIndex(x => x.id === Q.get('lesson')); if (Q.has('engine')) play.engineTest(); else if (Q.has('free')) play.free(); else if (Q.has('game')) play.match.open(true, Q.get('game'), { black: 'b', white: 'w' }[Q.get('side')]); else if (Q.has('win')) play.match.almost(Q.get('win') || 1, Q.has('again')); else if (Q.has('quest')) play.quest.begin(Q.get('quest')); else if (Q.has('daily')) { play.daily.pretend(+Q.get('daily') || 1); play.daily.open(); } else if (Q.has('run')) play.run.open(); else if (Q.has('train')) play.train.open(); else if (Q.has('skills')) play.skills.open(Q.get('skills')); else if (l >= 0) play.lesson(l); else { play.menu(true); if (m === 'screen') fly.swoop(); }
@@ -83,9 +84,9 @@ renderer.setAnimationLoop((now) => {
   clock.update(dt); play.tray.update(dt); play.closer.update(dt); play.run.update(dt); play.skills.machine.update(dt);
   if (mode === 'vr' && !placed && camera.position.lengthSq() > 0.01 && ++since > 3) { since = 0; placed = true; play.closer.on ? play.closer.recentre() : seat(); }
   for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
-  dolly.updateMatrixWorld(); control.update(); board.update(dt, time); camera.getWorldPosition(you); voice.update(now); play.reactions.update(dt); play.party.update(dt); tock.update(dt, fly.gaze() || screen.gaze() || you); fly.update(raw / 1000, mode); hall.update(dt, camera);
+  dolly.updateMatrixWorld(); control.update(); board.update(dt, time); camera.getWorldPosition(you); voice.update(now); play.reactions.update(dt); play.party.update(dt); tock.update(dt, fly.gaze() || screen.gaze() || you); fly.update(raw / 1000, mode); around.update(raw / 1000); hall.update(dt, camera);
   if (screen.face()) renderer.render(scene, camera);
 });
 screen.frame(); board.set({ a1: 'R', b1: 'N', c1: 'B', d1: 'Q', e1: 'K', f1: 'B', g1: 'N', h1: 'R', a2: 'P', b2: 'P', c2: 'P', d2: 'P', e2: 'P', f2: 'P', g2: 'P', h2: 'P', a8: 'r', b8: 'n', c8: 'b', d8: 'q', e8: 'k', f8: 'b', g8: 'n', h8: 'r', a7: 'p', b7: 'p', c7: 'p', d7: 'p', e7: 'p', f7: 'p', g7: 'p', h7: 'p' });
 
-window.__chess = { renderer, scene, camera, dolly, board, tock, hall, ui, voice, control, play, screen, fly, news, engine, LESSONS, lessonCheck, begin, leave, seat, get lift() { return lift; }, get mode() { return mode; } };
+window.__chess = { around, renderer, scene, camera, dolly, board, tock, hall, ui, voice, control, play, screen, fly, news, engine, LESSONS, lessonCheck, begin, leave, seat, get lift() { return lift; }, get mode() { return mode; } };
