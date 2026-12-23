@@ -390,6 +390,15 @@ function check(name, t) {
         // his wrist never folds back on itself: up to his chin, straight on to a piece, and home again
         const wrist = await t.page.evaluate(() => { const C = window.__chess, K = C.tock, a = K.arms[1], V = C.camera.position.constructor; let worst = 0; K.react('think'); for (let i = 0; i < 460; i++) { if (i === 340) K.react('think'); if (i === 370) K.carry(C.board.things.e8, 0.5, 0.6); K.update(1 / 60, null); K.root.updateMatrixWorld(true); const elbow = new V().setFromMatrixPosition(K.mesh.skeleton.bones[a.hand.userData.n - 3].matrixWorld), arm = new V(0, 0.02, -0.045).applyMatrix4(a.hand.matrixWorld).sub(elbow); worst = Math.max(worst, new V(0, 0, 1).applyQuaternion(a.hand.quaternion).angleTo(arm) * 57.3); } return Math.round(worst); });
         wrist < 70 ? ok(`his wrist bends ${wrist} degrees at most`) : fail(`${name}: a wrist bends ${wrist} degrees`);
+        // he reacts (reactions.js): watches the piece you pick up, leans in at a check, drums while he thinks, grumbles for his queen, and the game goes on
+        const re = await t.page.evaluate(async () => {
+          const C = window.__chess, K = C.tock, X = C.play.reactions, M = C.play.match, wait = (ms) => new Promise(r => setTimeout(r, ms)), until = async (f) => { for (let i = 0; i < 300 && !f(); i++) await wait(50); return !!f(); }, hands = [], was = K.onHand; K.onHand = (w) => { hands.push(w); was(w); };
+          const kept = localStorage.getItem('chess:game'), start = (moves) => { localStorage.setItem('chess:game', JSON.stringify({ robot: 'tock', moves })); M.open(); }, out = {};
+          start(['e2e4', 'f7f6', 'd2d4', 'g7g5']); out.calm = K.tense; C.control.tap('b1'); await until(() => K.feeling === 'curious'); out.look = K.feeling; C.control.tap('b1');
+          start(['e2e4', 'e7e5', 'f2f4', 'd8h4']); out.tense = K.tense; start(['e2e4', 'e7e5', 'g1f3', 'd8h4']); C.control.tap('f3'); C.control.tap('h4');
+          out.grump = await until(() => K.feeling === 'grump') && /queen/.test(document.getElementById('say').textContent); out.on = await until(() => M.game?.history().length === 6); out.hands = hands.includes('slap') && hands.includes('tap');
+          C.play.menu(); out.rest = K.tense + '' + K.pondering; K.onHand = was; kept == null ? localStorage.removeItem('chess:game') : localStorage.setItem('chess:game', kept); return out; });
+        re.calm === 0 && re.look === 'curious' && re.tense === 1 && re.grump && re.on && re.hands && re.rest === '0false' ? ok('Old Tock watches your hand, leans in at a check, drums while he thinks and grumbles for his queen') : fail(`${name}: reactions ${JSON.stringify(re)}`);
         // challenges: every position checked, a slip shown and retried, hints, a whole set to earn the rank, all saved
         const qc = await t.page.evaluate(() => window.__chess.play.questCheck()); qc.bad.length ? fail('challenges: ' + qc.bad.slice(0, 5).join('; ')) : ok(`${qc.n} challenge positions are sound`);
         await t.page.click('#card button >> text=Challenges'); await t.page.click('#card button >> text=Pawn');

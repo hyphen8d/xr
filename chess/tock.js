@@ -46,8 +46,9 @@ function smoothCase(g, hw, hh, r, hy) { // round the case's edges with true curv
 const pill = (w, h, r, hole) => { const s = new THREE.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, PI / 2, PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, PI, PI * 1.5); if (hole) { const h2 = new THREE.Path(); h2.absarc(0, hole[1], hole[0], 0, PI * 2, true); s.holes.push(h2); } return s; };
 
 // how a mood looks: [upper lid, lower lid, lid slant, brow lift, brow slant]; the second row, if any, is for his other eye
-const MOOD = { calm: [[-0.72, -0.95, 0, 0, 0]], happy: [[-0.7, -0.38, 0, 0.012, -0.12]], think: [[-0.06, -0.45, 0.05, -0.006, 0.12], [-0.72, -0.85, 0, 0.016, -0.1]], worry: [[-0.55, -0.9, -0.3, 0.008, -0.42]], wow: [[-1.05, -1.1, 0, 0.02, -0.05]], sly: [[-0.42, -0.5, 0.28, -0.007, 0.32]] };
-const FEEL = { nod: ['happy', 2], no: ['worry', 2.4], think: ['think', 5], cheer: ['happy', 3.2], reach: ['sly', 1.6] };
+const MOOD = { calm: [[-0.72, -0.95, 0, 0, 0]], happy: [[-0.7, -0.38, 0, 0.012, -0.12]], think: [[-0.06, -0.45, 0.05, -0.006, 0.12], [-0.72, -0.85, 0, 0.016, -0.1]], worry: [[-0.55, -0.9, -0.3, 0.008, -0.42]], wow: [[-1.05, -1.1, 0, 0.02, -0.05]], sly: [[-0.42, -0.5, 0.28, -0.007, 0.32]],
+  grump: [[-0.36, -0.62, 0.3, -0.012, 0.42]], keen: [[-0.52, -0.6, 0.12, -0.005, 0.16]], curious: [[-0.86, -0.9, 0, 0.016, -0.08], [-0.6, -0.8, 0.06, 0, 0.08]] };
+const FEEL = { nod: ['happy', 2], no: ['worry', 2.4], think: ['think', 5], cheer: ['happy', 3.2], reach: ['sly', 1.6], grumble: ['grump', 2.8] };
 
 export function createTock(scene) {
   const root = new THREE.Group(); root.position.set(0, 0, -0.84); scene.add(root);
@@ -96,11 +97,13 @@ export function createTock(scene) {
     neck.scale.set(...(L.head || [1, 1, 1])); ears.forEach(e => e.scale.setScalar(L.ears ?? 1)); mustache.forEach(b => b.scale.setScalar(L.mustache === false ? 0.001 : 1)); key.scale.setScalar(L.key === false ? 0.001 : 1);
   }
 
-  let t = 0, blink = 2, act = null, since = 9, yaw = 0, pitch = 0.18, lean = 0.02, talk = 0, bob = 0, sway = 1, feel = 'calm', feelFor = 0, wiggle = 0, drum = 6, lookFor = 0, spin = 0; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0), S = V(0, 0, 0), G = V(0, 0, 0), np = V(0, 0, 0), taps = [0, 0, 0, 0];
+  let t = 0, blink = 2, act = null, since = 9, yaw = 0, pitch = 0.18, lean = 0.02, talk = 0, bob = 0, sway = 1, feel = 'calm', feelFor = 0, wiggle = 0, drum = 6, lookFor = 0, spin = 0, tense = 0, roll = 0, slapped = true; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0), S = V(0, 0, 0), G = V(0, 0, 0), np = V(0, 0, 0), taps = [0, 0, 0, 0], down = [true, true, true];
   const mood = (m, secs) => { feel = m; feelFor = secs; };
   const api = {
     root, neck, arms, mesh, mouth: V(0, 1.3, -0.6), mood, wear, get worn() { return worn; },
-    react(kind, sq) { act = kind; since = 0; if (kind === 'cheer' || kind === 'nod') wiggle = kind === 'cheer' ? 2.2 : 0.8; if (FEEL[kind]) mood(...FEEL[kind]); }, // 'nod', 'think', 'no', 'cheer', 'reach'
+    // reactions.js: tense 0..1 leans him in over the board; pondering: he's thinking about his move until told otherwise, one hand drumming; onHand('tap' | 'slap'): a finger or his palm just hit the table
+    tense: 0, pondering: false, onHand: null, curious() { if (feelFor <= 0) mood('curious', 0.9); },
+    react(kind, sq) { act = kind; since = 0; api.pondering = false; slapped = kind !== 'grumble'; if (kind === 'cheer' || kind === 'nod') wiggle = kind === 'cheer' ? 2.2 : 0.8; if (FEEL[kind]) mood(...FEEL[kind]); }, // 'nod', 'think', 'no', 'cheer', 'reach', 'grumble'
     lookAt(p, secs = 1.5) { look.copy(p); lookFor = secs; },   // world position; goes back to you after a while
     syllable(hard = 1) { talk = hard; if (hard === 1) sway = -sway; }, // one beat of his voice (voice.js): jaw, mustache and head go with it, then settle
     get feeling() { return feel; },
@@ -108,6 +111,7 @@ export function createTock(scene) {
     carry(o, wait, secs) { if (!o) return; const a = arms[o.position.x > 0 ? 1 : 0], b = arms[o.position.x > 0 ? 0 : 1]; b.job = null; a.job = { o, t: 0, wait, secs, from: a.p.clone(), up: HEIGHT[o.userData.shown || o.userData.type] * o.scale.y * 0.74 }; act = 'carry'; since = 0; mood('sly', wait + secs); },
     update(dt, you) {
       t += dt; since += dt; talk *= Math.exp(-dt * 11); bob += (talk - bob) * (1 - Math.exp(-dt * 16)); wiggle = Math.max(0, wiggle - dt); if ((feelFor -= dt) < 0) feel = 'calm';
+      tense += (api.tense - tense) * (1 - Math.exp(-dt * 2)); if (act === 'think' && api.pondering) { since = Math.min(since, 4); feelFor = Math.max(feelFor, 0.5); }
       const k = 1 - Math.exp(-dt * 7), d = new Date(), sec = d.getSeconds() + Math.min(1, d.getMilliseconds() / 120) - 1, m = d.getMinutes() + d.getSeconds() / 60, h = d.getHours() % 12 + m / 60; secHand.rotation.z = -sec / 60 * PI * 2; minHand.rotation.z = -m / 60 * PI * 2; hourHand.rotation.z = -h / 12 * PI * 2;
       const busy = act === 'think' && since < 5, pace = busy ? 3.2 : 1; spin += dt * pace; for (const w of wheels) w.b.rotation.z = spin * w.v * PI * 2; balance.rotation.z = Math.sin(spin * PI * 2) * 1.1; ears.forEach((e, i) => { e.rotation.x += dt * (busy ? 2.4 : 0.25) * (i ? 1 : -1); });
       key.rotation.y = Math.floor(t * 2) * 0.26 + Math.min(1, (t * 2 % 1) * 5) * 0.26; // turns a click at a time
@@ -116,13 +120,14 @@ export function createTock(scene) {
       const ty = clamp(Math.atan2(tmp.x, tmp.z), -0.6, 0.6), tp = clamp(-Math.atan2(tmp.y - 0.13, Math.hypot(tmp.x, tmp.z)) - lean * 0.6, -0.15, 0.45), ey = clamp(ty - yaw, -0.4, 0.4), ep = clamp(-Math.atan2(tmp.y - 0.13, Math.hypot(tmp.x, tmp.z)) - pitch - lean, -0.35, 0.35); yaw += (ty * 0.85 - yaw) * k * 0.7; pitch += (tp - pitch) * k * 0.7;
       let nx = 0, ny = 0, nz = Math.sin(t * 0.6) * 0.025; const e = Math.max(0, 1 - since / 1.3);
       if (act === 'nod') nx = Math.sin(since * 11) * 0.16 * e; else if (act === 'no') ny = Math.sin(since * 10) * 0.22 * e; else if (busy) nz += ease(since / 0.5) * ease((5 - since) / 0.5) * 0.13; else if (act === 'cheer') nx = Math.sin(since * 12) * 0.1 * e;
+      else if (act === 'grumble') { const g = ease(since / 0.3) * ease((2.7 - since) / 0.6); ny = (0.3 + Math.sin(since * 7) * 0.07) * g; nx = 0.1 * g; nz -= 0.07 * g; } // turns away in a huff, muttering
       nx += bob * 0.055; nz += bob * sway * 0.02; neck.rotation.set(pitch + nx, yaw + ny, nz, 'YXZ'); neck.position.y = 0.57 + Math.sin(t * 1.7) * 0.004;
       // face
-      if ((blink -= dt) < 0) blink = 2.5 + Math.random() * 3.5; const shut = blink < 0.14 ? Math.sin(blink / 0.14 * PI) : 0, M = MOOD[feel];
+      if ((blink -= dt) < 0) blink = 2.5 + Math.random() * 3.5; const shut = blink < 0.14 ? Math.sin(blink / 0.14 * PI) : 0, M = MOOD[feel === 'calm' && tense > 0.4 ? 'keen' : feel];
       eyes.forEach((q, i) => { const w = M[i] || M[0]; q.v.forEach((x, n) => { q.v[n] += (w[n] - x) * k * 1.6; }); const [u, l, sl, by, bs] = q.v; q.e.rotation.set(ep, ey + q.s * -0.03, 0, 'YXZ'); q.up.rotation.set(u + ep * 0.5 + (0.28 - u) * shut, 0, sl * q.s, 'ZXY'); q.lo.rotation.set(-l + (0.28 + l) * shut, 0, 0); q.brow.position.y = H + 0.093 + by - shut * 0.003; q.brow.rotation.z = bs * q.s; });
-      const chat = Math.min(1, bob * 1.6); jaw.position.y = H - 0.1 - chat * 0.014; mustache.forEach((b, i) => { const s = i ? 1 : -1; b.rotation.z = s * (Math.sin(t * 1.1) * 0.012 + chat * 0.09 + (feel === 'happy' ? 0.1 : feel === 'worry' ? -0.12 : 0) + (wiggle > 0 ? Math.sin(t * 22 + i * 2) * 0.14 * Math.min(1, wiggle) : 0)); b.position.y = H - 0.06 + chat * 0.003; });
+      const chat = Math.min(1, bob * 1.6); jaw.position.y = H - 0.1 - chat * 0.014; mustache.forEach((b, i) => { const s = i ? 1 : -1; b.rotation.z = s * (Math.sin(t * 1.1) * 0.012 + chat * 0.09 + (feel === 'happy' ? 0.1 : feel === 'worry' ? -0.12 : feel === 'grump' ? -0.16 + Math.sin(t * 17 + i) * 0.035 : 0) + (wiggle > 0 ? Math.sin(t * 22 + i * 2) * 0.14 * Math.min(1, wiggle) : 0)); b.position.y = H - 0.06 + chat * 0.003; });
       // body and arms
-      const reach = Math.max(0, ...arms.map(a => a.job ? a.p.z - 0.5 : 0)); lean += (0.02 + Math.min(0.34, reach * 0.75) + Math.sin(t * 1.7) * 0.004 - lean) * k; torso.rotation.x = lean;
+      const reach = Math.max(0, ...arms.map(a => a.job ? a.p.z - 0.5 : 0)); lean += (0.02 + Math.min(0.34, Math.max(reach * 0.75, tense * 0.28)) - (act === 'grumble' && since < 2.2 ? 0.07 : 0) + Math.sin(t * 1.7) * 0.004 - lean) * k; torso.rotation.x = lean;
       if ((drum -= dt) < 0) drum = 7 + Math.random() * 9;
       arms.forEach((a, i) => {
         const s = a.side, j = a.job; S.set(s * 0.28, 0.38, 0.02).applyAxisAngle(X, lean).y += 0.6;
@@ -136,14 +141,19 @@ export function createTock(scene) {
         if (!a.job) { // resting by the board, stroking his mustache, or both hands in the air
           let c = 0, goal = FLAT; G.set(s * 0.31, 0.767, 0.43);
           if (busy && i && since > 0.15 && since < 4.6) { goal = CHIN; const rub = Math.sin(t * 4) * 0.012; G.set(0.112 - rub, 1.125 + rub * 0.8, 0.15); c = 0.75 + Math.sin(t * 4 + 1) * 0.2; }
-          else if (act === 'cheer' && since < 2) { goal = WAVE; G.set(s * (0.4 + Math.sin(since * 13) * 0.03), 1.4 + Math.sin(since * 13 + i) * 0.05, 0.24); } else G.y += Math.sin(t * 1.3 + i * 2) * 0.002;
-          if (a.goal !== goal) { a.goal = goal; a.since = 0; } a.since += dt; const soft = 1 - Math.exp(-dt * 7 * Math.min(1, a.since / 0.35)); // sets off gently
+          else if (act === 'cheer' && since < 2) { goal = WAVE; G.set(s * (0.4 + Math.sin(since * 13) * 0.03), 1.4 + Math.sin(since * 13 + i) * 0.05, 0.24); } else if (act === 'grumble' && i && since < 0.5) { G.y += 0.11 * ease(since / 0.22) * (1 - ease((since - 0.26) / 0.1)); } // up, and down flat on the table
+          else G.y += Math.sin(t * 1.3 + i * 2) * 0.002;
+          if (a.goal !== goal) { a.goal = goal; a.since = 0; } a.since += dt; const soft = 1 - Math.exp(-dt * (act === 'grumble' && since < 0.6 ? 28 : 7) * Math.min(1, a.since / 0.35)); // sets off gently
           const far = Math.hypot(G.x - a.p.x, G.z - a.p.z); a.p.lerp(G, soft); if (goal === FLAT && far > 0.06) a.p.y = Math.max(a.p.y, 0.83 + Math.min(0.06, far * 0.3)); a.turn.slerp(goal, soft); a.bend += (0.8 - a.bend) * k; a.curl += (c - a.curl) * soft; // his hand stays above the pieces on its way home
         }
-        for (let n = 0; n < 4; n++) taps[n] = !a.job && i === (Math.floor(drum) & 1) && drum < 1.6 && n < 3 ? Math.max(0, Math.sin((1.6 - drum) * 11 - n * 0.9)) : 0; a.pose(S, a.p, { turn: a.turn, bend: a.bend, curl: a.curl, tap: taps });
+        // while he thinks, his free hand drums: little finger first, a roll and a rest
+        const rolls = !i && !a.job && busy && api.pondering && a.p.distanceTo(G) < 0.02; if (rolls) roll += dt; else if (!i) roll = 0;
+        if (i && !slapped && since > 0.38) { slapped = true; api.onHand?.('slap'); }
+        for (let n = 0; n < 4; n++) taps[n] = rolls ? n < 3 ? lifted(roll, n) : 0 : !a.job && i === (Math.floor(drum) & 1) && drum < 1.6 && n < 3 ? Math.max(0, Math.sin((1.6 - drum) * 11 - n * 0.9)) : 0; if (rolls) for (let n = 0; n < 3; n++) { const up = taps[n] > 0; if (!up && !down[n]) api.onHand?.('tap'); down[n] = !up; } else if (!i) down.fill(true);
+        a.pose(S, a.p, { turn: a.turn, bend: a.bend, curl: a.curl, tap: taps });
       });
     },
   };
   return api;
 }
-const X = new THREE.Vector3(1, 0, 0);
+const X = new THREE.Vector3(1, 0, 0), lifted = (t, n) => { const q = (t % 0.62) - n * 0.085; return q > 0 && q < 0.2 ? Math.sin(q / 0.2 * PI) * 2 : 0; };

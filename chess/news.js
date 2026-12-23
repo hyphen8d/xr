@@ -13,6 +13,7 @@ export const NEWS = [
       ['voice', 'Old Tock talks now!', 'His words come one at a time, in his own gruff clockwork voice.'],
       ['levels', 'Six levels of Old Tock.', 'Beat one and the next one opens. The wins you already had still count.'],
       ['flyby', 'Fly round the hall.', 'Then swoop down into your seat at the table.'],
+      ['reacts', 'Old Tock watches the game.', 'He eyes the piece you pick up, leans in when things get tense, and drums his fingers while he thinks. Try taking his queen!'],
       ['clocks', 'A clock collection.', 'Find the cuckoo clock, and the one with chess pieces for numbers.'],
       ['news', 'This list.', 'Tap the version on the start card to see what has changed.'],
     ],

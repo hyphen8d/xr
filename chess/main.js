@@ -4,7 +4,7 @@
 // Who does what: hall.js the hall (room.js, furnish.js, outside.js, ambience.js), pieces.js the chess set, board.js the board, tock.js the coach, voice.js how he talks,
 // ui.js the card and speech bubble, control.js picking up and placing, lessons.js the refresher's steps,
 // play.js the flow, match.js full games, quest.js the challenges (positions in puzzles.js), daily.js the Daily Puzzle and its streak, run.js Beat The Clock, engine.js Stockfish, save.js saved progress.
-// closer.js Look Closer: shrink and stand on the board. icons.js the card's pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces. screen.js the view and the panel on an iPad, phone or computer, flyby.js the way in there: round the hall, then down into the seat. news.js the What's New card: add a line there with every change.
+// reactions.js when Old Tock leans in, watches your hand, drums his fingers or grumbles. closer.js Look Closer: shrink and stand on the board. icons.js the card's pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces. screen.js the view and the panel on an iPad, phone or computer, flyby.js the way in there: round the hall, then down into the seat. news.js the What's New card: add a line there with every change.
 //
 // Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game (1 to 6: the level; add &side=black to play Black), ?quest=pawn (knight, bishop, rook, queen, king, or place for the placement round) a set of challenges, ?daily=5 the Daily Puzzle as if it were day 5 of a streak,
 // ?run=1 Beat The Clock, ?engine=1 the engine speed test, ?time=night (sunset, rain) the time of day in the hall (add &sky=1 for a shooting star or thunder every few seconds), ?set=marble (wood, robot) a chess set, ?intro=1 the full swoop into the seat every time.
@@ -82,7 +82,7 @@ renderer.setAnimationLoop((now) => {
   clock.update(dt); play.tray.update(dt); play.closer.update(dt); play.run.update(dt);
   if (mode === 'vr' && !placed && camera.position.lengthSq() > 0.01 && ++since > 3) { since = 0; placed = true; play.closer.on ? play.closer.recentre() : seat(); }
   for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
-  dolly.updateMatrixWorld(); control.update(); board.update(dt, time); camera.getWorldPosition(you); voice.update(now); tock.update(dt, fly.gaze() || screen.gaze() || you); fly.update(raw / 1000, mode); hall.update(dt, camera);
+  dolly.updateMatrixWorld(); control.update(); board.update(dt, time); camera.getWorldPosition(you); voice.update(now); play.reactions.update(dt); tock.update(dt, fly.gaze() || screen.gaze() || you); fly.update(raw / 1000, mode); hall.update(dt, camera);
   if (screen.face()) renderer.render(scene, camera);
 });
 screen.frame(); board.set({ a1: 'R', b1: 'N', c1: 'B', d1: 'Q', e1: 'K', f1: 'B', g1: 'N', h1: 'R', a2: 'P', b2: 'P', c2: 'P', d2: 'P', e2: 'P', f2: 'P', g2: 'P', h2: 'P', a8: 'r', b8: 'n', c8: 'b', d8: 'q', e8: 'k', f8: 'b', g8: 'n', h8: 'r', a7: 'p', b7: 'p', c7: 'p', d7: 'p', e7: 'p', f7: 'p', g7: 'p', h7: 'p' });
