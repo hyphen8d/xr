@@ -101,7 +101,7 @@ export function createTock(scene) {
   let t = 0, blink = 2, act = null, since = 9, yaw = 0, pitch = 0.18, lean = 0.02, talk = 0, bob = 0, sway = 1, feel = 'calm', feelFor = 0, wiggle = 0, drum = 6, lookFor = 0, spin = 0, tense = 0, roll = 0, slapped = true, whirl = 0, twirl = 0, fisted = 0, knock = 9; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0), S = V(0, 0, 0), G = V(0, 0, 0), np = V(0, 0, 0), taps = [0, 0, 0, 0], down = [true, true, true];
   const mood = (m, secs) => { feel = m; feelFor = secs; };
   const api = {
-    root, neck, arms, mesh, mouth: V(0, 1.3, -0.6), mood, wear, get worn() { return worn; },
+    root, neck, key, arms, mesh, mouth: V(0, 1.3, -0.6), mood, wear, get worn() { return worn; },
     // reactions.js: tense 0..1 leans him in over the board; pondering: he's thinking about his move until told otherwise, one hand drumming; onHand('tap' | 'slap'): a finger or his palm just hit the table
     // celebrate.js: offer = { p, w } he holds a trophy at p (world) between his hands, w either side. fist = true holds one out to you: ready when it's there, knuckles is where, bump() when you hit it
     offer: null, fist: false, knuckles: V(0, 0, 0), get ready() { return fisted > 0.9; }, bump() { knock = 0; mood('happy', 3); wiggle = 1.6; }, whirl(secs) { whirl = secs; }, acting: (...k) => k.includes(act) && since < 3,

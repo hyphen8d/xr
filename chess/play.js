@@ -19,18 +19,20 @@ import { createTrophies } from './trophies.js';
 import { createSparks } from './sparks.js';
 import { createNotebook } from './notebook.js';
 import { createTrain } from './train.js';
+import { createFour } from './four.js';
 import { createMachine } from './machine.js';
 import { createSkills } from './skills.js';
 
 const NICE = ['Tidy.', 'Like clockwork.', 'Smooth as oil.', 'My springs approve.', 'Precisely so.'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const RESTING = new Set(['menu', 'settings', 'lessons', 'ladder', 'trophies', 'quest', 'train']); // menus with nothing being played
 const PROMO = [['q', 'Queen'], ['r', 'Rook'], ['b', 'Bishop'], ['n', 'Knight']];
 
 export function createPlay({ board, ui, control, tock, sfx, voice, engine, later, raise, inVR, V, hall, scene, camera, dolly, home, clock, renderer }) {
-  let match = null, quest = null, daily = null, run_ = null, train = null, skills = null, learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
+  let match = null, quest = null, daily = null, run_ = null, train = null, skills = null, four = null, learn = Save.json('learn', {}), view = 'none', at = { l: 0, s: 0 }, run = 0; // run: a new number whenever the view changes, so late timers can tell
   const stepsDone = (l) => l.steps.filter((_, i) => learn[l.id]?.[i] != null).length, done = (l) => stepsDone(l) === l.steps.length;
   const soon = (secs, fn) => { const r = run; later(secs, () => { if (r === run) fn(); }); };
-  const enter = (v) => { view = v; run++; train?.entered(v); match?.stop(); quest?.stop(); run_?.stop(); closer.leave(); control.use(null); board.unmark(); tray.show(null); ui.took(null); board.sit('w'); party.stop(); trophies.home(); machine.hide(); board.root.visible = true; };
+  const enter = (v) => { view = v; run++; train?.entered(v); match?.stop(); quest?.stop(); run_?.stop(); four?.stop(); four?.calm(); closer.leave(); control.use(null); board.unmark(); tray.show(null); ui.took(null); board.sit('w'); party.stop(); trophies.home(); machine.hide(); board.root.visible = true; };
   const closer = createCloser({ scene, camera, dolly, board, control, ui, sfx, inVR, home });
   const machine = createMachine({ scene, sfx }); control.panels.push(machine); // his skill machine stands where the board does
   const tray = createTray(board.root), captured = (game, wait = 0.1) => { const g = view === 'game' || view === 'free' ? game : null; tray.show(g, wait); ui.took(g && { who: view === 'game' ? ['You', match.robot.name] : ['White', 'Black'], me: near, ...tray.list() }); }; board.onSync = captured;
@@ -162,6 +164,7 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
 
   const book = createNotebook({ save: Save, engine, resting: () => ['menu', 'none', 'settings', 'lessons', 'lesson', 'ladder', 'trophies', 'quest', 'train', 'skills'].includes(view) }); // he reads your games when nothing else needs the engine
   const parts = { board, ui, control, tock, sfx, engine, later, save: Save, inVR, rulesFor, apply, enter, menu, closer, reactions, party, trophies, book, train: () => train, practise: (...a) => quest.practise(...a) }; match = createMatch(parts); quest = createQuest({ ...parts, run: () => run_ }); daily = createDaily({ ...parts, quest }); run_ = createRun({ ...parts, quest, clock }); train = createTrain({ ...parts, quest, match, start: START, skills: () => skills, stage: (on) => { view = on ? 'trained' : 'game'; } }); skills = createSkills({ ...parts, quest, machine });
-  const play = { menu, settings, tray, closer, reactions, party, trophies, sparks, book, lessons, lesson, free, match, quest, questCheck, daily, dailyCheck, run: run_, train, skills, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
+  four = createFour({ ...parts, scene, camera, renderer, sparks, soon });
+  const play = { menu, four, knock: () => four.knock(play.resting), get resting() { return RESTING.has(view); }, settings, tray, closer, reactions, party, trophies, sparks, book, lessons, lesson, free, match, quest, questCheck, daily, dailyCheck, run: run_, train, skills, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
   return play;
 }
