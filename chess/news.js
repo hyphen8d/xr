@@ -41,6 +41,7 @@ export const NEWS = [
       ['plants', 'More plants in the hall.', 'A tall palm, a fern, ivy hanging from the bookcases, and a cactus on a window sill. Can you find them all?'],
       ['catfur', 'The cat has real stripes now.', 'And whiskers, white paws and a curly tail. Tap Look Around and get closer.'],
       ['globe', 'A globe of the real world.', 'It stands by the fire. Can you find where you live?'],
+      ['tidy', 'A tidier skill machine.', 'The small gears are gone, so your own gears have more room to spin.'],
       ['logo', 'A new logo.', 'With Old Tock\'s own face on it.'],
       ['color', 'Numbers you can spot.', 'Your gears, your best scores and the square in a hint light up in color.'],
       ['heart', 'A gold heart.', 'Look just under the logo on the start card.'],
