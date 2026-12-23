@@ -10,6 +10,7 @@
 export const NEWS = [
   { version: 'Beta 3', building: true, pic: 'news-voice.jpg', alt: 'Old Tock saying Good evening!',
     new: [
+      ['train', 'Train with Old Tock.', 'Press the big gold button. He picks a warm up, three puzzles and a game with one goal, just for you.'],
       ['voice', 'Old Tock talks now!', 'His words come one at a time, in his own gruff clockwork voice.'],
       ['levels', 'Six levels of Old Tock.', 'Beat one and the next one opens. The wins you already had still count.'],
       ['flyby', 'Fly round the hall.', 'Then swoop down into your seat at the table.'],

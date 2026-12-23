@@ -14,7 +14,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)], TOCK = LEVELS.tock.
 // if the engine can't run on this device: take the best piece on offer, or play anything legal
 export function simpleMove(game, rnd = Math.random) { const ms = game.moves({ verbose: true }); return ms.map(m => ({ m, v: (m.captured ? WORTH[m.captured] : 0) + rnd() })).sort((a, b) => b.v - a.v)[0].m.lan; }
 
-export function createMatch({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, reactions, inVR, practise, party, trophies, book }) {
+export function createMatch({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, reactions, inVR, practise, party, trophies, book, train }) {
   let id = 'tock', robot = LEVELS.tock, me = 'w'; const seen = new Map(); // seen: what the engine said about each position of this game, for the review
   let game = null, turn = 0, note = '', rules = null, before = null, find = null, again = null; // find: the last of your moves the coach liked. again: ?win= only, false = play the first win's celebration, true = a later one's. turn: goes up whenever something changes, so a late answer can tell it is late
   const wins = (who = id) => ({ won: 0, lost: 0, drawn: 0, ...save.json('wins', {})[who] }), open_ = (i) => i <= 0 || !save.writing || wins(LADDER[i - 1]).won > 0; // beat one level to open the next (test links: all of them)
@@ -38,9 +38,9 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
       if (++tips === 1) ui.say(`I like your ${nm} on ${b.slice(0, 2)}. Where could it go?`); else ui.say(`Try your ${nm} to ${b.slice(2, 4)}.`); trail([[b.slice(0, 2), 'good'], ...(tips > 1 ? [[b.slice(2, 4), 'good']] : [])]); if (tips === 1) card(); });
   }
   function card() {
-    const mine = game.turn() === me, p = points(), n = game.history().length, k = n - (me === 'b' ? 1 : 0); // k: moves since your first turn, so there is something of yours to take back
-    ui.show({ kicker: VS(), title: !mine ? `${robot.name} Is Thinking` : game.inCheck() ? 'You Are In Check' : 'Your Move', body: [note || `You play ${COLOUR[me]}. White goes first.`, p > 0 ? `You are ${p} ahead on pieces.` : p < 0 ? `He is ${-p} ahead on pieces.` : 'Pieces are even.'].slice(0, inVR() ? 2 : 1), lead: p,
-      buttons: [...(mine && !game.isGameOver() ? [{ label: tips ? 'Show Me' : 'Hint', kind: 'gold', on: hint }] : []), ...(k > 1 || (k > 0 && mine) ? [{ label: 'Take Back', on: back }] : []), ...(!inVR() ? [] : [...(n ? [{ label: 'New Game', on: sure }] : []), { label: coaching() ? 'Coach Off' : 'Coach On', on: () => { save.set('coach', !coaching()); sfx.click(); ui.say(coaching() ? 'I will speak up before a big mistake.' : 'Not a word from me, then. Good luck.'); if (mine) { before = coaching() ? look(game.fen()) : null; } card(); } }]), { label: 'Menu', on: () => menu() }] });
+    const goal = train().look(game, me), mine = game.turn() === me, p = points(), n = game.history().length, k = n - (me === 'b' ? 1 : 0); // k: moves since your first turn, so there is something of yours to take back
+    ui.show({ kicker: goal.kicker || VS(), title: !mine ? `${robot.name} Is Thinking` : game.inCheck() ? 'You Are In Check' : 'Your Move', body: [note || `You play ${COLOUR[me]}. White goes first.`, p > 0 ? `You are ${p} ahead on pieces.` : p < 0 ? `He is ${-p} ahead on pieces.` : 'Pieces are even.'].slice(0, inVR() && !goal.goal ? 2 : 1), lead: p, goal: goal.goal,
+      buttons: [...(mine && !game.isGameOver() ? [{ label: tips ? 'Show Me' : 'Hint', kind: 'gold', on: hint }] : []), ...(k > 1 || (k > 0 && mine) ? [{ label: 'Take Back', on: back }] : []), ...(!inVR() ? [] : [...(n ? [{ label: 'New Game', on: sure }] : []), { label: coaching() ? 'Coach Off' : 'Coach On', on: () => { save.set('coach', !coaching()); sfx.click(); ui.say(coaching() ? 'I will speak up before a big mistake.' : 'Not a word from me, then. Good luck.'); if (mine) { before = coaching() ? look(game.fen()) : null; } card(); } }]), { label: goal.goal ? 'Stop Here' : 'Menu', on: () => menu() }] });
   }
   function renew() { // New Game on the menu, on a screen
     const r = savedRobot(); if (!r) return ladder(); ui.show({ kicker: 'NEW GAME', title: 'Start Over?', body: [`Your ${LEVELS[r].label} game will be gone.`], rows: [sideRow(() => renew())], buttons: [{ label: 'Keep Playing', kind: 'gold', on: () => open(false, r) }, { label: 'Start Over', on: () => open(true, r) }, { label: 'Pick A Level', icon: 'tock', on: () => ladder() }, { label: 'Menu', on: () => menu() }] });
@@ -53,7 +53,7 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
   }
   // whoever's turn it is, get them going
   function go() {
-    turn++; tips = 0; asked = null; trail(); reactions.thinking(false); reactions.read(game); if (game.isGameOver()) return over(); card();
+    turn++; tips = 0; asked = null; trail(); reactions.thinking(false); reactions.read(game); if (game.isGameOver()) return over(); if (game.turn() === me && train().pause(game, me, () => { if (game) go(); })) { control.use(null); return; } card();
     if (game.turn() === me) { before = coaching() ? look(game.fen()) : null; control.use(rules); return; } // he studies your position while you do
     control.use(null); const t = turn, fen = game.fen(), at = performance.now(), n = game.moves().length, ply = game.history().length; reactions.thinking(true);
     engine.think(fen, { depth: robot.depth, lines: n }).then(r => pickMove(robot, fen, r.lines, { ply, last: game?.history({ verbose: true }).at(-1)?.lan })?.move).catch(() => null).then(move => {
@@ -80,11 +80,11 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
   const count = (kind, by) => { const w = wins(); w[kind] += by; save.set('wins', { ...save.json('wins', {}), [id]: w }); return w; };
   function over() {
     control.use(null); const mate = game.isCheckmate(), won = mate && game.turn() !== me, kind = won ? 'won' : mate ? 'lost' : 'drawn', first = won && (again == null ? !wins().won : !again), w = count(kind, 1), next = LADDER[LADDER.indexOf(id) + 1], say = robot.say; save.set('game', null);
-    const moves = game.history({ verbose: true }).map(m => m.lan), rec = { robot: id, moves, side: me, result: kind }; save.set('review', rec); book.finished(rec, seen); const last = game.history({ verbose: true }).at(-1); if (won) trophies.award(id, last, Math.ceil(moves.length / 2));
+    const moves = game.history({ verbose: true }).map(m => m.lan), rec = { robot: id, moves, side: me, result: kind }; save.set('review', rec); book.finished(rec, seen); const trained = train().over(game, me), last = game.history({ verbose: true }).at(-1); if (won) trophies.award(id, last, Math.ceil(moves.length / 2));
     const why = game.isStalemate() ? 'Stalemate: no legal move, but no check.' : game.isThreefoldRepetition() ? 'The same position came up three times.' : 'Nobody can win from here.';
     const good = mate && !won ? praise(game, me, find) : ''; if (!won) { if (mate) party.lost(`${say.wins} ${good}`); else { tock.react('nod'); ui.say(say.draw); } }
     const card = () => ui.show({ kicker: VS(), title: won ? 'You Won!' : mate ? `${robot.name} Wins` : 'Draw', body: [mate ? `Checkmate in ${Math.ceil(moves.length / 2)} moves.` : why, ...(good ? [`What you did well: ${good[0].toLowerCase()}${good.slice(1)}`] : []), first && next ? `${LEVELS[next].label} is open. He plays smarter there.` : first ? 'You have beaten every level!' : `Won ${w.won}, lost ${w.lost}, drawn ${w.drawn}.`],
-      buttons: [{ label: 'Review Game', kind: 'gold', icon: 'chat', on: () => review.open(rec, seen) }, ...(won && next ? [{ label: `Next: ${LEVELS[next].label}`, kind: first ? 'gold' : 'blue', on: () => open(true, next) }] : []), { label: 'Play Again', kind: won && first && next ? 'blue' : 'gold', on: () => open(true, id) }, { label: `Play As ${COLOUR[other()]}`, icon: 'king', on: () => { like(other()); open(true, id); } },
+      buttons: [...(trained ? [trained] : []), { label: 'Review Game', kind: trained ? 'blue' : 'gold', icon: 'chat', on: () => review.open(rec, seen) }, ...(won && next ? [{ label: `Next: ${LEVELS[next].label}`, kind: first && !trained ? 'gold' : 'blue', on: () => open(true, next) }] : []), { label: 'Play Again', kind: trained || (won && first && next) ? 'blue' : 'gold', on: () => open(true, id) }, { label: `Play As ${COLOUR[other()]}`, icon: 'king', on: () => { like(other()); open(true, id); } },
         ...(won ? [] : [{ label: 'Take Back', on: () => { count(kind, -1); save.set('review', null); book.undo(); back(); } }]), { label: 'Menu', on: () => menu() }] });
     if (!won) return card(); // a win is celebrated first, then the card comes
     party.win({ id, first, king: kingOf(game.turn()), line: pick(say.beaten), done: card }); ui.show({ kicker: VS(), title: 'Checkmate!', body: [inVR() ? 'Pinch to skip.' : 'Tap to skip.'], buttons: [] });
@@ -112,7 +112,7 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
     if (old) try { for (const m of old) game.move(m); } catch (e) { game = new Chess(); }
     if (!game.history().length) { save.set('game', null); book.fresh(); }
     const m = game.history({ verbose: true }).at(-1); if (m) note = `${m.color === me ? 'You' : robot.name}: ${tell(m)}.`;
-    board.sit(me); board.clear(); board.sync(game); party.prepare(id); engine.start().catch(() => {});
+    train().ready(game); board.sit(me); board.clear(); board.sync(game); party.prepare(id); engine.start().catch(() => {});
     rules = rulesFor(game, { after(m) { control.use(null); keep(); note = `You: ${tell(m)}.`; ui.say(''); turn++; weigh(m); },
       wrong(a) { tock.react('no'); ui.say(game.inCheck() ? 'Your king is in check. Move him, block it, or take the attacker.' : game.moves({ square: a }).length ? `The ${NAME[game.get(a).type]} cannot go there. Try a glowing square.` : 'That one is stuck for now. Try another piece.'); } });
     ui.say(old ? 'Welcome back. I kept the board just as it was.' : greet(wins().won ? 'again' : 'hello')); if (!old) tock.react('nod'); go();

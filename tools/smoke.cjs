@@ -34,7 +34,7 @@ const PARTS = [
   ['stomp/?paper=1', 'pond/', 'pond/?fast=1'],
   ['pond/?unlock=1&season=night&rain=1', 'pond/?phone=1', 'robot/'],
   ['chess/'],
-  ['chess/?engine=1', 'robot/?dev=1&short=1', 'saved progress', 'chess notebook'],
+  ['chess/?engine=1', 'robot/?dev=1&short=1', 'saved progress', 'chess notebook', 'chess train'],
 ];
 const PART = process.argv[2];
 if (PART && !PARTS.some((_, i) => PART === `${i + 1}/${PARTS.length}`)) { console.error(`unknown part ${PART}: there are ${PARTS.length} (see PARTS)`); process.exit(1); }
@@ -521,6 +521,23 @@ function check(name, t) {
         });
         await read(2); const c = await t.page.evaluate(() => [window.__chess.play.book.tally('mate').games.join(), window.__chess.play.book.log('mate').at(-1).slice(1, 3).join()].join(' '));
         b.alone === '2,q' && b.helped === '1,p' && b.game === '1,won,1,7' && b.undone === '11' && b.was === '0,0' && c === '0,1 1,g' ? ok('puzzles and games are written down, with help marked, and a taken-back game is not') : fail(`${name}: ${JSON.stringify(b)} ${c}`);
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t); await t.page.close();
+    }
+
+    if (mine('chess train')) {
+      // the gold Train button: the rusty skill is picked, the two missed puzzles come first, and it counts once, after ten moves or when the game ends
+      const name = 'chess train', day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), good = [day - 1, 2, 'q', 700], log = { free: [good, good], escape: [good, good], save: [good, good], mate: [good, good], fork: [[day - 9, 0, 'q', 700], [day - 9, 1, 'q', 700]] }, mate4 = ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6'];
+      console.log(name); const t = await open(browser, base, 'chess/', { seed: { 'chess:skills': JSON.stringify({ log, tally: {}, aided: [] }), 'chess:quest': JSON.stringify({ skill: 760, best: { pawn: 7 }, miss: { A0Pr8: [0, day - 1], '1Pkgx': [0, day - 1] } }), 'chess:games': JSON.stringify([{ at: 1, moves: 'e2e4', side: 'w', result: 'lost', slips: [[5, 'save', 900, 'q']] }]), 'chess:game': JSON.stringify({ robot: 'tock', moves: mate4, side: 'w' }) } });
+      try {
+        await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 }); await t.page.evaluate(() => { window.__chess.renderer.render = () => {}; }); await t.page.click('#btnScreen'); await t.page.click('#card .hero');
+        const press = (label) => t.page.click(`#card button >> text=${label}`), ready = () => t.page.waitForFunction(() => window.__chess.control.game, null, { timeout: 20000 }), train = () => t.page.evaluate(() => JSON.parse(localStorage.getItem('chess:train'))), title = () => t.page.evaluate(() => window.__chess.ui.model.title);
+        const solve = async () => { for (let k = 0; k < 3; k++) { await ready(); if (await t.page.evaluate(() => { const C = window.__chess, a = C.play.quest.question.ans; C.control.tap(a.slice(0, 2)); C.control.tap(a.slice(2, 4)); if (a[4]) C.ui.press('qrbn'.indexOf(a[4])); return /Got It|Solved/.test(C.ui.model.title); })) break; } const id = await t.page.evaluate(() => window.__chess.play.quest.question.id); await press('Next'); return id; };
+        const plan = await t.page.evaluate(() => window.__chess.ui.model.plan.map(p => p.label).join()); await press('Start Training'); const warm = [await solve(), await solve()].sort().join(); await ready(); await press('Stop Here'); await t.page.click('#card .hero'); const kept = await title() + await t.page.evaluate(() => window.__chess.ui.model.plan[0].state); await press('Carry On');
+        for (let i = 0; i < 3; i++) await solve(); const goal = await t.page.evaluate(() => window.__chess.ui.model.goal.label); await press('Let Us Play'); await ready(); await t.page.evaluate(() => { const C = window.__chess; C.control.tap('h5'); C.control.tap('f7'); setTimeout(() => C.play.party.skip(), 500); }); await t.page.waitForFunction(() => { window.__chess.play.party.skip(); return window.__chess.ui.model.buttons.some(b => b.label === 'Finish Training'); }, null, { timeout: 20000 }); await press('Finish Training'); const end = await title(), one = await train();
+        plan === 'Warm Up,Forks,A Game With One Goal' && warm === '1Pkgx,A0Pr8' && kept === 'Today With Old Tockdone' && goal === 'Is My Queen Safe?' && end === 'Well Trained' && one.n === 1 && !one.on && one.last[0][1] === 'fork' ? ok('a whole training: missed puzzles, the rusty skill, one goal, and it carries on after Stop Here') : fail(`${name}: ${[plan, warm, kept, goal, end, JSON.stringify(one)].join(' | ')}`);
+        await t.page.evaluate((day) => { localStorage.setItem('chess:train', JSON.stringify({ n: 1, last: [], on: { day, skill: 'pin', warm: [1, 0], drill: [1, 1, 0], had: 9, goal: 'all' } })); window.__chess.play.menu(); }, day); await t.page.click('#card .hero'); await press('Carry On'); await press('Let Us Play'); await ready(); await t.page.evaluate(() => { const C = window.__chess; C.control.tap('e2'); C.control.tap('e4'); }); await t.page.waitForFunction(() => window.__chess.ui.model.title === 'Well Trained', null, { timeout: 20000 }); await press('Keep Playing'); await ready(); const two = await train(), on = await t.page.evaluate(() => window.__chess.play.match.game.history().length + window.__chess.ui.model.title);
+        two.n === 2 && !two.on && on === '2Your Move' ? ok('ten moves finish it, and the game goes on') : fail(`${name}: ${on} ${JSON.stringify(two)}`);
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t); await t.page.close();
     }
