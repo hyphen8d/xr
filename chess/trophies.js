@@ -1,5 +1,5 @@
-// Chess With Old Tock: a trophy for every level you beat, on the mantel over the fire, and the champion's portrait above Old
-// Old Tock. Each trophy is the next chess piece up, a little taller than the last, with the winning move engraved on its base.
+// Chess With Old Tock: a trophy for every level you beat, on the mantel over the fire.
+// Each trophy is the next chess piece up, a little taller than the last, with the winning move engraved on its base.
 // Which ones you have comes from your wins (chess:wins), so games won before there were trophies count. The engraving is kept in chess:trophies.
 //   const trophies = createTrophies({ scene, save })
 //   trophies.award('pip', move, 23)   you just beat this level: engraves it, unless it already is   trophies.has('pip')   trophies.words('pip')
@@ -7,12 +7,11 @@
 import * as THREE from 'three';
 import { fin, finishMaterial, fuse, picture } from './finish.js';
 import { gear } from './carve.js';
-import { roundedBox, canvasTexture } from './kit.js';
+import { roundedBox } from './kit.js';
 import { at } from './room.js';
 import { Y0 } from './board.js';
 import { NAME } from './coach.js';
 import { LADDER, LEVELS } from './levels.js';
-import { drawIcon } from './icons.js';
 
 const WALNUT = fin(0x5a3420, { rough: 0.4 }), DARK = fin(0x2c1a12, { rough: 0.45 }), BRASS = fin(0xd9a24a, { rough: 0.3, metal: 0.85 }), PLATE = fin(0xffffff, { rough: 0.4, metal: 0.25, grain: 1 }), RUBY = fin(0xc21f3f, { rough: 0.15, glow: 0.25 });
 const shiny = (c) => fin(c, { rough: 0.22, metal: 0.85, glow: 0.04 });
@@ -56,22 +55,6 @@ function engrave(c, id, note) {
   line(LEVELS[id].label.toUpperCase(), 52, 42); line(note?.move || 'Won Fair And Square', 116, 72); line(note?.day ? dated(note.day) : 'against Old Tock', 180, 34);
 }
 
-function portrait() { // the champion: the blue gloves you play with, holding up a golden king. Until then a covered picture
-  const W = 400, H = 448; let done = null; const t = canvasTexture(W, H, () => {}), m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.56), new THREE.MeshLambertMaterial({ map: t, color: new THREE.Color(1.15, 1.05, 0.95) }));
-  const plate = (g, s) => { g.fillStyle = '#caa050'; g.fillRect(70, H - 58, W - 140, 40); g.strokeStyle = '#4a3112'; g.lineWidth = 3; g.strokeRect(75, H - 53, W - 150, 30); g.fillStyle = '#2a1808'; g.font = '700 21px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, W / 2, H - 37); };
-  function draw(won) {
-    if (done === won) return; done = won; const g = t.image.getContext('2d'), k = g.createRadialGradient(W / 2, 170, 20, W / 2, 200, 330);
-    if (!won) { k.addColorStop(0, '#3b3040'); k.addColorStop(1, '#17131d'); g.fillStyle = k; g.fillRect(0, 0, W, H); drawIcon(g, 'king', W / 2, 200, 220, '#51435a', '#2c2433'); plate(g, 'The Next Champion'); t.needsUpdate = true; return; }
-    k.addColorStop(0, '#f6d489'); k.addColorStop(0.35, '#a8683a'); k.addColorStop(1, '#2b1a2c'); g.fillStyle = k; g.fillRect(0, 0, W, H); g.save(); g.translate(W / 2, 170); g.fillStyle = 'rgba(255,226,150,.17)'; for (let i = 0; i < 18; i++) { g.rotate(Math.PI / 9); g.beginPath(); g.moveTo(0, 0); g.lineTo(-22, -420); g.lineTo(22, -420); g.fill(); } g.restore();
-    for (const s of [-1, 1]) for (let i = 0; i < 8; i++) { const a = Math.PI / 2 + s * (0.42 + i * 0.27), x = W / 2 + Math.cos(a) * 158, y = 188 + Math.sin(a) * 158; g.save(); g.translate(x, y); g.rotate(a + s * 1.05); g.fillStyle = i % 2 ? '#d9b04e' : '#b98a34'; g.beginPath(); g.ellipse(0, 0, 25, 9, 0, 0, 7); g.fill(); g.restore(); } // laurels
-    drawIcon(g, 'king', W / 2, 142, 190, '#3a2008', '#3a2008'); drawIcon(g, 'king', W / 2 - 3, 138, 184, '#ffd45e', '#c08a26');
-    const finger = (x0, y0, x1, y1, w, c) => { g.lineCap = 'round'; g.strokeStyle = '#1c2744'; g.lineWidth = w + 7; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
-    for (const s of [-1, 1]) { const x = (d) => W / 2 + s * d; finger(x(88), 386, x(64), 292, 64, '#46598c'); for (let i = 0; i < 4; i++) finger(x(74 - i * 2), 252 + i * 20, x(26), 238 + i * 21, 19, i % 2 ? '#5168a2' : '#4c6299'); finger(x(98), 402, x(90), 382, 74, '#f2b84b'); }
-    plate(g, 'Colson, Champion'); t.needsUpdate = true;
-  }
-  return { m, draw };
-}
-
 export function createTrophies({ scene, save }) {
   const notes = { ...save.json('trophies', {}) }, extra = new Set(), made = {}, flying = [], out = new Set(); let onPuff = null;
   const last = save.json('review', null); if (last?.result === 'won' && !notes[last.robot] && Array.isArray(last.moves) && LEVELS[last.robot]) old(last); // a game won before there were trophies: its last move is still known if it was the latest game
@@ -81,12 +64,11 @@ export function createTrophies({ scene, save }) {
   const plate = (id) => { const m = made[id]; engrave(m.material.map.image, id, notes[id]); m.material.map.needsUpdate = true; };
   function mesh(id) { if (made[id]) return made[id]; const c = document.createElement('canvas'); c.width = 560; c.height = 216; const m = made[id] = new THREE.Mesh(shape(LADDER.indexOf(id)), finishMaterial({ map: picture(c) })); plate(id); scene.add(m); rest(id); return m; }
   function rest(id) { const m = made[id]; m.position.copy(slot(id)); m.quaternion.copy(TURN); m.scale.setScalar(1); m.visible = has(id); out.delete(id); }
-  const pic = portrait(); pic.m.position.copy(at(12.6, 6.86, 3.34)); pic.m.lookAt(0, 3.34, 0); pic.m.translateZ(0.012); scene.add(pic.m); pic.draw(has('zenith'));
   for (const id of LADDER) if (has(id)) mesh(id);
   const a = new THREE.Vector3(), b = new THREE.Vector3();
 
   const api = {
-    made, has, portrait: pic, get any() { return LADDER.some(has); }, icon: (id) => LOOK[LADDER.indexOf(id)][0], height: (id) => LOOK[LADDER.indexOf(id)][2], note: (id) => notes[id] || null,
+    made, has, get any() { return LADDER.some(has); }, icon: (id) => LOOK[LADDER.indexOf(id)][0], height: (id) => LOOK[LADDER.indexOf(id)][2], note: (id) => notes[id] || null,
     words: (id) => [notes[id]?.move && `Winning move: ${notes[id].move}.`, notes[id]?.moves && `Checkmate in ${notes[id].moves} moves${notes[id].day ? `, on ${dated(notes[id].day)}` : ''}.`].filter(Boolean),
     award(id, m, moves) { extra.add(id); mesh(id); rest(id); if (notes[id]) return; notes[id] = { move: winning(m), moves, day: day() }; keep(); plate(id); },
     ready(id, on) { if (has(id)) return; const m = mesh(id); m.visible = on; m.scale.setScalar(on ? 1e-4 : 1); if (on) m.position.set(0, 1, -0.4); }, // drawn too small to see for a moment, so handing it over later doesn't stutter
