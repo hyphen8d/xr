@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { TOP } from './room.js';
 import { canvasTexture, grain, seeded, roundedBox, merge } from './kit.js';
 import { makePiece, makeCoin, createFlock, SETS, HEIGHT } from './pieces.js';
-import { SQUARES, pair, time } from './holo.js';
+import { SQUARES, COLORS, LIVE, createSparks } from './holo.js';
 
 export const SQ = 0.06;                 // one square, metres
 export const Y0 = TOP + 0.034;          // where the pieces stand
@@ -38,10 +38,10 @@ export function createBoard(scene) {
   const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-Math.PI / 2);
   const shade = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 40); shade.frustumCulled = false; shade.renderOrder = 1; root.add(shade);
   const pool = canvasTexture(64, 64, (g) => { const k = g.createRadialGradient(32, 32, 6, 32, 32, 32); k.addColorStop(0, '#fff'); k.addColorStop(0.5, '#777'); k.addColorStop(1, '#000'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); });
-  const shadow = shade.material, light = new THREE.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }), tint = { w: new THREE.Color(pair.w[0]).multiplyScalar(0.55), b: new THREE.Color(pair.b[0]).multiplyScalar(0.55) }, plain = new THREE.Color(1, 1, 1); // holograms throw light, not shadow
+  const shadow = shade.material, light = new THREE.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }), tint = { w: new THREE.Color(COLORS.w[0]).multiplyScalar(0.55), b: new THREE.Color(COLORS.b[0]).multiplyScalar(0.55) }, coin = new THREE.Color(0x5a3c08), plain = new THREE.Color(1, 1, 1); // holograms throw light, not shadow
   shade.setColorAt(0, plain); SETS.onChange((id) => { shade.material = id === 'holo' ? light : shadow; });
 
-  const flock = createFlock(scene), things = {}, coins = {}, tweens = [], leaving = [], marks = [], trail = [], M = new THREE.Matrix4(), geos = { dot: merge([{ g: new THREE.CircleGeometry(SQ * 0.15, 20), color: 0x7dffee }, { g: new THREE.RingGeometry(SQ * 0.15, SQ * 0.2, 20), color: 0x0d2b33 }]), ring: merge([{ g: new THREE.RingGeometry(SQ * 0.39, SQ * 0.45, 32), color: 0x7dffee }, { g: new THREE.RingGeometry(SQ * 0.45, SQ * 0.485, 32), color: 0x0d2b33 }]), flat: new THREE.PlaneGeometry(SQ * 0.97, SQ * 0.97) };
+  const sparks = createSparks(root), flock = createFlock(scene), things = {}, coins = {}, tweens = [], leaving = [], marks = [], trail = [], M = new THREE.Matrix4(), geos = { dot: merge([{ g: new THREE.CircleGeometry(SQ * 0.15, 20), color: 0x7dffee }, { g: new THREE.RingGeometry(SQ * 0.15, SQ * 0.2, 20), color: 0x0d2b33 }]), ring: merge([{ g: new THREE.RingGeometry(SQ * 0.39, SQ * 0.45, 32), color: 0x7dffee }, { g: new THREE.RingGeometry(SQ * 0.45, SQ * 0.485, 32), color: 0x0d2b33 }]), flat: new THREE.PlaneGeometry(SQ * 0.97, SQ * 0.97) };
   geos.hover = new THREE.RingGeometry(SQ * 0.4, SQ * 0.48, 32); for (const g of new Set(Object.values(geos))) g.rotateX(-Math.PI / 2);
   const mats = Object.fromEntries(Object.entries(MARK).map(([k, [c, o]]) => [k, new THREE.MeshBasicMaterial({ color: c, vertexColors: k === 'dot' || k === 'ring', transparent: true, opacity: o, depthWrite: false, toneMapped: false })]));
   const put = (o, s, y = 0) => o.position.set(sqX(s), Y0 + y, sqZ(s));
@@ -52,9 +52,9 @@ export function createBoard(scene) {
   const hover = new THREE.Mesh(geos.hover, mats.hover); hover.visible = false; hover.renderOrder = 3; root.add(hover);
 
   const api = {
-    root, things, coins, flock,
+    root, things, coins, flock, sparks,
     height: (s) => things[s] ? HEIGHT[things[s].userData.type] * SQ : 0,
-    clear() { for (const o of [...Object.values(things), ...Object.values(coins), ...leaving.map(l => l.o)]) root.remove(o); for (const k in things) delete things[k]; for (const k in coins) delete coins[k]; leaving.length = tweens.length = 0; api.unmark(); api.trail([]); },
+    clear() { for (const o of [...Object.values(things), ...Object.values(coins), ...leaving.map(l => l.o)]) root.remove(o); for (const k in things) delete things[k]; for (const k in coins) delete coins[k]; leaving.length = tweens.length = 0; sparks.clear(); api.unmark(); api.trail([]); },
     set(map, stars = []) { api.clear(); for (const s in map) addPiece(s, map[s]); for (const s of stars) { const c = makeCoin(); c.scale.setScalar(SQ * 1.15); c.rotation.x = -0.35; put(c, s, SQ * 0.42); root.add(c); coins[s] = c; } },
     // turn the board so this colour sits on your side, with everything on it. The letters are painted again at the next frame
     sit(side) { if (side === near) return; near = side; way = side === 'b' ? -1 : 1; tweens.length = 0; api.unmark(); api.trail([]); for (const s in things) { put(things[s], s); things[s].rotation.y = way > 0 ? 0 : Math.PI; } for (const s in coins) put(coins[s], s, SQ * 0.42); },
@@ -68,7 +68,7 @@ export function createBoard(scene) {
     coin(s) { if (!coins[s]) return false; leave(coins[s]); delete coins[s]; return true; },
     become(s, ch) { const o = things[s], w = o && tweens.find(w => w.o === o && w.t < 0); if (w) { o.userData.shown = o.userData.type; o.userData.type = ch.toLowerCase(); return; } if (things[s]) root.remove(things[s]); addPiece(s, ch); },
     hold(o) { for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].o === o) tweens.splice(i, 1); },
-    mark(s, kind = 'dot') { const m = new THREE.Mesh(geos[kind] || geos.flat, mats[kind]); put(m, s, 0.001); m.renderOrder = 2; root.add(m); marks.push(m); },
+    mark(s, kind = 'dot') { if (kind === 'from') LIVE.wake(things[s]); const m = new THREE.Mesh(geos[kind] || geos.flat, mats[kind]); put(m, s, 0.001); m.renderOrder = 2; root.add(m); marks.push(m); },
     unmark() { for (const m of marks) root.remove(m); marks.length = 0; },
     // marks that stay while you pick up and put down: [['e7', 'last'], ['e5', 'last']], until the next call
     trail(list) { for (const m of trail) root.remove(m); trail.length = 0; for (const [s, kind] of list) { const m = new THREE.Mesh(geos.flat, mats[kind]); put(m, s, 0.0007); m.renderOrder = 1; root.add(m); trail.push(m); } },
@@ -78,10 +78,10 @@ export function createBoard(scene) {
     update(dt, t) {
       if (painted !== way) { painted = way; const c = top.material.map; paint(SETS.id)(c.image.getContext('2d')); c.needsUpdate = true; }
       for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt / w.secs; if (w.t < 0) continue; const k = Math.min(1, w.t), e = k * k * (3 - 2 * k); w.o.position.lerpVectors(w.a, w.b, e); w.o.position.y += Math.sin(k * Math.PI) ** (w.hop > 0.06 ? 0.6 : 1) * w.hop; if (k === 1) { tweens.splice(i, 1); delete w.o.userData.shown; } }
-      for (let i = leaving.length - 1; i >= 0; i--) { const l = leaving[i]; l.t += dt / 0.3; if (l.t < 0) continue; l.o.position.y += dt * 0.12; l.o.scale.setScalar(Math.max(0.001, l.s * (1 - l.t * l.t))); if (l.t >= 1) { root.remove(l.o); leaving.splice(i, 1); } }
+      for (let i = leaving.length - 1; i >= 0; i--) { const l = leaving[i]; l.t += dt / 0.3; if (l.t < 0) continue; if (SETS.id === 'holo' && l.o.userData.type) { if (!l.lit) { l.lit = true; sparks.burst(l.o, HEIGHT[l.o.userData.type] * SQ); } const k = Math.max(0.001, 1 - l.t); l.o.scale.set(l.s * (0.4 + 0.6 * k), l.s * k, l.s * (0.4 + 0.6 * k)); if (l.t >= 1) { root.remove(l.o); leaving.splice(i, 1); } continue; } l.o.position.y += dt * 0.12; l.o.scale.setScalar(Math.max(0.001, l.s * (1 - l.t * l.t))); if (l.t >= 1) { root.remove(l.o); leaving.splice(i, 1); } }
       let n = 0; for (const s in coins) { const c = coins[s]; c.rotation.y = Math.sin(t * 1.6 + sqX(s) * 20) * 0.7; c.position.y = Y0 + SQ * 0.44 + Math.sin(t * 2.4 + sqZ(s) * 30) * 0.003; }
-      for (const o of [...Object.values(things), ...Object.values(coins)]) { const h = Math.max(0, o.position.y - Y0), w = SQ * (1.02 + h * 4) * (coins[api.at(o.position)] === o ? 0.7 : 1); M.makeScale(w, 1, w).setPosition(o.position.x + h * 0.25, Y0 + 0.0004, o.position.z - h * 0.2); shade.setColorAt(n, SETS.id === 'holo' ? tint[o.userData.color] || plain : plain); shade.setMatrixAt(n++, M); if (n >= 40) break; }
-      time.value = t; shade.instanceColor.needsUpdate = true; shade.count = n; shade.instanceMatrix.needsUpdate = true; flock.update();
+      for (const o of [...Object.values(things), ...Object.values(coins)]) { const h = Math.max(0, o.position.y - Y0), w = SQ * (1.02 + h * 4) * (coins[api.at(o.position)] === o ? 0.7 : 1); M.makeScale(w, 1, w).setPosition(o.position.x + h * 0.25, Y0 + 0.0004, o.position.z - h * 0.2); shade.setColorAt(n, SETS.id === 'holo' ? tint[o.userData.color] || coin : plain); shade.setMatrixAt(n++, M); if (n >= 40) break; }
+      LIVE.update(dt, t); sparks.update(dt); shade.instanceColor.needsUpdate = true; shade.count = n; shade.instanceMatrix.needsUpdate = true; flock.update();
     },
   };
   return api;

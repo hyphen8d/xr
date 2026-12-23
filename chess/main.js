@@ -7,7 +7,7 @@
 // reactions.js when Old Tock leans in, watches your hand, drums his fingers or grumbles. closer.js Look Closer: shrink and stand on the board. icons.js the card's pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces. screen.js the view and the panel on an iPad, phone or computer, flyby.js the way in there: round the hall, then down into the seat. news.js the What's New card: add a line there with every change.
 //
 // Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game (1 to 6: the level; add &side=black to play Black), ?quest=pawn (knight, bishop, rook, queen, king, or place for the placement round) a set of challenges, ?daily=5 the Daily Puzzle as if it were day 5 of a streak,
-// ?run=1 Beat The Clock, ?engine=1 the engine speed test, ?time=night (sunset, rain) the time of day in the hall (add &sky=1 for a shooting star or thunder every few seconds), ?set=marble (wood, robot) a chess set, ?intro=1 the full swoop into the seat every time.
+// ?run=1 Beat The Clock, ?engine=1 the engine speed test, ?time=night (sunset, rain) the time of day in the hall (add &sky=1 for a shooting star or thunder every few seconds), ?set=marble (wood, robot, holo) a chess set, ?intro=1 the full swoop into the seat every time.
 import * as THREE from 'three';
 import { reflections } from './room.js';
 import { createHall } from './hall.js';

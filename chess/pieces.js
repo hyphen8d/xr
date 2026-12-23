@@ -1,4 +1,4 @@
-// Chess Quest: the chess sets. Classic Wood and Marble share the carved tournament shapes, Robot has its own.
+// Chess Quest: the chess sets. Classic Wood, Marble and Hologram (holo.js) share the carved tournament shapes, Robot has its own.
 // In every set a kind keeps its height and its hat (ball, battlements, horse, slit, points, cross), so a piece you
 // learned in one set is easy to spot in the others. Sizes are in squares; board.js scales them to the board.
 //   makePiece('n', 'w')   a stand-in you place in the scene like any object. createFlock(scene) draws all of them:
