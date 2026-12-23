@@ -19,6 +19,7 @@ export const NEWS = [
       ['fire', 'A real crackling fire.', 'The sound comes from a real fireplace now.'],
       ['sounds', 'Sounds have their own page.', 'Settings is shorter, and its buttons are bigger in the headset.'],
       ['logo', 'A new logo.', 'With Old Tock\'s own face on it.'],
+      ['heart', 'A gold heart.', 'Look just under the logo on the start card.'],
     ],
     fixed: [
       ['stool', 'Old Tock was floating!', 'From behind, you could see he had no seat. Now he has a stool.'],
