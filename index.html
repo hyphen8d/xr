@@ -326,7 +326,7 @@
       <div class="play">RUN ▶</div>
     </div>
   </a>
-  <a class="game chess" href="chess/">
+  <a class="game chess" href="https://hyphen8d.github.io/chess/">
     <div class="art" style="background: #4a3658;">
       <div class="prog" id="chessProg" hidden></div>
       <svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -431,7 +431,7 @@
     }
   } catch (e) {}
 
-  // Chess Quest: is today's puzzle still waiting, and the streak (chess/daily.js counts it the same way; the hub only reads the key)
+  // Chess Quest: is today's puzzle still waiting, and the streak (daily.js in hyphen8d/chess counts it the same way; the hub only reads the key, which both sites share)
   try {
     const days = (JSON.parse(localStorage.getItem('chess:daily') || 'null') || {}).days || {}, now = new Date();
     const today = Math.floor((now - now.getTimezoneOffset() * 6e4) / 864e5), p = document.getElementById('chessProg');

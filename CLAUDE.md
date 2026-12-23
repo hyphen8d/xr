@@ -7,7 +7,8 @@ WebXR games for Colson (a kid) to play on a Meta Quest 3S, served by GitHub Page
 - **Never write `?v=` numbers** in imports or script tags. The deploy (`.github/workflows/deploy.yml` running `tools/stamp.cjs`) stamps every script with the commit id. Hand-written numbers break this and fail the check.
 - **Many threads merge in parallel.** Keep diffs small and local. Put a new feature in its own module (`stomp/<feature>.js`) and add only short hook calls in `main.js`. Don't reformat or reorder code you aren't changing.
 - **Saved progress** goes only through `stomp/save.js`. Add new keys to `KEYS`. Never change what an existing key holds: bump `SCHEMA` and add a `MIGRATE` step. Test flags (`?lvl`, `?sb`, `?boss`) must never write saves. Losing Colson's progress is the worst bug we can ship.
-- **Version labels** live only in `version.js`: `XR_VERSION` for the site, and `GAME_VERSIONS` for a game with its own (Chess With Old Tock). Chess With Old Tock's release notes in the README are sorted into New, Better and Fixed. Bump it only when Matthew names a release.
+- **Version label** lives only in `version.js` (`XR_VERSION`). Bump it only when Matthew names a release.
+- **Chess With Old Tock** has its own repository, [hyphen8d/chess](https://github.com/hyphen8d/chess). Here, only its hub tile, its Test Mode links and the forwarding page in `chess/` are left. Both sites share saved progress, so never write a `chess:` key.
 
 ## Game rules from Matthew (don't undo these)
 - Citizens are never hurt or killed. Any hit makes them hop, scatter or run away. No gore, and no odd hair-colour "wig" effects.
@@ -28,4 +29,4 @@ WebXR games for Colson (a kid) to play on a Meta Quest 3S, served by GitHub Page
 ## Shipping
 - Work on your `claude/...` branch and open a PR against `main`. Matthew merges from a card in the project thread.
 - Merging to `main` deploys automatically. Allow about a minute, then reload on the Quest.
-- Update the README when you add a feature, a module or a test link. For a change Colson will notice, add a kid-friendly entry at the top of `NEWS` in `stomp/news.js`. For Chess With Old Tock, every change Colson would notice goes in the README's release notes instead, under the version being built. The What's New card (`NEWS` in `chess/news.js`) stays at about ten short lines a version: reword a line that fits, and add one only for something new to try. The top of that file says how.
+- Update the README when you add a feature, a module or a test link. For a change Colson will notice, add a kid-friendly entry at the top of `NEWS` in `stomp/news.js`.
