@@ -61,6 +61,7 @@ export function createAmbience(spots) {
     get playing() { return on; }, get levels() { return Object.fromEntries(Object.keys(LOUD).map(k => [k, loud(k)])); },
     start(context) { if (!context) return; if (!ctx) { ctx = context; build(); } on = true; nextBar = ctx.currentTime + 1.5; nextTick = 0; glide(main, 1, 0.8); },
     stop() { on = false; if (ctx) glide(main, 0, 0.15); },
+    duck(v, secs) { if (ctx && on) glide(main, v, secs); }, // everything in the hall quieter for a while (celebrate.js), 1 = as it was
     level(k, n) { level[k] = n; if (ctx) glide(bus[k], loud(k), 0.15); },
     time(id) { when = id; mood = MOOD[id]; if (ctx) glide(bus.rain, loud('rain'), 1); },
     update(camera, head) {

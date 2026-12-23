@@ -1,4 +1,5 @@
 // Chess With Old Tock: the six levels of Old Tock, easiest first. Beat one to open the next. He looks the same on all of them and plays smarter.
+// wins: when he beats you. celebrate.js adds something you did well.
 // The keys are the names the saves use (chess:wins, chess:game, chess:review). They come from when each step up was another robot, so never
 // change them: Colson's wins hang on them. Nothing on screen shows them. The other robots' looks and words wait in robots.js.
 // tag is shown on the card. say is what he says at this level, on top of SAY ({x} = the piece he took).
@@ -12,7 +13,7 @@ const SAY = {
   again: 'Again? Splendid. You have the White pieces.', againBlack: 'Again? Splendid. You have the Black pieces. I go first.', check: 'Check. Mind your king.',
   take: ['I will take that {x}, thank you.', 'Your {x} was very tempting.', 'Snip, snap.'],
   idle: ['Your move. No rush.', 'Hmm. My gears like this one.', 'What will you do about that?', 'Take your time. I have plenty.'],
-  wins: 'Checkmate. A good fight. Shall we wind up another?', draw: 'A draw. We are evenly wound today.',
+  wins: 'Checkmate. A good fight.', draw: 'A draw. We are evenly wound today.',
 };
 const MIND = {
   tock: { tag: 'Easy Going', depth: 5, blind: 2.4, wobble: 130, sees: 0.35, greed: 15, checks: 25, mercy: [100, 2.5], finish: 1,
@@ -26,7 +27,7 @@ const MIND = {
   vane: { tag: 'Sharp', depth: 8, blind: 0.42, wobble: 35, sees: 1,
     say: { hello: 'Fresh oil in every joint. I miss very little today.', idle: ['I saw that coming.', 'Look twice at that one.', 'Your move. No rush.', 'My gears like this one.'], beaten: ['Checkmate! I did not see that coming.', 'Checkmate! You were sharper than me today.'] } },
   zenith: { tag: 'Champion', depth: 10, blind: 0.3, wobble: 28, sees: 1,
-    say: { hello: 'Fully wound! This is the very best I can play. Show me what you know.', idle: ['Look further ahead.', 'I have seen this one before.', 'Your move, champion.', 'Every gear is turning.'], beaten: ['Checkmate! You beat me at my very best. I am so proud.', 'Checkmate! The hall has a new champion.'], wins: 'Checkmate. You made me use every gear. Again?' } },
+    say: { hello: 'Fully wound! This is the very best I can play. Show me what you know.', idle: ['Look further ahead.', 'I have seen this one before.', 'Your move, champion.', 'Every gear is turning.'], beaten: ['Checkmate! You beat me at my very best. I am so proud.', 'Checkmate! The hall has a new champion.'], wins: 'Checkmate. You made me use every gear.' } },
 };
 export const LADDER = Object.keys(MIND);
 export const LEVELS = Object.fromEntries(LADDER.map((id, i) => [id, { ...MIND[id], name: 'Old Tock', level: i + 1, label: `Level ${i + 1}`, say: { ...SAY, ...MIND[id].say } }]));

@@ -42,7 +42,7 @@ function sheet() {
 }
 
 export function curios({ root, clocks }) {
-  const flats = [];
+  const flats = []; let cuckoo = null; // cuckoo: where the bird sits. It's a mesh of its own (furnish.js), so it can pop out
   const put = (rect, g, p, x, y, z) => { const o = group(x, y, z, p), [ax, ay, aw, ah] = rect, u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (ax + 2 + u.getX(i) * (aw - 4)) / W, 1 - (ay + 2 + (1 - u.getY(i)) * (ah - 4)) / H); flats.push({ g, o }); return o; };
   const pic = (k, g, p, x, y, z) => put([A[k][0] * C, A[k][1] * C, C, C], g, p, x, y, z);
   // a clock: which face, how big, and its case: round, eight-sided, square, or a sunburst
@@ -56,12 +56,12 @@ export function curios({ root, clocks }) {
   const shade = (p, x, y, z, m) => { any(new THREE.LatheGeometry([[0.13, 0], [0.05, 0.1]].map(q => new THREE.Vector2(...q)), 10), m, x, y, z, p); tube(0.045, 0.045, 0.012, BRASS, x, y + 0.1, z, p, 8); ball(0.035, glow(0xffe0a0), x, y + 0.02, z, p, 6); };
 
   { // ---- the clock collection
-    clock(place(-12.6, 6.85, 3.62, root), 'chess', 0, 0, 0, 0.3, 'square', WALNUT, false); clock(place(12.6, 6.85, 3.62, root), 'night', 0, 0, 0, 0.3, 'round', SILVER, false);
+    clock(place(-12.6, 6.85, 3.62, root), 'chess', 0, 0, 0, 0.3, 'square', WALNUT, false); clock(place(12.6, 6.85, 4.22, root), 'night', 0, 0, 0, 0.3, 'round', SILVER, false);
     clock(place(53.6, 6.85, 3.7, root), 'deco', 0, 0, 0, 0.27, 'burst', GOLD, false); clock(place(-52.6, 6.85, 3.7, root), 'bones', 0, 0, 0, 0.36, 'round', COPPER, false);
     const st = place(160, 6.86, 3.62, root); clock(st, 'rail', 0, 0, 0.1, 0.44, 'round', INK); tube(0.46, 0.46, 0.16, INK, 0, 0, 0.0, st, 20).rotation.x = Math.PI / 2; // the station clock over the door
     const cw = place(-164, 6.8, 0, root); clock(cw, 'moon', 0, 2.42, 0.03, 0.4, 'round', GOLD); clock(cw, 'deco', -0.86, 2.95, 0.03, 0.2, 'burst', COPPER); clock(cw, 'rail', 0.82, 3.02, 0.03, 0.23, 'eight', WALNUT); clock(cw, 'night', -0.8, 2.2, 0.03, 0.24, 'round', SILVER); clock(cw, 'bones', 0.08, 3.28, 0.03, 0.19, 'round', BRASS); clock(cw, 'chess', -0.36, 1.68, 0.03, 0.17, 'square', DARK);
     const ck = group(0.86, 2.1, 0.02, cw); rbox(0.44, 0.44, 0.2, 0.015, WALNUT, 0, 0, 0.08, ck, 0); for (const s of [-1, 1]) { const o = rbox(0.44, 0.045, 0.3, 0.01, DARK, s * 0.155, 0.335, 0.1, ck, 0); o.rotation.z = -s * 0.78; } const gb = new THREE.Shape(); gb.moveTo(-0.22, 0); gb.lineTo(0.22, 0); gb.lineTo(0, 0.22); any(new THREE.ShapeGeometry(gb), WALNUT, 0, 0.22, 0.175, ck); // the cuckoo clock
-    rbox(0.1, 0.12, 0.02, 0.005, DARK, 0, 0.29, 0.18, ck, 0); ball(0.03, matte(0x4f86a8), 0, 0.28, 0.205, ck, 8); any(new THREE.ConeGeometry(0.01, 0.035, 5), GOLD, 0, 0.28, 0.24, ck).rotation.x = Math.PI / 2; for (const s of [-1, 1]) for (const y of [0.12, -0.12]) ball(0.05, GREEN, s * 0.21, y, 0.17, ck, 6).scale.z = 0.4; for (const [x, y] of [[-0.09, -0.52], [0.09, -0.66]]) { rod(V(x, -0.2, 0.1), V(x, y, 0.1), 0.004, BRASS, ck, 4); any(new THREE.ConeGeometry(0.032, 0.13, 7), COPPER, x, y - 0.05, 0.1, ck).rotation.x = Math.PI; } clock(ck, 'cuckoo', 0, -0.02, 0.182, 0.15, 'round', DARK);
+    rbox(0.1, 0.12, 0.02, 0.005, DARK, 0, 0.29, 0.18, ck, 0); cuckoo = group(0, 0.28, 0.2, ck); for (const s of [-1, 1]) for (const y of [0.12, -0.12]) ball(0.05, GREEN, s * 0.21, y, 0.17, ck, 6).scale.z = 0.4; for (const [x, y] of [[-0.09, -0.52], [0.09, -0.66]]) { rod(V(x, -0.2, 0.1), V(x, y, 0.1), 0.004, BRASS, ck, 4); any(new THREE.ConeGeometry(0.032, 0.13, 7), COPPER, x, y - 0.05, 0.1, ck).rotation.x = Math.PI; } clock(ck, 'cuckoo', 0, -0.02, 0.182, 0.15, 'round', DARK);
   }
   { // ---- furniture that isn't another bookcase
     // 52.6: the clockmaker's bench, with gears on a board, a clock in pieces and a lamp
@@ -97,5 +97,5 @@ export function curios({ root, clocks }) {
     const lb = place(-95.5, 6.2, 0, root); tube(0.2, 0.16, 0.26, BRASS, 0, 0.15, 0, lb, 12); for (const [x, z, a] of [[-0.06, 0.03, 0.2], [0.06, -0.03, -0.15], [0.0, 0.07, 0.05]]) { const o = tube(0.045, 0.045, 0.46, matte(0x5a3822), x, 0.36, z, lb, 7); o.rotation.set(a, 0, a); }
     for (const [d, r] of [[104.5, 6.2], [189, 6.4]]) { const p = place(d, r, 0, root); any(new THREE.LatheGeometry([[0, 0], [0.13, 0], [0.19, 0.3], [0.2, 0.34], [0.17, 0.34], [0.16, 0.3], [0, 0.29]].map(q => new THREE.Vector2(...q)), 12), d < 180 ? COPPER : TEAL, 0, 0, 0, p); for (let i = 0; i < 13; i++) { const a = i * 2.4, tall = 0.75 + (i % 4) * 0.16, out = 0.24 + (i % 3) * 0.1, g = new THREE.PlaneGeometry(0.11, 1, 2, 4), P = g.attributes.position; for (let j = 0; j < P.count; j++) { const v = P.getY(j) + 0.5, x = P.getX(j) * Math.sin(Math.PI * Math.min(0.97, 0.12 + v * 0.88)); P.setXYZ(j, x, 0.3 + v * tall - v * v * 0.25, out * v * v + 0.03 - Math.abs(x) * 0.35); } g.computeVertexNormals(); const back = g.clone(); back.index.array.reverse(); back.attributes.normal.array.forEach((n, j, q) => { q[j] = -n; }); for (const q of [g, back]) any(q, matte([0x3f7a4e, 0x346a48, 0x54885a][i % 3]), 0, 0, 0, p).rotation.y = a; } } // two leafy plants
   }
-  return { bake(hall) { const g = merge(flats.map(({ g, o }) => ({ g, matrix: o.matrixWorld }))); light(g); const c = g.attributes.color, y = g.attributes.position; for (let i = 0; i < c.count; i++) { const k = y.getY(i) < 0.02 ? 0.8 : y.getY(i) > 4.8 ? 1.5 : 1.25; c.setXYZ(i, Math.min(1.1, c.getX(i) * k), Math.min(1.1, c.getY(i) * k), Math.min(1.1, c.getZ(i) * k)); } hall.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: sheet(), vertexColors: true }))); } };
+  return { cuckoo, bake(hall) { const g = merge(flats.map(({ g, o }) => ({ g, matrix: o.matrixWorld }))); light(g); const c = g.attributes.color, y = g.attributes.position; for (let i = 0; i < c.count; i++) { const k = y.getY(i) < 0.02 ? 0.8 : y.getY(i) > 4.8 ? 1.5 : 1.25; c.setXYZ(i, Math.min(1.1, c.getX(i) * k), Math.min(1.1, c.getY(i) * k), Math.min(1.1, c.getZ(i) * k)); } hall.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: sheet(), vertexColors: true }))); } };
 }

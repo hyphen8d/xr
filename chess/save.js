@@ -7,6 +7,7 @@ export const KEYS = {
   game: 'chess:game',   // { robot: 'tock' (the level, by its key in levels.js), moves: ['e2e4', ...], side: 'b' } the full game being played, or null. side = your colour; games kept before you could play Black have none, and were White
   wins: 'chess:wins',   // { tock: { won, lost, drawn }, pip: {...} } for each level played, by its key in levels.js; a level opens once the one before it is beaten
   review: 'chess:review', // { robot, moves, side, result: 'won' | 'lost' | 'drawn' } the last finished game, for Old Tock's review (review.js), or null
+  trophies: 'chess:trophies', // { tock: { move: 'Queen takes f7', moves, day } } what is engraved on each level's trophy (trophies.js). day is missing on games won before there were trophies. Which trophies you have comes from wins
   side: 'chess:side',   // 'w', 'b' or 'any' (Surprise Me): the colour you like to play in a new full game (match.js)
   coach: 'chess:coach', // false = Old Tock says nothing before a big mistake in a full game
   voice: 'chess:voice', // false = Old Tock's words appear without a sound (voice.js)

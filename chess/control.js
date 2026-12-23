@@ -102,6 +102,8 @@ export function createControl({ renderer, scene, camera, dolly, board, ui, sfx }
     use(g) { if (held) board.home(held.from); game = g; sel = held = null; board.unmark(); board.hover(null); },
     setMode(m) { mode = m; down = null; if (held) board.home(held.from); sel = held = null; board.unmark(); board.hover(null); for (const h of hands) { h.by = null; if (m !== 'vr') { h.glove.visible = h.beam.visible = false; h.fingers.hide(); } } },
     update() { if (mode === 'vr') updateVR(); },
+    buzz(s, ms) { for (const h of hands) buzz(h, s, ms); }, // both controllers, for celebrate.js. Bare hands have nothing to shake
+    knuckles(h, out) { if (mode !== 'vr' || !h.src) return []; const J = h.src.hand && h.fingers.hand.joints; if (!J) return h.glove.visible ? [out.copy(h.tip)] : []; return ['index', 'middle', 'ring'].flatMap(f => ['phalanx-proximal', 'phalanx-intermediate'].map(k => J[`${f}-finger-${k}`])).filter(Boolean).map(j => new THREE.Vector3().setFromMatrixPosition(j.matrixWorld)); }, // where a hand would bump a fist
     tap: tapSquare, hands, panels, get held() { return held; }, get selected() { return sel; }, get game() { return game; }, onLift: null,
   };
   return api;

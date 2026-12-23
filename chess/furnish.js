@@ -53,7 +53,8 @@ function fireplace(root, deg) {
   for (const [x, y, z, r, a] of [[0, 0.17, 0.06, 0.065, 0.1], [0.05, 0.17, -0.1, 0.07, -0.12], [-0.03, 0.29, -0.02, 0.06, 0.25]]) { const o = tube(r, r, 0.72, matte(0x4a2c1c), x, y, z, g, 9); o.rotation.set(0, a, Math.PI / 2); for (const s of [-1, 1]) { const e = tube(r * 0.8, r * 0.8, 0.01, matte(0xb5824f), s * 0.362, 0, 0, o, 9); e.position.set(0, s * 0.362, 0); } }
   for (let i = 0; i < 11; i++) ball(0.02 + rnd() * 0.02, glow(pick([0xff7a1e, 0xff4a12, 0xffa437])), (rnd() - 0.5) * 0.6, 0.11, (rnd() - 0.5) * 0.24, g, 5);
   for (const s of [-1, 1]) { limb(V(s * 0.42, 0.06, 0.2), V(s * 0.42, 0.42, 0.2), 0.014, BRASS, g, 0.014, 6); ball(0.03, BRASS, s * 0.42, 0.45, 0.2, g, 8); } rbox(0.84, 0.03, 0.02, 0.005, BRASS, 0, 0.2, 0.2, g, 0);
-  cup(g, -0.82, 1.325, 0.36, 0.34, GOLD); cup(g, 0.86, 1.325, 0.36, 0.28, SILVER); king(g, 0.58, 1.325, 0.38, 0.3, GOLD); for (const x of [-0.55, -0.45]) { tube(0.022, 0.022, 0.15, matte(0xf3ead2), x, 1.42, 0.4, g, 8); tube(0.045, 0.05, 0.03, BRASS, x, 1.335, 0.4, g, 8); ball(0.012, glow(0xffd27a), x, 1.51, 0.4, g, 5).scale.y = 1.9; }
+  for (const x of [-0.25, 0.25]) { // the rest of the mantel is for the trophies you win (trophies.js)
+    tube(0.022, 0.022, 0.15, matte(0xf3ead2), x, 1.42, 0.4, g, 8); tube(0.045, 0.05, 0.03, BRASS, x, 1.335, 0.4, g, 8); ball(0.012, glow(0xffd27a), x, 1.51, 0.4, g, 5).scale.y = 1.9; }
   rbox(0.36, 0.3, 0.16, 0.05, OAK, 0, 1.475, 0.36, g, 1); // mantel clock (its face is added with the others)
   const p = group(0, 2.55, 0.33, g); frame(p, 1.0, 1.25); return g;
 }
@@ -107,6 +108,7 @@ export function furnish(root, hall) {
   // behind Old Tock, on your right of the window: Old Old Tock over a sideboard, instead of a bookshelf
   const old = place(12.6, 6.86, 2.32, root); frame(old, 0.84, 1.05); flat('tock', new THREE.PlaneGeometry(0.84, 1.05), old, 0, 0, 0.012); rbox(0.5, 0.1, 0.03, 0.01, GOLD, 0, -0.62, 0.03, old, 0); flat('plate', new THREE.PlaneGeometry(0.47, 0.08), old, 0, -0.62, 0.047); limb(V(0, 0.55, 0.02), V(0, 0.61, 0.16), 0.01, GOLD, old, 0.01, 6); tube(0.03, 0.03, 0.4, GOLD, 0, 0.615, 0.17, old, 8).rotation.z = Math.PI / 2; rbox(0.36, 0.012, 0.03, 0.004, glow(0xffe0a0), 0, 0.587, 0.165, old, 0); // with a picture lamp
   const sb = place(12.6, 6.66, 0, root); rbox(1.0, 0.78, 0.34, 0.02, OAK, 0, 0.45, 0, sb, 0); rbox(1.08, 0.05, 0.42, 0.015, DARK, 0, 0.865, 0, sb, 0); for (const s of [-1, 1]) { rbox(0.42, 0.6, 0.02, 0.008, DARK, s * 0.235, 0.46, 0.172, sb, 0); rbox(0.025, 0.025, 0.03, 0.005, BRASS, s * 0.05, 0.5, 0.19, sb, 0); rbox(0.08, 0.08, 0.3, 0.01, DARK, s * 0.44, 0.04, 0, sb, 0); tube(0.024, 0.024, 0.2, matte(0xf3ead2), s * 0.38, 1.03, 0, sb, 8); tube(0.05, 0.06, 0.04, BRASS, s * 0.38, 0.91, 0, sb, 8); ball(0.013, glow(0xffd27a), s * 0.38, 1.15, 0, sb, 5).scale.y = 1.9; } king(sb, 0, 0.89, 0, 0.3, GOLD);
+  frame(place(12.6, 6.86, 3.34, root), 0.5, 0.56); // the champion's portrait, painted in trophies.js
   // left: the fireplace, armchairs and a globe
   const f = fireplace(root, -80); flat('king', new THREE.PlaneGeometry(1.0, 1.25), f, 0, 2.55, 0.335); clock(f, 0, 1.485, 0.45, 0.115, false);
   const h = at(-80, 5.05, 0.012), hr = flat('hearth', new THREE.PlaneGeometry(2.3, 1.5), root, h.x, h.y, h.z); hr.rotation.set(-Math.PI / 2, 0, 80 * Math.PI / 180);
@@ -131,11 +133,14 @@ export function furnish(root, hall) {
   hall.add(new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ map: sheet(), vertexColors: true })));
 
   extra.bake(hall);
+  const wing = (s) => { const w = new THREE.SphereGeometry(0.022, 7, 5); w.scale(0.4, 0.75, 1.3); w.translate(s * 0.028, 0, -0.008); return w; }, bird = new THREE.Mesh(merge([{ g: new THREE.SphereGeometry(0.03, 10, 7), color: 0x4f86a8 }, { g: new THREE.SphereGeometry(0.021, 9, 6).translate(0, 0.03, 0.014), color: 0x5f98ba }, { g: new THREE.ConeGeometry(0.009, 0.03, 5).rotateX(Math.PI / 2).translate(0, 0.03, 0.045), color: 0xe8b44c }, ...[-1, 1].map(s => ({ g: wing(s), color: 0x3a6a8a })), ...[-1, 1].map(s => ({ g: new THREE.SphereGeometry(0.004, 5, 4).translate(s * 0.011, 0.037, 0.031), color: 0x15151c })), { g: new THREE.BoxGeometry(0.012, 0.01, 0.2).translate(0, -0.03, -0.09), color: 0x7d5233 }]), MATS.matte); bird.applyMatrix4(extra.cuckoo.matrixWorld); hall.add(bird); const perch = bird.position.clone(), out = new THREE.Vector3(0, 0, 1).applyQuaternion(bird.quaternion);
   // moving parts: hour, minute and second hands (turned once a second) and pendulums
   const hand = new THREE.BoxGeometry(1, 1, 1); hand.translate(0, 0.38, 0); const hands = new THREE.InstancedMesh(hand, new THREE.MeshLambertMaterial({ color: 0xffffff }), clocks.length * 3), M = new THREE.Matrix4(), Z = new THREE.Matrix4(); hands.frustumCulled = false; clocks.forEach((c, i) => { for (let j = 0; j < 3; j++) hands.setColorAt(i * 3 + j, new THREE.Color(c.hand ?? 0x241c22)); }); hall.add(hands);
   const bob = merge([{ g: new THREE.BoxGeometry(0.014, 0.72, 0.008).translate(0, -0.36, 0) }, { g: new THREE.CylinderGeometry(0.085, 0.085, 0.02, 20).rotateX(Math.PI / 2).translate(0, -0.76, 0) }]), bobs = new THREE.InstancedMesh(bob, new THREE.MeshStandardMaterial({ color: 0xe8b44c, metalness: 0.85, roughness: 0.3 }), tick.length); bobs.frustumCulled = false; hall.add(bobs);
   let last = -1;
   return {
+    cuckoo: perch, clocks: clocks.filter(c => c.r > 0.18).map(c => new THREE.Vector3().setFromMatrixPosition(c.o.matrixWorld)), // where the chimes come from (celebrate.js)
+    pop(k) { bird.position.copy(perch).addScaledVector(out, k * 0.15); bird.rotation.z = Math.sin(k * 9) * 0.05; }, // the cuckoo: 0 = at his door, 1 = right out
     clock: new THREE.Vector3().setFromMatrixPosition(clocks.find(c => c.sec).o.matrixWorld), // where the ticking comes from
     update() {
       const now = Date.now() / 1000, d = new Date(), s = d.getSeconds(), sw = Math.sin(now * Math.PI) * 0.085; // one swing a second, in step with the ticks

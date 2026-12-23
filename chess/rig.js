@@ -39,8 +39,8 @@ export function createArm(rig, root, s, { body, trim, dark }) {
   const aim = (b, from, dir, along = 0) => { b.position.copy(from).addScaledVector(dir, along); b.quaternion.copy(q); };
   return { hand, digits, side: s,
     // turn: which way the hand faces (a quaternion; none = palm down, fingers toward you). bend: how far the wrist may fold, in radians: the hand gives way before it goes further
-    // curl: 0 = resting flat, 1 = open above a piece, 2 = closed on it. tap: small lifts of each finger (0..1)
-    pose(shoulder, grip, { turn = null, bend = 0.8, curl = 0, tap = null } = {}) {
+    // curl: 0 = resting flat, 1 = open above a piece, 2 = closed on it. tap: small lifts of each finger (0..1). fist: 1 = closed, knuckles first
+    pose(shoulder, grip, { turn = null, bend = 0.8, curl = 0, tap = null, fist = 0 } = {}) {
       turn ? hand.quaternion.copy(turn) : hand.quaternion.identity();
       for (let n = 0; n < 6; n++) { // the arm follows the hand and the hand follows the arm, so settle them together
         p.set(0, GRIP, 0).applyQuaternion(hand.quaternion).add(grip); hand.position.copy(p); w.set(0, 0.02, -0.045).applyQuaternion(hand.quaternion).add(p);
@@ -51,6 +51,6 @@ export function createArm(rig, root, s, { body, trim, dark }) {
       }
       p.copy(e).sub(shoulder).normalize(); q.setFromUnitVectors(Z, p); aim(upper, shoulder, p); p.copy(w).sub(e); const len = p.length(); p.divideScalar(len); q.setFromUnitVectors(Z, p);
       aim(fore, e, p); aim(rod, w, p); aim(mid, e, p, Math.max(0, 0.035 + Math.max(0, len - 0.29) * 0.5));
-      const k = Math.min(1, curl), g = Math.max(0, curl - 1); digits.forEach((f, i) => { const t = tap ? tap[i] * 0.35 : 0; f.a.rotation.x = f.thumb ? -1.1 + k * 1.75 - g * 0.3 : -1.32 + k * 0.42 + g * 0.42 - t; f.b.rotation.x = f.thumb ? 0.3 - k * 1.0 - g * 0.1 : 0.55 + k * 0.1 + g * 0.18; });
+      const k = Math.min(1, curl), g = Math.max(0, curl - 1); digits.forEach((f, i) => { const t = tap ? tap[i] * 0.35 : 0; f.a.rotation.x = f.thumb ? -1.1 + k * 1.75 - g * 0.3 : -1.32 + k * 0.42 + g * 0.42 - t; f.b.rotation.x = f.thumb ? 0.3 - k * 1.0 - g * 0.1 : 0.55 + k * 0.1 + g * 0.18; if (fist) { f.a.rotation.x += ((f.thumb ? -0.35 : -1.42) - f.a.rotation.x) * fist; f.b.rotation.x += ((f.thumb ? -0.7 : 2.75) - f.b.rotation.x) * fist; } });
     } };
 }

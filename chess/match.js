@@ -8,14 +8,15 @@ import { judge, NAME, WORTH } from './coach.js';
 import { LEVELS, LADDER } from './levels.js';
 import { pickMove } from './brain.js';
 import { createReview, tell } from './review.js';
+import { praise } from './celebrate.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)], TOCK = LEVELS.tock.name;
 // if the engine can't run on this device: take the best piece on offer, or play anything legal
 export function simpleMove(game, rnd = Math.random) { const ms = game.moves({ verbose: true }); return ms.map(m => ({ m, v: (m.captured ? WORTH[m.captured] : 0) + rnd() })).sort((a, b) => b.v - a.v)[0].m.lan; }
 
-export function createMatch({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, reactions, inVR, practise }) {
+export function createMatch({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, reactions, inVR, practise, party, trophies }) {
   let id = 'tock', robot = LEVELS.tock, me = 'w'; const seen = new Map(); // seen: what the engine said about each position of this game, for the review
-  let game = null, turn = 0, note = '', rules = null, before = null; // turn: goes up whenever something changes, so a late answer can tell it is late
+  let game = null, turn = 0, note = '', rules = null, before = null, find = null, again = null; // find: the last of your moves the coach liked. again: ?win= only, false = play the first win's celebration, true = a later one's. turn: goes up whenever something changes, so a late answer can tell it is late
   const wins = (who = id) => ({ won: 0, lost: 0, drawn: 0, ...save.json('wins', {})[who] }), open_ = (i) => i <= 0 || !save.writing || wins(LADDER[i - 1]).won > 0; // beat one level to open the next (test links: all of them)
   const coaching = () => save.json('coach', true) !== false, DEPTH = 9; // how far the coach looks
   const saved = () => { const m = save.json('game', null)?.moves; return Array.isArray(m) && m.length ? m : null; }, savedRobot = () => { const r = save.json('game', null)?.robot; return saved() && LEVELS[r] ? r : null; }, savedSide = () => (save.json('game', null)?.side === 'b' ? 'b' : 'w');
@@ -67,7 +68,7 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
     if (!seen || game.isCheckmate()) return on();
     const [a, b] = await Promise.all([seen, game.isGameOver() ? { r: { lines: [] } } : look(fen)]); if (t !== turn || !game) return; if (!a || !b || a.fen !== m.before) return on();
     const j = judge(a.fen, m.lan, a.r, b.r); api.last = j;
-    if (j.grade !== 'blunder') { if ((j.grade === 'best' || j.grade === 'good') && j.why) { tock.react('nod'); ui.say(j.why); } else if (j.grade === 'best' && Math.random() < 0.25) ui.say(pick(['Precisely the move I feared.', 'Oh, that is a good one.', 'Tidy.'])); return on(); }
+    if (j.grade !== 'blunder') { if (j.why && (j.grade === 'best' || j.grade === 'good')) find = m; if ((j.grade === 'best' || j.grade === 'good') && j.why) { tock.react('nod'); ui.say(j.why); } else if (j.grade === 'best' && Math.random() < 0.25) ui.say(pick(['Precisely the move I feared.', 'Oh, that is a good one.', 'Tidy.'])); return on(); }
     turn++; tock.react('no'); sfx.no(); ui.say('Wait. Are you sure about that one?');
     ui.show({ kicker: `COACH ${TOCK.toUpperCase()}`, title: 'Look Again', body: [j.why], buttons: [{ label: 'Take Back', kind: 'gold', on: () => { game.undo(); board.sync(game); note = ''; keep(); ui.say('Good. Take another look.'); go(); } }, { label: 'Keep It', on: () => { ui.say('As you wish.'); go(); } }] });
   }
@@ -78,36 +79,44 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
   }
   const count = (kind, by) => { const w = wins(); w[kind] += by; save.set('wins', { ...save.json('wins', {}), [id]: w }); return w; };
   function over() {
-    control.use(null); const mate = game.isCheckmate(), won = mate && game.turn() !== me, kind = won ? 'won' : mate ? 'lost' : 'drawn', first = won && !wins().won, w = count(kind, 1), next = LADDER[LADDER.indexOf(id) + 1], say = robot.say; save.set('game', null);
-    const moves = game.history({ verbose: true }).map(m => m.lan), rec = { robot: id, moves, side: me, result: kind }; save.set('review', rec);
+    control.use(null); const mate = game.isCheckmate(), won = mate && game.turn() !== me, kind = won ? 'won' : mate ? 'lost' : 'drawn', first = won && (again == null ? !wins().won : !again), w = count(kind, 1), next = LADDER[LADDER.indexOf(id) + 1], say = robot.say; save.set('game', null);
+    const moves = game.history({ verbose: true }).map(m => m.lan), rec = { robot: id, moves, side: me, result: kind }; save.set('review', rec); const last = game.history({ verbose: true }).at(-1); if (won) trophies.award(id, last, Math.ceil(moves.length / 2));
     const why = game.isStalemate() ? 'Stalemate: no legal move, but no check.' : game.isThreefoldRepetition() ? 'The same position came up three times.' : 'Nobody can win from here.';
-    if (won) { sfx.win(); tock.react('cheer'); ui.say(pick(say.beaten)); } else { tock.react('nod'); ui.say(mate ? say.wins : say.draw); }
-    ui.show({ kicker: VS(), title: won ? 'You Won!' : mate ? `${robot.name} Wins` : 'Draw', body: [mate ? `Checkmate in ${Math.ceil(moves.length / 2)} moves.` : why, first && next ? `${LEVELS[next].label} is open. He plays smarter there.` : first ? 'You have beaten every level!' : `Won ${w.won}, lost ${w.lost}, drawn ${w.drawn}.`],
+    const good = mate && !won ? praise(game, me, find) : ''; if (!won) { if (mate) party.lost(`${say.wins} ${good}`); else { tock.react('nod'); ui.say(say.draw); } }
+    const card = () => ui.show({ kicker: VS(), title: won ? 'You Won!' : mate ? `${robot.name} Wins` : 'Draw', body: [mate ? `Checkmate in ${Math.ceil(moves.length / 2)} moves.` : why, ...(good ? [`What you did well: ${good[0].toLowerCase()}${good.slice(1)}`] : []), first && next ? `${LEVELS[next].label} is open. He plays smarter there.` : first ? 'You have beaten every level!' : `Won ${w.won}, lost ${w.lost}, drawn ${w.drawn}.`],
       buttons: [{ label: 'Review Game', kind: 'gold', icon: 'chat', on: () => review.open(rec, seen) }, ...(won && next ? [{ label: `Next: ${LEVELS[next].label}`, kind: first ? 'gold' : 'blue', on: () => open(true, next) }] : []), { label: 'Play Again', kind: won && first && next ? 'blue' : 'gold', on: () => open(true, id) }, { label: `Play As ${COLOUR[other()]}`, icon: 'king', on: () => { like(other()); open(true, id); } },
         ...(won ? [] : [{ label: 'Take Back', on: () => { count(kind, -1); save.set('review', null); back(); } }]), { label: 'Menu', on: () => menu() }] });
+    if (!won) return card(); // a win is celebrated first, then the card comes
+    party.win({ id, first, king: kingOf(game.turn()), line: pick(say.beaten), done: card }); ui.show({ kicker: VS(), title: 'Checkmate!', body: [inVR() ? 'Pinch to skip.' : 'Tap to skip.'], buttons: [] });
   }
   // the ladder: every level, with the ones you have not reached yet greyed out
   function ladder(words = '') {
     enter('ladder'); const at = LADDER.findLastIndex((_, i) => open_(i)), going = savedRobot();
     ui.show({ kicker: 'PLAY A GAME', title: 'Pick A Level', body: [going ? `You are ${COLOUR[savedSide()]} in your ${LEVELS[going].label} game.` : at === LADDER.length - 1 ? 'Every level is open.' : `Beat ${LEVELS[LADDER[at]].label} to open the next one.`],
       tiles: LADDER.map((r, i) => { const R = LEVELS[r], ok = open_(i), w = wins(r); return { label: R.label, sub: !ok ? `Beat ${LEVELS[LADDER[i - 1]].label}` : r === going ? 'Continue' : R.tag, icon: ok ? 'tock' : 'lock', tick: w.won > 0, kind: r === going || (!going && i === at) ? 'gold' : 'blue', on: ok ? () => (going && r !== going ? swap(r, going) : open(false, r)) : null }; }),
-      rows: [sideRow(ladder)], buttons: [{ label: 'Menu', on: () => menu() }] });
+      rows: [sideRow(ladder)], buttons: [...(trophies.any ? [{ label: 'Trophies', icon: 'cup', on: () => cups() }] : []), { label: 'Menu', on: () => menu() }] });
     ui.say(words || (going ? 'One game at a time. That is the rule of the hall.' : at ? 'How tightly shall I wind my springs?' : 'Start here. I will go easy.'));
   }
+  // your trophies up close: they live over the fireplace, which is a long way to read an engraving from
+  function cups() {
+    enter('trophies'); board.clear(); ui.show({ kicker: 'YOUR TROPHIES', title: 'Over The Fireplace', body: ['Pick one to see it up close.'], tiles: LADDER.map((r, i) => { const got = trophies.has(r); return { label: LEVELS[r].label, sub: got ? trophies.note(r)?.move || 'Won' : `Beat ${LEVELS[r].label}`, icon: got ? trophies.icon(r) : 'lock', kind: 'gold', on: got ? () => cup(r) : null }; }), buttons: [{ label: 'All Levels', icon: 'list', on: () => ladder() }, { label: 'Menu', on: () => menu() }] });
+    ui.say('They stand on the shelf over the fireplace, to your left.'); tock.react('point');
+  }
+  function cup(r) { enter('trophies'); board.clear(); trophies.show(r); sfx.coin(3); ui.show({ kicker: 'YOUR TROPHIES', title: `${LEVELS[r].label} Trophy`, body: trophies.words(r).length ? trophies.words(r) : ['Won before I kept a chisel. Beat this level again and I will engrave it.'], buttons: [{ label: 'All Trophies', icon: 'cup', kind: 'gold', on: () => cups() }, { label: 'Menu', on: () => menu() }] }); ui.say('Polished it myself.'); tock.react('nod'); }
   function swap(r, going) { // never throw a game away on one press
     ui.show({ kicker: 'PLAY A GAME', title: 'Leave Your Game?', body: [`Your ${LEVELS[going].label} game will be gone.`], buttons: [{ label: `Continue ${LEVELS[going].label}`, kind: 'gold', on: () => open(false, going) }, { label: `Play ${LEVELS[r].label}`, on: () => open(true, r) }, { label: 'Back', on: () => ladder() }] });
   }
   const greet = (k) => (me === 'b' && robot.say[k + 'Black']) || robot.say[k];
-  function open(fresh = false, who = null, as = null) { // as: 'w' or 'b' for this game only, otherwise the colour you like
-    enter('game'); game = new Chess(); const old = fresh ? null : saved(); note = ''; id = (!fresh && savedRobot()) || (LEVELS[who] ? who : LADDER[who - 1] || 'tock'); robot = LEVELS[id]; me = old ? savedSide() : as || (liked === 'any' ? pick(['w', 'b']) : liked === 'b' ? 'b' : 'w'); seen.clear();
+  function open(fresh = false, who = null, as = null, line = null) { // as: 'w' or 'b' for this game only, otherwise the colour you like. line: moves already played (test links)
+    enter('game'); game = new Chess(); const old = line || (fresh ? null : saved()); note = ''; find = null; again = null; id = (!fresh && savedRobot()) || (LEVELS[who] ? who : LADDER[who - 1] || 'tock'); robot = LEVELS[id]; me = old && !line ? savedSide() : as || (liked === 'any' ? pick(['w', 'b']) : liked === 'b' ? 'b' : 'w'); seen.clear();
     if (old) try { for (const m of old) game.move(m); } catch (e) { game = new Chess(); }
     if (!game.history().length) save.set('game', null);
     const m = game.history({ verbose: true }).at(-1); if (m) note = `${m.color === me ? 'You' : robot.name}: ${tell(m)}.`;
-    board.sit(me); board.clear(); board.sync(game); engine.start().catch(() => {});
+    board.sit(me); board.clear(); board.sync(game); party.prepare(id); engine.start().catch(() => {});
     rules = rulesFor(game, { after(m) { control.use(null); keep(); note = `You: ${tell(m)}.`; ui.say(''); turn++; weigh(m); },
       wrong(a) { tock.react('no'); ui.say(game.inCheck() ? 'Your king is in check. Move him, block it, or take the attacker.' : game.moves({ square: a }).length ? `The ${NAME[game.get(a).type]} cannot go there. Try a glowing square.` : 'That one is stuck for now. Try another piece.'); } });
     ui.say(old ? 'Welcome back. I kept the board just as it was.' : greet(wins().won ? 'again' : 'hello')); if (!old) tock.react('nod'); go();
   }
   const review = createReview({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, practise, again: (r) => open(true, r) });
-  const api = { last: null, open, pick: () => ladder(), renew, review, saved, savedRobot, wins, unlocked: () => LADDER.filter((_, i) => open_(i)), stop() { turn++; game = null; reactions.thinking(false); reactions.read(); review.stop(); }, get game() { return game; }, get robot() { return robot; }, get id() { return id; }, get side() { return me; } }; return api;
+  const api = { last: null, open, pick: () => ladder(), renew, review, saved, savedRobot, wins, cups, cup, almost(who, later) { open(true, who, 'w', ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6']); again = later; ui.say('One move from beating me. Queen takes f7!'); }, unlocked: () => LADDER.filter((_, i) => open_(i)), stop() { turn++; game = null; reactions.thinking(false); reactions.read(); review.stop(); }, get game() { return game; }, get robot() { return robot; }, get id() { return id; }, get side() { return me; } }; return api;
 }
