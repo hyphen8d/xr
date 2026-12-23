@@ -9,6 +9,8 @@ import { matte, any, group, merge, roundedBox } from './kit.js';
 import { fin, finishMaterial, fuse, noiseField, pixels, picture } from './finish.js';
 import { turned, bead, curve, carve, melt, cut, egg, rod } from './carve.js';
 import { Save } from './save.js';
+import { holoKit, holoShape, holoMaterial } from './holo.js';
+import { TOP } from './room.js';
 
 export const HEIGHT = { p: 1.02, r: 1.15, n: 1.27, b: 1.46, q: 1.63, k: 1.95 }; // in squares
 const M4 = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s));
@@ -131,19 +133,20 @@ const woodUV = (x, y, z) => [Math.hypot(x - 0.55, z + 0.3) * 0.95, y * 0.42], st
 const KIT = {
   wood: { shape: classic, uv: woodUV, w: { pic: () => wood(0xd6b07a, 0xb48549, 3), main: fin(0xffffff, { rough: 0.3, grain: 1 }), trim: GOLD, cross: CROSS, felt: FELT(0x2f6b4a), eye: fin(0x2a160c, { rough: 0.12 }) }, b: { pic: () => wood(0x573020, 0x24100a, 9), main: fin(0xffffff, { rough: 0.26, grain: 1 }), trim: GOLD, cross: CROSS, felt: FELT(0x2f6b4a), eye: fin(0xf2d9a0, { rough: 0.15 }) } },
   marble: { shape: classic, uv: stoneUV, w: { pic: () => marble(0xcfccc6, 0xb9b8b8, 0x6d727c, 5), main: fin(0xffffff, { rough: 0.13, grain: 1 }), trim: GOLD, cross: CROSS, felt: FELT(0x7a2436), eye: fin(0x3a3f4a, { rough: 0.1 }) }, b: { pic: () => marble(0x1c2a28, 0x0e1517, 0xb9a878, 8), main: fin(0xffffff, { rough: 0.1, grain: 1 }), trim: GOLD, cross: CROSS, felt: FELT(0x7a2436), eye: fin(0xe8d9ae, { rough: 0.1 }) } },
+  holo: { shape: holoShape(classic), uv: plainUV, w: holoKit('w'), b: holoKit('b') },
   robot: { shape: robot, uv: plainUV, w: { pic: () => enamel(0xcfcfcd, 0xb2b1ad, 4), main: fin(0xf4f3ee, { rough: 0.3, metal: 0.15, grain: 1 }), trim: fin(0xd9963c, { rough: 0.35, metal: 0.55 }), dark: fin(0x59606e, { rough: 0.45, metal: 0.7 }), lamp: fin(0x00a8ff, { rough: 0.4, glow: 0.4 }) }, b: { pic: () => enamel(0xc8c8c8, 0x7d7d80, 6), main: fin(0x2b3040, { rough: 0.32, metal: 0.45, grain: 1 }), trim: fin(0xa8462a, { rough: 0.35, metal: 0.55 }), dark: fin(0x14161d, { rough: 0.5, metal: 0.6 }), lamp: fin(0xff4208, { rough: 0.4, glow: 0.45 }) } },
 };
 
 // ---------------------------------------------------------------- the chosen set, and drawing every piece in the scene
 const heard = new Set(); let now = null;
 export const SETS = {
-  LIST: [['wood', 'Classic Wood'], ['marble', 'Marble'], ['robot', 'Robot']],
+  LIST: [['wood', 'Classic Wood'], ['marble', 'Marble'], ['robot', 'Robot'], ['holo', 'Hologram']],
   get id() { if (!now) { const s = new URLSearchParams(location.search).get('set') || Save.json('set', 'wood'); now = KIT[s] ? s : 'wood'; } return now; }, // ?set=marble looks at a set without saving it
   use(id) { if (!KIT[id]) return; now = id; Save.set('set', id); for (const f of heard) f(id); },
   onChange(f) { heard.add(f); f(SETS.id); },
 };
 const made = {}, stuff = {};
-const look = (set, side) => stuff[set + side] ||= finishMaterial({ map: picture(KIT[set][side].pic()) }), shapeOf = (set, side, t) => made[set + side + t] ||= fuse(KIT[set].shape(t, KIT[set][side], side), KIT[set].uv);
+const look = (set, side) => stuff[set + side] ||= set === 'holo' ? holoMaterial(side, 0.06, TOP + 0.034) : finishMaterial({ map: picture(KIT[set][side].pic()) }), shapeOf = (set, side, t) => made[set + side + t] ||= fuse(KIT[set].shape(t, KIT[set][side], side), KIT[set].uv);
 
 const live = new Set(); let count = 0;
 export function makePiece(type, color) {

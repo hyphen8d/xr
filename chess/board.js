@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { TOP } from './room.js';
 import { canvasTexture, grain, seeded, roundedBox, merge } from './kit.js';
 import { makePiece, makeCoin, createFlock, SETS, HEIGHT } from './pieces.js';
+import { SQUARES, pair, time } from './holo.js';
 
 export const SQ = 0.06;                 // one square, metres
 export const Y0 = TOP + 0.034;          // where the pieces stand
@@ -17,7 +18,7 @@ export function createBoard(scene) {
   const root = new THREE.Group(); scene.add(root);
   const N = 1024, B = N / 9; // half a square of border all round
   // each set brings its own board: [border, its grain, dark square, its grain, light square, its grain, letters, rim]
-  const BOARDS = { wood: ['#5b3521', '#2a150b', '#4f8380', '#1f4546', '#ecdab2', '#a87b42', '#f0d3a0', 0x4a2a1a], marble: ['#2b3a38', '#0c1514', '#6f8f86', '#d8e4dc', '#e4dccb', '#8d8474', '#ecd9a4', 0x24302e], robot: ['#2a3040', '#0c0f18', '#4d6684', '#24364e', '#cfd6de', '#8a96a6', '#ffc36a', 0x20242f] };
+  const BOARDS = { wood: ['#5b3521', '#2a150b', '#4f8380', '#1f4546', '#ecdab2', '#a87b42', '#f0d3a0', 0x4a2a1a], marble: ['#2b3a38', '#0c1514', '#6f8f86', '#d8e4dc', '#e4dccb', '#8d8474', '#ecd9a4', 0x24302e], robot: ['#2a3040', '#0c0f18', '#4d6684', '#24364e', '#cfd6de', '#8a96a6', '#ffc36a', 0x20242f], holo: ['#1a130d', '#2c2016', SQUARES.dark, '#5f86a8', SQUARES.light, '#8fb4d2', '#e0ab4c', 0x5a3f1c] };
   const paint = (id) => (g) => {
     const [edge, eg, dark, dg, light, lg, ink] = BOARDS[id], rnd = seeded(5);
     const slab = (x, y, w, c, line, n) => { if (id !== 'marble') return id === 'wood' ? grain(g, x, y, w, w, c, line, rnd, n) : plate(x, y, w, c, line); g.save(); g.beginPath(); g.rect(x, y, w, w); g.clip(); g.fillStyle = c; g.fillRect(x, y, w, w); g.strokeStyle = line; for (let i = 0; i < n * 0.6; i++) { g.globalAlpha = 0.06 + rnd() * 0.2; g.lineWidth = 0.6 + rnd() * 2.2; let px = x + rnd() * w, py = y, d = (rnd() - 0.5) * 16; g.beginPath(); g.moveTo(px, py); while (py < y + w) { px += d + (rnd() - 0.5) * 26; py += 6 + rnd() * 14; g.lineTo(px, py); } g.stroke(); } g.restore(); };
@@ -36,6 +37,9 @@ export function createBoard(scene) {
   const blob = canvasTexture(64, 64, (g) => { const k = g.createRadialGradient(32, 32, 4, 32, 32, 32); k.addColorStop(0, 'rgba(0,0,0,.62)'); k.addColorStop(0.55, 'rgba(0,0,0,.32)'); k.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); });
   const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-Math.PI / 2);
   const shade = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 40); shade.frustumCulled = false; shade.renderOrder = 1; root.add(shade);
+  const pool = canvasTexture(64, 64, (g) => { const k = g.createRadialGradient(32, 32, 6, 32, 32, 32); k.addColorStop(0, '#fff'); k.addColorStop(0.5, '#777'); k.addColorStop(1, '#000'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); });
+  const shadow = shade.material, light = new THREE.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }), tint = { w: new THREE.Color(pair.w[0]).multiplyScalar(0.55), b: new THREE.Color(pair.b[0]).multiplyScalar(0.55) }, plain = new THREE.Color(1, 1, 1); // holograms throw light, not shadow
+  shade.setColorAt(0, plain); SETS.onChange((id) => { shade.material = id === 'holo' ? light : shadow; });
 
   const flock = createFlock(scene), things = {}, coins = {}, tweens = [], leaving = [], marks = [], trail = [], M = new THREE.Matrix4(), geos = { dot: merge([{ g: new THREE.CircleGeometry(SQ * 0.15, 20), color: 0x7dffee }, { g: new THREE.RingGeometry(SQ * 0.15, SQ * 0.2, 20), color: 0x0d2b33 }]), ring: merge([{ g: new THREE.RingGeometry(SQ * 0.39, SQ * 0.45, 32), color: 0x7dffee }, { g: new THREE.RingGeometry(SQ * 0.45, SQ * 0.485, 32), color: 0x0d2b33 }]), flat: new THREE.PlaneGeometry(SQ * 0.97, SQ * 0.97) };
   geos.hover = new THREE.RingGeometry(SQ * 0.4, SQ * 0.48, 32); for (const g of new Set(Object.values(geos))) g.rotateX(-Math.PI / 2);
@@ -76,8 +80,8 @@ export function createBoard(scene) {
       for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt / w.secs; if (w.t < 0) continue; const k = Math.min(1, w.t), e = k * k * (3 - 2 * k); w.o.position.lerpVectors(w.a, w.b, e); w.o.position.y += Math.sin(k * Math.PI) ** (w.hop > 0.06 ? 0.6 : 1) * w.hop; if (k === 1) { tweens.splice(i, 1); delete w.o.userData.shown; } }
       for (let i = leaving.length - 1; i >= 0; i--) { const l = leaving[i]; l.t += dt / 0.3; if (l.t < 0) continue; l.o.position.y += dt * 0.12; l.o.scale.setScalar(Math.max(0.001, l.s * (1 - l.t * l.t))); if (l.t >= 1) { root.remove(l.o); leaving.splice(i, 1); } }
       let n = 0; for (const s in coins) { const c = coins[s]; c.rotation.y = Math.sin(t * 1.6 + sqX(s) * 20) * 0.7; c.position.y = Y0 + SQ * 0.44 + Math.sin(t * 2.4 + sqZ(s) * 30) * 0.003; }
-      for (const o of [...Object.values(things), ...Object.values(coins)]) { const h = Math.max(0, o.position.y - Y0), w = SQ * (1.02 + h * 4) * (coins[api.at(o.position)] === o ? 0.7 : 1); M.makeScale(w, 1, w).setPosition(o.position.x + h * 0.25, Y0 + 0.0004, o.position.z - h * 0.2); shade.setMatrixAt(n++, M); if (n >= 40) break; }
-      shade.count = n; shade.instanceMatrix.needsUpdate = true; flock.update();
+      for (const o of [...Object.values(things), ...Object.values(coins)]) { const h = Math.max(0, o.position.y - Y0), w = SQ * (1.02 + h * 4) * (coins[api.at(o.position)] === o ? 0.7 : 1); M.makeScale(w, 1, w).setPosition(o.position.x + h * 0.25, Y0 + 0.0004, o.position.z - h * 0.2); shade.setColorAt(n, SETS.id === 'holo' ? tint[o.userData.color] || plain : plain); shade.setMatrixAt(n++, M); if (n >= 40) break; }
+      time.value = t; shade.instanceColor.needsUpdate = true; shade.count = n; shade.instanceMatrix.needsUpdate = true; flock.update();
     },
   };
   return api;
