@@ -37,6 +37,7 @@ export const NEWS = [
       ['glow', 'The hall feels cosier.', 'The fire and lamps light up the floor, the furniture has shadows, and the wood looks like wood.'],
       ['globe', 'A globe of the real world.', 'It stands by the fire. Can you find where you live?'],
       ['logo', 'A new logo.', 'With Old Tock\'s own face on it.'],
+      ['color', 'Numbers you can spot.', 'Your gears, your best scores and the square in a hint light up in color.'],
       ['heart', 'A gold heart.', 'Look just under the logo on the start card.'],
     ],
     fixed: [

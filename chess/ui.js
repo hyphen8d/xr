@@ -4,11 +4,12 @@
 //   tiles: big choices with a picture: [{ label, sub, icon | badge, state, kind, tick, on }] (no `on` = can't be pressed yet)
 //   hero: one big gold choice above the tiles: { label, sub, icon, on }   plan: steps to follow: [{ label, sub, icon, state: 'done' | 'now' }]   goal: one thing to remember: { label, sub, icon }
 //   rows:  settings: [{ label, icon, options: [{ label, sel, on }] }] or [{ label, icon, value, level, less, more }] (level 0 to 4)
+// *stars* in body and say() put the words worth noticing in color: 'You have *35* brass gears.' Use it sparingly, about one a line. Nothing else shows or hears the stars.
 // Everything that can be pressed has one number, in this order: buttons, tiles, rows, hero. press(i), ray().i and heat(i) use it.
 import * as THREE from 'three';
 import { drawIcon, iconSVG, drawBadge, badgeSVG } from './icons.js';
 
-const INK = '#152033', CREAM = '#fbf4e4', GOLD = '#f2b84b', TEAL = '#3fd0c0', BLUE = '#33507f', NIGHT = '#121b2e', SOFT = '#d3dcee';
+const INK = '#152033', CREAM = '#fbf4e4', GOLD = '#f2b84b', TEAL = '#3fd0c0', BLUE = '#33507f', NIGHT = '#121b2e', SOFT = '#d3dcee', COPPER = '#a8420c'; // words worth noticing are GOLD on the dark card and COPPER on the pale bubble (gold can't be read there): .key in index.html
 const KIND = { gold: [GOLD, INK], blue: [BLUE, CREAM], teal: [TEAL, INK], dim: ['#1e2a45', '#8794b3'] };
 const LILITA = '"Lilita One", system-ui, sans-serif', PLAIN = '700 {px}px system-ui, sans-serif';
 const W = 1200, H = 1130, CW = 0.6, PAD = 56;        // the card: pixels, and metres wide
@@ -18,6 +19,7 @@ const FOOT = 0.97;                                    // the bottom edge of the 
 const ICON = { Hint: 'hint', 'Which Piece?': 'hint', 'Show Me': 'hint', 'Take Back': 'back', 'Start Over': 'again', 'Try Again': 'again', 'Play Again': 'again', 'New Game': 'again', 'New Set': 'again', 'New Board': 'again', Menu: 'home', 'Stop Here': 'home', 'All Lessons': 'list', 'All Ranks': 'list', 'Coach On': 'chat', 'Coach Off': 'hush', 'Free Board': 'board', Settings: 'gear', Sounds: 'music', Next: 'next', 'See How You Did': 'next', 'Keep Playing': 'next', 'Keep It': 'check', 'Run Test': 'clock', Queen: 'queen', Rook: 'rook', Bishop: 'bishop', Knight: 'knight' };
 const PIECE = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' }, ORDER = 'qrbnp';
 const iconOf = (b) => b.icon || ICON[b.label] || (/^(Next|Continue|Try) /.test(b.label) ? 'next' : null);
+const bare = (s) => s.replaceAll('*', ''), runs = (s, on) => s.split('*').map((t, i) => [t, !!(on ^ i & 1)]).filter(([t]) => t), odd = (s) => s.split('*').length % 2 === 0; // *stars*: the text without them, its pieces as [text, colored], and whether a color runs on into the next word or line
 const pressables = (m) => [...(m?.buttons || []), ...(m?.tiles || []), ...(m?.rows || []).flatMap(r => r.options || [{ on: r.less }, { on: r.more }]), ...(m?.hero ? [m.hero] : [])];
 
 export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayout, swap }) {
@@ -27,7 +29,8 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
   const A = sign(W, H, CW), B = sign(BW, BH, BM);
   A.o.position.set(0.465, FOOT + CW * H / W / 2, -0.3); A.o.rotation.y = -0.54; // turned to face you, about 90 cm away
   B.o.position.set(-0.52, 1.46, -0.56); B.o.rotation.y = 0.34;
-  const wrap = (g, s, w) => { const out = ['']; for (const x of s.split(' ')) { const t = out[out.length - 1]; if (t && g.measureText(t + ' ' + x).width > w) out.push(x); else out[out.length - 1] = t ? t + ' ' + x : x; } return out; };
+  const wrap = (g, s, w) => { const out = ['']; for (const x of s.split(' ')) { const t = out[out.length - 1]; if (t && g.measureText(bare(t + ' ' + x)).width > w) out.push(x); else out[out.length - 1] = t ? t + ' ' + x : x; } return out; };
+  const ink = (g, s, x, y, plain, key, on) => { for (const [t, k] of runs(s, on)) { g.fillStyle = k ? key : plain; g.fillText(t, x, y); x += g.measureText(t).width; } return on !== odd(s); }; // one line with its colored words
   const pill = (g, x, y, w, h, r, f, s, lw) => { g.beginPath(); g.roundRect(x, y, w, h, r); if (f) { g.fillStyle = f; g.fill(); } if (s) { g.strokeStyle = s; g.lineWidth = lw; g.stroke(); } };
   const edge = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false })); edge.visible = false; edge.position.z = 0.002; edge.renderOrder = 6; A.o.add(edge); // the outline round what you point at
   // words he hasn't said yet are hidden behind patches in the bubble's own colour, so a new word never redraws the picture (that would stutter in the headset)
@@ -52,7 +55,7 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
     let y = y0 + 68; if (m.kicker) { g.font = PLAIN.replace('{px}', 38); g.fillStyle = GOLD; g.fillText(m.kicker, PAD, y); }
     if (m.dots) for (let i = 0; i < m.dots.n; i++) { g.beginPath(); g.arc(W - 72 - (m.dots.n - 1 - i) * 46, y, 15, 0, 7); g.fillStyle = dotsRow(m.dots, i); g.fill(); }
     y += 76; g.font = `82px ${LILITA}`; g.fillStyle = CREAM; g.fillText(m.title, PAD, y); y += 72;
-    g.font = PLAIN.replace('{px}', 44); g.fillStyle = SOFT; for (const l of text) { g.fillText(l, PAD, y); y += 56; }
+    g.font = PLAIN.replace('{px}', 44); let lit = false; for (const l of text) { lit = ink(g, l, PAD, y, SOFT, GOLD, lit); y += 56; }
     y = y0 + head;
     const fitp = (t, px, w, f) => { g.font = f(px); while (g.measureText(t).width > w && px > 20) g.font = f(--px); }, LF = (px) => `${px}px ${LILITA}`, PF = (px) => PLAIN.replace('{px}', px); g.textAlign = 'left';
     if (m.goal) { pill(g, PAD, y, wide, 138, 34, '#17384a', TEAL, 5); drawIcon(g, m.goal.icon || 'target', PAD + 76, y + 69, 78, TEAL, '#17384a'); g.fillStyle = CREAM; fitp(m.goal.label, 50, wide - 170, LF); g.fillText(m.goal.label, PAD + 142, y + (m.goal.sub ? 48 : 71)); if (m.goal.sub) { g.fillStyle = '#9fe6dd'; fitp(m.goal.sub, 36, wide - 170, PF); g.fillText(m.goal.sub, PAD + 142, y + 101); } y += 158; }
@@ -87,13 +90,14 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
   function drawBubble() {
     const g = B.g; g.clearRect(0, 0, BW, BH); let px = 58, lines; do { px -= 4; g.font = PLAIN.replace('{px}', px); lines = wrap(g, said, BW - 130); } while (lines.length * px * 1.25 > BH - 100 && px > 26);
     const h = BH - 56; g.fillStyle = CREAM; pill(g, 16, 12, BW - 32, h - 12, 46, CREAM); g.beginPath(); g.moveTo(BW - 210, h - 2); g.lineTo(BW - 120, h - 2); g.lineTo(BW - 66, BH - 8); g.fill();
-    g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'middle'; const y0 = 12 + (h - 12) / 2 - (lines.length - 1) * px * 0.625; words = 0; lines.forEach((s, i) => { const y = y0 + i * px * 1.25; g.fillText(s, 62, y); let to = ''; for (const w of s.split(' ')) { cover(62 + g.measureText(to).width - 3, y - px * 0.62, g.measureText(w).width + 6, px * 1.24); to += w + ' '; } }); patch.geometry.attributes.position.needsUpdate = true; reveal(); B.t.needsUpdate = true;
+    g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'middle'; const y0 = 12 + (h - 12) / 2 - (lines.length - 1) * px * 0.625; words = 0; let lit = false; lines.forEach((s, i) => { const y = y0 + i * px * 1.25; lit = ink(g, s, 62, y, INK, COPPER, lit); let to = ''; for (const w of bare(s).split(' ')) { cover(62 + g.measureText(to).width - 3, y - px * 0.62, g.measureText(w).width + 6, px * 1.24); to += w + ' '; } }); patch.geometry.attributes.position.needsUpdate = true; reveal(); B.t.needsUpdate = true;
   }
+  const spell = (e, s, on = false) => { for (const [t, k] of runs(s, on)) { const b = k ? document.createElement('b') : null; if (b) { b.className = 'key'; b.textContent = t; } e.append(b || t); } return on !== odd(s); };
   function html() {
     const m = model, keep = main.scrollTop, same = el.dataset.title === m.title; main.innerHTML = acts.innerHTML = lost.innerHTML = ''; el.dataset.title = m.title; el.classList.toggle('long', !!m.hero || !!m.plan || !!m.rows || m.tiles?.length > 3);
     const add = (tag, cls, text, to = main) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; to.appendChild(e); return e; }, pic = (to, svg, cls = 'ic') => { const e = add('span', cls, '', to); e.innerHTML = svg; return e; };
     const top = add('div', 'top'); add('span', 'kick', m.kicker || '', top); if (m.dots) { const d = add('span', 'dots', '', top); for (let i = 0; i < m.dots.n; i++) add('i', '', '', d).style.background = dotsRow(m.dots, i); }
-    add('h2', '', m.title); for (const s of m.body || []) add('p', '', s);
+    add('h2', '', m.title); for (const s of m.body || []) spell(add('p'), s);
     if (m.goal) { const e = add('div', 'goal'); pic(e, iconSVG(m.goal.icon || 'target')); const t = add('div', '', '', e); add('b', '', m.goal.label, t); if (m.goal.sub) add('small', '', m.goal.sub, t); }
     if (m.plan) { const l = add('div', 'plan'); for (const b of m.plan) { const e = add('div', `st ${b.state || ''}`, '', l); pic(e, iconSVG(b.state === 'done' ? 'check' : b.icon)); const t = add('div', '', '', e); add('b', '', b.label, t); add('small', '', b.sub, t); } }
     if (m.hero) { const e = add('button', 'gold hero'); pic(e, iconSVG(m.hero.icon)); const t = add('span', '', '', e); add('b', '', m.hero.label, t); add('small', '', m.hero.sub, t); e.onclick = () => press(pressables(m).length - 1); }
@@ -113,7 +117,7 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
     main.scrollTop = same ? keep : 0;
   }
   function press(i) { const b = pressables(model)[i]; if (!b?.on) return; onPress?.(b); b.on(); }
-  function refresh() { A.o.visible = vr && !!model; B.o.visible = vr && !!said; el.classList.toggle('on', !vr && !!model); bel.style.display = !vr && said ? 'block' : 'none'; edge.visible = false; if (vr) { if (model) drawCard(); if (said) drawBubble(); } else { bel.replaceChildren(...said.split(' ').flatMap(w => { const e = document.createElement('span'); e.textContent = w; return [e, ' ']; })); reveal(); if (model) html(); onLayout?.(); } }
+  function refresh() { A.o.visible = vr && !!model; B.o.visible = vr && !!said; el.classList.toggle('on', !vr && !!model); bel.style.display = !vr && said ? 'block' : 'none'; edge.visible = false; if (vr) { if (model) drawCard(); if (said) drawBubble(); } else { let lit = false; bel.replaceChildren(...said.split(' ').flatMap(w => { const e = document.createElement('span'); lit = spell(e, w, lit); return [e, ' ']; })); reveal(); if (model) html(); onLayout?.(); } }
   const v = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Quaternion(), pl = new THREE.Plane(), hit = new THREE.Vector3();
   document.fonts?.load(`40px ${LILITA}`).then(refresh).catch(() => {});
   // which button is at this world point? -1 none, null = off the card. Leaves v in the card's own space.
@@ -125,7 +129,7 @@ export function createUI({ scene, card: el, bubble: bel, onPress, onSay, onLayou
     hide() { model = null; said = ''; refresh(); onSay?.(''); },
     took(t) { took = t; }, // the captured pieces listed on a screen: { who: ['You', 'Old Tock'], me: 'w' (your colour, listed first), w: ['n', 'p'], b: [] } or null. Shows with the next card
     redraw() { if (!vr) refresh(); },
-    say(s) { if (s === said) return; said = s; shown = onSay ? 0 : Infinity; refresh(); onSay?.(s); },
+    say(s) { if (s === said) return; said = s; shown = onSay ? 0 : Infinity; refresh(); onSay?.(bare(s)); },
     reveal(n) { shown = n; reveal(); }, // how many of his words can be seen
     // where a ray meets the card: { d, i } (i = which button, or -1), or null
     ray(r) { if (!A.o.visible) return null; A.o.getWorldQuaternion(q); n.set(0, 0, 1).applyQuaternion(q); pl.setFromNormalAndCoplanarPoint(n, A.o.position); if (r.direction.dot(n) > 0 || !r.intersectPlane(pl, hit)) return null; const i = under(v.copy(hit)); return i == null ? null : { d: hit.distanceTo(r.origin), i }; },

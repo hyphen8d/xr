@@ -49,7 +49,7 @@ export function createRun({ board, ui, control, tock, sfx, later, save, rulesFor
 
   function open() { // the rules, and the best so far
     enter('run'); S = state(); board.clear();
-    ui.show({ kicker: 'BEAT THE CLOCK', title: 'Three Minutes', body: ['Solve as many as you can. Three misses end the run.', 'The clock only runs on your turn.', S.best ? `Your best: ${S.best}.` : 'No best yet. Set one!'],
+    ui.show({ kicker: 'BEAT THE CLOCK', title: 'Three Minutes', body: ['Solve as many as you can. Three misses end the run.', 'The clock only runs on your turn.', S.best ? `Your best: *${S.best}*.` : 'No best yet. Set one!'],
       buttons: [{ label: 'Start', icon: 'clock', kind: 'gold', on: begin }, { label: 'All Ranks', on: () => quest.open() }, { label: 'Menu', on: () => menu() }] });
     ui.say(S.best ? `${S.best} is the number to beat.` : 'I will wind the clock. You find the moves.');
   }
@@ -70,7 +70,7 @@ export function createRun({ board, ui, control, tock, sfx, later, save, rulesFor
     board.trail([[m.from, 'good'], [m.to, 'good']]);
     if (!done) { soon(0.35, () => { apply(game, q.line[step + 1]); step += 2; card(KINDS[q.kind].title, [KINDS[q.kind].then]); soon(0.4, ready); }); return; }
     book.puzzle(q.kind, 2, 'r', q.rating); solved++; if (solved > S.best) { S.best = solved; keep(); } // kept at once: leaving in the middle never loses a best
-    readout(); sfx.coin((solved - 1) % 8); if (solved % 5 === 0) { tock.react('nod'); ui.say(`${solved}! ${pick(['Keep winding.', 'Like clockwork.', 'My gears can hardly keep up.'])}`); } else if (was && solved === was + 1) ui.say('That is a new best. Go on!'); else ui.say('');
+    readout(); sfx.coin((solved - 1) % 8); if (solved % 5 === 0) { tock.react('nod'); ui.say(`*${solved}!* ${pick(['Keep winding.', 'Like clockwork.', 'My gears can hardly keep up.'])}`); } else if (was && solved === was + 1) ui.say('That is a new best. Go on!'); else ui.say('');
     soon(0.45, ask);
   }
   function miss() { // show the right move, then go on
@@ -82,7 +82,7 @@ export function createRun({ board, ui, control, tock, sfx, later, save, rulesFor
     const n = solved, gone = missed, best = n > was; enter('run'); S.runs++; keep(); face.show(mmss(left), n, gone, false, true);
     if (best) { sfx.win(); tock.react('cheer'); } else tock.react('nod');
     ui.say(best ? (was ? 'A new best! The whole hall heard that tick.' : 'A fine first run. Now there is a number to beat.') : n === was && n ? 'Level with your best. One more next time.' : 'Good run. The clock is ready when you are.');
-    ui.show({ kicker: 'BEAT THE CLOCK', title: best ? 'New Best!' : { time: 'Time Is Up', missed: 'Three Misses', ended: 'Run Done' }[why], body: [`You solved ${n}. ${best ? (was ? `Your old best was ${was}.` : 'That is your first best.') : `Your best is ${S.best}.`}`, ...(gone ? [`${gone === 1 ? 'The one' : `The ${gone}`} you missed will be back tomorrow in Second Look.`] : [])],
+    ui.show({ kicker: 'BEAT THE CLOCK', title: best ? 'New Best!' : { time: 'Time Is Up', missed: 'Three Misses', ended: 'Run Done' }[why], body: [`You solved *${n}*. ${best ? (was ? `Your old best was ${was}.` : 'That is your first best.') : `Your best is *${S.best}*.`}`, ...(gone ? [`${gone === 1 ? 'The one' : `The ${gone}`} you missed will be back tomorrow in Second Look.`] : [])],
       buttons: [{ label: 'Go Again', icon: 'again', kind: 'gold', on: begin }, { label: 'All Ranks', on: () => quest.open() }, { label: 'Menu', on: () => menu() }] });
   }
   return {

@@ -66,7 +66,7 @@ export function createFour({ scene, camera, renderer, board, ui, tock, sfx, spar
   // ---- the game
   function show() {
     const you = yours && !over, s = score(), n = s.won + s.lost + s.drawn;
-    ui.show({ kicker: 'FOUR IN A ROW', title: you ? 'Your Turn' : 'Old Tock Is Thinking', body: [moves.length > 2 ? (n ? `You ${s.won}, Old Tock ${s.lost}.` : 'Across, down or slanted all count.') : inVR() ? 'Point at a column, or push it with a finger.' : 'Tap a column to drop your disc. Get four in a row.'],
+    ui.show({ kicker: 'FOUR IN A ROW', title: you ? 'Your Turn' : 'Old Tock Is Thinking', body: [moves.length > 2 ? (n ? `You *${s.won}*, Old Tock *${s.lost}*.` : 'Across, down or slanted all count.') : inVR() ? 'Point at a column, or push it with a finger.' : 'Tap a column to drop your disc. Get four in a row.'],
       buttons: [...(you ? [{ label: 'Hint', kind: 'gold', on: hint }] : []), ...(you && moves.filter(m => m.who === 1).length ? [{ label: 'Take Back', on: back }, { label: 'Start Over', on: sure }] : []), { label: 'Other Games', icon: 'list', on: () => exit() }] });
   }
   function open() {
@@ -103,7 +103,7 @@ export function createFour({ scene, camera, renderer, board, ui, tock, sfx, spar
     over = true; yours = false; const s = score(), kind = !l ? 'drawn' : l.who === 1 ? 'won' : 'lost', level = Math.max(0, Math.min(WOUND.length - 1, s.level + (kind === 'won' ? 1 : kind === 'lost' ? -1 : 0))), now = { ...s, [kind]: s[kind] + 1, level }; keep({ four: now }); won = l?.cells || []; opener = 3 - opener;
     if (kind === 'won') { sfx.win(); tock.react('cheer'); tock.whirl(1.5); spin = 3; sparks.gears(18, 0.8); for (const i of won) sparks.burst(p.set(X(Math.floor(i / ROWS)), Y(i % ROWS), FRONT + 0.01), 14, 0.5, { life: 0.8, g: 0.6 }); } else if (l) { sfx.coin(2); tock.react('tip'); } else tock.react('nod');
     ui.say(pick(SAY[kind === 'won' ? 'won' : kind === 'lost' ? 'lost' : 'draw']));
-    ui.show({ kicker: 'FOUR IN A ROW', title: kind === 'won' ? 'You Won!' : l ? 'Old Tock Wins' : 'Draw', body: [`You ${now.won}, Old Tock ${now.lost}${now.drawn ? `, draws ${now.drawn}` : ''}.`, ...(kind === 'won' && level > s.level ? ['He winds his springs one turn tighter.'] : [])], buttons: [{ label: 'Play Again', kind: 'gold', on: fresh }, { label: 'Other Games', icon: 'list', on: () => exit() }] });
+    ui.show({ kicker: 'FOUR IN A ROW', title: kind === 'won' ? 'You Won!' : l ? 'Old Tock Wins' : 'Draw', body: [`You *${now.won}*, Old Tock *${now.lost}*${now.drawn ? `, draws ${now.drawn}` : ''}.`, ...(kind === 'won' && level > s.level ? ['He winds his springs one turn tighter.'] : [])], buttons: [{ label: 'Play Again', kind: 'gold', on: fresh }, { label: 'Other Games', icon: 'list', on: () => exit() }] });
   }
 
   // ---- drawing: every disc is where its path, his hand or its fall puts it
