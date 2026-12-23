@@ -355,7 +355,7 @@ The home menu has three big choices, **Play**, **Challenges** and **Lessons**, w
 
 **On an iPad, iPhone or computer:** drag a piece, or tap it and then tap a square.
 
-**Saved:** the fewest moves you used on each lesson step, your ranks and the challenge set you're on, the days you solved the Daily Puzzle, your best Beat The Clock run, your chess set, your table height, Robot Voice on or off, Big Board or Table View, the hall's time of day and volumes, the game you're in the middle of, your wins at each level, what is engraved on your trophies, the colour you like to play and the last finished game for review (`chess/save.js`, same rules as Kaiju Stomp's). Test links never save progress.
+**Saved:** the fewest moves you used on each lesson step, your ranks and the challenge set you're on, the days you solved the Daily Puzzle, your best Beat The Clock run, your chess set, your table height, Robot Voice on or off, Big Board or Table View, the hall's time of day and volumes, the game you're in the middle of, your wins at each level, what is engraved on your trophies, the colour you like to play, the last finished game for review, and Old Tock's notebook: how every skill is going and every finished game (`chess/save.js`, same rules as Kaiju Stomp's). Test links never save progress.
 
 ## How to play Kaiju Stomp
 
@@ -564,6 +564,7 @@ chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   robots.js         on hold, not in the game: names, looks and words for other robots
   brain.js          pickMove(): how Old Tock chooses from the engine's list, overlooking things the way people do (measured with tools/chess-ladder/play.mjs, which plays the levels against each other)
   review.js         game review: Old Tock winds the game back and shows your mistakes, the better moves and your best moves
+  notebook.js       what Old Tock remembers: how every skill is going, from puzzles and real games, and every finished game (up to 500)
   retry.js          fix your own mistakes in the review: the position again, hints, any strong move counts. lessonOf() names the idea behind a mistake, so the practice matches it
   coach.js          judges your move with the engine and finds a plain reason: hanging pieces, forks, missed checkmates
   quest.js          challenges: ranks, picking a set, hints, two-move questions, placement, misses that return, questCheck(). TUNE and RANKS set how hard it is

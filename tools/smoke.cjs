@@ -34,7 +34,7 @@ const PARTS = [
   ['stomp/?paper=1', 'pond/', 'pond/?fast=1'],
   ['pond/?unlock=1&season=night&rain=1', 'pond/?phone=1', 'robot/'],
   ['chess/'],
-  ['chess/?engine=1', 'robot/?dev=1&short=1', 'saved progress'],
+  ['chess/?engine=1', 'robot/?dev=1&short=1', 'saved progress', 'chess notebook'],
 ];
 const PART = process.argv[2];
 if (PART && !PARTS.some((_, i) => PART === `${i + 1}/${PARTS.length}`)) { console.error(`unknown part ${PART}: there are ${PARTS.length} (see PARTS)`); process.exit(1); }
@@ -502,6 +502,27 @@ function check(name, t) {
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t);
       await t.page.close();
+    }
+
+    if (mine('chess notebook')) {
+      // Old Tock's notebook: everything saved before it stays byte for byte, the last game is read, then puzzles and a new game are written down
+      const name = 'chess notebook', old = { 'chess:schema': '1', 'chess:quest': '{"skill":812,"best":{"pawn":7},"seen":["AATfX"],"set":null,"miss":{"0olA8":[1,99999]},"start":"pawn"}', 'chess:wins': '{"tock":{"won":2,"lost":1,"drawn":0}}', 'chess:learn': '{"rook":[2,4,4]}', 'chess:daily': '{"days":{"20000":2}}', 'chess:run': '{"best":9,"runs":3,"seen":["AATfX"]}', 'chess:review': '{"robot":"tock","moves":["e2e4","e7e5","d1h5","b8c6","h5e5","c6e5"],"side":"w","result":"lost"}' };
+      console.log(name); const t = await open(browser, base, 'chess/', { seed: old });
+      try {
+        await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 }); await t.page.evaluate(() => { window.__chess.renderer.render = () => {}; }); await t.page.click('#btnScreen');
+        const read = (n) => t.page.waitForFunction((n) => { const g = JSON.parse(localStorage.getItem('chess:games') || '[]'); return g.length === n && g.every(x => !x.todo) && !window.__chess.play.book.busy; }, n, { timeout: 60000 }); await read(1);
+        const a = await t.page.evaluate((old) => ({ kept: Object.keys(old).filter(k => localStorage.getItem(k) !== old[k]).join(), slip: JSON.parse(localStorage.getItem('chess:games'))[0].slips[0], save: window.__chess.play.book.tally('bait').games.join() + window.__chess.play.book.tally('save').games.join() }), old);
+        a.kept === '' ? ok('everything saved before the notebook is unchanged') : fail(`${name}: changed ${a.kept}`); a.slip?.[0] === 4 && a.slip[3] === 'q' ? ok('the last game is read: it found the lost queen') : fail(`${name}: read ${JSON.stringify(a)}`);
+        const b = await t.page.evaluate(async () => {
+          const C = window.__chess, P = C.play, B = P.book, wait = async (f) => { for (let i = 0; i < 400 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return !!f(); }, out = {}, tap = (m) => { C.control.tap(m.slice(0, 2)); C.control.tap(m.slice(2, 4)); }, moves = ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6'];
+          P.quest.begin('pawn'); await wait(() => C.control.game); tap(P.quest.question.ans); const kind = P.quest.question.kind; out.alone = B.log(kind).at(-1)?.slice(1, 3).join(); P.quest.practise('mate', 'Checkmates'); await wait(() => C.control.game); C.ui.press(0); tap(P.quest.question.ans); out.helped = B.log('mate').at(-1)?.slice(1, 3).join();
+          const was = B.tally('mate').games.join(); localStorage.setItem('chess:game', JSON.stringify({ robot: 'tock', moves })); P.match.open(); await wait(() => C.control.game); C.ui.press(0); await wait(() => C.board && JSON.parse(localStorage.getItem('chess:skills')).aided.length); tap('h5f7'); await wait(() => B.games().length === 2);
+          const g = B.games()[1]; out.game = [g.todo, g.result, g.aided.length, g.moves.split(' ').length].join(); B.undo(); out.undone = B.games().length + '' + JSON.parse(localStorage.getItem('chess:skills')).aided.length; B.finished({ robot: 'tock', moves: [...moves, 'h5f7'], side: 'w', result: 'won' }, new Map()); P.menu(); out.was = was; return out;
+        });
+        await read(2); const c = await t.page.evaluate(() => [window.__chess.play.book.tally('mate').games.join(), window.__chess.play.book.log('mate').at(-1).slice(1, 3).join()].join(' '));
+        b.alone === '2,q' && b.helped === '1,p' && b.game === '1,won,1,7' && b.undone === '11' && b.was === '0,0' && c === '0,1 1,g' ? ok('puzzles and games are written down, with help marked, and a taken-back game is not') : fail(`${name}: ${JSON.stringify(b)} ${c}`);
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t); await t.page.close();
     }
 
     if (mine('saved progress')) console.log('saved progress');

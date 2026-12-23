@@ -14,7 +14,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)], TOCK = LEVELS.tock.
 // if the engine can't run on this device: take the best piece on offer, or play anything legal
 export function simpleMove(game, rnd = Math.random) { const ms = game.moves({ verbose: true }); return ms.map(m => ({ m, v: (m.captured ? WORTH[m.captured] : 0) + rnd() })).sort((a, b) => b.v - a.v)[0].m.lan; }
 
-export function createMatch({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, reactions, inVR, practise, party, trophies }) {
+export function createMatch({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, reactions, inVR, practise, party, trophies, book }) {
   let id = 'tock', robot = LEVELS.tock, me = 'w'; const seen = new Map(); // seen: what the engine said about each position of this game, for the review
   let game = null, turn = 0, note = '', rules = null, before = null, find = null, again = null; // find: the last of your moves the coach liked. again: ?win= only, false = play the first win's celebration, true = a later one's. turn: goes up whenever something changes, so a late answer can tell it is late
   const wins = (who = id) => ({ won: 0, lost: 0, drawn: 0, ...save.json('wins', {})[who] }), open_ = (i) => i <= 0 || !save.writing || wins(LADDER[i - 1]).won > 0; // beat one level to open the next (test links: all of them)
@@ -34,7 +34,7 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
   let tips = 0, asked = null;
   function hint() {
     const t = turn; tock.react('think'); asked ||= before || look(game.fen());
-    asked.then(a => { if (t !== turn || !game) return; const b = a?.r.best; if (!b) { asked = null; ui.say('Hmm. No idea just yet.'); return; } const nm = NAME[game.get(b.slice(0, 2)).type];
+    asked.then(a => { if (t !== turn || !game) return; const b = a?.r.best; if (!b) { asked = null; ui.say('Hmm. No idea just yet.'); return; } const nm = NAME[game.get(b.slice(0, 2)).type]; book.hinted(game.fen());
       if (++tips === 1) ui.say(`I like your ${nm} on ${b.slice(0, 2)}. Where could it go?`); else ui.say(`Try your ${nm} to ${b.slice(2, 4)}.`); trail([[b.slice(0, 2), 'good'], ...(tips > 1 ? [[b.slice(2, 4), 'good']] : [])]); if (tips === 1) card(); });
   }
   function card() {
@@ -69,7 +69,7 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
     const [a, b] = await Promise.all([seen, game.isGameOver() ? { r: { lines: [] } } : look(fen)]); if (t !== turn || !game) return; if (!a || !b || a.fen !== m.before) return on();
     const j = judge(a.fen, m.lan, a.r, b.r); api.last = j;
     if (j.grade !== 'blunder') { if (j.why && (j.grade === 'best' || j.grade === 'good')) find = m; if ((j.grade === 'best' || j.grade === 'good') && j.why) { tock.react('nod'); ui.say(j.why); } else if (j.grade === 'best' && Math.random() < 0.25) ui.say(pick(['Precisely the move I feared.', 'Oh, that is a good one.', 'Tidy.'])); return on(); }
-    turn++; tock.react('no'); sfx.no(); ui.say('Wait. Are you sure about that one?');
+    turn++; book.caught(a.fen, m, a.r, b.r, j.loss); tock.react('no'); sfx.no(); ui.say('Wait. Are you sure about that one?');
     ui.show({ kicker: `COACH ${TOCK.toUpperCase()}`, title: 'Look Again', body: [j.why], buttons: [{ label: 'Take Back', kind: 'gold', on: () => { game.undo(); board.sync(game); note = ''; keep(); ui.say('Good. Take another look.'); go(); } }, { label: 'Keep It', on: () => { ui.say('As you wish.'); go(); } }] });
   }
   function comment(m) {
@@ -80,12 +80,12 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
   const count = (kind, by) => { const w = wins(); w[kind] += by; save.set('wins', { ...save.json('wins', {}), [id]: w }); return w; };
   function over() {
     control.use(null); const mate = game.isCheckmate(), won = mate && game.turn() !== me, kind = won ? 'won' : mate ? 'lost' : 'drawn', first = won && (again == null ? !wins().won : !again), w = count(kind, 1), next = LADDER[LADDER.indexOf(id) + 1], say = robot.say; save.set('game', null);
-    const moves = game.history({ verbose: true }).map(m => m.lan), rec = { robot: id, moves, side: me, result: kind }; save.set('review', rec); const last = game.history({ verbose: true }).at(-1); if (won) trophies.award(id, last, Math.ceil(moves.length / 2));
+    const moves = game.history({ verbose: true }).map(m => m.lan), rec = { robot: id, moves, side: me, result: kind }; save.set('review', rec); book.finished(rec, seen); const last = game.history({ verbose: true }).at(-1); if (won) trophies.award(id, last, Math.ceil(moves.length / 2));
     const why = game.isStalemate() ? 'Stalemate: no legal move, but no check.' : game.isThreefoldRepetition() ? 'The same position came up three times.' : 'Nobody can win from here.';
     const good = mate && !won ? praise(game, me, find) : ''; if (!won) { if (mate) party.lost(`${say.wins} ${good}`); else { tock.react('nod'); ui.say(say.draw); } }
     const card = () => ui.show({ kicker: VS(), title: won ? 'You Won!' : mate ? `${robot.name} Wins` : 'Draw', body: [mate ? `Checkmate in ${Math.ceil(moves.length / 2)} moves.` : why, ...(good ? [`What you did well: ${good[0].toLowerCase()}${good.slice(1)}`] : []), first && next ? `${LEVELS[next].label} is open. He plays smarter there.` : first ? 'You have beaten every level!' : `Won ${w.won}, lost ${w.lost}, drawn ${w.drawn}.`],
       buttons: [{ label: 'Review Game', kind: 'gold', icon: 'chat', on: () => review.open(rec, seen) }, ...(won && next ? [{ label: `Next: ${LEVELS[next].label}`, kind: first ? 'gold' : 'blue', on: () => open(true, next) }] : []), { label: 'Play Again', kind: won && first && next ? 'blue' : 'gold', on: () => open(true, id) }, { label: `Play As ${COLOUR[other()]}`, icon: 'king', on: () => { like(other()); open(true, id); } },
-        ...(won ? [] : [{ label: 'Take Back', on: () => { count(kind, -1); save.set('review', null); back(); } }]), { label: 'Menu', on: () => menu() }] });
+        ...(won ? [] : [{ label: 'Take Back', on: () => { count(kind, -1); save.set('review', null); book.undo(); back(); } }]), { label: 'Menu', on: () => menu() }] });
     if (!won) return card(); // a win is celebrated first, then the card comes
     party.win({ id, first, king: kingOf(game.turn()), line: pick(say.beaten), done: card }); ui.show({ kicker: VS(), title: 'Checkmate!', body: [inVR() ? 'Pinch to skip.' : 'Tap to skip.'], buttons: [] });
   }
@@ -110,7 +110,7 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
   function open(fresh = false, who = null, as = null, line = null) { // as: 'w' or 'b' for this game only, otherwise the colour you like. line: moves already played (test links)
     enter('game'); game = new Chess(); const old = line || (fresh ? null : saved()); note = ''; find = null; again = null; id = (!fresh && savedRobot()) || (LEVELS[who] ? who : LADDER[who - 1] || 'tock'); robot = LEVELS[id]; me = old && !line ? savedSide() : as || (liked === 'any' ? pick(['w', 'b']) : liked === 'b' ? 'b' : 'w'); seen.clear();
     if (old) try { for (const m of old) game.move(m); } catch (e) { game = new Chess(); }
-    if (!game.history().length) save.set('game', null);
+    if (!game.history().length) { save.set('game', null); book.fresh(); }
     const m = game.history({ verbose: true }).at(-1); if (m) note = `${m.color === me ? 'You' : robot.name}: ${tell(m)}.`;
     board.sit(me); board.clear(); board.sync(game); party.prepare(id); engine.start().catch(() => {});
     rules = rulesFor(game, { after(m) { control.use(null); keep(); note = `You: ${tell(m)}.`; ui.say(''); turn++; weigh(m); },

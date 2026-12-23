@@ -67,7 +67,7 @@ export function questCheck() {
   for (const r of RANKS) if (new Set(makeSet(r, 600)).size !== SET) bad.push(r.id + ': set is short'); return { n, bad };
 }
 
-export function createQuest({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, run }) {
+export function createQuest({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, run, book }) {
   // saved (chess:quest): skill = hidden rating, best = most solved alone in one set per rank, seen = last ids, set = the one in progress (rank: a rank's id, 'place' or 'again'),
   // miss = { id: [times found since, day it is due] }, start = the rank the placement round picked
   const state = () => ({ skill: 550, best: {}, seen: [], set: null, miss: {}, start: null, ...save.json('quest', {}) });
@@ -102,7 +102,8 @@ export function createQuest({ board, ui, control, tock, sfx, engine, later, save
     const had = S.set.ids.map(id => ALL[id].kind), far = (p) => Math.abs(p.rating - S.skill) + had.filter(k => k === p.kind).length * 90 + (had.at(-1) === p.kind ? 120 : 0) + Math.random() * 40 + (S.seen.includes(p.id) ? 300 : 0);
     return Object.values(ALL).filter(p => !S.set.ids.includes(p.id)).map(p => ({ id: p.id, d: far(p) })).sort((a, b) => a.d - b.d)[0].id;
   }
-  function mark(alone) { // one question is over: your hidden rating moves, and a missed question is written down to come back
+  const FROM = { daily: 'd', drill: 'p' }, write = (score) => book.puzzle(q.kind, score, FROM[set().rank] || 'q', q.rating); // into Old Tock's notebook
+  function mark(alone, score = alone ? 2 : 1) { write(score); // one question is over: your hidden rating moves, and a missed question is written down to come back
     const chance = 1 / (1 + 10 ** ((q.rating - S.skill) / 400)), size = placing() ? TUNE.place[marks().length] : TUNE.step; S.skill = Math.round(Math.max(TUNE.low, Math.min(TUNE.high, S.skill + size * ((alone ? 1 : 0) - chance))));
     S.seen = [q.id, ...S.seen.filter(x => x !== q.id)].slice(0, 300);
     if (!placing()) { const { [q.id]: was, ...miss } = S.miss, n = alone ? (was ? was[0] + 1 : TUNE.back.length) : 0; if (n < TUNE.back.length) miss[q.id] = [n, today() + TUNE.back[n]]; S.miss = miss; }
@@ -110,7 +111,7 @@ export function createQuest({ board, ui, control, tock, sfx, engine, later, save
   }
 
   // ---- one question
-  function one(id, { dots, done }) { solo = { rank: 'daily', ids: [id], marks: [], dots, done }; ask(true); }
+  function one(id, { dots, done, replay = false }) { solo = { rank: 'daily', ids: [id], marks: [], dots, done, replay }; ask(true); }
   const out = () => solo ? { label: 'Menu', on: () => menu() } : { label: 'All Ranks', on: open };
   function ask(first = false) {
     start('ask'); if (placing() && S.set.ids.length === marks().length) { S.set.ids.push(placeNext()); keep(); }
@@ -149,12 +150,12 @@ export function createQuest({ board, ui, control, tock, sfx, engine, later, save
   }
   const onward = (d) => [{ label: d.last ? 'See How You Did' : 'Next', kind: 'gold', on: () => d.last ? finish(d) : ask() }, look(), out()];
   function missed() { // placement only: one try each, so show the answer and go on
-    control.use(null); turn++; rewind(); const d = mark(false), k = KINDS[q.kind], show = (buttons) => ui.show({ kicker: kick(d.r), title: 'Look At This', body: [k === KINDS.move ? 'This was the strongest move.' : `The idea here: ${k.title.replace(/^Find The /, '').toLowerCase()}.`], dots: dots(), buttons });
+    control.use(null); turn++; rewind(); const d = mark(false, 0), k = KINDS[q.kind], show = (buttons) => ui.show({ kicker: kick(d.r), title: 'Look At This', body: [k === KINDS.move ? 'This was the strongest move.' : `The idea here: ${k.title.replace(/^Find The /, '').toLowerCase()}.`], dots: dots(), buttons });
     board.trail([]); tock.react('think'); ui.say('No matter. Here is what I would play.'); show([]); soon(0.7, () => { const m = apply(game, now()); board.trail([[m.from, 'good'], [m.to, 'good']]); soon(0.5, () => show(onward(d))); });
   }
   function right(m) {
     const alone = !helped && !slips; board.trail([[m.from, 'good'], [m.to, 'good']]);
-    if (solo?.done) { S.seen = [q.id, ...S.seen.filter(x => x !== q.id)].slice(0, 300); keep(); solo.done({ alone, words: KINDS[q.kind].done(m), look: look() }); return; }
+    if (solo?.done) { if (!solo.replay) write(alone ? 2 : 1); S.seen = [q.id, ...S.seen.filter(x => x !== q.id)].slice(0, 300); keep(); solo.done({ alone, words: KINDS[q.kind].done(m), look: look() }); return; }
     const d = mark(alone); sfx.coin(marks().length); tock.react('nod'); ui.say(alone ? pick(['Precisely so.', 'Like clockwork.', 'My springs approve.', 'Beautifully seen.']) : 'There it is. You found it.');
     ui.show({ kicker: kick(d.r), title: alone ? 'Got It' : 'Solved', body: [KINDS[q.kind].done(m), ...(alone ? [] : ['This one will be back another day.'])], dots: dots(), buttons: onward(d) });
   }
