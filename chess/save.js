@@ -1,7 +1,7 @@
 // Chess Quest: the one door to saved progress, built the same way as stomp/save.js.
 //   Save.json('learn', {})   Save.set('learn', {...})
 // Rules: add new keys to KEYS. Never change what an existing key holds in place: bump SCHEMA and add a step
-// to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?game, ?quest, ?daily, ?run, ?train, ?engine, ?time, ?intro) call Save.off().
+// to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?game, ?quest, ?daily, ?run, ?train, ?skills, ?engine, ?time, ?intro) call Save.off().
 export const KEYS = {
   learn: 'chess:learn', // { rook: [2, 4, null], ... } fewest moves used on each step of each lesson (lessons.js); null = not done yet
   game: 'chess:game',   // { robot: 'tock' (the level, by its key in levels.js), moves: ['e2e4', ...], side: 'b' } the full game being played, or null. side = your colour; games kept before you could play Black have none, and were White

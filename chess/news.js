@@ -11,6 +11,7 @@ export const NEWS = [
   { version: 'Beta 3', building: true, pic: 'news-voice.jpg', alt: 'Old Tock saying Good evening!',
     new: [
       ['train', 'Train with Old Tock.', 'Press the big gold button. He picks a warm up, three puzzles and a game with one goal, just for you.'],
+      ['skills', 'Your own skill machine.', 'Tap My Skills. Every gear is a chess skill, and the better you get, the faster it spins.'],
       ['voice', 'Old Tock talks now!', 'His words come one at a time, in his own gruff clockwork voice.'],
       ['levels', 'Six levels of Old Tock.', 'Beat one and the next one opens. The wins you already had still count.'],
       ['flyby', 'Fly round the hall.', 'Then swoop down into your seat at the table.'],
@@ -22,6 +23,7 @@ export const NEWS = [
       ['gloves', 'New purple gloves in the headset.', 'Purple leather with gold stitches, brass knuckles and a gear on the back. They bend just like your own hands.'],
       ['key', 'Old Tock has a secret.', 'He is keeping something under his hat. Well, he would be, if he had a hat.'],
       ['clocks', 'A clock collection.', 'Find the cuckoo clock, and the one with chess pieces for numbers.'],
+      ['dad', 'Someone you know is on the wall.', 'Look at the portraits behind Old Tock. Nice hat!'],
       ['news', 'This list.', 'Tap the version on the start card to see what has changed.'],
     ],
     better: [
