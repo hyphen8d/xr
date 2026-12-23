@@ -35,9 +35,11 @@ export function createScreen({ renderer, scene, camera, dolly, tock, clock, play
     const cardW = show && !tall ? panel.offsetWidth : 0, cardH = show && tall && !full ? panel.offsetHeight : 0, vw = w - cardW, vh = h - cardH; room = full && show ? null : [0, 0, vw, vh];
     if (big()) {
       const m = Math.min(vw, vh) * 0.02; camera.fov = 35; camera.position.set(0, 2.05, 0.8); camera.lookAt(0, Y0, 0); fit(camera, FIT, [m, m, vw - m * 2, vh - m * 2], w, h);
-    } else { // wide enough for the whole board side to side, tall enough for the board and Old Tock's face
-      camera.aspect = vw / vh; camera.fov = Math.max(56, 2 * Math.atan(Math.tan(23 * Math.PI / 180) / camera.aspect) * 180 / Math.PI);
-      camera.position.set(0, 1.62, 0.74); camera.lookAt(0, 0.98, -0.2); camera.setViewOffset(vw, vh, 0, 0, w, h); camera.updateProjectionMatrix(); play.closer.aim();
+    } else if (show && play.four.on) { // the frame, and Old Tock behind it
+      const m = Math.min(vw, vh) * 0.03; camera.fov = 40; camera.position.set(0, 1.42, 0.95); camera.lookAt(0, 1.12, -0.2); fit(camera, play.four.FACES, [m, m, vw - m * 2, vh - m * 2], w, h);
+    } else { // wide enough for the whole board side to side, tall enough for the board and Old Tock's face. The menus also show the key on his head (secret.js)
+      camera.aspect = vw / vh; camera.fov = Math.max(play.resting ? 62 : 56, 2 * Math.atan(Math.tan(23 * Math.PI / 180) / camera.aspect) * 180 / Math.PI);
+      camera.position.set(0, 1.62, 0.74); camera.lookAt(0, play.resting ? 1.03 : 0.98, -0.2); camera.setViewOffset(vw, vh, 0, 0, w, h); camera.updateProjectionMatrix(); play.closer.aim();
     }
     const r = body.contains('faced') ? slot.getBoundingClientRect() : null; window_ = r && r.width > 4 ? [r.left, r.top, r.width, r.height] : null;
     if (window_) mug.position.set(0, 1.36, 0.35), fit(mug, HEAD, [0, 0, r.width, r.height], r.width, r.height); key = now(); fly.aim();
@@ -51,7 +53,7 @@ export function createScreen({ renderer, scene, camera, dolly, tock, clock, play
     if (k === 'v') { document.querySelector('#acts [data-swap]')?.click(); return; } for (const icon of KEYS[k] || []) { const i = ui.find(icon); if (i >= 0) { ui.press(i); return; } }
   });
   return {
-    frame, tidy, get big() { return big(); }, get room() { return room; },
+    frame, tidy, mug, get big() { return big(); }, get room() { return room; },
     layout() { if (on() && now() !== key) frame(); },
     // the button that swaps the two views, for the panel
     swap: () => playing() ? { label: table ? 'Big Board' : 'Table View', icon: table ? 'board' : 'eye', on: () => { table = !table; save.set('view', table ? 'table' : 'big'); ui.redraw(); } } : null,
