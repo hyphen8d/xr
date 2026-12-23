@@ -7,6 +7,8 @@ import { furnish } from './furnish.js';
 import { createOutside, noiseTexture, SKIES } from './outside.js';
 import { createSkylight } from './skylight.js';
 import { createAmbience } from './ambience.js';
+import { createMood } from './mood.js';
+import { createCat } from './cat.js';
 import { canvasTexture, merge, seeded } from './kit.js';
 import { Save } from './save.js';
 
@@ -41,7 +43,7 @@ function halos() { // soft glows round the lanterns and the fire, one draw call
 export function createHall({ scene, renderer, time = null, often = false }) {
   const root = new THREE.Group(); scene.add(root); scene.background = new THREE.Color(0x1a1730); scene.fog = new THREE.Fog(0x2a2038, 6, 26);
   const hemi = new THREE.HemisphereLight(0xdcd4ff, 0x5c4a44, 1.6), key = new THREE.DirectionalLight(0xffecd2, 2.0), rim = new THREE.DirectionalLight(0xff9a62, 0.9); key.position.set(-1.2, 3.2, 1.6); rim.position.set(2, 1.4, -2.4); scene.add(hemi, key, rim);
-  const things = furnish(buildRoom(scene, root), root), noise = noiseTexture(), out = createOutside(noise), fire = flames(noise), dust = motes(), glows = halos(); root.add(out.mesh, out.roof, fire.m, dust.m, glows);
+  const things = furnish(buildRoom(scene, root), root), noise = noiseTexture(), out = createOutside(noise), fire = flames(noise), dust = motes(), glows = halos(), mood = createMood(), cat = createCat(); root.add(out.mesh, out.roof, fire.m, dust.m, glows, mood.mesh, cat.mesh);
   const sound = createAmbience({ fire: FIRE, clock: things.clock }), saved = Save.json('hall', null), set = { ...FIRST, ...(saved && typeof saved === 'object' ? saved : {}) }; if (time) set.time = time; if (!SKIES[set.time]) set.time = 'sunset';
   const sky = createSkylight({ uniforms: out.uniforms, sound, often }); root.add(...sky.meshes);
   for (const [k] of SOUNDS) set[k] = Math.max(0, Math.min(4, Math.round(+set[k]) || 0)); // whatever was saved, stay in range
@@ -68,8 +70,8 @@ export function createHall({ scene, renderer, time = null, often = false }) {
     setVolume(k, n) { if (!SOUNDS.some(s => s[0] === k)) return; set[k] = Math.max(0, Math.min(4, Math.round(n))); sound.level(k, set[k]); Save.set('hall', set); },
     update(dt, camera) {
       t += dt; if (left > 0) { left -= dt; paint(left <= 0 ? 1 : Math.min(1, dt * 2.2)); } if (staged) play();
-      out.uniforms.uTime.value = fire.u.uTime.value = dust.u.uTime.value = t; dust.u.uH.value = renderer.xr.isPresenting ? 1760 : renderer.domElement.height; things.update(); sky.update(dt, set.time);
-      const f = 0.42 + 0.05 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 11.9 + 1) + 0.03 * Math.sin(t * 3.1); glows.setColorAt(LANTERNS.length, c.setRGB(1, 0.42, 0.12).multiplyScalar(f * (1 + flare * 1.6))); glows.instanceColor.needsUpdate = true;
+      out.uniforms.uTime.value = fire.u.uTime.value = dust.u.uTime.value = t; dust.u.uH.value = renderer.xr.isPresenting ? 1760 : renderer.domElement.height; things.update(); sky.update(dt, set.time); cat.update(t);
+      const f = 0.42 + 0.05 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 11.9 + 1) + 0.03 * Math.sin(t * 3.1); glows.setColorAt(LANTERNS.length, c.setRGB(1, 0.42, 0.12).multiplyScalar(f * (1 + flare * 1.6))); mood.glow(f / 0.42 * (1 + flare)); mood.day(1 - 0.65 * Math.max(0, Math.min(1, (now.patch_ - 0.15) / 0.05))); // less glow when the sunset is on the rug already glows.instanceColor.needsUpdate = true;
       sound.update(camera, camera.getWorldPosition(head));
     },
   };
