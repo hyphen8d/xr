@@ -42,7 +42,7 @@ export function createScreen({ renderer, scene, camera, dolly, tock, clock, play
       camera.position.set(0, 1.62, 0.74); camera.lookAt(0, play.resting ? 1.03 : 0.98, -0.2); camera.setViewOffset(vw, vh, 0, 0, w, h); camera.updateProjectionMatrix(); play.closer.aim();
     }
     const r = body.contains('faced') ? slot.getBoundingClientRect() : null; window_ = r && r.width > 4 ? [r.left, r.top, r.width, r.height] : null;
-    if (window_) mug.position.set(0, 1.36, 0.35), fit(mug, HEAD, [0, 0, r.width, r.height], r.width, r.height); key = now(); fly.aim();
+    if (window_) mug.position.set(0, 1.36, 0.35), fit(mug, HEAD, [0, 0, r.width, r.height], r.width, r.height); if (show) play.games.framed?.placed?.(vw, vh); key = now(); fly.aim();
   }
   const now = () => [mode(), play.view, table, play.closer.on, panel.offsetWidth, panel.offsetHeight, panel.classList.contains('long')].join();
   function tidy() { clock.root.visible = mode() !== 'screen'; } // on a screen the panel has Hint and Take Back
