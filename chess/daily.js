@@ -34,7 +34,7 @@ export function createDaily({ ui, tock, sfx, save, quest, menu }) {
 
   function play(again = false) {
     const day = today(), n = streak();
-    quest.one(pickDaily(day), { dots: again ? dots(n) : { n: 7, done: n % 7 }, done: (r) => again ? card('Got It', [r.words], [r.look]) : solved(day, r) });
+    quest.one(pickDaily(day), { replay: again, dots: again ? dots(n) : { n: 7, done: n % 7 }, done: (r) => again ? card('Got It', [r.words], [r.look]) : solved(day, r) });
     ui.say(again ? 'Once more, for the fun of it.' : n ? `Day ${n + 1}. One position, and all the time you like.` : 'One position a day. Take all the time you like.');
   }
   function solved(day, { alone, words, look }) {

@@ -40,7 +40,7 @@ function createReadout(face, inVR) {
   };
 }
 
-export function createRun({ board, ui, control, tock, sfx, later, save, rulesFor, apply, enter, menu, quest, clock, inVR }) {
+export function createRun({ board, ui, control, tock, sfx, later, save, rulesFor, apply, enter, menu, quest, clock, inVR, book }) {
   const state = () => ({ best: 0, runs: 0, seen: [], ...save.json('run', {}) }), face = createReadout(clock.face, inVR);
   let S = state(), turn = 0, live = false, ticking = false, left = 0, solved = 0, missed = 0, was = 0, used = [], q = null, game = null, step = 0; // ticking: it is your turn. was: the best before this run
   const keep = () => save.set('run', S), soon = (secs, fn) => { const t = turn; later(secs, () => { if (live && t === turn) fn(); }); };
@@ -69,12 +69,12 @@ export function createRun({ board, ui, control, tock, sfx, later, save, rulesFor
     if (!good && !done) return miss();
     board.trail([[m.from, 'good'], [m.to, 'good']]);
     if (!done) { soon(0.35, () => { apply(game, q.line[step + 1]); step += 2; card(KINDS[q.kind].title, [KINDS[q.kind].then]); soon(0.4, ready); }); return; }
-    solved++; if (solved > S.best) { S.best = solved; keep(); } // kept at once: leaving in the middle never loses a best
+    book.puzzle(q.kind, 2, 'r', q.rating); solved++; if (solved > S.best) { S.best = solved; keep(); } // kept at once: leaving in the middle never loses a best
     readout(); sfx.coin((solved - 1) % 8); if (solved % 5 === 0) { tock.react('nod'); ui.say(`${solved}! ${pick(['Keep winding.', 'Like clockwork.', 'My gears can hardly keep up.'])}`); } else if (was && solved === was + 1) ui.say('That is a new best. Go on!'); else ui.say('');
     soon(0.45, ask);
   }
   function miss() { // show the right move, then go on
-    missed++; quest.missed(q.id); readout(); sfx.no(); tock.react('think'); ui.say(missed < RULES.misses ? pick(['Not that one. This one.', 'Close. Here it is.', 'Ah. Look here.']) : 'That is three. Here is the last one.');
+    missed++; quest.missed(q.id); book.puzzle(q.kind, 0, 'r', q.rating); readout(); sfx.no(); tock.react('think'); ui.say(missed < RULES.misses ? pick(['Not that one. This one.', 'Close. Here it is.', 'Ah. Look here.']) : 'That is three. Here is the last one.');
     game = new Chess(q.fen); game.move(q.pre); for (const x of q.line.slice(0, step)) game.move(x); board.trail([]);
     soon(0.5, () => { board.sync(game); soon(0.25, () => { const m = apply(game, q.line[step]); board.trail([[m.from, 'good'], [m.to, 'good']]); soon(1.5, () => missed < RULES.misses ? ask() : finish('missed')); }); });
   }
