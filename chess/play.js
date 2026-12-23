@@ -64,7 +64,7 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
     enter('settings'); board.set(START()); const again = (fn, words = '') => () => { fn(); sounds(words); };
     const rows = [
       { label: 'Robot Voice', icon: 'tock', options: [[true, 'On'], [false, 'Off']].map(([v, label]) => ({ label, sel: v === voice.on, on: again(() => { voice.on = v; }, v ? 'Testing, testing. Ah, there I am.' : 'As quiet as a stopped clock.') })) },
-      ...(hall ? hall.SOUNDS.filter(([id]) => id !== 'rain' || hall.time === 'rain').map(([id, label]) => { const n = hall.volume(id); return { label, icon: { fire: 'fire', clocks: 'clock', music: 'music', rain: 'rain' }[id] || 'music', level: n, less: again(() => hall.setVolume(id, Math.max(0, n - 1))), more: again(() => hall.setVolume(id, Math.min(4, n + 1))) }; }) : []),
+      ...(hall ? hall.SOUNDS.filter(([id]) => id !== 'rain' || hall.time === 'rain').map(([id, label]) => { const n = hall.volume(id); return { label, icon: { clocks: 'clock', music: 'music', rain: 'rain' }[id] || 'music', level: n, less: again(() => hall.setVolume(id, Math.max(0, n - 1))), more: again(() => hall.setVolume(id, Math.min(4, n + 1))) }; }) : []),
     ];
     ui.show({ kicker: 'SETTINGS', title: 'Sounds', rows, buttons: [{ label: 'Settings', on: () => settings() }, { label: 'Menu', kind: 'gold', on: () => menu() }] }); ui.say(say);
   }

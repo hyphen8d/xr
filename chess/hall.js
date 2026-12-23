@@ -1,8 +1,8 @@
 // Chess Quest: the hall as one thing. Builds it, runs what moves (fire, dust, clouds, clocks), and keeps the player's
 // choices: the time of day and how loud each background sound is. Nothing here moves the camera.
-//   hall.TIMES, hall.time, hall.setTime('night')      hall.SOUNDS, hall.volume('fire'), hall.setVolume('fire', 0..4)
+//   hall.TIMES, hall.time, hall.setTime('night')      hall.SOUNDS, hall.volume('music'), hall.setVolume('music', 0..4)
 import * as THREE from 'three';
-import { buildRoom, LANTERNS, FIRE, at } from './room.js';
+import { buildRoom, LANTERNS, at } from './room.js';
 import { furnish } from './furnish.js';
 import { createOutside, noiseTexture, SKIES } from './outside.js';
 import { createSkylight } from './skylight.js';
@@ -12,8 +12,8 @@ import { createCat } from './cat.js';
 import { canvasTexture, merge, seeded } from './kit.js';
 import { Save } from './save.js';
 
-const TIMES = [['sunset', 'Sunset'], ['night', 'Night'], ['rain', 'Rainy Evening']], SOUNDS = [['fire', 'Fire'], ['clocks', 'Clocks'], ['music', 'Music'], ['rain', 'Rain']];
-const FIRST = { time: 'sunset', fire: 2, clocks: 1, music: 2, rain: 2 };
+const TIMES = [['sunset', 'Sunset'], ['night', 'Night'], ['rain', 'Rainy Evening']], SOUNDS = [['clocks', 'Clocks'], ['music', 'Music'], ['rain', 'Rain']];
+const FIRST = { time: 'sunset', clocks: 1, music: 2, rain: 2 };
 
 function flames(noise) { // two flat sheets of fire, one behind the other
   const o = new THREE.Object3D(), parts = [[0.12, 0.92, 0], [-0.06, 0.8, 0.5]].map(([z, w, c]) => { o.position.copy(at(-80, 6.62 - z, 0.47)); o.lookAt(0, 0.47, 0); o.updateMatrix(); return { g: new THREE.PlaneGeometry(w, 0.78), color: new THREE.Color(c, 0, 0), matrix: o.matrix.clone() }; });
@@ -44,7 +44,7 @@ export function createHall({ scene, renderer, time = null, often = false }) {
   const root = new THREE.Group(); scene.add(root); scene.background = new THREE.Color(0x1a1730); scene.fog = new THREE.Fog(0x2a2038, 6, 26);
   const hemi = new THREE.HemisphereLight(0xdcd4ff, 0x5c4a44, 1.6), key = new THREE.DirectionalLight(0xffecd2, 2.0), rim = new THREE.DirectionalLight(0xff9a62, 0.9); key.position.set(-1.2, 3.2, 1.6); rim.position.set(2, 1.4, -2.4); scene.add(hemi, key, rim);
   const things = furnish(buildRoom(scene, root), root), noise = noiseTexture(), out = createOutside(noise), fire = flames(noise), dust = motes(), glows = halos(), mood = createMood(), cat = createCat(); root.add(out.mesh, out.roof, fire.m, dust.m, glows, mood.mesh, cat.mesh);
-  const sound = createAmbience({ fire: FIRE, clock: things.clock }), saved = Save.json('hall', null), set = { ...FIRST, ...(saved && typeof saved === 'object' ? saved : {}) }; if (time) set.time = time; if (!SKIES[set.time]) set.time = 'sunset';
+  const sound = createAmbience({ clock: things.clock }), saved = Save.json('hall', null), set = { ...FIRST, ...(saved && typeof saved === 'object' ? saved : {}) }; if (time) set.time = time; if (!SKIES[set.time]) set.time = 'sunset';
   const sky = createSkylight({ uniforms: out.uniforms, sound, often }); root.add(...sky.meshes);
   for (const [k] of SOUNDS) set[k] = Math.max(0, Math.min(4, Math.round(+set[k]) || 0)); // whatever was saved, stay in range
 

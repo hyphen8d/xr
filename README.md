@@ -318,7 +318,7 @@ Open [`/xr/robot/?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) (or **Robo
 
 ## Chess With Old Tock
 
-You sit at a wooden table in a clock tower hall, with a crackling fireplace, bookshelves, trophies, a clockmaker's workbench, a telescope and a collection of clocks, from a cuckoo clock to one with chess pieces for numbers, that all show the right time. Across from you is **Old Tock**, a clockwork chess coach with a moustache. Gears turn behind the glass in his chest, under a real clock (it shows the right time). His eyelids, brows and moustache show his mood, he strokes his moustache when he thinks, and he picks up his own pieces by hand and carries them across the board.
+You sit at a wooden table in a clock tower hall, with a glowing fireplace, bookshelves, trophies, a clockmaker's workbench, a telescope and a collection of clocks, from a cuckoo clock to one with chess pieces for numbers, that all show the right time. Across from you is **Old Tock**, a clockwork chess coach with a moustache. Gears turn behind the glass in his chest, under a real clock (it shows the right time). His eyelids, brows and moustache show his mood, he strokes his moustache when he thinks, and he picks up his own pieces by hand and carries them across the board.
 
 The home menu has three big choices, **Play**, **Challenges** and **Lessons**, with **Free Board** and **Settings** below.
 
@@ -343,7 +343,7 @@ The home menu has three big choices, **Play**, **Challenges** and **Lessons**, w
   - **Checkers.** On the chessboard, with ivory and copper discs. The usual rules: a jump has to be taken (the piece glows), one jump leads on to the next, and a disc that gets all the way across gets a gold crown and can go backward. Your game is kept if you leave.
   - **Blackjack.** Old Tock deals, you Hit or Stand, and the bets are brass gears, never money. Closest to 21 without going over wins. The jacks, queens and kings are a knight, a queen and a king. A Blackjack (21 with two cards) wins twice the bet, which makes the odds about even. Start with 50 gears; if they run out he gives you 50 more, so nobody is ever stuck. Your gears are kept. It is all luck and good choices, so he doesn't get harder here. The first time, he teaches it with one practice hand. How To Play brings the practice back.
   - **Cups.** He hides a brass gear under one of three cups and slides them about with both hands. Point to the right one and the next round is faster, with more moves and, from round 5, moves he takes back halfway. Each shuffle starts slow and builds up. His hands trade cups in the middle, so his arms never cross. One miss ends the run, and your best round is kept. The gear really stays under its cup, so sharp eyes can always follow it.
-- **Settings.** Table height (in the headset), Old Tock's coaching, the chess set and the hall's time of day. The **Sounds** button opens a page with Old Tock's voice and the volume of the fire, clocks, music and (when it rains) the rain.
+- **Settings.** Table height (in the headset), Old Tock's coaching, the chess set and the hall's time of day. The **Sounds** button opens a page with Old Tock's voice and the volume of the clocks, music and (when it rains) the rain.
 - **Coach.** In a full game, Old Tock stops you before a big mistake, tells you why ("Black's bishop can take your queen on g4", or White's when you play Black) and lets you **Take Back** or **Keep It**. He also points out good finds, like a fork. **Coach Off** (in Settings) keeps him quiet.
 - **Train.** The gold button on the home menu: about ten minutes that Old Tock plans. A warm up (two puzzles that got away), three puzzles on the skill that needs it most, then a real game with one goal, like "Is My Queen Safe?", picked from the mistakes in your last games. The goal stays on the card and counts up. Ten of your moves, or the end of the game, finish the training, and you can keep playing. He ends with what you did best. **Pick Another Skill** swaps the middle part, and **Stop Here** stops at any time: the parts you finished stay finished for the rest of the day. Skipping a day costs nothing.
 - **My Skills.** A clockwork machine that stands where the board does, with a gear for each of seven skills: free pieces, escaping check, safe pieces, forks, checkmates, pins and clever tricks. Shiny and fast means going well lately, rusty and still means slipping or not used for ten days, and one good practice cleans it. Up to five green lamps under a gear show everything ever solved, in puzzles and in real games, and never go out. The ten gold jewels along the front are finished trainings. Tap a gear (or touch it in the headset) to see how it's doing and practice it. Two empty pegs wait for later.
@@ -630,8 +630,7 @@ chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   dad.jpg           the painting of Dad in a top hat
   outside.js        the view from the windows (one shader): sky, clouds, city lights, rain on the glass; the times of day
   skylight.js       light through the glass roof, shooting stars, lightning far off
-  ambience.js       fire, clock ticks, rain and the music box
-  sounds/           the fire recording (CC0, credit in sounds/README.md)
+  ambience.js       clock ticks, rain and the music box
   kit.js            shape and texture helpers, bake() merges a model into a few draw calls
   engine.js         runs Stockfish in a worker: think(fen, { depth }), speedTest()
   sfx.js            WebAudio wood clicks, coins and chimes

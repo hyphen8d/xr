@@ -32,7 +32,6 @@ export const NEWS = [
     ],
     better: [
       ['kind', 'Kinder when you lose.', 'Old Tock tips his key and tells you something you did well.'],
-      ['fire', 'A real crackling fire.', 'The sound comes from a real fireplace now.'],
       ['sounds', 'Sounds have their own page.', 'Settings is shorter, and its buttons are bigger in the headset.'],
       ['hall', 'More to see in the hall.', 'A clockmaker\'s workbench, a telescope, a cosy sofa and curtains.'],
       ['glow', 'The hall feels cosier.', 'The fire and lamps light up the floor, the furniture has shadows, and the wood looks like wood.'],

@@ -24,7 +24,7 @@ export const KEYS = {
   secret: 'chess:secret', // { found: true, four: { won, lost, drawn, level } } the game behind Old Tock's key, once it's found, and how it stands (four.js); liars: from Liar's Dice, taken out in December 2026, left alone; jack: { taught, gears, best, won, lost, tied, bet } Blackjack (jack.js); cups: { best, plays } Cups (cups.js). level: how tightly he is wound for it
   checkers: 'chess:checkers', // { score: { won, lost, drawn, level }, game: { g: 64 numbers, who, opener, quiet } | null, opener } Checkers, and the game being played (checkers.js)
   news: 'chess:news',   // ['voice', ...] the ids of the What's New lines already seen, for the dot on the start card (news.js)
-  hall: 'chess:hall',   // { time: 'sunset' | 'night' | 'rain', fire, clocks, music, rain: 0..4 } the hall's look and background volumes (hall.js)
+  hall: 'chess:hall',   // { time: 'sunset' | 'night' | 'rain', clocks, music, rain: 0..4 } the hall's look and background volumes (hall.js). Older saves also hold fire, which nothing reads now
 };
 export const SCHEMA = 1;
 const SCHEMA_KEY = 'chess:schema', BACKUP_KEY = 'chess:backup';
