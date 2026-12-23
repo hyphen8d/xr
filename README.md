@@ -338,7 +338,7 @@ The home menu has three big choices, **Play**, **Challenges** and **Lessons**, w
 - **Beating him.** A hush falls, his king tips over and rolls, then every clock chimes, the cuckoo pops out, the fire leaps, gears and gold sparks rain down and Old Tock throws up his hands. The first win on a level goes on: he bows, hands you its trophy and shows you where it goes. In the headset he holds out a fist to bump with your own. It takes about ten seconds, and a tap or a pinch skips it. Later wins on the same level get a shorter one. Beating Level 6 adds fireworks over the glass roof. The headset's view is never moved. On a screen the camera turns to the fireplace and the sky, unless the device is set to reduce motion. If you lose, he tips his key and tells you something you did well.
 - **Trophies.** One for each level, from a copper pawn to a golden king, lined up on the shelf over the fireplace (to your left at the table) with your winning move engraved on the base. **Trophies** under the levels brings one to the table so you can read it. Levels beaten before there were trophies count too.
 - **The way in.** On an iPad, phone or computer the camera drifts slowly round the hall behind the start card, past the fire, the clocks and the glass roof. Press Play and it swoops down into your seat while Old Tock looks up at you. The full swoop takes about three seconds and plays once a day, then it's a short glide. Tap or press any key to skip it. Devices set to reduce motion keep a still view, and so does the headset.
-- **What's New.** The version in the corner of the start card opens a running list of what's new, better and fixed, newest version first, older ones folded up. A dot shows when there's something you haven't seen. It isn't in the headset's hall.
+- **What's New.** The version in the corner of the start card opens a short list of what there is to try, newest version first, older ones folded up. A dot shows when there's something you haven't seen. It isn't in the headset's hall.
 - **A secret.** Tap, click or point at the wind-up key on top of Old Tock's head while the menu is open (on a phone held upright he isn't on the menu, so turn it sideways) and he brings out his secret games, for a break between trainings. The key is the only way in: they aren't on the chess menu. In all but the luck games he is wound one turn tighter each time you beat him and one looser each time he wins, so it stays close. The first two and Blackjack have a Hint, the first two a Take Back, and all three a Start Over that asks first.
   - **Four In A Row.** Drop discs into a walnut and brass frame and get four in a line before he does. He carries his own discs over by hand.
   - **Checkers.** On the chessboard, with ivory and copper discs. The usual rules: a jump has to be taken (the piece glows), one jump leads on to the next, and a disc that gets all the way across gets a gold crown and can go backward. Your game is kept if you leave. Pick Hologram as the chess set in Settings and the discs turn into light too, white against red, with crowns of gold light and sparks when one is taken.
@@ -610,7 +610,7 @@ chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   ui.js             the card (buttons, picture tiles, settings rows) and Old Tock's speech bubble: canvas signs in VR, HTML on a screen
   icons.js          every icon and the six rank badges, as paths drawn on canvas or as SVG
   flyby.js          the way in on a screen: the slow drift round the hall behind the start card (TOUR), then the swoop into the seat
-  news.js           the What's New card on the start page, and its lines (NEWS): every change adds one there
+  news.js           the What's New card on the start page, and its lines (NEWS): about ten short ones a version
   news-voice.jpg    its picture for Beta 3
   celebrate.js      what happens when you win: the order of the show, the falling king, the fist bump, and praise(), the true kind word after a loss
   sparks.js         gold sparks, fireworks and falling gears (two draw calls, only while they're in the air)
@@ -652,7 +652,43 @@ To add a game, make a new folder next to `stomp/` and add a tile for it in the r
 
 ### Chess With Old Tock
 
-Chess With Old Tock has its own version number. From Beta 2 on, its notes are sorted into **New**, **Better** and **Fixed**. The version being built (Beta 3 now) collects its changes in [`chess/news.js`](chess/news.js), which the What's New card shows. They are copied here when Matthew says it's done.
+Chess With Old Tock has its own version number. From Beta 2 on, its notes are sorted into **New**, **Better** and **Fixed**. Every change goes here in full, under the version being built. The What's New card ([`chess/news.js`](chess/news.js)) shows only the short version: about ten things to try.
+
+**Beta 3** (December 2026): Old Tock comes to life, trains you, and has a hall worth exploring.
+
+**New**
+
+- **Train:** a gold button for about ten minutes that Old Tock plans: a warm up, three puzzles on the skill that needs it most, and a game with one goal.
+- **My Skills:** a clockwork machine with a gear for each of seven chess skills. The better it's going, the faster the gear spins. Old Tock remembers how every skill is going, and every finished game.
+- **Six levels of Old Tock** instead of six robots. Beat one to open the next. Earlier wins still count.
+- **Old Tock talks,** a word at a time, in a gruff clockwork voice.
+- **Old Tock reacts:** he watches the piece you pick up, leans in when it gets tense, drums his fingers, and grumbles when you take his queen.
+- **Beating him is a celebration,** with a fist bump in the headset, and fireworks for Level 6.
+- **Six trophies** over the fireplace, one for each level, with your winning move engraved.
+- **Hologram chess set,** Colson's idea: ice white against red, with sparks when a piece is taken.
+- **Purple leather gloves** in the headset, with gold stitches, brass knuckles and a gear on the back.
+- **Look Around** on an iPad, phone or computer: see the hall from your own seat.
+- **The way in:** on a screen, the camera drifts round the hall behind the start card, then swoops into your seat.
+- **Five secret games** behind the key on Old Tock's head: Four In A Row, Checkers, Blackjack, Cups and Colors. Checkers turns to light with the Hologram set, and most of the games have a Start Over.
+- **In the hall:** a cat asleep by the fire, a clock collection, and Dad's portrait in a top hat.
+- **What's New:** this list's short version, behind the version on the start card.
+
+**Better**
+
+- **Kinder when you lose:** Old Tock tips his key and tells you something you did well.
+- **Sounds have their own page,** so Settings is shorter, with bigger buttons in the headset.
+- **More to see in the hall:** a clockmaker's workbench, a telescope, a sofa, curtains, a globe of the real world, and plants.
+- **A cosier hall:** firelight and lamplight on the floor, shadows under the furniture, and real wood grain.
+- **The number, square or piece that matters** lights up in color.
+- **A new logo** with Old Tock's face, and a gold heart for Colson under it.
+- **No fire sound** any more. The fire still glows.
+
+**Fixed**
+
+- Old Tock no longer floats: he has a stool.
+- Beating Level 6 no longer stops the next game from opening.
+- The pillars reach the roof, and each one carries a beam.
+- The trays for captured pieces stay on the table in every view.
 
 **Beta 2** (December 2026): more ways to play and practise, and a much bigger board on an iPad.
 

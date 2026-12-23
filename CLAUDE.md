@@ -28,4 +28,4 @@ WebXR games for Colson (a kid) to play on a Meta Quest 3S, served by GitHub Page
 ## Shipping
 - Work on your `claude/...` branch and open a PR against `main`. Matthew merges from a card in the project thread.
 - Merging to `main` deploys automatically. Allow about a minute, then reload on the Quest.
-- Update the README when you add a feature, a module or a test link. For a change Colson will notice, add a kid-friendly entry at the top of `NEWS` in `stomp/news.js`. For Chess With Old Tock, every change Colson would notice adds one line to the top version of `NEWS` in `chess/news.js` in the same PR.
+- Update the README when you add a feature, a module or a test link. For a change Colson will notice, add a kid-friendly entry at the top of `NEWS` in `stomp/news.js`. For Chess With Old Tock, every change Colson would notice goes in the README's release notes instead, under the version being built. The What's New card (`NEWS` in `chess/news.js`) stays at about ten short lines a version: reword a line that fits, and add one only for something new to try. The top of that file says how.
