@@ -46,7 +46,7 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
     enter('menu'); board.set(START());
     ui.show({ kicker: 'CHESS WITH OLD TOCK', title: 'What Shall We Do?', hero: train.hero(),
       tiles: [{ label: match.saved() ? 'Continue' : 'Play', sub: LEVELS[match.savedRobot()]?.label || 'Six Levels', icon: 'tock', on: () => (match.saved() ? match.open() : match.pick()) }, { label: 'Challenges', sub: 'Find The Move', icon: 'target', on: () => quest.open() }, { label: 'Lessons', sub: 'Every Piece', icon: 'book', on: () => lessons() }],
-      buttons: [skills.button(), daily.button(), ...(match.saved() && !inVR() ? [{ label: 'New Game', on: () => match.renew() }] : []), { label: 'Free Board', on: () => free() }, ...(four.found ? [four.button()] : []), ...(match.review.last() ? [{ label: 'Review Last Game', icon: 'chat', on: () => match.review.open() }] : []), { label: 'Settings', on: () => settings() }] });
+      buttons: [skills.button(), daily.button(), ...(match.saved() && !inVR() ? [{ label: 'New Game', on: () => match.renew() }] : []), { label: 'Free Board', on: () => free() }, ...(match.review.last() ? [{ label: 'Review Last Game', icon: 'chat', on: () => match.review.open() }] : []), { label: 'Settings', on: () => settings() }] });
     ui.say(hello ? `Good evening. I am Old Tock. ${train.count ? 'Shall we train?' : 'Ten minutes with me, and your gears will shine.'}` : train.words()); if (hello) tock.react('nod'); book.wake();
   }
   // ---- settings. The hall (hall.js) and the chess sets (pieces.js) say what they offer; a row is only here if they do.

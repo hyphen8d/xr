@@ -1,5 +1,5 @@
 // Chess With Old Tock: Four In A Row, the game he keeps for a break between trainings. Found by tapping the wind-up key on
-// top of his head (secret.js); after that it has a button on the home menu. A walnut and brass frame stands where the
+// top of his head (secret.js), every time: Matthew wants it kept apart from the chess menu. A walnut and brass frame stands where the
 // board was. Tap a column (or point at it, or push it with a finger) and your disc drops in; he carries his over by hand.
 // He is wound one turn tighter each time you beat him, and one looser each time he wins (WOUND in fourmind.js).
 //   const four = createFour({ ...play.js's parts, scene, camera, renderer, sparks, soon })
@@ -69,7 +69,7 @@ export function createFour({ scene, camera, renderer, board, ui, tock, sfx, spar
   function show() {
     const you = yours && !over, s = score(), n = s.won + s.lost + s.drawn;
     ui.show({ kicker: 'FOUR IN A ROW', title: you ? 'Your Turn' : 'Old Tock Is Thinking', body: [moves.length > 2 ? (n ? `You ${s.won}, Old Tock ${s.lost}.` : 'Across, down or slanted all count.') : inVR() ? 'Point at a column, or push it with a finger.' : 'Tap a column to drop your disc. Get four in a row.'],
-      buttons: [...(you ? [{ label: 'Hint', kind: 'gold', on: hint }] : []), ...(you && moves.filter(m => m.who === 1).length ? [{ label: 'Take Back', on: back }] : []), { label: 'Menu', on: () => menu() }] });
+      buttons: [...(you ? [{ label: 'Hint', kind: 'gold', on: hint }] : []), ...(you && moves.filter(m => m.who === 1).length ? [{ label: 'Take Back', on: back }] : []), { label: 'Back To Chess', icon: 'home', on: () => menu() }] });
   }
   function open() {
     enter('four'); if (!root) build(); on = true; hover = -1; board.root.visible = false; root.visible = true; aside(true); if (!kept.found) keep({ found: true }); opener = 1; fresh();
@@ -104,7 +104,7 @@ export function createFour({ scene, camera, renderer, board, ui, tock, sfx, spar
     over = true; yours = false; const s = score(), kind = !l ? 'drawn' : l.who === 1 ? 'won' : 'lost', level = Math.max(0, Math.min(WOUND.length - 1, s.level + (kind === 'won' ? 1 : kind === 'lost' ? -1 : 0))), now = { ...s, [kind]: s[kind] + 1, level }; keep({ four: now }); won = l?.cells || []; opener = 3 - opener;
     if (kind === 'won') { sfx.win(); tock.react('cheer'); tock.whirl(1.5); spin = 3; sparks.gears(18, 0.8); for (const i of won) sparks.burst(p.set(X(Math.floor(i / ROWS)), Y(i % ROWS), FRONT + 0.01), 14, 0.5, { life: 0.8, g: 0.6 }); } else if (l) { sfx.coin(2); tock.react('tip'); } else tock.react('nod');
     ui.say(pick(SAY[kind === 'won' ? 'won' : kind === 'lost' ? 'lost' : 'draw']));
-    ui.show({ kicker: 'FOUR IN A ROW', title: kind === 'won' ? 'You Won!' : l ? 'Old Tock Wins' : 'Draw', body: [`You ${now.won}, Old Tock ${now.lost}${now.drawn ? `, draws ${now.drawn}` : ''}.`, ...(kind === 'won' && level > s.level ? ['He winds his springs one turn tighter.'] : [])], buttons: [{ label: 'Play Again', kind: 'gold', on: fresh }, { label: 'Menu', on: () => menu() }] });
+    ui.show({ kicker: 'FOUR IN A ROW', title: kind === 'won' ? 'You Won!' : l ? 'Old Tock Wins' : 'Draw', body: [`You ${now.won}, Old Tock ${now.lost}${now.drawn ? `, draws ${now.drawn}` : ''}.`, ...(kind === 'won' && level > s.level ? ['He winds his springs one turn tighter.'] : [])], buttons: [{ label: 'Play Again', kind: 'gold', on: fresh }, { label: 'Back To Chess', icon: 'home', on: () => menu() }] });
   }
 
   // ---- drawing: every disc is where its path, his hand or its fall puts it
@@ -124,8 +124,7 @@ export function createFour({ scene, camera, renderer, board, ui, tock, sfx, spar
   // ---- choosing a column
   const front = new THREE.Plane(V(0, 0, 1), -FRONT), hit = V(0, 0, 0), column = (q) => Math.abs(q.x) < WIDE / 2 && q.y > TOP + 0.01 && q.y < OVER + 0.05 ? Math.min(COLS - 1, Math.max(0, Math.round(q.x / CELL + (COLS - 1) / 2))) : -1;
   const api = {
-    open, stop, update, FACES, get on() { return on; }, get found() { return !!kept.found; }, get state() { return { grid, yours, over, level: score().level, hover, tip }; },
-    button: () => ({ label: 'Four In A Row', icon: 'four', on: () => open() }),
+    open, stop, update, FACES, get on() { return on; }, get state() { return { grid, yours, over, level: score().level, hover, tip }; },
     ray(r) { if (!on || !yours || r.direction.z >= 0 || !r.intersectPlane(front, hit)) return null; const i = column(hit); return i < 0 ? null : { d: hit.distanceTo(r.origin), i }; },
     near(q) { if (!on || !yours) return null; const d = q.z - FRONT, i = column(q); return i < 0 || d > 0.05 || d < -0.05 ? null : { d, i }; },
     heat(i) { hover = i; }, press,
