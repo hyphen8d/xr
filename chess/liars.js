@@ -34,7 +34,7 @@ function cup(color, trim) { // upside down, its rim at 0: leather with brass ban
 
 export function createLiars({ scene, board, ui, tock, sfx, sparks, store, enter, exit, soon, inVR }) {
   let root = null, on = false, turn = 0, kinds = [], glow = null, cups = [], sign = null, all = [], left = [5, 5], first = 0, who = 0, hands = [[], []], claim = null, by = 0, mine = { n: 1, f: 1 }, heard = [], phase = 'off', bluff = false, zones = [], hot = -1, lit = [], time = 0, note = '', found = null; // found: how many there really were
-  const score = () => ({ won: 0, lost: 0, level: 0, left: null, ...store.data.liars }), keep = (more) => store.keep({ liars: { ...score(), ...more } }), wait = (secs, fn) => { const t = turn; soon(secs, () => { if (on && t === turn) fn(); }); }, total = () => left[0] + left[1];
+  const score = () => ({ won: 0, lost: 0, level: 0, left: null, ...store.data.liars }), keep = (more) => store.keep({ liars: { ...score(), ...more } }), wait = (secs, fn) => { const t = turn; soon(secs, () => { if (on && t === turn) fn(); }); }, total = () => (phase === 'try' ? 5 : left[0] + left[1]);
   const M = new THREE.Matrix4(), S = V(1, 1, 1), q = new THREE.Quaternion(), p = V(0, 0, 0), grip = new THREE.Object3D(); grip.userData.type = 'p'; grip.scale.setScalar(0.156); // what his hand follows (tock.carry): the top of his cup
 
   function build() { // made the first time it's needed
@@ -58,7 +58,7 @@ export function createLiars({ scene, board, ui, tock, sfx, sparks, store, enter,
   function draw() {
     const g = sign.material.map.image.getContext('2d'), F = (px) => { g.font = `${px}px "Lilita One", system-ui, sans-serif`; }, box = (x, y, w, h, r, f, s) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = f; g.fill(); if (s) { g.lineWidth = 8; g.strokeStyle = s; g.stroke(); } };
     const face = (f, x, y, s, dim, ringed) => { box(x, y, s, s, s * 0.2, dim ? '#4a4538' : '#f4ead2', ringed ? '#f2b84b' : null); for (const [a, b] of PIPS[f]) { g.beginPath(); g.arc(x + s / 2 + a * s * 0.26, y + s / 2 - b * s * 0.26, s * (f === 1 ? 0.14 : 0.092), 0, 7); g.fillStyle = dim ? '#25221b' : f === 1 ? '#c23b2a' : '#1c2740'; g.fill(); } };
-    g.fillStyle = '#152033'; g.fillRect(0, 0, PW, PH); g.textAlign = 'center'; g.textBaseline = 'middle'; zones = []; const you = phase === 'yours';
+    g.fillStyle = '#152033'; g.fillRect(0, 0, PW, PH); g.textAlign = 'center'; g.textBaseline = 'middle'; zones = []; const you = yours();
     g.fillStyle = '#f2b84b'; const head = note || (claim ? `${by ? 'Old Tock Says' : 'You Say'} ${say(claim).replace(/^./, c => c.toUpperCase())}` : you ? 'You Go First' : 'Old Tock Goes First'); let px = you ? 66 : 84; F(px); while (g.measureText(head).width > PW - 60) F(px -= 4); g.fillText(head, PW / 2, you ? 56 : 80);
     if (you) {
       const less = lowest(mine.f) < mine.n, more = mine.n < total(), b = (i, x, sign_, ok) => { box(x, 130, 108, 150, 30, ok ? '#33507f' : '#1e2a45', hot === i && ok ? '#f2b84b' : null); g.fillStyle = ok ? '#fbf4e4' : '#5a6785'; g.fillRect(x + 30, 199, 48, 12); if (sign_) g.fillRect(x + 48, 181, 12, 48); zones.push({ i, x, y: 116, w: 108, h: 190, ok }); };
@@ -66,22 +66,35 @@ export function createLiars({ scene, board, ui, tock, sfx, sparks, store, enter,
     } else if (claim) { const n = found ?? claim.n, s = Math.min(120, (PW - 80) / n - 14), w = n * (s + 14) - 14; for (let i = 0; i < n; i++) face(claim.f, (PW - w) / 2 + i * (s + 14), 225 - s / 2, s); }
     sign.material.map.needsUpdate = true;
   }
+  const yours = () => phase === 'yours' || phase === 'try'; // try: your turn in the practice round
   const lowest = (f) => (!claim ? 1 : f > claim.f ? claim.n : claim.n + 1);
   function press(i) {
-    if (!on || phase !== 'yours' || !zones.find(z => z.i === i)?.ok) return; if (i < 2) mine.n += i ? 1 : -1; else { mine.f = i - 1; mine.n = Math.max(mine.n, lowest(mine.f)); if (!beats(mine, claim)) mine.n = lowest(mine.f); } sfx.click(); draw(); show();
+    if (!on || !yours() || !zones.find(z => z.i === i)?.ok) return; if (i < 2) mine.n += i ? 1 : -1; else { mine.f = i - 1; mine.n = Math.max(mine.n, lowest(mine.f)); if (!beats(mine, claim)) mine.n = lowest(mine.f); } sfx.click(); draw(); show();
   }
 
   // ---- a round
   const sizes = () => `You have ${dice(left[0])}, he has ${left[1]}.`, other = { label: 'Other Games', icon: 'list', on: () => exit() };
   function show() {
+    if (phase === 'try') return trying();
     if (phase !== 'yours') return ui.show({ kicker: 'LIAR\'S DICE', title: phase === 'roll' ? 'Rolling' : 'Old Tock Is Thinking', body: [claim ? `You said ${say(claim)}.` : sizes()], buttons: [other] });
     const can = beats(mine, claim) && mine.n <= total();
     ui.show({ kicker: 'LIAR\'S DICE', title: claim ? `He Says ${big(say(claim))}` : 'You Go First', body: [claim ? `Go higher, or call him a liar. ${sizes()}` : `How many are there, counting his? ${sizes()}`], buttons: [...(can ? [{ label: `Say ${big(say(mine))}`, kind: 'gold', icon: 'chat', on: speak }] : []), ...(claim ? [{ label: 'Liar!', kind: 'teal', icon: 'target', on: () => call(0) }] : []), { label: 'Hint', on: hint }, other] });
   }
-  function open() { enter('liars'); if (!root) build(); on = true; board.root.visible = false; root.visible = true; const s = score(); left = [5, 5]; hands = [[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]; phase = 'roll'; note = 'Liar\'s Dice'; claim = found = null; lit = []; if (s.left?.every?.(n => n > 0 && n < 6)) { left = [...s.left]; first = s.first ? 1 : 0; } for (const k of [0, 1]) under(k); gone(); for (const d of all) { d.p.copy(d.to); d.q.copy(d.turn); } draw(); if (s.left) { ui.say('Welcome back. I kept count of the dice.'); wait(1.2, round); show(); } else s.won + s.lost ? fresh() : rules(); }
-  function rules() {
-    ui.say('A game for good fibbers. Listen closely.'); ui.show({ kicker: 'LIAR\'S DICE', title: 'How To Play', body: ['We each roll five dice. You see only yours.', 'Take turns saying how many of one number we have together. Go higher each time.', 'Think it is a fib? Say "Liar!" and we count. Whoever was wrong loses a die.'], buttons: [{ label: 'Roll The Dice', kind: 'gold', icon: 'next', on: fresh }, other] });
+  function open() { enter('liars'); if (!root) build(); on = true; board.root.visible = false; root.visible = true; const s = score(); left = [5, 5]; hands = [[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]; phase = 'roll'; note = 'Liar\'s Dice'; claim = found = null; lit = []; if (s.left?.every?.(n => n > 0 && n < 6)) { left = [...s.left]; first = s.first ? 1 : 0; } for (const k of [0, 1]) under(k); gone(); for (const d of all) { d.p.copy(d.to); d.q.copy(d.turn); } draw(); if (s.left && s.taught) { ui.say('Welcome back. I kept count of the dice.'); wait(1.2, round); show(); } else s.taught ? fresh() : lesson(); }
+  // ---- the first time (and from How To Play): a practice round with his cup off and a line for each step. No dice are lost
+  let trying = () => {};
+  function lesson() {
+    turn++; phase = 'lesson'; left = [5, 5]; hands = [[2, 4, 4, 5, 6], [1, 3, 4, 4, 6]]; claim = found = null; lit = []; heard = []; note = 'Practice Round'; for (const c of cups) c.userData.up = 0; for (const k of [0, 1]) row(k, 0.2); draw();
+    const done = () => { keep({ taught: true }); const s = score(); if (!s.left) return fresh(); left = [...s.left]; first = s.first ? 1 : 0; round(); }, skip = { label: 'Skip', icon: 'next', on: done }, light = (f) => { lit = [...of(0), ...of(1)].filter(d => hands[d.side][d.i] === f); };
+    const step = (title, body, label, go, more = {}) => ui.show({ kicker: 'LIAR\'S DICE', title, body, buttons: [{ label, kind: 'gold', icon: 'next', on: go, ...more }, skip, other] });
+    const five = () => { ui.say('And that is the whole game!'); lit = []; found = null; claim = null; note = 'Ready?'; draw(); step('Now For Real', ['Whoever was wrong loses a die. Lose all five and you lose the game.', 'This time my cup stays down. You only see your own dice, so you have to guess!'], 'Roll The Dice', done); };
+    const four = () => { phase = 'lesson'; light(6); found = 2; note = 'Two 6s: A Bluff!'; draw(); sfx.win(); tock.react('grumble'); ui.say('Bah! You caught me.'); step('You Caught Me!', [`I said ${say(claim)}, but there are only two. I was wrong, so I would lose a die.`, 'If it had been true, you would lose one instead.'], 'Next', five); };
+    const three = () => { phase = 'lesson'; claim = { n: Math.max(6, mine.n + 1), f: 6 }; by = 1; lit = []; draw(); sfx.coin(1); tock.mood('sly', 4); tock.twitch(4); ui.say(`Hmm. I say ${say(claim)}!`); step('Do You Believe Me?', [`I say there are ${say(claim)}. Count the 6s on the table.`, 'And watch the gear on my ear. It twitches when I fib!'], 'Liar!', four, { kind: 'teal', icon: 'target' }); };
+    const two = () => { phase = 'try'; lit = []; mine = { n: 3, f: 4 }; trying = () => step('Now Go Higher', ['Say more dice, like three 2s. Or the same number with a higher face, like two 5s.', 'Pick on the board: - and + for how many, then a face.'], `Say ${big(say(mine))}`, () => { claim = { ...mine }; by = 0; sfx.coin(2); three(); }, { icon: 'chat' }); draw(); trying(); };
+    const one = () => { claim = { n: 2, f: 4 }; by = 1; note = ''; light(4); draw(); sfx.coin(1); ui.say('I say two 4s.'); step('I Make A Claim', ['Two 4s means: in all the dice, yours and mine together, there are at least two 4s.', 'Count the glowing ones. There are four, so what I said is true.'], 'Next', two); };
+    ui.say('First a practice round. I will show you my dice, just this once.'); step('Five Dice Each', ['The front ones are yours. The copper ones are mine.', 'In a real game you never see mine.'], 'Next', one);
   }
+  const howTo = { label: 'How To Play', icon: 'chat', on: () => lesson() };
   function fresh() { left = [5, 5]; first = Math.random() < 0.5 ? 0 : 1; if (!(score().won + score().lost)) first = 0; round(); }
   function round() {
     turn++; keep({ left, first }); claim = found = null; heard = []; note = 'Rolling'; lit = []; phase = 'roll'; hands = left.map(n => roll(n)); gone(); for (const k of [0, 1]) { cups[k].userData.up = 0.13; under(k); } draw(); show(); ui.say(pick(SAY.roll)); grip.position.copy(CUPS[1]); tock.carry(grip, 0.45, 1.5);
@@ -108,13 +121,13 @@ export function createLiars({ scene, board, ui, tock, sfx, sparks, store, enter,
     wait(2.6 + hits.length * 0.32, () => {
       found = n; note = `${big(say({ n, f: claim.f }))}: ${truth ? 'True!' : 'A Bluff!'}`; draw(); left[loser]--; first = loser; const over = !left[loser]; if (!over) keep({ left, first }); gone(); const dieOut = all.find(d => d.side === loser && d.i === left[loser]); lit = lit.filter(d => d !== dieOut); sfx[loser ? 'take' : 'no']();
       if (over) return end(loser); if (loser) tock.react(side ? 'no' : bluff ? 'grumble' : 'no'); else tock.react('nod'); ui.say(pick(SAY[side ? (truth ? 'fooled' : 'got') : truth ? 'honest' : 'caught']));
-      ui.show({ kicker: 'LIAR\'S DICE', title: loser ? 'He Loses A Die!' : 'You Lose A Die', body: [`There ${n === 1 ? 'is' : 'are'} ${say({ n, f: claim.f })}, and ${side ? 'you' : 'he'} said ${say(claim)}.`, sizes()], buttons: [{ label: 'Next Round', kind: 'gold', icon: 'next', on: round }, other] });
+      ui.show({ kicker: 'LIAR\'S DICE', title: loser ? 'He Loses A Die!' : 'You Lose A Die', body: [`There ${n === 1 ? 'is' : 'are'} ${say({ n, f: claim.f })}, and ${side ? 'you' : 'he'} said ${say(claim)}.`, sizes()], buttons: [{ label: 'Next Round', kind: 'gold', icon: 'next', on: round }, howTo, other] });
     });
   }
   function end(loser) {
     turn++; phase = 'over'; const s = score(), won = loser === 1, level = Math.max(0, Math.min(WOUND.length - 1, s.level + (won ? 1 : -1))), now = { ...s, won: s.won + (won ? 1 : 0), lost: s.lost + (won ? 0 : 1), level, left: null }; keep(now);
     if (won) { sfx.win(); tock.react('cheer'); tock.whirl(1.5); sparks.gears(18, 0.8); sparks.burst(p.copy(BOARD).setY(TOP + 0.15), 80, 0.9, { life: 1, g: 0.6 }); } else { sfx.coin(2); tock.react('tip'); } ui.say(pick(SAY[won ? 'won' : 'lost']));
-    ui.show({ kicker: 'LIAR\'S DICE', title: won ? 'You Won!' : 'Old Tock Wins', body: [`You ${now.won}, Old Tock ${now.lost}.`, ...(won && level > s.level ? ['He winds his springs one turn tighter.'] : [])], buttons: [{ label: 'Play Again', kind: 'gold', on: fresh }, other] });
+    ui.show({ kicker: 'LIAR\'S DICE', title: won ? 'You Won!' : 'Old Tock Wins', body: [`You ${now.won}, Old Tock ${now.lost}.`, ...(won && level > s.level ? ['He winds his springs one turn tighter.'] : [])], buttons: [{ label: 'Play Again', kind: 'gold', on: fresh }, howTo, other] });
   }
   function stop() { if (!on) return; turn++; on = false; phase = 'off'; root.visible = false; board.root.visible = true; for (const c of cups) Object.assign(c.userData, { up: 0, lift: 0, shake: 0 }); }
 
@@ -126,7 +139,7 @@ export function createLiars({ scene, board, ui, tock, sfx, sparks, store, enter,
   }
 
   // ---- a finger, a tap or a pointer on the board
-  const at = V(0, 0, 0), dir = V(0, 0, 0), zone = (x, y) => zones.find(z => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h)?.i ?? -1, local = (v) => [(v.x / BW + 0.5) * PW, (0.5 - v.y / BH) * PH], live = () => on && phase === 'yours';
+  const at = V(0, 0, 0), dir = V(0, 0, 0), zone = (x, y) => zones.find(z => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h)?.i ?? -1, local = (v) => [(v.x / BW + 0.5) * PW, (0.5 - v.y / BH) * PH], live = () => on && yours();
   return {
     open, stop, update, press, FACES, SEAT, get on() { return on; }, get state() { return { phase, left, claim, mine, hands, lit: lit.length, level: score().level }; }, set hands(h) { hands = h; }, set left(l) { left = l; }, get sign() { return sign; }, claimed(c) { claim = c; by = 1; bluff = true; go(0); }, call, get sub() { const s = score(); return s.left ? 'Continue' : s.won + s.lost ? `You ${s.won}, Him ${s.lost}` : 'Bluff Old Tock'; },
     ray(r) { if (!live()) return null; at.copy(r.origin); sign.worldToLocal(at); q.copy(sign.quaternion).invert(); dir.copy(r.direction).applyQuaternion(q); if (dir.z >= 0) return null; const t = -at.z / dir.z; at.addScaledVector(dir, t); return Math.abs(at.x) > BW / 2 || Math.abs(at.y) > BH / 2 ? null : { d: t, i: zone(...local(at)) }; },
