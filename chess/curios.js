@@ -56,7 +56,7 @@ export function curios({ root, clocks }) {
   const shade = (p, x, y, z, m) => { any(new THREE.LatheGeometry([[0.13, 0], [0.05, 0.1]].map(q => new THREE.Vector2(...q)), 10), m, x, y, z, p); tube(0.045, 0.045, 0.012, BRASS, x, y + 0.1, z, p, 8); ball(0.035, glow(0xffe0a0), x, y + 0.02, z, p, 6); };
 
   { // ---- the clock collection
-    clock(place(-12.6, 6.85, 3.62, root), 'chess', 0, 0, 0, 0.3, 'square', WALNUT, false); clock(place(12.6, 6.85, 4.22, root), 'night', 0, 0, 0, 0.3, 'round', SILVER, false);
+    clock(place(-12.6, 6.85, 3.62, root), 'chess', 0, 0, 0, 0.3, 'square', WALNUT, false); clock(place(12.6, 6.85, 3.62, root), 'night', 0, 0, 0, 0.3, 'round', SILVER, false);
     clock(place(53.6, 6.85, 3.7, root), 'deco', 0, 0, 0, 0.27, 'burst', GOLD, false); clock(place(-52.6, 6.85, 3.7, root), 'bones', 0, 0, 0, 0.36, 'round', COPPER, false);
     const st = place(160, 6.86, 3.62, root); clock(st, 'rail', 0, 0, 0.1, 0.44, 'round', INK); tube(0.46, 0.46, 0.16, INK, 0, 0, 0.0, st, 20).rotation.x = Math.PI / 2; // the station clock over the door
     const cw = place(-164, 6.8, 0, root); clock(cw, 'moon', 0, 2.42, 0.03, 0.4, 'round', GOLD); clock(cw, 'deco', -0.86, 2.95, 0.03, 0.2, 'burst', COPPER); clock(cw, 'rail', 0.82, 3.02, 0.03, 0.23, 'eight', WALNUT); clock(cw, 'night', -0.8, 2.2, 0.03, 0.24, 'round', SILVER); clock(cw, 'bones', 0.08, 3.28, 0.03, 0.19, 'round', BRASS); clock(cw, 'chess', -0.36, 1.68, 0.03, 0.17, 'square', DARK);
