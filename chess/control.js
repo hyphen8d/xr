@@ -9,17 +9,7 @@
 import * as THREE from 'three';
 import { SQ, Y0, sqX, sqZ } from './board.js';
 import { createFingers } from './hands.js';
-import { matte, group, limb, ball, ring, bake, V } from './kit.js';
-
-function makeGlove(side) { // the pinch point is the origin; -z is where the hand points
-  const g = group(), m = matte(0x46598c), c = matte(0xf2b84b), q = (a, b, r, r2) => limb(V(a[0] * side, a[1], a[2]), V(b[0] * side, b[1], b[2]), r, m, g, r2, 8);
-  const p = ball(0.042, m, 0.034 * side, 0.032, 0.082, g, 14); p.scale.set(0.95, 0.62, 1.15); p.rotation.set(0.35, -0.2 * side, 0.3 * side);
-  q([0, 0.05, 0.055], [-0.014, 0.042, 0.022], 0.0115, 0.0105); q([-0.014, 0.042, 0.022], [-0.007, 0.012, -0.003], 0.0105, 0.009); q([0.02, 0.055, 0.045], [0.01, 0.05, 0.006], 0.012, 0.011); q([0.01, 0.05, 0.006], [0.009, 0.016, -0.009], 0.011, 0.009);
-  q([0.043, 0.05, 0.045], [0.04, 0.04, 0.005], 0.0115, 0.0105); q([0.04, 0.04, 0.005], [0.03, 0.012, 0.008], 0.0105, 0.009); q([0.062, 0.04, 0.055], [0.062, 0.026, 0.022], 0.0105, 0.0095); q([0.062, 0.026, 0.022], [0.05, 0.006, 0.026], 0.0095, 0.0085);
-  q([0.005, 0.018, 0.075], [-0.018, 0.01, 0.04], 0.014, 0.012); q([-0.018, 0.01, 0.04], [-0.006, 0.008, 0.012], 0.012, 0.0095);
-  limb(V(0.046 * side, 0.026, 0.12), V(0.06 * side, 0.016, 0.17), 0.03, m, g, 0.034, 12); const cu = ring(0.036, 0.009, c, 0.06 * side, 0.016, 0.172, g, Math.PI * 2, 18); cu.rotation.y = 0.27 * side;
-  const o = bake(g); o.scale.setScalar(0.85); return o;
-}
+import { group, V } from './kit.js';
 
 export function createControl({ renderer, scene, camera, dolly, board, ui, sfx }) {
   const panels = [ui]; let game = null, mode = 'off', sel = null, held = null; // sel = square picked by tap or point; held = { from, o, hand, lift }
@@ -61,9 +51,9 @@ export function createControl({ renderer, scene, camera, dolly, board, ui, sfx }
   const fingers = createFingers({ renderer, dolly, scene });
   const hands = [0, 1].map(i => {
     const h = { i, fingers: fingers[i], src: null, aimAt: renderer.xr.getController(i), grip: renderer.xr.getControllerGrip(i), glove: group(), tip: new THREE.Vector3(), q: new THREE.Quaternion(), near: null, over: null };
-    dolly.add(h.aimAt, h.grip); scene.add(h.glove); h.glove.visible = false; h.models = [makeGlove(-1), makeGlove(1)]; h.glove.add(...h.models);
+    dolly.add(h.aimAt, h.grip); scene.add(h.glove); h.glove.visible = false;
     h.beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, -1)]), beamMat); h.beam.visible = false; h.beam.frustumCulled = false; scene.add(h.beam);
-    h.aimAt.addEventListener('connected', (e) => { h.src = e.data; h.models[0].visible = e.data.handedness === 'left'; h.models[1].visible = !h.models[0].visible; }); h.aimAt.addEventListener('disconnected', () => { h.src = null; if (held?.hand === h) putDown(null); });
+    h.aimAt.addEventListener('connected', (e) => { h.src = e.data; }); h.aimAt.addEventListener('disconnected', () => { h.src = null; if (held?.hand === h) putDown(null); });
     const press = (trigger) => { if (mode !== 'vr') return; if (h.touching) return; if (trigger && h.over?.i >= 0) { h.over.on.press(h.over.i); return; } if (!game || held) return; if (h.near) { lift(h.near, h); buzz(h, 0.5, 30); return; } if (trigger && h.sq !== undefined) tapSquare(h.sq); };
     const let_go = () => { if (held?.hand === h) { const p = held.o.position, s = p.y < Y0 + 0.16 ? board.at(p) : null; buzz(h, 0.7, 35); putDown(s); } };
     h.aimAt.addEventListener('selectstart', () => { h.by ||= 'select'; press(true); }); h.aimAt.addEventListener('squeezestart', () => { h.by ||= 'squeeze'; press(false); });
@@ -74,9 +64,9 @@ export function createControl({ renderer, scene, camera, dolly, board, ui, sfx }
   function updateVR() {
     const heat = new Map(); let spot = null;
     for (const h of hands) {
-      const bare = !!h.src?.hand, seen = bare ? h.fingers.update() : (h.fingers.hide(), false), on = !!h.src && (seen || h.aimAt.visible); h.glove.visible = on && !bare; h.beam.visible = false; h.near = null; h.over = null; h.sq = undefined; if (!on) { h.touching = null; continue; }
+      const bare = !!h.src?.hand, left = h.src?.handedness === 'left', seen = bare ? h.fingers.update(left) : (h.fingers.hide(), false), on = !!h.src && (seen || h.aimAt.visible); h.glove.visible = on && !bare; h.beam.visible = false; h.near = null; h.over = null; h.sq = undefined; if (!on) { h.touching = null; continue; }
       h.aimAt.getWorldQuaternion(h.q); (h.grip.visible ? h.grip : h.aimAt).getWorldPosition(h.tip); const f = tmp.set(0, 0, -1).applyQuaternion(h.q).clone(); seen ? h.tip.copy(h.fingers.pinch) : h.tip.addScaledVector(f, 0.075 * dolly.scale.x);
-      h.glove.position.copy(h.tip); h.glove.quaternion.copy(h.q); h.glove.scale.copy(dolly.scale);
+      h.glove.position.copy(h.tip); h.glove.quaternion.copy(h.q); h.glove.scale.copy(dolly.scale); if (!bare) h.fingers.hold(h.glove, Math.max(held?.hand === h ? 1 : 0, ...[0, 1].map(k => h.src.gamepad?.buttons[k]?.value || 0)), left);
       if (held?.hand === h) { // the piece hangs from your fingers, always upright
         const o = held.o; o.position.set(h.tip.x, Math.max(Y0, h.tip.y - board.height(held.from) * 0.8), h.tip.z); const s = board.at(o.position); if (s && o.position.y < Y0 + 0.16 && s !== held.from && (game.hideTargets || game.targets(held.from).includes(s))) spot = s; if (s !== h.last) { h.last = s; if (spot) buzz(h, 0.15, 12); } continue;
       }
@@ -100,7 +90,7 @@ export function createControl({ renderer, scene, camera, dolly, board, ui, sfx }
   }
   const api = {
     use(g) { if (held) board.home(held.from); game = g; sel = held = null; board.unmark(); board.hover(null); },
-    setMode(m) { mode = m; down = null; if (held) board.home(held.from); sel = held = null; board.unmark(); board.hover(null); for (const h of hands) { h.by = null; if (m !== 'vr') { h.glove.visible = h.beam.visible = false; h.fingers.hide(); } } },
+    setMode(m) { mode = m; if (m === 'vr') fingers[0].dress(); down = null; if (held) board.home(held.from); sel = held = null; board.unmark(); board.hover(null); for (const h of hands) { h.by = null; if (m !== 'vr') { h.glove.visible = h.beam.visible = false; h.fingers.hide(); } } },
     update() { if (mode === 'vr') updateVR(); },
     buzz(s, ms) { for (const h of hands) buzz(h, s, ms); }, // both controllers, for celebrate.js. Bare hands have nothing to shake
     knuckles(h, out) { if (mode !== 'vr' || !h.src) return []; const J = h.src.hand && h.fingers.hand.joints; if (!J) return h.glove.visible ? [out.copy(h.tip)] : []; return ['index', 'middle', 'ring'].flatMap(f => ['phalanx-proximal', 'phalanx-intermediate'].map(k => J[`${f}-finger-${k}`])).filter(Boolean).map(j => new THREE.Vector3().setFromMatrixPosition(j.matrixWorld)); }, // where a hand would bump a fist

@@ -18,6 +18,7 @@ export const NEWS = [
       ['trophies', 'Six trophies to win.', 'One for each level, with your winning move engraved on it. They stand over the fireplace, and the levels you already beat count.'],
       ['champion', 'Something special for Level 6.', 'Beat it and look up.'],
       ['holo', 'Hologram chess pieces!', 'Colson\'s own idea. Pick Hologram in Settings, then take a piece and watch the sparks.'],
+      ['gloves', 'New purple gloves in the headset.', 'Purple leather with gold stitches, brass knuckles and a gear on the back. They bend just like your own hands.'],
       ['clocks', 'A clock collection.', 'Find the cuckoo clock, and the one with chess pieces for numbers.'],
       ['news', 'This list.', 'Tap the version on the start card to see what has changed.'],
     ],

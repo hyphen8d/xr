@@ -460,13 +460,13 @@ function check(name, t) {
           C.begin('vr'); C.play.free(); C.dolly.position.set(0, 0, 0); C.dolly.rotation.set(0, 0, 0); h.aimAt.dispatchEvent({ type: 'connected', data: { handedness: 'right' } }); h.aimAt.visible = h.grip.visible = true;
           const at = (x, y, z) => { for (const o of [h.aimAt, h.grip]) { o.matrix.makeTranslation(x, y, z + 0.075); o.matrixWorldNeedsUpdate = true; } K.update(); }, X = (s) => ('abcdefgh'.indexOf(s[0]) - 3.5) * 0.06, Z = (s) => (4.5 - s[1]) * 0.06;
           at(X('g1'), 0.86, Z('g1')); const near = h.near; h.aimAt.dispatchEvent({ type: 'squeezestart' }); at(X('f2'), 0.95, Z('f2')); const held = K.held?.from; at(X('f3'), 0.88, Z('f3')); h.aimAt.dispatchEvent({ type: 'squeezeend' });
-          const moved = C.play.game.get('f3')?.type; h.aimAt.dispatchEvent({ type: 'selectstart' }); h.aimAt.dispatchEvent({ type: 'selectend' });
+          const moved = C.play.game.get('f3')?.type, glove = h.fingers.mesh.visible && !!h.fingers.mesh.material.map; h.aimAt.dispatchEvent({ type: 'selectstart' }); h.aimAt.dispatchEvent({ type: 'selectend' });
           // point at the card's last button (All Lessons) and pull the trigger
           const i = C.ui.model.buttons.length - 1, p = new V(); let hit = false;
           for (let u = -0.29; u < 0.3 && !hit; u += 0.02) for (let v = -0.28; v < 0.29; v += 0.02) { p.set(u, v, 0); C.ui.card.localToWorld(p); const o = new V(0.1, 1.1, 0.2), m = h.aimAt.matrix; m.lookAt(o, p, C.camera.up); m.setPosition(o); h.grip.matrix.copy(m); h.aimAt.matrixWorldNeedsUpdate = h.grip.matrixWorldNeedsUpdate = true; K.update(); if (h.over?.i === i) { hit = true; break; } }
-          h.aimAt.dispatchEvent({ type: 'selectstart' }); return { near, held, moved, hit, view: C.play.view };
+          h.aimAt.dispatchEvent({ type: 'selectstart' }); return { near, held, moved, glove, hit, view: C.play.view };
         });
-        vr.near === 'g1' && vr.held === 'g1' && vr.moved === 'n' && vr.hit && vr.view === 'menu' ? ok('VR hands: grab, carry, drop, press a button') : fail(`${name}: VR hands ${JSON.stringify(vr)}`);
+        vr.near === 'g1' && vr.held === 'g1' && vr.moved === 'n' && vr.glove && vr.hit && vr.view === 'menu' ? ok('VR hands: grab, carry, drop, press a button') : fail(`${name}: VR hands ${JSON.stringify(vr)}`);
         // bare hands: the glove follows the tracked joints (faked), a piece is picked up where thumb and finger meet; the seat and Table Height
         const bare = await t.page.evaluate(() => {
           const C = window.__chess, K = C.control, h = K.hands[1], F = h.fingers, J = F.hand.joints, Group = C.dolly.constructor; C.play.free(); h.src = { hand: {}, handedness: 'right' }; F.hand.visible = true; h.aimAt.visible = false;
