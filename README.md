@@ -318,7 +318,7 @@ Open [`/xr/robot/?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) (or **Robo
 
 ## Chess With Old Tock
 
-You sit at a wooden table in a clock tower hall, with a crackling fireplace, bookshelves, trophies and clocks that all show the right time. Across from you is **Old Tock**, a clockwork chess coach with a moustache. Gears turn behind the glass in his chest, under a real clock (it shows the right time). His eyelids, brows and moustache show his mood, he strokes his moustache when he thinks, and he picks up his own pieces by hand and carries them across the board.
+You sit at a wooden table in a clock tower hall, with a crackling fireplace, bookshelves, trophies, a clockmaker's workbench, a telescope and a collection of clocks, from a cuckoo clock to one with chess pieces for numbers, that all show the right time. Across from you is **Old Tock**, a clockwork chess coach with a moustache. Gears turn behind the glass in his chest, under a real clock (it shows the right time). His eyelids, brows and moustache show his mood, he strokes his moustache when he thinks, and he picks up his own pieces by hand and carries them across the board.
 
 The home menu has three big choices, **Play**, **Challenges** and **Lessons**, with **Free Board** and **Settings** below.
 
@@ -591,6 +591,7 @@ chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   hall.js           puts the hall together and runs it: lights, fire, dust, time of day, saved choices (window.__chess.hall)
   room.js           the bare hall (floor, walls, roof, window frames, painted lamplight) and the table
   furnish.js        what stands in the hall: shelves, fireplace, armchairs, trophies, clocks, lanterns, rugs, pictures
+  curios.js         the rest of what stands there: the clock collection, workbench, drawer cabinet, sofa, telescope, reading table, curtains, plants, and the painted band under the roof
   old-tock.jpg      the painting of the first Old Tock
   outside.js        the view from the windows (one shader): sky, clouds, city lights, rain on the glass; the times of day
   skylight.js       light through the glass roof, shooting stars, lightning far off
