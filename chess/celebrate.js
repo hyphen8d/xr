@@ -62,7 +62,7 @@ export function createCelebration({ scene, camera, board, tock, ui, sfx, hall, c
 
   // ---- the hall goes wild
   function boom(big) {
-    want = { dim: 0, lift: 1 }; hall.sound.duck(big ? 0.35 : 0.6, 0.3); flare = 1; rain = big ? 4.6 : 1.8; bird = 0; tock.whirl(big ? 4 : 2.2); fan.clocks(hall.clocks, big ? 3 : 1); fan.cuckoo(hall.cuckoo, big ? 3 : 1); fan.fire(FIRE); fan.tune(); control.buzz?.(0.8, 120);
+    want = { dim: 0, lift: 1 }; hall.sound.duck(big ? 0.35 : 0.6, 0.3); flare = 1; rain = big ? 4.6 : 1.8; bird = 0; tock.whirl(big ? 4 : 2.2); fan.clocks(hall.clocks, big ? 3 : 1); fan.cuckoo(hall.cuckoo, big ? 3 : 1); fan.tune(); control.buzz?.(0.8, 120);
     sparks.gears(big ? 60 : 24, big ? 2.8 : 1); sparks.burst(p.set(0, 1.55, -0.35), big ? 130 : 70, 1.5, { life: 1.5, g: 1.2 }); sparks.burst(p.copy(FIRE).multiplyScalar(0.93).setY(0.7), 60, 0.9, { life: 1.6, g: -0.5, up: 0.7, size: 0.03, colors: [[1, 0.5, 0.12], [1, 0.7, 0.25]] });
   }
   const say = (kind, words) => { if (kind) tock.react(kind); if (words) ui.say(words); };
