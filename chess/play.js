@@ -87,7 +87,7 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
     control.use(null); const last = at.s === l.steps.length - 1, all = LESSONS.every(done), li = at.l, si = at.s, nx = LESSONS.findIndex((x, i) => i > li && !done(x)), to = nx >= 0 ? nx : LESSONS.findIndex(x => !done(x));
     sfx.win(); tock.react(last ? 'cheer' : 'nod'); ui.say(st.done || (moves <= best ? pick(NICE) : 'You got there. There is a shorter way, if you like puzzles.'));
     const body = st.fen ? ['That\'s the one.'] : [moves <= best ? `*${moves}* moves. You can't do it in fewer.` : `*${moves}* moves. It can be done in ${best}.`]; if (last) body.push(all ? 'Every lesson is finished!' : `${l.name} finished.`);
-    ui.show({ kicker: l.name.toUpperCase(), title: last ? 'Lesson Done' : 'Got It', body, dots: { n: l.steps.length, done: si + 1 }, buttons: [last ? (to >= 0 ? { label: `Next: ${LESSONS[to].name}`, kind: 'gold', on: () => lesson(to) } : { label: 'Free Board', kind: 'gold', on: () => free() }) : { label: 'Next', kind: 'gold', on: () => lesson(li, si + 1) }, { label: 'Try Again', on: () => lesson(li, si) }, { label: 'All Lessons', on: () => lessons() }] });
+    ui.show({ kicker: l.name.toUpperCase(), title: last ? 'Lesson Done' : 'Got It', tone: 'win', icon: last ? 'cup' : 'check', body, dots: { n: l.steps.length, done: si + 1 }, buttons: [last ? (to >= 0 ? { label: `Next: ${LESSONS[to].name}`, kind: 'gold', on: () => lesson(to) } : { label: 'Free Board', kind: 'gold', on: () => free() }) : { label: 'Next', kind: 'gold', on: () => lesson(li, si + 1) }, { label: 'Try Again', on: () => lesson(li, si) }, { label: 'All Lessons', on: () => lessons() }] });
   }
   // collect every coin with one piece
   function coinStep(l, st) {

@@ -127,7 +127,7 @@ export function createTrain({ board, ui, tock, sfx, save, enter, menu, book, que
   }
   function card({ b, plan }, buttons) {
     sfx.win(); tock.react('cheer'); ui.say(S.n === 1 ? 'Your first training, done. I could hear those gears turning.' : `That makes *${S.n}* trainings. Listen to those gears go.`);
-    ui.show({ kicker: 'TRAINING DONE', title: 'Well Trained', goal: { ...b, sub: 'What you did best today' }, plan, buttons });
+    ui.show({ kicker: 'TRAINING DONE', title: 'Well Trained', tone: 'win', goal: { ...b, sub: 'What you did best today' }, plan, buttons });
   }
   const train = {
     open, PLAN, get skill() { return skill(); }, get count() { return S.n; }, get live() { return live; }, get state() { return S; },

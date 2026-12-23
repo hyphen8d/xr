@@ -55,12 +55,12 @@ export function createColors({ scene, camera, board, ui, tock, sfx, sparks, stor
   }
 
   // ---- words
-  const other = { label: 'Other Games', icon: 'list', on: () => exit() }, show = (title, body, buttons = []) => ui.show({ kicker: 'COLORS', title, body, buttons: [...buttons, other] }), left = () => `I have ${him.length} ${him.length === 1 ? 'card' : 'cards'}.`;
+  const other = { label: 'Other Games', icon: 'list', on: () => exit() }, counts = () => [{ n: you.length, label: 'Your Cards' }, { n: him.length, label: 'Old Tock' }], show = (title, body, buttons = [], more = {}) => ui.show({ kicker: 'COLORS', title, body, counts: only || !pile.length || phase === 'deal' ? null : counts(), tone: phase === 'his' ? 'him' : null, buttons: [...buttons, other], ...more });
   const how = () => vr ? 'Point at a card and pinch, or push it.' : matchMedia('(pointer: coarse)').matches ? 'Tap a card to lift it. Tap it again to play it.' : 'Click a card to play it.', match = () => top.v === 'any' ? `Play any ${COLORS[want].toLowerCase()} card.` : `Play ${COLORS[want].toLowerCase()}, or any ${top.v === 'jam' ? 'Jam' : top.v === 'take' ? 'Take Two' : top.v}.`;
   const ringer = (gold) => ({ label: 'Ring The Bell', kind: gold ? 'gold' : 'blue', icon: 'bell', on: ring });
   function tell() { // the card while it's your turn
     const d = !vr && hand.lifted, none = !you.some(ok), take = { label: drew ? 'Keep It' : 'Take A Card', kind: none || drew ? 'gold' : 'blue', icon: drew ? 'check' : 'cards', on: draw }, buttons = [take, ...(him.length === 1 ? [ringer(false)] : []), ...(score().taught ? [{ label: 'How To Play', icon: 'chat', on: lesson }] : [])];
-    if (d) return show(name(d), [ok(d) ? (matchMedia('(pointer: coarse)').matches ? 'Tap it again to play it.' : 'Click to play it.') : `That one doesn't match. ${match()}`], buttons); show('Your Turn', [none ? 'Nothing matches. Take a card.' : match(), left()], buttons);
+    if (d) return show(name(d), [ok(d) ? (matchMedia('(pointer: coarse)').matches ? 'Tap it again to play it.' : 'Click to play it.') : `That one doesn't match. ${match()}`], buttons); show('Your Turn', none ? ['Nothing matches. Take a card.'] : [], buttons, none ? {} : { match: [`${top.v === 'any' ? 'Any ' : ''}${COLORS[want]}`, HUE[want], top.v === 'any' ? null : { jam: 'Jam', take: 'Take Two' }[top.v] || String(top.v)] });
   }
 
   // ---- a game
@@ -75,7 +75,7 @@ export function createColors({ scene, camera, board, ui, tock, sfx, sparks, stor
   function play(d) { // you play a card
     if (!on || phase !== 'yours' || !you.includes(d)) return; if (!ok(d)) { sfx.no(); tock.react('no'); ui.say(only && fits(d, top, want) ? 'That would work, but try the other one first.' : pick(SAY.no)); return; }
     turn++; phase = 'fly'; slip = false; drew = false; sfx.pick(); const at = spots(), done = () => { sfx.place(); landed('you', d); }; you.splice(you.indexOf(d), 1);
-    if (vr) { toPile(d, d.o); hot = -1; settle(); wait(0.35, done); } else { hand.leave(d, corners(at, FLAT(0)), () => { toPile(d); done(); }); settle(); } show(name(d), [left()]);
+    if (vr) { toPile(d, d.o); hot = -1; settle(); wait(0.35, done); } else { hand.leave(d, corners(at, FLAT(0)), () => { toPile(d); done(); }); settle(); } show(name(d), []);
   }
   function landed(who, d) { // it's on the pile: what now?
     const h = who === 'you' ? you : him; if (!h.length) return over(who === 'you'); if (d.v !== 'any') return last(who, d);
@@ -89,22 +89,22 @@ export function createColors({ scene, camera, board, ui, tock, sfx, sparks, stor
     turn++; phase = 'bell'; settle(); ui.say('Only one left!'); show('Ring The Bell!', ['Quick, before I notice!'], [ringer(true)]); bell.then = () => after(who, d); if (!only) wait(RING, () => { ui.say('Aha! You forgot the bell. Two cards for you.'); tock.react('cheer'); take('you', 2, bell.then); });
   }
   function ring() { // from the button, a tap, or a finger
-    if (!on || ding < 0.25) return; ding = 0; sfx.bell(); if (phase === 'bell') { turn++; phase = 'fly'; ui.say(pick(['Ding! Well remembered.', 'Loud and clear!'])); show('One Card Left', [left()]); return wait(0.9, bell.then); }
+    if (!on || ding < 0.25) return; ding = 0; sfx.bell(); if (phase === 'bell') { turn++; phase = 'fly'; ui.say(pick(['Ding! Well remembered.', 'Loud and clear!'])); show('One Card Left', []); return wait(0.9, bell.then); }
     if (slip && phase === 'yours') { slip = false; turn++; phase = 'fly'; ui.say('My bell! I forgot. Two for me.'); tock.react('no'); settle(); show('You Caught Me!', ['I forgot to ring it, so I take two.']); return take('him', 2, () => yours('')); }
     if (phase === 'yours' && !only) ui.say(him.length === 1 ? 'I rang it already. Listen closely!' : pick(SAY.early));
   }
   function take(who, n, then) { turn++; phase = 'fly'; settle(); for (let k = 0; k < n; k++) wait(0.35 + k * 0.4, () => give(who)); wait(0.35 + n * 0.4 + 0.45, then); }
   function after(who, d) { // what the card does to the other one
-    const mine = who === 'you'; if (d.v === 'jam') { ui.say(pick(SAY[mine ? 'jam' : 'hisJam'])); sfx.tick(); if (mine) { tock.react('no'); return yours(''); } show('You Miss A Turn', [left()]); return wait(1.3, his); }
-    if (d.v === 'take') { ui.say(pick(SAY[mine ? 'take' : 'hisTake'])); show(mine ? 'Two For Me' : 'Two For You', [left()]); return take(mine ? 'him' : 'you', 2, mine ? his : () => yours('')); } mine ? wait(0.35, his) : yours();
+    const mine = who === 'you'; if (d.v === 'jam') { ui.say(pick(SAY[mine ? 'jam' : 'hisJam'])); sfx.tick(); if (mine) { tock.react('no'); return yours(''); } show('You Miss A Turn', [], [], { tone: 'him' }); return wait(1.3, his); }
+    if (d.v === 'take') { ui.say(pick(SAY[mine ? 'take' : 'hisTake'])); show(mine ? 'Two For Me' : 'Two For You', [], [], { tone: mine ? null : 'him' }); return take(mine ? 'him' : 'you', 2, mine ? his : () => yours('')); } mine ? wait(0.35, his) : yours();
   }
   function draw() { // take a card, or keep the one you just took
     if (!on || phase !== 'yours' || only) return; slip = false; if (drew) { drew = false; phase = 'fly'; settle(); ui.say('Saving it? Clever.'); return his(); }
     if (you.length >= MOST) { ui.say('Your hand is full, so your turn just ends.'); phase = 'fly'; settle(); turn++; show('A Full Hand', [`${MOST} cards is the most.`]); return wait(1.3, his); }
-    turn++; phase = 'fly'; const d = give('you'); settle(); if (!d) return his(); show('Taking A Card', [left()]); wait(0.6, () => { if (fits(d, top, want)) { drew = true; return yours(`${name(d)}! That one matches.`); } ui.say('No match. My turn, then.'); show(name(d), ['It doesn\'t match. My turn.']); wait(1, his); });
+    turn++; phase = 'fly'; const d = give('you'); settle(); if (!d) return his(); show('Taking A Card', []); wait(0.6, () => { if (fits(d, top, want)) { drew = true; return yours(`${name(d)}! That one matches.`); } ui.say('No match. My turn, then.'); show(name(d), ['It doesn\'t match. My turn.']); wait(1, his); });
   }
   function his() { // Old Tock's turn
-    turn++; phase = 'his'; settle(); show('My Turn', [left()]); if (him.length > 2) tock.react('think'); wait(0.9 + Math.random() * 0.5, () => {
+    turn++; phase = 'his'; settle(); show('My Turn', []); if (him.length > 2) tock.react('think'); wait(0.9 + Math.random() * 0.5, () => {
       const i = only?.plays ? him.findIndex(d => d.c === only.plays.c && d.v === only.plays.v) : choose(him, top, want, you.length, score().level); if (i >= 0) return lay(him[i]);
       const d = give('him'); ui.say(pick(SAY.none)); if (!d) return yours(); wait(1, () => (fits(d, top, want) ? lay(d) : yours()));
     });
@@ -114,7 +114,7 @@ export function createColors({ scene, camera, board, ui, tock, sfx, sparks, stor
   }
   function over(won) {
     turn++; phase = 'over'; settle(); if (only) return only.end(); const s = score(), level = Math.max(0, Math.min(LEVELS.length - 1, s.level + (won ? 1 : -1))), now = { ...s, won: s.won + won, lost: s.lost + !won, level }; keep(now); if (won) { sfx.win(); tock.react('cheer'); sparks.burst(p.copy(PILE).setY(TOP + 0.06), 90, 0.8, { life: 1, g: 0.6 }); sparks.gears(16, 0.8); } else { sfx.no(); tock.react('tip'); }
-    ui.say(pick(SAY[won ? 'won' : 'lost'])); show(won ? 'You Won!' : 'Old Tock Wins', [won ? `I still had ${him.length}.` : `You had ${you.length} left.`, `You ${now.won}, Old Tock ${now.lost}.`], [{ label: 'Play Again', kind: 'gold', on: () => deal() }, { label: 'How To Play', icon: 'chat', on: lesson }]);
+    ui.say(pick(SAY[won ? 'won' : 'lost'])); show(won ? 'You Won!' : 'Old Tock Wins', [won ? `I still had *${him.length}*.` : `You had *${you.length}* left.`], [{ label: 'Play Again', kind: 'gold', on: () => deal() }, { label: 'How To Play', icon: 'chat', on: lesson }], { tone: won ? 'win' : 'him', counts: [{ n: now.won, label: 'Your Wins' }, { n: now.lost, label: 'His Wins' }] });
   }
   function stop() { if (!on) return; document.body.classList.remove('cards'); turn++; on = false; phase = 'off'; hand.clear(); hand.root.hidden = true; root.visible = false; board.root.visible = true; }
 
@@ -122,7 +122,7 @@ export function createColors({ scene, camera, board, ui, tock, sfx, sparks, stor
   function lesson() {
     const C = (c, v) => ({ c, v }), first = C(2, 3), mine = [C(0, 5), C(1, 8), C(2, 7), C(2, 'jam'), C(4, 'any')], his_ = [C(0, 7), C(2, 5), C(1, 4), C(3, 1), C(3, 6)], skip = { label: 'Skip', icon: 'next', on: () => { keep({ taught: true }); deal(); } };
     start(first, [...shuffle(pack()), ...mine.flatMap((d, i) => [d, his_[i]]).reverse()]); const step = (c, v, plays, title, body, words) => { only = Object.assign((d) => d.c === c && d.v === v, { plays, end, color: v === 'any' ? 1 : null }); ready(words); show(title, body, [skip]); };
-    const end = () => { sfx.win(); tock.react('cheer'); keep({ taught: true }); ui.say('First one out of cards wins. That is you!'); show('That\'s The Game!', ['Nothing matches? Take a card from the pack.', 'If I forget my bell when I have one card left, ring it, and I take two!'], [{ label: 'Let\'s Play', kind: 'gold', icon: 'next', on: () => deal() }]); };
+    const end = () => { sfx.win(); tock.react('cheer'); keep({ taught: true }); ui.say('First one out of cards wins. That is you!'); show('That\'s The Game!', [], [{ label: 'Let\'s Play', kind: 'gold', icon: 'next', on: () => deal() }], { tone: 'win', tips: [{ icon: 'cards', label: 'No match?', text: 'Take a card' }, { icon: 'bell', label: 'I forgot my bell?', text: 'Ring it, and I take two' }] }); };
     const steps = [() => step(2, 7, C(0, 7), 'Match The Color', ['The pile is purple, so play your purple 7.', how()], 'A practice game first. Watch the pile!'), () => step(0, 5, C(2, 5), 'Or Match The Number', ['I put a 7 on your 7. Now copper is the color.', 'Play your copper 5.'], 'Same number, new color!'), () => step(2, 'jam', null, 'Jam My Gears', ['A Jam makes the other one miss a turn. Play it!'], 'What is that spanner for?'), () => step(4, 'any', C(1, 4), 'Any Color', ['This one goes on anything, and you pick the next color.', 'Your last card is teal, so pick teal.'], 'Stuck! Go again.'), () => step(1, 8, null, 'Your Last Card', ['Teal on teal. Play it and you win!'], 'Oh no. Teal!')];
     let at = 0; lesson.next = () => steps[at++]?.(); only = Object.assign(() => false, { end }); ui.say('A practice game first. Watch the pile!'); show('First One Out Wins', ['Get rid of all your cards before I do.'], [skip]); mine.forEach((_, i) => { wait(0.5 + i * 0.24, () => give('you', 0.22)); wait(0.62 + i * 0.24, () => give('him')); }); wait(2.3, lesson.next);
   }
