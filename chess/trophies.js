@@ -76,7 +76,7 @@ export function createTrophies({ scene, save }) {
     hold(id, p, size = 1) { const m = mesh(id); m.visible = true; m.position.copy(p); m.quaternion.copy(FACE); m.scale.setScalar(size); out.add(id); return m; },
     show(id) { api.hold(id, a.set(0, Y0, 0.02), 1); }, // on its own on the empty board
     send(id, onLand) { const m = made[id]; if (!m || !out.has(id)) return; const to = slot(id); m.visible = true; flying.push({ id, m, t: 0, from: m.position.clone(), s: m.scale.x, q: m.quaternion.clone(), mid: new THREE.Vector3(m.position.x * 0.4 + to.x * 0.6, 2.35, m.position.z * 0.5 + to.z * 0.5), to, onLand }); },
-    home() { flying.length = 0; for (const id of [...out]) rest(id); if (has('zenith')) pic.draw(true); },
+    home() { flying.length = 0; for (const id of [...out]) rest(id); },
     set onPuff(f) { onPuff = f; }, // called with the place of a trophy in the air, for its trail
     update(dt) {
       for (let i = flying.length - 1; i >= 0; i--) {

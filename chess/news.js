@@ -33,6 +33,7 @@ export const NEWS = [
     ],
     fixed: [
       ['stool', 'Old Tock was floating!', 'From behind, you could see he had no seat. Now he has a stool.'],
+      ['after6', 'Play on after Level 6.', 'Beating the top level could stop the next game from opening. Not any more.'],
       ['pillars', 'The pillars hold up the roof.', 'They used to stop just short of it. Now each one carries a beam.'],
       ['trays', 'Captured pieces stay on the table.', 'Their trays used to hang over the edge, and they vanished on the Big Board.'],
     ] },
