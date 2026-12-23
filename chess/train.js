@@ -8,7 +8,7 @@ import { WORTH } from './coach.js';
 import { LEVELS } from './levels.js';
 
 // How a training is put together, in one place
-export const PLAN = { warm: 2, drill: 3, moves: 10, lately: 10, rust: 7 }; // puzzles, puzzles, your moves in the game, answers per skill he looks at, days until a skill gets rusty
+export const PLAN = { warm: 2, drill: 3, moves: 10, lately: 10, rust: 10 }; // puzzles, puzzles, your moves in the game, answers per skill he looks at, days until a skill gets rusty
 // from: your hidden rating (quest.js) before he brings a skill up himself. You can always pick it
 export const SKILLS = [
   { id: 'free', name: 'Free Pieces', icon: 'pawn', kinds: ['free'], from: 0 },
@@ -25,7 +25,13 @@ export function needOf(lines, day, before = 0) {
   if (!lines.length) return 0.55 - Math.min(before, 8) * 0.03; const L = lines.slice(-PLAN.lately), right = (L.reduce((n, l) => n + l[1] / 2, 0) + 1.2) / (L.length + 2); // two made-up answers in between, so one slip isn't everything
   return 1 - right + Math.min(14, Math.max(0, day - L.at(-1)[0])) / 14 * 0.35;
 }
-export const wordFor = (lines, day, before = 0) => !lines.length ? (before ? 'Getting There' : 'New') : day - lines.at(-1)[0] >= PLAN.rust ? 'Rusty' : needOf(lines, day) < 0.3 ? 'Strong' : 'Getting There';
+// how a skill is going: 'new', 'rusty' (slipping, or left alone too long; a good practice cleans it), 'slow', 'good' or 'humming'
+export function stateOf(lines, day, before = 0) {
+  if (!lines.length) return before ? 'slow' : 'new'; const mean = (L) => L.reduce((n, l) => n + l[1] / 2, 0) / L.length, late = lines.slice(-3);
+  if (day - lines.at(-1)[0] >= PLAN.rust || (late.length > 2 && mean(lines.slice(-5)) < 0.35 && late.filter(l => l[1] === 2).length < 2)) return 'rusty';
+  const m = mean(lines.slice(-PLAN.lately)); return m >= 0.85 && lines.length > 5 ? 'humming' : m >= 0.6 ? 'good' : 'slow';
+}
+const WORD = { new: 'New', rusty: 'Rusty', slow: 'Getting There', good: 'Strong', humming: 'Humming' }; export const wordFor = (...a) => WORD[stateOf(...a)];
 
 // The goal of the game: one question to ask before each move. What counts is only what happened on the board.
 const GOALS = {
@@ -52,7 +58,7 @@ export function score(game, me, from, id) {
   return out;
 }
 
-export function createTrain({ board, ui, tock, sfx, save, enter, menu, book, quest, match, start, stage }) {
+export function createTrain({ board, ui, tock, sfx, save, enter, menu, book, quest, match, start, stage, skills }) {
   const blank = () => ({ n: 0, last: [], on: null, ...save.json('train', {}) });
   let S = blank(), arm = false, live = false, from = 0, base = 0; // live: the training's game is on the table. from, base: where this sitting of it began, and your moves before that
   const fresh = () => { if (save.writing) S = blank(); }, keep = () => save.set('train', S), day = () => quest.today(), done = () => S.last.at(-1)?.[0] === day() && !going();
@@ -117,7 +123,7 @@ export function createTrain({ board, ui, tock, sfx, save, enter, menu, book, que
     return n(d) ? { label: `${sk.name}: ${NUM[n(d)]} On Your Own`, icon: sk.icon } : { label: 'You Never Gave Up', icon: 'gear' };
   };
   function finish(game, me) { // it counts: written down once
-    const s = now(game, me), b = best(s), plan = (S.on.had = s.all, steps(3)); S = { ...S, n: S.n + 1, last: [...S.last, [day(), S.on.skill]].slice(-10), on: null }; keep(); live = false; return { b, plan };
+    const skill = S.on.skill, s = now(game, me), b = best(s), plan = (S.on.had = s.all, steps(3)); S = { ...S, n: S.n + 1, last: [...S.last, [day(), S.on.skill]].slice(-10), on: null }; keep(); live = false; return { b, plan, skill };
   }
   function card({ b, plan }, buttons) {
     sfx.win(); tock.react('cheer'); ui.say(S.n === 1 ? 'Your first training, done. I could hear those gears turning.' : `That makes ${S.n} trainings. Listen to those gears go.`);
@@ -131,9 +137,9 @@ export function createTrain({ board, ui, tock, sfx, save, enter, menu, book, que
     ready(game) { if (live && from == null) from = game.history().length; }, look,
     pause(game, me, on) { // ten moves made: stop for the good news, then play on
       if (!live) return false; const s = now(game, me); if (s.all < PLAN.moves) { if (S.on.had !== s.all) { S.on.had = s.all; keep(); } return false; }
-      const f = finish(game, me); stage(true); card(f, [{ label: 'Keep Playing', kind: 'gold', on() { stage(false); on(); } }, MENU]); return true;
+      const f = finish(game, me); stage(true); card(f, [{ label: 'Keep Playing', kind: 'gold', on() { stage(false); on(); } }, { label: 'See My Skills', icon: 'machine', on: () => skills().open(f.skill) }, MENU]); return true;
     },
-    over(game, me) { if (!live) return null; const f = finish(game, me); return { label: 'Finish Training', icon: 'key', kind: 'gold', on: () => { enter('train'); board.set(start()); card(f, [...(match.review.last() ? [{ label: 'Review Game', icon: 'chat', kind: 'gold', on: () => match.review.open() }] : []), MENU]); } }; },
+    over(game, me) { if (!live) return null; const f = finish(game, me); return { label: 'Finish Training', icon: 'key', kind: 'gold', on: () => { enter('train'); skills().stand(f.skill); card(f, [{ label: 'See My Skills', icon: 'machine', kind: 'gold', on: () => skills().open(f.skill) }, ...(match.review.last() ? [{ label: 'Review Game', icon: 'chat', on: () => match.review.open() }] : []), MENU]); } }; },
   };
   return train;
 }
