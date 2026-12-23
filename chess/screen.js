@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { SQ, Y0 } from './board.js';
 
-const PLAYING = new Set(['lesson', 'free', 'game', 'review', 'ask', 'run', 'engine']); // play.js's views with a board to play on
+const PLAYING = new Set(['lesson', 'free', 'game', 'review', 'ask', 'run', 'engine', 'checkers']); // play.js's views with a board to play on
 const EDGE = SQ * 4.6, TALL = Y0 + 0.12; // the board with its frame, and room for the tallest pieces on the last row
 const FIT = [[-EDGE, Y0, -EDGE], [EDGE, Y0, -EDGE], [-EDGE, Y0, EDGE], [EDGE, Y0, EDGE], [-SQ * 3.5, TALL, -SQ * 3.5], [SQ * 3.5, TALL, -SQ * 3.5]];
 const HEAD = [[-0.2, 1.13, -0.7], [0.2, 1.13, -0.7], [-0.2, 1.52, -0.7], [0.2, 1.52, -0.7]];
@@ -35,8 +35,8 @@ export function createScreen({ renderer, scene, camera, dolly, tock, clock, play
     const cardW = show && !tall ? panel.offsetWidth : 0, cardH = show && tall && !full ? panel.offsetHeight : 0, vw = w - cardW, vh = h - cardH; room = full && show ? null : [0, 0, vw, vh];
     if (big()) {
       const m = Math.min(vw, vh) * 0.02; camera.fov = 35; camera.position.set(0, 2.05, 0.8); camera.lookAt(0, Y0, 0); fit(camera, FIT, [m, m, vw - m * 2, vh - m * 2], w, h);
-    } else if (show && play.four.on) { // the frame, and Old Tock behind it
-      const m = Math.min(vw, vh) * 0.03; camera.fov = 40; camera.position.set(0, 1.42, 0.95); camera.lookAt(0, 1.12, -0.2); fit(camera, play.four.FACES, [m, m, vw - m * 2, vh - m * 2], w, h);
+    } else if (show && play.games.four.on) { // the frame, and Old Tock behind it
+      const m = Math.min(vw, vh) * 0.03; camera.fov = 40; camera.position.set(0, 1.42, 0.95); camera.lookAt(0, 1.12, -0.2); fit(camera, play.games.four.FACES, [m, m, vw - m * 2, vh - m * 2], w, h);
     } else { // wide enough for the whole board side to side, tall enough for the board and Old Tock's face. The menus also show the key on his head (secret.js)
       camera.aspect = vw / vh; camera.fov = Math.max(play.resting ? 62 : 56, 2 * Math.atan(Math.tan(23 * Math.PI / 180) / camera.aspect) * 180 / Math.PI);
       camera.position.set(0, 1.62, 0.74); camera.lookAt(0, play.resting ? 1.03 : 0.98, -0.2); camera.setViewOffset(vw, vh, 0, 0, w, h); camera.updateProjectionMatrix(); play.closer.aim();

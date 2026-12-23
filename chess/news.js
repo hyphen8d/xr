@@ -23,6 +23,7 @@ export const NEWS = [
       ['gloves', 'New purple gloves in the headset.', 'Purple leather with gold stitches, brass knuckles and a gear on the back. They bend just like your own hands.'],
       ['key', 'Old Tock has a secret.', 'He is keeping something under his hat. Well, he would be, if he had a hat.'],
       ['cat', 'There is a cat by the fire!', 'Fast asleep on the rug. Watch it breathe, and look for a twitchy ear.'],
+      ['key2', 'The secret got bigger.', 'If you know where to look, there is more than one now.'],
       ['clocks', 'A clock collection.', 'Find the cuckoo clock, and the one with chess pieces for numbers.'],
       ['dad', 'Someone you know is on the wall.', 'Look at the portraits behind Old Tock. Nice hat!'],
       ['news', 'This list.', 'Tap the version on the start card to see what has changed.'],

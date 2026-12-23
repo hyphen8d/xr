@@ -20,6 +20,7 @@ export function roundedBox(w, h, d, r, n = 1) { // corners get n rings of smooth
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const sx = Math.sign(v.x), sy = Math.sign(v.y), sz = Math.sign(v.z); v.normalize(); q.setXYZ(i, v.x, v.y, v.z); p.setXYZ(i, sx * (w / 2 - r) + v.x * r, sy * (h / 2 - r) + v.y * r, sz * (d / 2 - r) + v.z * r); }
   return g;
 }
+export function star(r) { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, q = i % 2 ? r * 0.45 : r; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } return s; } // five points, one up
 export const group = (x = 0, y = 0, z = 0, parent) => { const g = new THREE.Group(); g.position.set(x, y, z); parent?.add(g); return g; };
 export const rbox = (w, h, d, r, m, x, y, z, p, n) => shape(roundedBox(w, h, d, r, n), m, x, y, z, p);
 export const ball = (r, m, x, y, z, p, n = 16) => shape(new THREE.SphereGeometry(r, n, Math.max(6, Math.round(n * 0.7))), m, x, y, z, p);

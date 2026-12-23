@@ -1,15 +1,14 @@
-// Chess With Old Tock: Four In A Row, the game he keeps for a break between trainings. Found by tapping the wind-up key on
-// top of his head (secret.js), every time: Matthew wants it kept apart from the chess menu. A walnut and brass frame stands where the
+// Chess With Old Tock: Four In A Row, the first of his secret games (games.js). A walnut and brass frame stands where the
 // board was. Tap a column (or point at it, or push it with a finger) and your disc drops in; he carries his over by hand.
 // He is wound one turn tighter each time you beat him, and one looser each time he wins (WOUND in fourmind.js).
-//   const four = createFour({ ...play.js's parts, scene, camera, renderer, sparks, soon })
-//   four.open()   four.stop()   put the chessboard back (play.js calls it whenever the view changes)   four.knock(resting)   his key was tapped
+//   const four = createFour({ ...play.js's parts, scene, camera, renderer, sparks, soon, store, exit })
+//   four.open()   four.stop()   put the chessboard back (play.js calls it whenever the view changes)
 //   four.ray, near, heat, press: the columns, for control.js, like the card (ui.js)
 import * as THREE from 'three';
 import { TOP } from './room.js';
 import { HAND } from './tock.js';
 import { gear } from './carve.js';
-import { group, rbox, tube, ball, any, bake, merge, matte, metal, canvasTexture } from './kit.js';
+import { group, rbox, tube, ball, any, bake, merge, matte, metal, canvasTexture, star } from './kit.js';
 import { COLS, ROWS, CELLS, landing, lines, wins, best, choose, WOUND } from './fourmind.js';
 
 const CELL = 0.056, R = 0.0235, THICK = 0.011, BASE = 0.054, Z = -0.06, WIDE = CELL * COLS + 0.02, TALL = CELL * ROWS + 0.008, FRONT = Z + 0.0125; // metres
@@ -35,13 +34,12 @@ function disc(mine) { // facing you. Yours has a star on it and his a gear, so t
     add(g, dark, s * (THICK / 2 - 0.0013)); add(m, pale, s * (THICK / 2 - 0.0011)); if (!mine) add(hub, dark, s * (THICK / 2 - 0.0003));
   } return merge(parts);
 }
-function star(r) { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, q = i % 2 ? r * 0.45 : r; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } return s; }
 
-export function createFour({ scene, camera, renderer, board, ui, tock, sfx, sparks, save, enter, menu, soon, inVR }) {
+export function createFour({ scene, camera, renderer, board, ui, tock, sfx, sparks, store, enter, exit, soon, inVR }) {
   const card = ui.card, seat = { p: card.position.clone(), r: card.rotation.y }; // in the headset the card moves aside, or the frame would stand in front of its buttons
   const aside = (yes) => { yes ? card.position.set(0.62, seat.p.y, -0.22) : card.position.copy(seat.p); card.rotation.y = yes ? -0.75 : seat.r; card.scale.setScalar(yes ? 0.85 : 1); };
-  let kept = save.json('secret', null) || {}, root = null, grid = null, discs = [], yours = false, over = false, moves = [], opener = 1, on = false, turn = 0, hover = -1, tip = -1, hinted = false, spin = 0, won = [], time = 0, knocked = false;
-  const score = () => ({ won: 0, lost: 0, drawn: 0, level: 0, ...kept.four }), keep = (more) => { kept = { ...kept, ...more }; save.set('secret', kept); };
+  let root = null, grid = null, discs = [], yours = false, over = false, moves = [], opener = 1, on = false, turn = 0, hover = -1, tip = -1, hinted = false, spin = 0, won = [], time = 0;
+  const score = () => ({ won: 0, lost: 0, drawn: 0, level: 0, ...store.data.four }), keep = store.keep;
   const wait = (secs, fn) => { const t = turn; soon(secs, () => { if (on && t === turn) fn(); }); };
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = V(1, 1, 1), p = V(0, 0, 0), kinds = [], cogs = []; let glow = null;
   const hand = new THREE.Object3D(); hand.userData.type = 'p'; hand.scale.setScalar(0.042); // what Old Tock's hand follows (tock.carry); the disc hangs from it
@@ -69,10 +67,10 @@ export function createFour({ scene, camera, renderer, board, ui, tock, sfx, spar
   function show() {
     const you = yours && !over, s = score(), n = s.won + s.lost + s.drawn;
     ui.show({ kicker: 'FOUR IN A ROW', title: you ? 'Your Turn' : 'Old Tock Is Thinking', body: [moves.length > 2 ? (n ? `You ${s.won}, Old Tock ${s.lost}.` : 'Across, down or slanted all count.') : inVR() ? 'Point at a column, or push it with a finger.' : 'Tap a column to drop your disc. Get four in a row.'],
-      buttons: [...(you ? [{ label: 'Hint', kind: 'gold', on: hint }] : []), ...(you && moves.filter(m => m.who === 1).length ? [{ label: 'Take Back', on: back }] : []), { label: 'Back To Chess', icon: 'home', on: () => menu() }] });
+      buttons: [...(you ? [{ label: 'Hint', kind: 'gold', on: hint }] : []), ...(you && moves.filter(m => m.who === 1).length ? [{ label: 'Take Back', on: back }] : []), { label: 'Other Games', icon: 'list', on: () => exit() }] });
   }
   function open() {
-    enter('four'); if (!root) build(); on = true; hover = -1; board.root.visible = false; root.visible = true; aside(true); if (!kept.found) keep({ found: true }); opener = 1; fresh();
+    enter('four'); if (!root) build(); on = true; hover = -1; board.root.visible = false; root.visible = true; aside(true); opener = 1; fresh();
   }
   function fresh() {
     turn++; const was = discs.filter(d => d.cell); grid = Array(CELLS).fill(0); moves = []; won = []; over = false; yours = false; tip = -1;
@@ -104,7 +102,7 @@ export function createFour({ scene, camera, renderer, board, ui, tock, sfx, spar
     over = true; yours = false; const s = score(), kind = !l ? 'drawn' : l.who === 1 ? 'won' : 'lost', level = Math.max(0, Math.min(WOUND.length - 1, s.level + (kind === 'won' ? 1 : kind === 'lost' ? -1 : 0))), now = { ...s, [kind]: s[kind] + 1, level }; keep({ four: now }); won = l?.cells || []; opener = 3 - opener;
     if (kind === 'won') { sfx.win(); tock.react('cheer'); tock.whirl(1.5); spin = 3; sparks.gears(18, 0.8); for (const i of won) sparks.burst(p.set(X(Math.floor(i / ROWS)), Y(i % ROWS), FRONT + 0.01), 14, 0.5, { life: 0.8, g: 0.6 }); } else if (l) { sfx.coin(2); tock.react('tip'); } else tock.react('nod');
     ui.say(pick(SAY[kind === 'won' ? 'won' : kind === 'lost' ? 'lost' : 'draw']));
-    ui.show({ kicker: 'FOUR IN A ROW', title: kind === 'won' ? 'You Won!' : l ? 'Old Tock Wins' : 'Draw', body: [`You ${now.won}, Old Tock ${now.lost}${now.drawn ? `, draws ${now.drawn}` : ''}.`, ...(kind === 'won' && level > s.level ? ['He winds his springs one turn tighter.'] : [])], buttons: [{ label: 'Play Again', kind: 'gold', on: fresh }, { label: 'Back To Chess', icon: 'home', on: () => menu() }] });
+    ui.show({ kicker: 'FOUR IN A ROW', title: kind === 'won' ? 'You Won!' : l ? 'Old Tock Wins' : 'Draw', body: [`You ${now.won}, Old Tock ${now.lost}${now.drawn ? `, draws ${now.drawn}` : ''}.`, ...(kind === 'won' && level > s.level ? ['He winds his springs one turn tighter.'] : [])], buttons: [{ label: 'Play Again', kind: 'gold', on: fresh }, { label: 'Other Games', icon: 'list', on: () => exit() }] });
   }
 
   // ---- drawing: every disc is where its path, his hand or its fall puts it
@@ -127,14 +125,7 @@ export function createFour({ scene, camera, renderer, board, ui, tock, sfx, spar
     open, stop, update, FACES, get on() { return on; }, get state() { return { grid, yours, over, level: score().level, hover, tip }; },
     ray(r) { if (!on || !yours || r.direction.z >= 0 || !r.intersectPlane(front, hit)) return null; const i = column(hit); return i < 0 ? null : { d: hit.distanceTo(r.origin), i }; },
     near(q) { if (!on || !yours) return null; const d = q.z - FRONT, i = column(q); return i < 0 || d > 0.05 || d < -0.05 ? null : { d, i }; },
-    heat(i) { hover = i; }, press,
-    // his key was tapped. resting: nothing is being played, so the game can come out
-    knock(resting) {
-      if (knocked) return; tock.whirl(1.4); for (let i = 0; i < 5; i++) soon(i * 0.09, () => sfx.tick()); if (!resting) { ui.say(on ? 'That tickles!' : 'That tickles! Try it again from the menu.'); return; }
-      const first = !kept.found; knocked = true; tock.mood('wow', 1.6); tock.key.getWorldPosition(p); p.y += 0.05; sparks.burst(p, first ? 90 : 30, 0.7, { life: 1, g: 0.5 }); if (first) { keep({ found: true }); sfx.win(); }
-      ui.say(first ? 'Oh! You found my secret key! Come, I will show you.' : 'Time for a break? Splendid.'); soon(first ? 2.6 : 1.1, () => open());
-    },
-    calm() { knocked = false; }, // the view changed: his key can be tapped again
+    heat(i) { hover = i; }, press, get sub() { const s = score(); return s.won + s.lost + s.drawn ? `You ${s.won}, Him ${s.lost}` : 'Drop Four Discs'; },
   };
   const ray = new THREE.Raycaster(), el = renderer.domElement; // a mouse shows where the disc would go
   el.addEventListener('pointermove', (e) => { if (!on || inVR() || e.pointerType !== 'mouse') return; const b = el.getBoundingClientRect(); ray.setFromCamera({ x: (e.clientX - b.left) / b.width * 2 - 1, y: 1 - (e.clientY - b.top) / b.height * 2 }, camera); hover = api.ray(ray.ray)?.i ?? -1; el.style.cursor = hover >= 0 ? 'pointer' : ''; }); el.addEventListener('pointerleave', () => { hover = -1; });
