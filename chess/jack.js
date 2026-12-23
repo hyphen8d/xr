@@ -64,7 +64,10 @@ export function createJack({ scene, board, ui, tock, sfx, sparks, store, enter, 
   function clear() { cards.clear(); cards.add({ r: 1, s: 0 }, PACK, false); you = []; him = []; bet = 0; }
   function betting() {
     turn++; phase = 'bet'; let { gears } = score(); clear(); if (gears < BETS[0]) { gears = START; keep({ gears }); ui.say(pick(SAY.broke)); tock.react('nod'); sfx.coin(3); money(gears, 0, 0.05); } else { ui.say(pick(SAY.bet)); money(gears, 0); }
-    show('Place Your Bet', [`You have ${gears} brass gears.`], BETS.filter(b => b <= gears).map(b => ({ label: `Bet ${b}`, kind: b === Math.min(score().bet, gears) ? 'gold' : 'blue', icon: 'gear', on: () => deal(b) })).concat({ label: 'How To Play', icon: 'chat', on: lesson }));
+    show('Place Your Bet', [`You have ${gears} brass gears.`], BETS.filter(b => b <= gears).map(b => ({ label: `Bet ${b}`, kind: b === Math.min(score().bet, gears) ? 'gold' : 'blue', icon: 'gear', on: () => deal(b) })).concat({ label: 'How To Play', icon: 'chat', on: lesson }, gears !== START ? { label: 'Start Over', on: sure } : []));
+  }
+  function sure() { // never throw his gears away on one press
+    const { gears, best } = score(); show('Start Over?', [`Your ${gears} gears go back, and you begin again with ${START}.`, `Your best, ${best} gears, is kept.`], [{ label: 'Keep Playing', kind: 'gold', on: betting }, { label: 'Start Over', on: () => { keep({ gears: START }); sfx.coin(3); betting(); } }]);
   }
   function deal(b, rigged) { // rigged: the cards to come, last one first, for tests
     turn++; phase = 'deal'; clear(); bet = b; keep({ bet: b }); pack = rigged || deck(); money(score().gears - b, b); sfx.coin(0); ui.say(pick(SAY.deal)); show('Dealing', [`${b} gears on the table.`], []);
