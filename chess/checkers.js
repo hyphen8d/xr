@@ -1,5 +1,6 @@
 // Chess With Old Tock: Checkers, the second of his secret games (games.js). It's played on the chessboard, with the same hands, taps
-// and glowing squares as chess (control.js, board.js): ivory discs for you, copper for him. A piece that has to jump glows, and a
+// and glowing squares as chess (control.js, board.js): ivory discs for you, copper for him,
+// or discs of light (holodiscs.js) when Hologram is the piece set in Settings. A piece that has to jump glows, and a
 // long jump is made one hop at a time. The rules and his play are in checkersmind.js. A game is kept until it ends.
 //   const checkers = createCheckers({ ...play.js's parts, sparks, soon, exit })   checkers.open()   checkers.stop()   checkers.update()
 import * as THREE from 'three';
@@ -8,11 +9,13 @@ import { HAND } from './tock.js';
 import { SQ, Y0, sqX, sqZ } from './board.js';
 import { gear } from './carve.js';
 import { merge, star } from './kit.js';
+import { SETS } from './pieces.js';
+import { holoDisc, holoCrown, holoLook, HIGH } from './holodiscs.js';
 import { NAME, INDEX, start, moves as every, play, best, choose, WOUND } from './checkersmind.js';
 
 const R = 0.0238, H = 0.011, SIZE = SQ * 0.98, STALE = 60, pick = (a) => a[Math.floor(Math.random() * a.length)]; // STALE: turns with nothing taken and no man moved before it's a draw
 const SAY = {
-  start: { 1: 'Ivory for you, copper for me. You go first.', [-1]: 'Copper goes first this time. That is me.' }, idle: ['Click, clack.', 'Hmm. A slippery spot.', 'Your turn. No rush.', 'My gears are turning.'],
+  start: { 1: 'Ivory for you, copper for me. You go first.', [-1]: 'Copper goes first this time. That is me.' }, light: { 1: 'White light for you, red for me. You go first.', [-1]: 'Red goes first this time. That is me.' }, idle: ['Click, clack.', 'Hmm. A slippery spot.', 'Your turn. No rush.', 'My gears are turning.'],
   take: ['Hop! One for my tray.', 'Over you go!', 'Snip, snap.'], many: ['Hop, hop! I do enjoy that.', 'Boing, boing! Splendid.'], lost: ['Oof! Two at once!', 'Hop, hop, and there go my discs. Hrmph.'],
   crown: ['A crown for you! Kings go backward too.', 'All the way across! Your Majesty.'], mine: ['A crown! It suits me, no?', 'King me, if you please.'],
   won: ['Beaten! You hopped rings around me.', 'Not a move left. Bravo!'], end: ['I win this one. You made me work for it!', 'Click, clack, done. Once more?'], draw: 'Round and round we go. Let us call it a draw.',
@@ -28,14 +31,16 @@ function crown() { // sits on a king: gold, with a ruby, so it shows from right 
 }
 
 export function createCheckers({ scene, board, ui, control, tock, sfx, sparks, save, enter, soon, exit }) {
-  let kept = save.json('checkers', null) || {}, on = false, turn = 0, g = null, who = 1, opener = 1, quiet = 0, path = [], past = [], last = [], over = false, kinds = null; // path: the squares of your jump so far
+  let kept = save.json('checkers', null) || {}, on = false, turn = 0, g = null, who = 1, opener = 1, quiet = 0, path = [], past = [], last = [], over = false, kinds = null, holo = false; // path: the squares of your jump so far
   const score = () => ({ won: 0, lost: 0, drawn: 0, level: 0, ...kept.score }), keep = (more) => { kept = { ...kept, ...more }; save.set('checkers', kept); }, wait = (secs, fn) => { const t = turn; soon(secs, () => { if (on && t === turn) fn(); }); };
   const saveGame = () => keep({ game: { g, who, opener, quiet } }), count = (side) => g.filter(p => p * side > 0).length;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), p = new THREE.Vector3();
 
   function build() {
     const mat = (m, r) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: r, metalness: m, side: THREE.FrontSide }), gold = mat(0.7, 0.28); gold.side = THREE.DoubleSide;
-    kinds = { w: new THREE.InstancedMesh(disc(true), mat(0, 0.38), 24), b: new THREE.InstancedMesh(disc(false), mat(0.35, 0.34), 24), crown: new THREE.InstancedMesh(crown(), gold, 24) }; for (const k of Object.values(kinds)) { k.frustumCulled = false; k.count = 0; scene.add(k); }
+    const solid = { w: [disc(true), mat(0, 0.38)], b: [disc(false), mat(0.35, 0.34)], crown: [crown(), gold] }; let light = null; kinds = {};
+    for (const k in solid) { const m = kinds[k] = new THREE.InstancedMesh(...solid[k], 24); m.frustumCulled = false; m.count = 0; scene.add(m); }
+    SETS.onChange((id) => { holo = id === 'holo'; if (holo) light ||= { w: [holoDisc('w'), holoLook('w')], b: [holoDisc('b'), holoLook('b')], crown: [holoCrown(), holoLook('gold')] }; for (const k in kinds) [kinds[k].geometry, kinds[k].material] = (holo ? light : solid)[k]; });
   }
   function lay() { // put the discs where g says
     board.clear(); for (let i = 0; i < 64; i++) if (g[i]) { const o = new THREE.Object3D(), s = NAME(i); o.userData = { type: Math.abs(g[i]) === 2 ? 'M' : 'm', color: g[i] > 0 ? 'w' : 'b', checker: true }; o.scale.setScalar(SIZE); o.position.set(sqX(s), Y0, sqZ(s)); board.root.add(o); board.things[s] = o; }
@@ -85,19 +90,19 @@ export function createCheckers({ scene, board, ui, control, tock, sfx, sparks, s
     ui.show({ kicker: 'CHECKERS', title: side > 0 ? 'You Won!' : side ? 'Old Tock Wins' : 'Draw', body: [`You *${now.won}*, Old Tock *${now.lost}*${now.drawn ? `, draws ${now.drawn}` : ''}.`, ...(side > 0 && level > s.level ? ['He winds his springs one turn tighter.'] : [])], buttons: [{ label: 'Play Again', kind: 'gold', on: fresh }, { label: 'Other Games', icon: 'list', on: () => exit() }] });
   }
   function begin(was) { turn++; g = was?.g || start(); who = was?.who || opener; opener = was?.opener || opener; quiet = was?.quiet || 0; path = []; past = []; last = []; over = false; lay(); }
-  function fresh() { opener = kept.opener || 1; keep({ game: null }); begin(null); ui.say(SAY.start[who]); tock.react('nod'); show(); wait(0.6, go); }
+  function fresh() { opener = kept.opener || 1; keep({ game: null }); begin(null); ui.say((holo ? SAY.light : SAY.start)[who]); tock.react('nod'); show(); wait(0.6, go); }
   function open() {
     enter('checkers'); if (!kinds) build(); on = true; const was = kept.game; if (!was || was.g?.length !== 64) return fresh();
     begin(was); ui.say('Welcome back. I kept the board just as it was.'); tock.react('nod'); ui.show({ kicker: 'CHECKERS', title: 'Welcome Back', body: [`You have *${count(1)}*, Old Tock has *${count(-1)}*.`], buttons: [{ label: 'Keep Playing', kind: 'gold', on: go }, { label: 'Start Over', on: fresh }, { label: 'Other Games', icon: 'list', on: () => exit() }] });
   }
   function stop() { if (!on) return; on = false; turn++; board.clear(); for (const k of Object.values(kinds)) { k.count = 0; k.visible = false; } }
 
-  // ---- drawing: a king is two discs and a crown, and what was taken is stacked on the trays beside the board
+  // ---- drawing: a king is two discs and a crown (or, in light, a disc with a crown floating over it), and what was taken is stacked on the trays beside the board
   function update() {
-    if (!on) return; const n = { w: 0, b: 0, crown: 0 }, add = (k, x, y, z, s = 1) => { if (n[k] < 24) kinds[k].setMatrixAt(n[k]++, M.compose(p.set(x, y, z), Q, S.setScalar(s))); }, left = { w: 0, b: 0 };
-    for (const o of board.root.children) { const u = o.userData; if (!u.checker) continue; const { x, y, z } = o.position, s = o.scale.x / SIZE; add(u.color, x, y, z, s); if (u.type === 'M') { add(u.color, x, y + H * s, z, s); add('crown', x, y + H * 2 * s, z, s); } }
+    if (!on) return; const n = { w: 0, b: 0, crown: 0 }, add = (k, x, y, z, s = 1) => { if (n[k] < 24) kinds[k].setMatrixAt(n[k]++, M.compose(p.set(x, y, z), Q, S.setScalar(holo ? s * SIZE : s))); }, left = { w: 0, b: 0 }, tall = holo ? HIGH * SIZE : H;
+    for (const o of board.root.children) { const u = o.userData; if (!u.checker) continue; const { x, y, z } = o.position, s = o.scale.x / SIZE; add(u.color, x, y, z, s); if (u.type !== 'M') continue; if (holo) add('crown', x, y, z, s); else { add(u.color, x, y + H * s, z, s); add('crown', x, y + H * 2 * s, z, s); } }
     for (const s in board.things) if (board.things[s].userData.checker) left[board.things[s].userData.color]++;
-    for (const [k, side] of [['b', 1], ['w', -1]]) for (let i = 0; i < 12 - left[k]; i++) add(k, side * (0.35 + (i % 2 - 0.5) * 0.054), TOP + 0.0095 + H * Math.floor(i / 6), -0.126 + (1 - Math.floor(i % 6 / 2)) * 0.062);
+    for (const [k, side] of [['b', 1], ['w', -1]]) for (let i = 0; i < 12 - left[k]; i++) add(k, side * (0.35 + (i % 2 - 0.5) * 0.054), TOP + 0.0095 + tall * Math.floor(i / 6), -0.126 + (1 - Math.floor(i % 6 / 2)) * 0.062);
     for (const k in kinds) { kinds[k].count = n[k]; kinds[k].visible = n[k] > 0; kinds[k].instanceMatrix.needsUpdate = true; }
   }
   return { open, stop, update, get on() { return on; }, get state() { return { g, who, path, over, level: score().level }; }, set board(b) { g = b; path = []; lay(); }, go, get sub() { const s = score(); return kept.game ? 'Continue' : s.won + s.lost + s.drawn ? `You ${s.won}, Him ${s.lost}` : 'Hop And Crown'; } };

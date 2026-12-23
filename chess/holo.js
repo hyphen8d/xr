@@ -1,13 +1,13 @@
 // Chess With Old Tock: the Hologram set. The Classic shapes drawn as light, floating over a small brass projector.
 // Solid to the headset (no see-through layers to sort or draw twice): the board you seem to see through a piece is worked
-// out in the shader. In a part's finish, glow 0 is ordinary brass, about half is the hologram, 1 is a bright line or lens.
+// out in the shader. In a part's finish, glow 0 is ordinary brass, 0.3 is thin, clear light (the discs in holodiscs.js), about half is the hologram, 1 is a bright line or lens.
 import * as THREE from 'three';
 import { fin, finishMaterial } from './finish.js';
 import { turned } from './carve.js';
 
 // Colson's own idea, and the colors he and his dad picked from four pairs: Ice White And Red.
 //   LIVE.wake(piece)   the short flicker when a piece is picked up      createSparks(root).burst(piece)   when one is taken
-export const COLORS = { w: [0x9fb6c8, 0xffffff], b: [0xc00a1e, 0xff7a6a] }; // [body, bright edge] for each side
+export const COLORS = { w: [0x9fb6c8, 0xffffff], b: [0xc00a1e, 0xff7a6a], gold: [0xd08a12, 0xffe08a] }; // [body, bright edge] for each side; gold is for crowns in Checkers
 export const SQUARES = { dark: '#141c2b', light: '#364660' }; // the board under them, also seen "through" them
 
 const BRASS = fin(0xc98f3e, { rough: 0.32, metal: 0.9 }), DARK = fin(0x2a1c12, { rough: 0.6, metal: 0.4 });
@@ -51,8 +51,8 @@ export function holoMaterial(side, SQ, Y0) {
           vec3 back = uDark * .5; if ( d.y < -.02 ) { vec2 q = ( vAt.xz + d.xz * ( uY - vAt.y ) / d.y ) / uSq; if ( max( abs( q.x ), abs( q.y ) ) < 4. ) back = mod( floor( q.x ) + floor( q.y ), 2. ) < .5 ? uLight : uDark; }
           float up = n.y * .5 + .5, side = dot( n, normalize( vec3( -.5, .3, .8 ) ) ) * .5 + .5;
           float k = vUp * 26. - uT * .7, w = fwidth( k ), line = smoothstep( .62, .8, abs( fract( k ) - .5 ) * 2. ) * ( 1. - smoothstep( .3, .75, w ) );
-          float sweep = pow( max( 0., 1. - abs( fract( vUp * .4 - uT * .16 ) - .5 ) * 9. ), 2. ), foot = 1. - smoothstep( .18, .42, vUp );
-          vec3 c = back * .7 + uBody * ( .05 + .32 * side * side * side + .1 * up ) + uBody * line * .34 + uEdge * ( rim * 1.05 + sweep * .14 + foot * .1 );
+          float sweep = pow( max( 0., 1. - abs( fract( vUp * .4 - uT * .16 ) - .5 ) * 9. ), 2. ), foot = 1. - smoothstep( .18, .42, vUp ), full = mix( .22, 1., smoothstep( .32, .45, vFin.w ) );
+          vec3 c = back * .7 + uBody * ( .05 + .32 * side * side * side + .1 * up ) * full + uBody * line * .34 + uEdge * ( rim * 1.05 + sweep * .14 + foot * .1 * full );
           gl_FragColor.rgb = vFin.w > .75 ? mix( uBody, uEdge, .25 + .6 * side ) : min( c + uEdge * line * vWoken * .3, vec3( 1. ) );
           gl_FragColor.rgb *= 1. - vWoken * .22 * ( .5 + .5 * sin( uT * 24. + vUp * 3. ) );
         }

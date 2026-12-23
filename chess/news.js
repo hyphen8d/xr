@@ -27,6 +27,7 @@ export const NEWS = [
       ['key2', 'The secret got bigger.', 'If you know where to look, there is more than one now. One is for sharp eyes.'],
       ['key3', 'And one more secret.', 'That makes five. This one has a bell. Don\'t forget to ring it!'],
       ['again', 'Start Over.', 'More games let you begin again whenever you like.'],
+      ['holo2', 'Holograms have spread.', 'Pick Hologram in Settings, then go back to the secret. Something in there lights up too.'],
       ['clocks', 'A clock collection.', 'Find the cuckoo clock, and the one with chess pieces for numbers.'],
       ['dad', 'Someone you know is on the wall.', 'Look at the portraits behind Old Tock. Nice hat!'],
       ['news', 'This list.', 'Tap the version on the start card to see what has changed.'],
