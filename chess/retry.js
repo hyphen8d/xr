@@ -75,7 +75,7 @@ export function createRetry({ board, ui, control, tock, sfx, engine, soon: wait,
     function right(m, grade) {
       const alone = !hints && !slips; solved(); board.trail([[m.from, 'good'], [m.to, 'good']]); sfx.coin?.(3); tock.react(alone ? 'cheer' : 'nod'); ui.say(alone ? pick(['You found it all by yourself.', 'That is the move I wanted to see.', 'Now that is how you fix a mistake.']) : 'There it is. You found it.');
       const b = grade === 'ok' ? play(new Chess(fen), best) : null, why = game.isCheckmate() ? 'That is checkmate.' : m.captured ? `It takes the ${NAME[m.captured]}.` : game.inCheck() ? 'It gives check.' : ''; // only what the board shows
-      ui.show({ kicker, title: 'Fixed!', body: [`Stronger: ${tell(m)}.`, b ? `Best of all was ${tell(b)}.` : why].filter(Boolean), buttons: more(next) });
+      ui.show({ kicker, title: 'Fixed!', body: [`Stronger: *${tell(m)}*.`, b ? `Best of all was *${tell(b)}*.` : why].filter(Boolean), buttons: more(next) });
     }
     api.at = { best, get game() { return game; } }; tock.react('think'); ui.say('Same position, second chance. What would you play now?'); reset();
   }

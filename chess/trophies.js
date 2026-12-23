@@ -69,7 +69,7 @@ export function createTrophies({ scene, save }) {
 
   const api = {
     made, has, get any() { return LADDER.some(has); }, icon: (id) => LOOK[LADDER.indexOf(id)][0], height: (id) => LOOK[LADDER.indexOf(id)][2], note: (id) => notes[id] || null,
-    words: (id) => [notes[id]?.move && `Winning move: ${notes[id].move}.`, notes[id]?.moves && `Checkmate in ${notes[id].moves} moves${notes[id].day ? `, on ${dated(notes[id].day)}` : ''}.`].filter(Boolean),
+    words: (id) => [notes[id]?.move && `Winning move: *${notes[id].move}*.`, notes[id]?.moves && `Checkmate in *${notes[id].moves}* moves${notes[id].day ? `, on ${dated(notes[id].day)}` : ''}.`].filter(Boolean),
     award(id, m, moves) { extra.add(id); mesh(id); rest(id); if (notes[id]) return; notes[id] = { move: winning(m), moves, day: day() }; keep(); plate(id); },
     ready(id, on) { if (has(id)) return; const m = mesh(id); m.visible = on; m.scale.setScalar(on ? 1e-4 : 1); if (on) m.position.set(0, 1, -0.4); }, // drawn too small to see for a moment, so handing it over later doesn't stutter
     hide(id) { mesh(id).visible = false; out.add(id); }, // won, but not handed over yet

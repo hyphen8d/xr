@@ -70,7 +70,7 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
   }
   function lessons() {
     enter('lessons'); board.set(START()); const n = LESSONS.filter(done).length, next = LESSONS.findIndex(l => !done(l));
-    ui.show({ kicker: 'PIECE LESSONS', title: 'Pick A Piece', body: [n === LESSONS.length ? 'All seven finished. Play any of them again.' : n ? `${n} of ${LESSONS.length} finished. Pick any lesson.` : 'Quick lessons for every piece. Skip what you know.'],
+    ui.show({ kicker: 'PIECE LESSONS', title: 'Pick A Piece', body: [n === LESSONS.length ? 'All seven finished. Play any of them again.' : n ? `*${n}* of ${LESSONS.length} finished. Pick any lesson.` : 'Quick lessons for every piece. Skip what you know.'],
       tiles: LESSONS.map((l, i) => ({ label: l.name, icon: l.id, tick: done(l), kind: i === next ? 'gold' : 'blue', on: () => lesson(i) })), buttons: [{ label: 'Menu', on: () => menu() }] });
     ui.say(n === LESSONS.length ? 'Every piece, wound and ready.' : 'What shall we practise?');
   }
@@ -86,14 +86,14 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
     const old = learn[l.id]?.[at.s]; if (old == null || moves < old) { const a = l.steps.map((_, i) => learn[l.id]?.[i] ?? null); a[at.s] = moves; learn = { ...learn, [l.id]: a }; Save.set('learn', learn); }
     control.use(null); const last = at.s === l.steps.length - 1, all = LESSONS.every(done), li = at.l, si = at.s, nx = LESSONS.findIndex((x, i) => i > li && !done(x)), to = nx >= 0 ? nx : LESSONS.findIndex(x => !done(x));
     sfx.win(); tock.react(last ? 'cheer' : 'nod'); ui.say(st.done || (moves <= best ? pick(NICE) : 'You got there. There is a shorter way, if you like puzzles.'));
-    const body = st.fen ? ['That\'s the one.'] : [moves <= best ? `${moves} moves. You can't do it in fewer.` : `${moves} moves. It can be done in ${best}.`]; if (last) body.push(all ? 'Every lesson is finished!' : `${l.name} finished.`);
+    const body = st.fen ? ['That\'s the one.'] : [moves <= best ? `*${moves}* moves. You can't do it in fewer.` : `*${moves}* moves. It can be done in ${best}.`]; if (last) body.push(all ? 'Every lesson is finished!' : `${l.name} finished.`);
     ui.show({ kicker: l.name.toUpperCase(), title: last ? 'Lesson Done' : 'Got It', body, dots: { n: l.steps.length, done: si + 1 }, buttons: [last ? (to >= 0 ? { label: `Next: ${LESSONS[to].name}`, kind: 'gold', on: () => lesson(to) } : { label: 'Free Board', kind: 'gold', on: () => free() }) : { label: 'Next', kind: 'gold', on: () => lesson(li, si + 1) }, { label: 'Try Again', on: () => lesson(li, si) }, { label: 'All Lessons', on: () => lessons() }] });
   }
   // collect every coin with one piece
   function coinStep(l, st) {
     const ch = letterOf(l), own = st.own || [], best = par(l, st); let s = st.at, coins = [...st.coins], n = 0;
     board.set({ [s]: ch, ...Object.fromEntries(own.map(o => [o, 'P'])) }, coins);
-    const show = () => card(l, st, [`Collect every coin with your ${l.name.toLowerCase()}.`, n ? `Moves: ${n}` : `It can be done in ${best}.`]); show();
+    const show = () => card(l, st, [`Collect every coin with your ${l.name.toLowerCase()}.`, n ? `Moves: *${n}*` : `It can be done in *${best}*.`]); show();
     control.use({ canPick: (x) => x === s, targets: () => reach(ch, s, coins, own),
       wrong: () => ui.say(`Not quite. ${l.say}`),
       drop(a, b) {

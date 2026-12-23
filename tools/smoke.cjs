@@ -292,6 +292,10 @@ function check(name, t) {
         // the sky: a shooting star and a far flash both start, and both end by themselves
         const sk = await t.page.evaluate(() => { const H = window.__chess.hall, c = window.__chess.camera, out = []; for (const k of ['star', 'thunder']) { H.sky.now(k); H.update(0.05, c); out.push(H.sky.busy); for (let i = 0; i < 60; i++) H.update(0.05, c); out.push(H.sky.busy); } return out.join(); });
         sk === 'true,false,true,false' ? ok('hall: shooting star and thunder come and go') : fail(`${name}: hall sky ${sk}`);
+      // *stars* color a word or two on the card and in the bubble, and are never shown
+      const key = await t.page.evaluate(() => { const C = window.__chess, was = C.ui.model, q = (s) => [...document.querySelectorAll(s)].map(e => e.textContent).join('|'); C.ui.show({ title: 'Test', body: ['You have *35* brass gears.', 'Not *two words*, one.'], buttons: [] }); C.ui.say('Try your *knight to e4*. Go on!');
+        const out = [q('#main p'), q('#main .key'), document.getElementById('say').textContent.trim(), q('#say .key'), document.querySelectorAll('#say > span').length].join(' / '); C.ui.say(''); if (was) C.ui.show(was); return out; });
+      key === 'You have 35 brass gears.|Not two words, one. / 35|two words / Try your knight to e4. Go on! / knight|to|e4 / 7' ? ok('words worth noticing are colored, stars hidden') : fail(`${name}: colored words ${key}`);
         // Old Tock's voice: words one at a time, a tap shows the rest, the whole line is on the page from the start, and the switch is kept
         const vo = await t.page.evaluate(() => { const C = window.__chess, V = C.voice, seen = () => [...document.querySelectorAll('#say span')].filter(e => e.style.opacity === '1').length, out = [], real = V.update; V.update = () => {}; // this test owns his clock
           C.ui.say('Good evening. I am a smoke test.'); out.push(seen(), document.getElementById('say').innerText.trim()); real(0); out.push(seen()); V.skip(); out.push(seen()); real(900); out.push(seen() > 1 && seen() < 7); dispatchEvent(new Event('pointerdown')); out.push(seen(), V.talking);

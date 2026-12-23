@@ -21,11 +21,11 @@ function whyBad(g, before, after, was) { // g: after the move, the other side to
   const top = after.lines[0], had = before.lines[0], r = (() => { try { return g.move(after.best); } catch (e) { return null; } })();
   if (r && g.isCheckmate()) return `${They}'s ${NAME[r.piece]} can go to ${r.to}, and that is checkmate.`;
   if (had?.mate === 1) return 'You have checkmate in one here. Can you see it?';
-  if (r?.captured && (safe(g, r) || WORTH[r.captured] > WORTH[r.piece])) return `${They}'s ${NAME[r.piece]} can take your ${NAME[r.captured]} on ${r.to}.`;
+  if (r?.captured && (safe(g, r) || WORTH[r.captured] > WORTH[r.piece])) return `${They}'s ${NAME[r.piece]} can take your *${NAME[r.captured]} on ${r.to}*.`;
   if (r && safe(g, r)) { const t = targets(g, r.to); if (t.length > 1) return `${They}'s ${NAME[r.piece]} can go to ${r.to} and attack ${both(t)} at once.`; }
   if (top?.mate > 0) return 'Your king would be in real trouble.';
   const h = new Chess(was); let b = null; try { b = h.move(before.best); } catch (e) {}
-  if (b?.captured && WORTH[b.captured] >= 3 && safe(h, b)) return `There is a free ${NAME[b.captured]} on ${b.to}.`;
+  if (b?.captured && WORTH[b.captured] >= 3 && safe(h, b)) return `There is a free *${NAME[b.captured]} on ${b.to}*.`;
   return 'There is a much stronger move here.';
 }
 function whyGood(g, m) { // only when there is something to point at

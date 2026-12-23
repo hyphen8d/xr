@@ -126,7 +126,7 @@ export function createTrain({ board, ui, tock, sfx, save, enter, menu, book, que
     const skill = S.on.skill, s = now(game, me), b = best(s), plan = (S.on.had = s.all, steps(3)); S = { ...S, n: S.n + 1, last: [...S.last, [day(), S.on.skill]].slice(-10), on: null }; keep(); live = false; return { b, plan, skill };
   }
   function card({ b, plan }, buttons) {
-    sfx.win(); tock.react('cheer'); ui.say(S.n === 1 ? 'Your first training, done. I could hear those gears turning.' : `That makes ${S.n} trainings. Listen to those gears go.`);
+    sfx.win(); tock.react('cheer'); ui.say(S.n === 1 ? 'Your first training, done. I could hear those gears turning.' : `That makes *${S.n}* trainings. Listen to those gears go.`);
     ui.show({ kicker: 'TRAINING DONE', title: 'Well Trained', goal: { ...b, sub: 'What you did best today' }, plan, buttons });
   }
   const train = {

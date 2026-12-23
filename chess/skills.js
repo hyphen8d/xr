@@ -19,13 +19,13 @@ export function createSkills({ ui, tock, enter, menu, save, inVR, book, quest, m
   function stand(id = null) { board.clear(); board.root.visible = false; machine.show([...SKILLS.map(read), null, null], { jewels: lit(), small: inVR(), at: SKILLS.findIndex(s => s.id === id) }); }
   function open(id = null) {
     enter('skills'); stand(id); const s = SKILLS.find(s => s.id === id), MENU = { label: 'Menu', on: () => menu() }; if (s) return gear(read(s), MENU); const all = machine.list.filter(Boolean), n = train().count;
-    ui.show({ kicker: 'MY SKILLS', title: 'Your Machine', body: ['Every gear is a skill. The better you get, the faster it spins.', n ? `${n} ${n === 1 ? 'training' : 'trainings'} finished. ${inVR() ? 'Touch' : 'Tap'} a gear to see how it is doing.` : `${inVR() ? 'Touch' : 'Tap'} a gear to see how it is doing.`], buttons: [{ label: 'Train', icon: 'key', kind: 'gold', on: () => train().open() }, MENU] });
+    ui.show({ kicker: 'MY SKILLS', title: 'Your Machine', body: ['Every gear is a skill. The better you get, the faster it spins.', n ? `*${n}* ${n === 1 ? 'training' : 'trainings'} finished. ${inVR() ? 'Touch' : 'Tap'} a gear to see how it is doing.` : `${inVR() ? 'Touch' : 'Tap'} a gear to see how it is doing.`], buttons: [{ label: 'Train', icon: 'key', kind: 'gold', on: () => train().open() }, MENU] });
     ui.say(all.some(s => s.state === 'humming') ? SAY.humming : all.every(s => s.state === 'new') ? 'My finest machine. It only needs someone to wind it.' : 'Every gear remembers what you taught it.'); tock.react('nod');
     book.wake().then(() => { if (machine.on && !id && ui.model?.title === 'Your Machine') stand(); }); // a game he only now finished reading
   }
   function gear(s, MENU) {
     const L = lines(s).filter(l => l[2] !== 'g').slice(-10), [took, chances] = sum(s, 'games'), next = LAMPS[s.lamps], kind = s.kinds.map(k => [needOf(book.log(k), day()), k]).sort((a, b) => b[0] - a[0])[0][1];
-    ui.show({ kicker: 'MY SKILLS', title: s.name, body: [ABOUT[s.id], ...(L.some(l => l[1] === 2) ? [`Puzzles: ${L.filter(l => l[1] === 2).length} of your last ${L.length} on your own.`] : []), ...(chances ? [`Real games: ${took} of ${chances} chances.`] : []), next ? `${s.lamps} of 5 lamps lit.` : 'All five lamps are lit!'],
+    ui.show({ kicker: 'MY SKILLS', title: s.name, body: [ABOUT[s.id], ...(L.some(l => l[1] === 2) ? [`Puzzles: *${L.filter(l => l[1] === 2).length}* of your last ${L.length} on your own.`] : []), ...(chances ? [`Real games: *${took}* of ${chances} chances.`] : []), next ? `*${s.lamps}* of 5 lamps lit.` : 'All five lamps are lit!'],
       buttons: [{ label: `Practice ${s.name}`, icon: 'target', kind: 'gold', on: () => quest.practise(kind, s.name, { label: 'See My Skills', icon: 'machine', on: () => open(s.id) }) }, { label: 'Back', icon: 'back', on: () => open() }, MENU] });
     ui.say(SAY[s.state]); tock.react(s.state === 'rusty' || s.state === 'new' ? 'think' : 'nod');
   }

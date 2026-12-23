@@ -76,12 +76,12 @@ export function createReview({ board, ui, control, tock, sfx, engine, later, sav
       const x = L[k], g = at(steps, x.i); let b = null; try { b = g.move(evals[x.i].best); } catch (e) { return show(k); }
       board.sync(g); lit(b, 'good'); tock.react('nod');
       const extra = g.isCheckmate() ? 'That is checkmate.' : b.captured ? `It takes the ${NAME[b.captured]}.` : g.inCheck() ? 'It gives check.' : ''; // only what the board shows
-      ui.show({ kicker: `GAME REVIEW: ${k + 1} OF ${L.length}`, title: `Move ${Math.floor(x.i / 2) + 1}: Better`, body: [`Stronger: ${tell(b)}.`, extra].filter(Boolean), buttons: [...nav(k).slice(0, 1), { label: 'Back', icon: 'back', on: () => show(k) }, { label: 'Menu', on: () => menu() }] });
-      ui.say(`Your ${NAME[b.piece]} ${b.captured ? 'takes on' : 'to'} ${b.to} was stronger.`);
+      ui.show({ kicker: `GAME REVIEW: ${k + 1} OF ${L.length}`, title: `Move ${Math.floor(x.i / 2) + 1}: Better`, body: [`Stronger: *${tell(b)}*.`, extra].filter(Boolean), buttons: [...nav(k).slice(0, 1), { label: 'Back', icon: 'back', on: () => show(k) }, { label: 'Menu', on: () => menu() }] });
+      ui.say(`Your ${NAME[b.piece]} ${b.captured ? 'takes on' : 'to'} *${b.to}* was stronger.`);
     }
     function done() {
       board.sync(at(steps, steps.length)); lit(steps.at(-1).m, 'last'); const whys = L.map(x => x.j.why).join(' '), tip = TIPS.find(([re]) => re.test(whys))?.[1] || 'Play it just like that again.';
-      ui.show({ kicker: 'GAME REVIEW', title: 'Next Time', body: [...(fixed.size ? [`You fixed ${fixed.size} of ${count(L.filter(isBad).length, 'mistake', 'mistakes')}.`] : []), tip], buttons: [...(drill && practise ? [{ label: `Practice: ${TOPICS[drill]}`, kind: 'gold', icon: 'target', on: () => practise(drill, TOPICS[drill], { label: 'Play Again', on: () => again(rec.robot) }) }] : []), { label: 'Play Again', kind: drill && practise ? 'blue' : 'gold', on: () => again(rec.robot) }, { label: 'Review Again', icon: 'again', on: summary }, { label: 'Menu', on: () => menu() }] });
+      ui.show({ kicker: 'GAME REVIEW', title: 'Next Time', body: [...(fixed.size ? [`You fixed *${fixed.size}* of ${count(L.filter(isBad).length, 'mistake', 'mistakes')}.`] : []), tip], buttons: [...(drill && practise ? [{ label: `Practice: ${TOPICS[drill]}`, kind: 'gold', icon: 'target', on: () => practise(drill, TOPICS[drill], { label: 'Play Again', on: () => again(rec.robot) }) }] : []), { label: 'Play Again', kind: drill && practise ? 'blue' : 'gold', on: () => again(rec.robot) }, { label: 'Review Again', icon: 'again', on: summary }, { label: 'Menu', on: () => menu() }] });
       ui.say(drill && practise ? 'Three puzzles, just like the one that got away?' : won ? 'A fine game. Shall we wind up another?' : 'Every game oils the gears. Another?'); tock.react('nod');
     }
     api.at = { moments: M, drill, retry, summary, show, better, fix, done }; summary();
