@@ -17,6 +17,7 @@ export const NEWS = [
       ['party', 'Beating Old Tock is a big deal now.', 'His king tips over, every clock chimes and it rains gears. In the headset, bump his fist!'],
       ['trophies', 'Six trophies to win.', 'One for each level, with your winning move engraved on it. They stand over the fireplace, and the levels you already beat count.'],
       ['champion', 'Something special for Level 6.', 'Beat it and look up. There is an empty frame waiting, too.'],
+      ['holo', 'Hologram chess pieces!', 'Colson\'s own idea. Pick Hologram in Settings, then take a piece and watch the sparks.'],
       ['clocks', 'A clock collection.', 'Find the cuckoo clock, and the one with chess pieces for numbers.'],
       ['news', 'This list.', 'Tap the version on the start card to see what has changed.'],
     ],
@@ -30,6 +31,7 @@ export const NEWS = [
     ],
     fixed: [
       ['stool', 'Old Tock was floating!', 'From behind, you could see he had no seat. Now he has a stool.'],
+      ['trays', 'Captured pieces stay on the table.', 'Their trays used to hang over the edge, and they vanished on the Big Board.'],
     ] },
   { version: 'Beta 2', date: 'December 2026',
     new: [
