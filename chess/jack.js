@@ -1,4 +1,4 @@
-// Chess With Old Tock: Blackjack, the fourth of his secret games (games.js). He deals, you take cards or stop, and you bet brass
+// Chess With Old Tock: Blackjack, the third of his secret games (games.js). He deals, you take cards or stop, and you bet brass
 // gears, never money. When your gears run out he gives you new ones, so nobody is ever stuck. The rules are in jackmind.js, the
 // cards in cards.js.
 //   const jack = createJack({ ...play.js's parts, scene, sparks, store, enter, exit, soon })   jack.open()   jack.stop()   jack.update(dt)

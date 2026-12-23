@@ -87,7 +87,7 @@ export function createTock(scene) {
   add(neck, ball(0.014, 12), COPPER, at(0, H - 0.045, 0.168)); // a rivet of a nose
   add(neck, pipe(0.035, 0.024, 0.045, 14), COPPER, at(0, H + 0.12, 0, -PI / 2)); const key = rig.bone(neck, 0, H + 0.165, 0); add(key, pipe(0.011, 0.011, 0.045, 10), GOLD, at(0, 0, 0, -PI / 2)); for (const s of [-1, 1]) add(key, hoop(0.031, 0.0095, 20, 8), BRASS, at(s * 0.034, 0.068, 0)); add(key, ball(0.013, 10), COPPER, at(0, 0.055, 0));
 
-  const arms = [-1, 1].map(s => ({ ...createArm(rig, root, s, { body: BRASS, trim: COPPER, dark: DARK }), p: V(s * 0.31, 0.765, 0.43), turn: new THREE.Quaternion(), bend: 0.8, curl: 0, job: null, goal: FLAT, since: 0 }));
+  const arms = [-1, 1].map(s => ({ ...createArm(rig, root, s, { body: BRASS, trim: COPPER, dark: DARK }), p: V(s * 0.31, 0.765, 0.43), turn: new THREE.Quaternion(), bend: 0.8, curl: 0, over: 0, job: null, goal: FLAT, since: 0 }));
   const skin = drawSkin(), mesh = rig.build(scene, finishMaterial({ map: picture(skin) }), V(0, 1, -0.6), 1.1);
   // ---- ON HOLD, nothing calls wear() now: other robots (robots.js) are the same machine in other metal: repainted, renamed, and with a head of another shape
   const paint0 = mesh.geometry.attributes.color.array.slice(), PAINT = new Map([[BRASS, 'body'], [COPPER, 'trim'], [DARK, 'dark'], [IRIS, 'eye'], [IVORY, 'hair'], [GOLD, 'gold'], [WHEEL[0], 'body'], [WHEEL[1], 'trim']]), tint = new THREE.Color(); let worn = 'tock';
@@ -98,27 +98,26 @@ export function createTock(scene) {
     neck.scale.set(...(L.head || [1, 1, 1])); ears.forEach(e => e.scale.setScalar(L.ears ?? 1)); mustache.forEach(b => b.scale.setScalar(L.mustache === false ? 0.001 : 1)); key.scale.setScalar(L.key === false ? 0.001 : 1);
   }
 
-  let t = 0, blink = 2, act = null, since = 9, yaw = 0, pitch = 0.18, lean = 0.02, talk = 0, bob = 0, sway = 1, feel = 'calm', feelFor = 0, wiggle = 0, drum = 6, lookFor = 0, spin = 0, tense = 0, roll = 0, slapped = true, whirl = 0, twirl = 0, fisted = 0, knock = 9, tic = 0; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0), S = V(0, 0, 0), G = V(0, 0, 0), np = V(0, 0, 0), taps = [0, 0, 0, 0], down = [true, true, true];
+  let t = 0, blink = 2, act = null, since = 9, yaw = 0, pitch = 0.18, lean = 0.02, talk = 0, bob = 0, sway = 1, feel = 'calm', feelFor = 0, wiggle = 0, drum = 6, lookFor = 0, spin = 0, tense = 0, roll = 0, slapped = true, whirl = 0, twirl = 0, fisted = 0, knock = 9; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0), S = V(0, 0, 0), G = V(0, 0, 0), np = V(0, 0, 0), taps = [0, 0, 0, 0], down = [true, true, true];
   const mood = (m, secs) => { feel = m; feelFor = secs; };
   const api = {
     root, neck, key, arms, mesh, mouth: V(0, 1.3, -0.6), mood, wear, get worn() { return worn; },
     // reactions.js: tense 0..1 leans him in over the board; pondering: he's thinking about his move until told otherwise, one hand drumming; onHand('tap' | 'slap'): a finger or his palm just hit the table
     // celebrate.js: offer = { p, w } he holds a trophy at p (world) between his hands, w either side. fist = true holds one out to you: ready when it's there, knuckles is where, bump() when you hit it
-    offer: null, fist: false, knuckles: V(0, 0, 0), get ready() { return fisted > 0.9; }, bump() { knock = 0; mood('happy', 3); wiggle = 1.6; }, whirl(secs) { whirl = secs; }, twitch(secs) { tic = secs; }, // twitch: his right ear gear gives him away when he bluffs (liars.js)
-    acting: (...k) => k.includes(act) && since < 3,
+    // cups.js: both = [{ p, grip, over }, { p, grip, over }] takes over his two hands: p where each one is (world), grip 0 open to 1 holding, over 1 = elbow up, to reach past the other arm
+    both: null, offer: null, fist: false, knuckles: V(0, 0, 0), get ready() { return fisted > 0.9; }, bump() { knock = 0; mood('happy', 3); wiggle = 1.6; }, whirl(secs) { whirl = secs; }, acting: (...k) => k.includes(act) && since < 3,
     tense: 0, pondering: false, onHand: null, curious() { if (feelFor <= 0) mood('curious', 0.9); },
     react(kind, sq) { act = kind; since = 0; api.pondering = false; slapped = kind !== 'grumble'; if (kind === 'cheer' || kind === 'nod') wiggle = kind === 'cheer' ? 2.2 : 0.8; if (FEEL[kind]) mood(...FEEL[kind]); }, // 'nod', 'think', 'no', 'cheer', 'reach', 'grumble', 'bow', 'tip' (his key, like a hat), 'point' (at the fireplace)
     lookAt(p, secs = 1.5) { look.copy(p); lookFor = secs; },   // world position; goes back to you after a while
     syllable(hard = 1) { talk = hard; if (hard === 1) sway = -sway; }, // one beat of his voice (voice.js): jaw, mustache and head go with it, then settle
     get feeling() { return feel; },
     // pick up piece o and go with it: his hand arrives after `wait` seconds and holds on for `secs`. board.move() slides the piece; he only follows it.
-    // too: something for his other hand, at the same time (cups.js)
-    carry(o, wait, secs, too) { if (!o) return; const right = o.position.x > (too ? too.position.x : 0) ? 1 : 0, job = (a, o) => { a.job = o ? { o, t: 0, wait, secs, from: a.p.clone(), up: HEIGHT[o.userData.shown || o.userData.type] * o.scale.y * 0.74 } : null; }; job(arms[1 - right], too); job(arms[right], o); act = 'carry'; since = 0; mood('sly', wait + secs); },
+    carry(o, wait, secs) { if (!o) return; const a = arms[o.position.x > 0 ? 1 : 0], b = arms[o.position.x > 0 ? 0 : 1]; b.job = null; a.job = { o, t: 0, wait, secs, from: a.p.clone(), up: HEIGHT[o.userData.shown || o.userData.type] * o.scale.y * 0.74 }; act = 'carry'; since = 0; mood('sly', wait + secs); },
     update(dt, you) {
       t += dt; since += dt; talk *= Math.exp(-dt * 11); bob += (talk - bob) * (1 - Math.exp(-dt * 16)); wiggle = Math.max(0, wiggle - dt); if ((feelFor -= dt) < 0) feel = 'calm';
       tense += (api.tense - tense) * (1 - Math.exp(-dt * 2)); if (act === 'think' && api.pondering) { since = Math.min(since, 4); feelFor = Math.max(feelFor, 0.5); }
       const k = 1 - Math.exp(-dt * 7), d = new Date(), sec = d.getSeconds() + Math.min(1, d.getMilliseconds() / 120) - 1, m = d.getMinutes() + d.getSeconds() / 60, h = d.getHours() % 12 + m / 60; secHand.rotation.z = -sec / 60 * PI * 2; minHand.rotation.z = -m / 60 * PI * 2; hourHand.rotation.z = -h / 12 * PI * 2;
-      const busy = act === 'think' && since < 5, pace = busy ? 3.2 : 1; spin += dt * pace; for (const w of wheels) w.b.rotation.z = spin * w.v * PI * 2; balance.rotation.z = Math.sin(spin * PI * 2) * 1.1; ears.forEach((e, i) => { e.rotation.x += dt * (busy ? 2.4 : 0.25) * (i ? 1 : -1); }); tic = Math.max(0, tic - dt); ears[1].rotation.z = Math.sin(t * 42) * 0.2 * Math.min(1, tic * 3);
+      const busy = act === 'think' && since < 5, pace = busy ? 3.2 : 1; spin += dt * pace; for (const w of wheels) w.b.rotation.z = spin * w.v * PI * 2; balance.rotation.z = Math.sin(spin * PI * 2) * 1.1; ears.forEach((e, i) => { e.rotation.x += dt * (busy ? 2.4 : 0.25) * (i ? 1 : -1); });
       key.rotation.y = Math.floor(t * 2) * 0.26 + Math.min(1, (t * 2 % 1) * 5) * 0.26 + (twirl += dt * 15 * Math.min(1, whirl = Math.max(0, whirl - dt))); // turns a click at a time
       // where he looks: the piece in his hand, then whatever he was asked to look at, then you
       const held = arms.find(a => a.job)?.job.o; if (held) look.copy(held.position); lookFor -= dt; tmp.copy(held || lookFor > 0 || !you ? look : you); neck.getWorldPosition(np); tmp.sub(np);
@@ -133,7 +132,7 @@ export function createTock(scene) {
       eyes.forEach((q, i) => { const w = M[i] || M[0]; q.v.forEach((x, n) => { q.v[n] += (w[n] - x) * k * 1.6; }); const [u, l, sl, by, bs] = q.v; q.e.rotation.set(ep, ey + q.s * -0.03, 0, 'YXZ'); q.up.rotation.set(u + ep * 0.5 + (0.28 - u) * shut, 0, sl * q.s, 'ZXY'); q.lo.rotation.set(-l + (0.28 + l) * shut, 0, 0); q.brow.position.y = H + 0.093 + by - shut * 0.003; q.brow.rotation.z = bs * q.s; });
       const chat = Math.min(1, bob * 1.6); jaw.position.y = H - 0.1 - chat * 0.014; mustache.forEach((b, i) => { const s = i ? 1 : -1; b.rotation.z = s * (Math.sin(t * 1.1) * 0.012 + chat * 0.09 + (feel === 'happy' ? 0.1 : feel === 'worry' ? -0.12 : feel === 'grump' ? -0.16 + Math.sin(t * 17 + i) * 0.035 : 0) + (wiggle > 0 ? Math.sin(t * 22 + i * 2) * 0.14 * Math.min(1, wiggle) : 0)); b.position.y = H - 0.06 + chat * 0.003; });
       // body and arms
-      const reach = Math.max(0, ...arms.map(a => a.job ? a.p.z - 0.5 : 0)); lean += (0.02 + Math.min(0.34, Math.max(reach * 0.75, tense * 0.28)) - (act === 'grumble' && since < 2.2 ? 0.07 : 0) + (act === 'bow' && since < 1.8 ? 0.36 : 0) + (api.fist ? 0.1 : 0) + Math.sin(t * 1.7) * 0.004 - lean) * k; torso.rotation.x = lean;
+      const reach = Math.max(0, ...arms.map(a => a.job || api.both ? a.p.z - 0.5 : 0)); lean += (0.02 + Math.min(0.34, Math.max(reach * 0.75, tense * 0.28)) - (act === 'grumble' && since < 2.2 ? 0.07 : 0) + (act === 'bow' && since < 1.8 ? 0.36 : 0) + (api.fist ? 0.1 : 0) + Math.sin(t * 1.7) * 0.004 - lean) * k; torso.rotation.x = lean;
       knock += dt; const punch = 0.13 * Math.sin(Math.min(1, knock / 0.35) * PI); fisted += ((api.fist ? 1 : 0) - fisted) * (1 - Math.exp(-dt * 6));
       if ((drum -= dt) < 0) drum = 7 + Math.random() * 9;
       arms.forEach((a, i) => {
@@ -145,7 +144,8 @@ export function createTock(scene) {
             a.turn.slerp(FLAT, k); a.bend += (1.6 - a.bend) * k; a.goal = null; // a straight grip matters more than the wrist here
           }
         }
-        if (!a.job) { // resting by the board, stroking his mustache, or both hands in the air
+        const own = api.both?.[i]; a.over += ((own?.over || 0) - a.over) * (1 - Math.exp(-dt * 22)); if (own) { a.job = null; a.goal = null; a.p.copy(own.p).sub(root.position); a.curl += (1 + own.grip - a.curl) * Math.min(1, dt * 24); a.turn.slerp(FLAT, k); a.bend += (1.6 - a.bend) * k; }
+        else if (!a.job) { // resting by the board, stroking his mustache, or both hands in the air
           let c = 0, goal = FLAT; G.set(s * 0.31, 0.767, 0.43);
           if (api.offer) { goal = HOLD[i]; const { p, w } = api.offer; G.set(p.x + s * w, p.y + 0.03, p.z).sub(root.position); c = 0.35; }
           else if (!i && (api.fist || knock < 0.4)) { G.set(-0.09, 1.02, 0.74 - punch); }
@@ -162,7 +162,7 @@ export function createTock(scene) {
         const rolls = !i && !a.job && busy && api.pondering && a.p.distanceTo(G) < 0.02; if (rolls) roll += dt; else if (!i) roll = 0;
         if (i && !slapped && since > 0.38) { slapped = true; api.onHand?.('slap'); }
         for (let n = 0; n < 4; n++) taps[n] = rolls ? n < 3 ? lifted(roll, n) : 0 : !a.job && i === (Math.floor(drum) & 1) && drum < 1.6 && n < 3 ? Math.max(0, Math.sin((1.6 - drum) * 11 - n * 0.9)) : 0; if (rolls) for (let n = 0; n < 3; n++) { const up = taps[n] > 0; if (!up && !down[n]) api.onHand?.('tap'); down[n] = !up; } else if (!i) down.fill(true);
-        a.pose(S, a.p, { turn: a.turn, bend: a.bend, curl: a.curl, tap: taps, fist: i ? 0 : fisted }); if (!i && fisted > 0.01) api.knuckles.set(0, -0.004, 0.055).applyQuaternion(a.hand.quaternion).add(a.hand.position).add(root.position);
+        a.pose(S, a.p, { turn: a.turn, bend: a.bend, over: a.over, curl: a.curl, tap: taps, fist: i ? 0 : fisted }); if (!i && fisted > 0.01) api.knuckles.set(0, -0.004, 0.055).applyQuaternion(a.hand.quaternion).add(a.hand.position).add(root.position);
       });
     },
   };
