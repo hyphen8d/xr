@@ -51,7 +51,7 @@ export function createDaily({ ui, tock, sfx, save, quest, menu }) {
   }
   return {
     open, get done() { return done(); }, get streak() { return streak(); }, get best() { return bestOf(days); },
-    button: () => done() ? { label: 'Daily Puzzle', tick: true, on: open } : { label: streak() ? `Daily Puzzle: Day ${streak() + 1}` : 'Daily Puzzle', icon: 'calendar', kind: 'gold', on: open },
+    button: () => done() ? { label: 'Daily Puzzle', tick: true, on: open } : { label: streak() ? `Daily: Day ${streak() + 1}` : 'Daily Puzzle', icon: 'calendar', on: open },
     pretend(n) { test = true; days = {}; for (let i = 1; i < n; i++) days[today() - i] = 2; }, // ?daily=N: as if today were day N
   };
 }

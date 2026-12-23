@@ -1,7 +1,7 @@
 // Chess Quest: the one door to saved progress, built the same way as stomp/save.js.
 //   Save.json('learn', {})   Save.set('learn', {...})
 // Rules: add new keys to KEYS. Never change what an existing key holds in place: bump SCHEMA and add a step
-// to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?game, ?quest, ?daily, ?run, ?engine, ?time, ?intro) call Save.off().
+// to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?game, ?quest, ?daily, ?run, ?train, ?engine, ?time, ?intro) call Save.off().
 export const KEYS = {
   learn: 'chess:learn', // { rook: [2, 4, null], ... } fewest moves used on each step of each lesson (lessons.js); null = not done yet
   game: 'chess:game',   // { robot: 'tock' (the level, by its key in levels.js), moves: ['e2e4', ...], side: 'b' } the full game being played, or null. side = your colour; games kept before you could play Black have none, and were White
@@ -9,6 +9,7 @@ export const KEYS = {
   review: 'chess:review', // { robot, moves, side, result: 'won' | 'lost' | 'drawn' } the last finished game, for Old Tock's review (review.js), or null
   trophies: 'chess:trophies', // { tock: { move: 'Queen takes f7', moves, day } } what is engraved on each level's trophy (trophies.js). day is missing on games won before there were trophies. Which trophies you have comes from wins
   skills: 'chess:skills', // { log: { fork: [[day, 2 alone | 1 helped | 0 missed, from, rating or loss], ...] }, tally: { fork: { puzzles: [right, all], games: [right, all] } }, aided: [...] } how every skill is going (notebook.js). from: q challenge, p practice, d daily, r Beat The Clock, g a real game. aided: help given in the game being played
+  train: 'chess:train', // { n: trainings finished, last: [[day, skill], ...], on: { day, skill, warm: [marks], drill: [marks], goal, had: moves made } | null } Train (train.js). on = one left halfway today
   games: 'chess:games', // [{ at, robot, moves: 'e2e4 e7e5 ...', side, result, slips: [[ply, skill, loss, piece]] }, ...] every finished game, oldest first (notebook.js). todo (and aided) = not read yet
   side: 'chess:side',   // 'w', 'b' or 'any' (Surprise Me): the colour you like to play in a new full game (match.js)
   coach: 'chess:coach', // false = Old Tock says nothing before a big mistake in a full game
