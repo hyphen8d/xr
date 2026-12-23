@@ -13,11 +13,13 @@ export const NEWS = [
       ['voice', 'Old Tock talks now!', 'His words come one at a time, in his own gruff clockwork voice.'],
       ['levels', 'Six levels of Old Tock.', 'Beat one and the next one opens. The wins you already had still count.'],
       ['flyby', 'Fly round the hall.', 'Then swoop down into your seat at the table.'],
+      ['clocks', 'A clock collection.', 'Find the cuckoo clock, and the one with chess pieces for numbers.'],
       ['news', 'This list.', 'Tap the version on the start card to see what has changed.'],
     ],
     better: [
       ['fire', 'A real crackling fire.', 'The sound comes from a real fireplace now.'],
       ['sounds', 'Sounds have their own page.', 'Settings is shorter, and its buttons are bigger in the headset.'],
+      ['hall', 'More to see in the hall.', 'A clockmaker\'s workbench, a telescope, a cosy sofa and curtains.'],
       ['logo', 'A new logo.', 'With Old Tock\'s own face on it.'],
       ['heart', 'A gold heart.', 'Look just under the logo on the start card.'],
     ],

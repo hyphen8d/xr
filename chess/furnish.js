@@ -1,10 +1,11 @@
-// Chess Quest: what stands in the hall. Bookshelves, fireplace, armchairs, trophies, clocks, lanterns, rugs and pictures.
+// Chess Quest: what stands in the hall. Bookshelves, fireplace, armchairs, trophies, clocks, lanterns, rugs and pictures (curios.js has the rest).
 // Modelled from kit.js shapes into `root`, then baked with the hall into 3 draw calls, plus one for everything
 // flat and drawn (rugs, clock faces, pictures) and two for the moving clock hands and pendulums.
 // Places are in degrees round the room: 0 = behind Old Tock, 90 = your right, -90 = your left.
 import * as THREE from 'three';
 import { V, MATS, matte, metal, glow, group, any, rbox, ball, tube, ring, limb, bake, merge, canvasTexture, seeded, grain } from './kit.js';
 import { at, light, LANTERNS } from './room.js';
+import { curios } from './curios.js';
 
 const OAK = matte(0x6b432b), DARK = matte(0x3a2419), BRASS = metal(0xb9823f), GOLD = metal(0xe8b44c), SILVER = metal(0xc4ccd8), INK = matte(0x1c1a24), STONE = matte(0x9a8a90), LEATHER = matte(0x7d3a34);
 const BOOKS = [0x7a2f33, 0x2f4a6b, 0x35584a, 0x8a5a2c, 0x54365e, 0x2c3a4a, 0x9c7a45, 0x6b2a40, 0x3f6470, 0x85463a];
@@ -18,7 +19,7 @@ const place = (deg, r, y, root) => { const g = group(0, 0, 0, root); g.position.
 
 function cup(g, x, y, z, h, m) { // a trophy cup h metres tall
   const c = group(x, y, z, g); c.scale.setScalar(h); rbox(0.42, 0.18, 0.42, 0.02, INK, 0, 0.09, 0, c, 0); rbox(0.24, 0.07, 0.01, 0.002, m, 0, 0.09, 0.215, c, 0);
-  any(lathe([[0, 0.18], [0.16, 0.18], [0.14, 0.23], [0.045, 0.3], [0.05, 0.42], [0.2, 0.55], [0.27, 0.75], [0.29, 0.98], [0.26, 0.98], [0.2, 0.7], [0, 0.55]], 11), m, 0, 0, 0, c); for (const s of [-1, 1]) { const o = ring(0.13, 0.025, m, s * 0.29, 0.77, 0, c, Math.PI * 1.1, 5); o.rotation.z = s > 0 ? -Math.PI * 0.6 : Math.PI * 0.5; }
+  any(lathe([[0, 0.18], [0.16, 0.18], [0.14, 0.23], [0.045, 0.3], [0.05, 0.42], [0.2, 0.55], [0.27, 0.75], [0.29, 0.98], [0.26, 0.98], [0.2, 0.7], [0, 0.55]], 9), m, 0, 0, 0, c); for (const s of [-1, 1]) { const o = any(new THREE.TorusGeometry(0.13, 0.025, 4, 5, Math.PI * 1.1), m, s * 0.29, 0.77, 0, c); o.rotation.z = s > 0 ? -Math.PI * 0.6 : Math.PI * 0.5; }
 }
 function king(g, x, y, z, h, m) { // a chess king statue
   const c = group(x, y, z, g); c.scale.setScalar(h); any(lathe([[0, 0], [0.22, 0], [0.22, 0.06], [0.15, 0.12], [0.09, 0.28], [0.075, 0.56], [0.15, 0.6], [0.08, 0.64], [0.13, 0.8], [0, 0.86]], 8), m, 0, 0, 0, c); rbox(0.04, 0.16, 0.04, 0.005, m, 0, 0.92, 0, c, 0); rbox(0.12, 0.04, 0.04, 0.005, m, 0, 0.94, 0, c, 0);
@@ -37,11 +38,12 @@ function shelf(root, deg, w = 1.0, h = 3.0, r = 6.68) {
   rbox(w, 0.62, d + 0.06, 0.02, OAK, 0, 0.31, 0.02, g, 0); for (const s of [-1, 1]) { rbox(w / 2 - 0.09, 0.44, 0.02, 0.008, DARK, s * w / 4, 0.32, 0.182, g, 0); rbox(0.025, 0.025, 0.03, 0.005, BRASS, s * 0.05, 0.36, 0.2, g, 0); }
   const n = Math.round((h - 0.72) / 0.36), gap = (h - 0.7) / n; for (let i = 0; i < n; i++) { const y = 0.64 + i * gap; if (i) rbox(w - 0.06, 0.03, d - 0.02, 0.005, OAK, 0, y, 0, g, 0); books(g, -w / 2 + 0.05, w / 2 - 0.05, y + 0.015, 0.02, gap - 0.04); }
 }
+const rod = (a, b, r, m, p) => { const d = b.clone().sub(a), o = tube(r, r, d.length(), m, 0, 0, 0, p, 6); o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); return o; }; // a limb without the round ends
 function lantern(root, p) {
   const g = group(0, 0, 0, root); g.position.copy(p); g.lookAt(0, p.y, 0); const c = matte(0x3b2a20);
   tube(0.075, 0.085, 0.24, glow(0xffd894), 0, 0, 0, g, 6); tube(0.13, 0.1, 0.03, BRASS, 0, -0.14, 0, g, 6); tube(0.13, 0.13, 0.02, BRASS, 0, 0.135, 0, g, 6); tube(0.03, 0.14, 0.1, BRASS, 0, 0.19, 0, g, 6); ball(0.022, BRASS, 0, 0.255, 0, g, 6); ball(0.026, BRASS, 0, -0.17, 0, g, 6);
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; rbox(0.013, 0.27, 0.013, 0.002, c, Math.sin(a) * 0.108, 0, Math.cos(a) * 0.108, g, 0); }
-  limb(V(0, 0.27, 0), V(0, 0.36, -0.03), 0.012, BRASS, g, 0.012, 6); limb(V(0, 0.36, -0.03), V(0, 0.36, -0.28), 0.014, BRASS, g, 0.018, 6); limb(V(0, 0.08, -0.27), V(0, 0.33, -0.12), 0.01, BRASS, g, 0.01, 6); ring(0.19, 0.022, BRASS, 0, 0.22, -0.43, g, Math.PI * 2, 14).rotation.x = Math.PI / 2;
+  rod(V(0, 0.27, 0), V(0, 0.36, -0.03), 0.012, BRASS, g); rod(V(0, 0.36, -0.03), V(0, 0.36, -0.28), 0.014, BRASS, g); rod(V(0, 0.08, -0.27), V(0, 0.33, -0.12), 0.01, BRASS, g); ring(0.19, 0.022, BRASS, 0, 0.22, -0.43, g, Math.PI * 2, 12).rotation.x = Math.PI / 2;
 }
 function fireplace(root, deg) {
   const g = place(deg, 6.62, 0, root), k = matte(0x1a1216); // chimney breast with a stone surround
@@ -49,7 +51,7 @@ function fireplace(root, deg) {
   rbox(2.2, 4.75, 0.62, 0.02, matte(0x6f5a68), 0, 3.6, 0, g, 0); rbox(2.32, 0.14, 0.74, 0.03, BRASS, 0, 4.7, 0, g, 0); rbox(1.62, 0.26, 0.12, 0.02, STONE, 0, 1.1, 0.336, g, 0); rbox(0.24, 0.3, 0.06, 0.02, BRASS, 0, 1.09, 0.4, g, 0); rbox(2.1, 0.09, 0.42, 0.02, OAK, 0, 1.28, 0.36, g, 1); rbox(1.95, 0.05, 0.34, 0.01, DARK, 0, 1.21, 0.36, g, 0);
   rbox(1.2, 1.24, 0.04, 0.01, k, 0, 0.62, -0.2, g, 0); rbox(2.3, 0.06, 0.95, 0.02, STONE, 0, 0.03, 0.5, g, 0); rbox(1.12, 0.05, 0.5, 0.01, k, 0, 0.075, 0.0, g, 0);
   for (const [x, y, z, r, a] of [[0, 0.17, 0.06, 0.065, 0.1], [0.05, 0.17, -0.1, 0.07, -0.12], [-0.03, 0.29, -0.02, 0.06, 0.25]]) { const o = tube(r, r, 0.72, matte(0x4a2c1c), x, y, z, g, 9); o.rotation.set(0, a, Math.PI / 2); for (const s of [-1, 1]) { const e = tube(r * 0.8, r * 0.8, 0.01, matte(0xb5824f), s * 0.362, 0, 0, o, 9); e.position.set(0, s * 0.362, 0); } }
-  for (let i = 0; i < 16; i++) ball(0.02 + rnd() * 0.02, glow(pick([0xff7a1e, 0xff4a12, 0xffa437])), (rnd() - 0.5) * 0.6, 0.11, (rnd() - 0.5) * 0.24, g, 5);
+  for (let i = 0; i < 11; i++) ball(0.02 + rnd() * 0.02, glow(pick([0xff7a1e, 0xff4a12, 0xffa437])), (rnd() - 0.5) * 0.6, 0.11, (rnd() - 0.5) * 0.24, g, 5);
   for (const s of [-1, 1]) { limb(V(s * 0.42, 0.06, 0.2), V(s * 0.42, 0.42, 0.2), 0.014, BRASS, g, 0.014, 6); ball(0.03, BRASS, s * 0.42, 0.45, 0.2, g, 8); } rbox(0.84, 0.03, 0.02, 0.005, BRASS, 0, 0.2, 0.2, g, 0);
   cup(g, -0.82, 1.325, 0.36, 0.34, GOLD); cup(g, 0.86, 1.325, 0.36, 0.28, SILVER); king(g, 0.58, 1.325, 0.38, 0.3, GOLD); for (const x of [-0.55, -0.45]) { tube(0.022, 0.022, 0.15, matte(0xf3ead2), x, 1.42, 0.4, g, 8); tube(0.045, 0.05, 0.03, BRASS, x, 1.335, 0.4, g, 8); ball(0.012, glow(0xffd27a), x, 1.51, 0.4, g, 5).scale.y = 1.9; }
   rbox(0.36, 0.3, 0.16, 0.05, OAK, 0, 1.475, 0.36, g, 1); // mantel clock (its face is added with the others)
@@ -99,12 +101,12 @@ export function furnish(root, hall) {
   const flat = (k, g, parent, x, y, z) => { const o = group(x, y, z, parent), [ax, ay, aw, ah] = A[k], u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (ax + 2 + u.getX(i) * (aw - 4)) / 2048, 1 - (ay + 2 + (1 - u.getY(i)) * (ah - 4)) / 1664); flats.push({ g, o }); return o; };
   const clock = (parent, x, y, z, r, sec = true, rim = BRASS) => { if (rim) { ring(r * 1.04, r * 0.1, rim, x, y, z, parent, Math.PI * 2, r > 0.28 ? 22 : 16); tube(r, r, 0.03, DARK, x, y, z - 0.02, parent, 16).rotation.x = Math.PI / 2; } clocks.push({ o: flat('face', new THREE.CircleGeometry(r, 28), parent, x, y, z + 0.006), r, sec }); };
   for (const p of LANTERNS) lantern(root, p);
-  // ahead: calm shelves beside the windows, a clock over some of them (no moving second hands in front of you)
-  for (const d of [0, 40, -40, -120]) for (const s of [-1, 1]) if (d || s < 0) shelf(root, d + s * 12.6);
+  // ahead: calm shelves beside the windows, no moving second hands in front of you
+  for (const d of [0, 40, -40, -120]) for (const s of [-1, 1]) if ((d || s < 0) && d + s * 12.6 !== 52.6 && d + s * 12.6 !== -27.4 && d + s * 12.6 !== -132.6) shelf(root, d + s * 12.6);
+  const extra = curios({ root, clocks }); // the other three places have a workbench, a drawer cabinet and a sofa; also most of the clocks
   // behind Old Tock, on your right of the window: Old Old Tock over a sideboard, instead of a bookshelf
   const old = place(12.6, 6.86, 2.32, root); frame(old, 0.84, 1.05); flat('tock', new THREE.PlaneGeometry(0.84, 1.05), old, 0, 0, 0.012); rbox(0.5, 0.1, 0.03, 0.01, GOLD, 0, -0.62, 0.03, old, 0); flat('plate', new THREE.PlaneGeometry(0.47, 0.08), old, 0, -0.62, 0.047); limb(V(0, 0.55, 0.02), V(0, 0.61, 0.16), 0.01, GOLD, old, 0.01, 6); tube(0.03, 0.03, 0.4, GOLD, 0, 0.615, 0.17, old, 8).rotation.z = Math.PI / 2; rbox(0.36, 0.012, 0.03, 0.004, glow(0xffe0a0), 0, 0.587, 0.165, old, 0); // with a picture lamp
   const sb = place(12.6, 6.66, 0, root); rbox(1.0, 0.78, 0.34, 0.02, OAK, 0, 0.45, 0, sb, 0); rbox(1.08, 0.05, 0.42, 0.015, DARK, 0, 0.865, 0, sb, 0); for (const s of [-1, 1]) { rbox(0.42, 0.6, 0.02, 0.008, DARK, s * 0.235, 0.46, 0.172, sb, 0); rbox(0.025, 0.025, 0.03, 0.005, BRASS, s * 0.05, 0.5, 0.19, sb, 0); rbox(0.08, 0.08, 0.3, 0.01, DARK, s * 0.44, 0.04, 0, sb, 0); tube(0.024, 0.024, 0.2, matte(0xf3ead2), s * 0.38, 1.03, 0, sb, 8); tube(0.05, 0.06, 0.04, BRASS, s * 0.38, 0.91, 0, sb, 8); ball(0.013, glow(0xffd27a), s * 0.38, 1.15, 0, sb, 5).scale.y = 1.9; } king(sb, 0, 0.89, 0, 0.3, GOLD);
-  clock(place(-12.6, 6.85, 3.62, root), 0, 0, 0, 0.3, false); clock(place(12.6, 6.85, 3.62, root), 0, 0, 0, 0.3, false); clock(place(52.6, 6.85, 3.7, root), 0, 0, 0, 0.36, false, GOLD); clock(place(-52.6, 6.85, 3.7, root), 0, 0, 0, 0.36, false, GOLD);
   // left: the fireplace, armchairs and a globe
   const f = fireplace(root, -80); flat('king', new THREE.PlaneGeometry(1.0, 1.25), f, 0, 2.55, 0.335); clock(f, 0, 1.485, 0.45, 0.115, false);
   const h = at(-80, 5.05, 0.012), hr = flat('hearth', new THREE.PlaneGeometry(2.3, 1.5), root, h.x, h.y, h.z); hr.rotation.set(-Math.PI / 2, 0, 80 * Math.PI / 180);
@@ -116,10 +118,9 @@ export function furnish(root, hall) {
   [0.72, 1.3, 1.88].forEach((y, i) => { if (i) rbox(0.98, 0.025, 0.34, 0.005, OAK, 0, y - 0.013, 0, cab, 0); if (i === 1) { king(cab, 0, y, 0.02, 0.5, GOLD); cup(cab, -0.32, y, 0, 0.3, SILVER); cup(cab, 0.32, y, 0, 0.3, SILVER); } else { cup(cab, 0, y, 0, i ? 0.46 : 0.44, GOLD); for (const s of [-1, 1]) { cup(cab, s * 0.3, y, 0.02, 0.28, i ? GOLD : metal(0xb87545)); } } rbox(0.9, 0.012, 0.02, 0.003, glow(0xffdf9e), 0, y + 0.555, 0.12, cab, 0); });
   // Old Tock's swivel stool, bolted to the floor under him: only seen when the camera goes round the hall (flyby.js)
   tube(0.17, 0.19, 0.06, LEATHER, 0, 0.555, -0.86, root, 20); tube(0.19, 0.17, 0.025, BRASS, 0, 0.513, -0.86, root, 20); tube(0.035, 0.035, 0.46, BRASS, 0, 0.27, -0.86, root, 10); tube(0.06, 0.2, 0.05, BRASS, 0, 0.033, -0.86, root, 20);
-  // behind you: a library wall with a ladder, a door, and a wall of clocks
-  for (const d of [111.2, 120, 128.8]) shelf(root, d, 1.02, 3.6); const lp = place(124, 5.98, 0, root); for (const s of [-1, 1]) limb(V(s * 0.22, 0.05, 0.12), V(s * 0.22, 3.2, -0.34), 0.022, OAK, lp, 0.022, 6); for (let i = 0; i < 9; i++) limb(V(-0.22, 0.35 + i * 0.33, 0.076 - i * 0.048), V(0.22, 0.35 + i * 0.33, 0.076 - i * 0.048), 0.015, OAK, lp, 0.015, 6);
+  // behind you: a library wall with a ladder and a door (the wall of clocks is in curios.js)
+  for (const d of [111.2, 120, 128.8]) shelf(root, d, 1.02, 3.6); const lp = place(124, 5.98, 0, root); for (const s of [-1, 1]) rod(V(s * 0.22, 0.05, 0.12), V(s * 0.22, 3.2, -0.34), 0.022, OAK, lp); for (let i = 0; i < 9; i++) rod(V(-0.22, 0.35 + i * 0.33, 0.076 - i * 0.048), V(0.22, 0.35 + i * 0.33, 0.076 - i * 0.048), 0.015, OAK, lp);
   const dr = place(160, 6.84, 0, root); for (const s of [-1, 1]) { rbox(0.72, 2.5, 0.08, 0.02, OAK, s * 0.365, 1.25, 0, dr, 0); for (const y of [0.55, 1.35, 2.05]) rbox(0.48, y === 1.35 ? 0.62 : 0.5, 0.03, 0.02, DARK, s * 0.365, y, 0.04, dr, 0); rbox(0.13, 2.7, 0.16, 0.02, DARK, s * 0.8, 1.35, 0.02, dr, 0); ring(0.045, 0.01, BRASS, s * 0.08, 1.15, 0.07, dr, Math.PI * 2, 12); } rbox(1.9, 0.18, 0.24, 0.02, DARK, 0, 2.72, 0.03, dr, 0);
-  const cw = place(-164, 6.8, 0, root); for (const [x, y, r, m] of [[0, 2.35, 0.42, GOLD], [-0.72, 2.75, 0.22, BRASS], [0.7, 2.8, 0.25, SILVER], [-0.7, 2.05, 0.27, SILVER], [0.72, 2.02, 0.2, GOLD], [0.2, 3.15, 0.2, BRASS], [-0.28, 1.55, 0.2, BRASS], [0.35, 1.5, 0.24, OAK]]) clock(cw, x, y, 0.03, r, true, m);
   // pictures and rugs
   const p = place(-93.2, 6.8, 1.95, root); frame(p, 0.62, 0.62); flat('tower', new THREE.PlaneGeometry(0.62, 0.62), p, 0, 0, 0.01);
   flat('rug', new THREE.CircleGeometry(2.1, 56), root, 0, 0.008, -0.25).rotation.x = -Math.PI / 2;
@@ -129,8 +130,9 @@ export function furnish(root, hall) {
   const fg = merge(flats.map(({ g, o }) => ({ g, matrix: o.matrixWorld }))); light(fg); const c = fg.attributes.color, y = fg.attributes.position; for (let i = 0; i < c.count; i++) { if (fg.attributes.uv.getY(i) < 640 / 1664) { c.setXYZ(i, 1.75, 1.55, 1.3); continue; } const k = y.getY(i) < 0.01 ? 0.72 : 1.25; c.setXYZ(i, Math.min(1, c.getX(i) * k), Math.min(1, c.getY(i) * k), Math.min(1, c.getZ(i) * k)); } // pictures and clocks a little brighter, the rug under the board darker, so the board stands out; Old Old Tock has his own lamp
   hall.add(new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ map: sheet(), vertexColors: true })));
 
+  extra.bake(hall);
   // moving parts: hour, minute and second hands (turned once a second) and pendulums
-  const hand = new THREE.BoxGeometry(1, 1, 1); hand.translate(0, 0.38, 0); const hands = new THREE.InstancedMesh(hand, new THREE.MeshLambertMaterial({ color: 0x241c22 }), clocks.length * 3), M = new THREE.Matrix4(), Z = new THREE.Matrix4(); hands.frustumCulled = false; hall.add(hands);
+  const hand = new THREE.BoxGeometry(1, 1, 1); hand.translate(0, 0.38, 0); const hands = new THREE.InstancedMesh(hand, new THREE.MeshLambertMaterial({ color: 0xffffff }), clocks.length * 3), M = new THREE.Matrix4(), Z = new THREE.Matrix4(); hands.frustumCulled = false; clocks.forEach((c, i) => { for (let j = 0; j < 3; j++) hands.setColorAt(i * 3 + j, new THREE.Color(c.hand ?? 0x241c22)); }); hall.add(hands);
   const bob = merge([{ g: new THREE.BoxGeometry(0.014, 0.72, 0.008).translate(0, -0.36, 0) }, { g: new THREE.CylinderGeometry(0.085, 0.085, 0.02, 20).rotateX(Math.PI / 2).translate(0, -0.76, 0) }]), bobs = new THREE.InstancedMesh(bob, new THREE.MeshStandardMaterial({ color: 0xe8b44c, metalness: 0.85, roughness: 0.3 }), tick.length); bobs.frustumCulled = false; hall.add(bobs);
   let last = -1;
   return {

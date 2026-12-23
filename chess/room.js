@@ -1,7 +1,7 @@
 // Chess Quest: the bare hall (round room, nine bays between pillars, window frames, roof) and the table.
 // furnish.js fills the bays, outside.js is the view, hall.js puts it together and runs it.
 import * as THREE from 'three';
-import { matte, metal, group, tube, ring, rbox, bake, canvasTexture, seeded, grain } from './kit.js';
+import { matte, metal, group, any, tube, ring, rbox, bake, canvasTexture, seeded, grain } from './kit.js';
 
 export const TOP = 0.78; // height of the table top, metres
 
@@ -42,11 +42,11 @@ export function buildRoom(scene, hall) {
   const wall = (y0, y1, c0, c1, n) => { const g = new THREE.CylinderGeometry(7, 7, y1 - y0, 72, n, true), p = g.attributes.position, c = new Float32Array(p.count * 3), a = new THREE.Color(c0), b = new THREE.Color(c1); g.translate(0, (y0 + y1) / 2, 0); for (let i = 0; i < p.count; i++) lc.lerpColors(a, b, (p.getY(i) - y0) / (y1 - y0)).toArray(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return light(g); };
   const wm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.BackSide });
   for (const g of [wall(0, 0.92, 0x4a342b, 0x6d5143, 2), wall(0.92, 6, 0x6b5478, 0x2c2340, 12)]) hall.add(new THREE.Mesh(g, wm));
-  for (const y of [0.92, 4.7]) { const t = ring(6.92, 0.05, trim, 0, y, 0, root, Math.PI * 2, 54); t.rotation.x = Math.PI / 2; }
+  for (const y of [0.92, 4.7]) { const t = any(new THREE.TorusGeometry(6.92, 0.05, 5, 54), trim, 0, y, 0, root); t.rotation.x = Math.PI / 2; }
   // glass roof: a rafter from every pillar, thinner ribs between them, two hoops and a brass boss (the glass itself is in outside.js)
   const iron = matte(0x7a6a5c), slope = (deg, f) => at(deg, ROOF.r * (1 - f), ROOF.y + ROOF.h * f - 0.06), bar = (a, b, w, h, m = iron) => { const o = rbox(w, h, a.distanceTo(b) + w * 0.4, 0.01, m, 0, 0, 0, root, 0); o.position.copy(a).lerp(b, 0.5); o.lookAt(b); };
   for (let i = 0; i < 18; i++) { const d = i * 20, big = i % 2; bar(slope(d, 0.02), slope(d, 0.94), big ? 0.13 : 0.06, big ? 0.2 : 0.09, big ? matte(0xa87850) : iron); for (const f of [0.36, 0.68]) bar(slope(d, f), slope(d + 20, f), 0.05, 0.07); }
-  tube(0.5, 0.36, 0.2, trim, 0, ROOF.y + ROOF.h * 0.94 - 0.06, 0, root, 18); const eave = ring(6.93, 0.09, trim, 0, ROOF.y - 0.03, 0, root, Math.PI * 2, 54); eave.rotation.x = Math.PI / 2;
+  tube(0.5, 0.36, 0.2, trim, 0, ROOF.y + ROOF.h * 0.94 - 0.06, 0, root, 18); const eave = any(new THREE.TorusGeometry(6.93, 0.09, 5, 54), trim, 0, ROOF.y - 0.03, 0, root); eave.rotation.x = Math.PI / 2;
   for (const d of WINDOWS) {
     const w = group(0, 0, 0, root); w.position.copy(at(d, 6.8, 1.2)); w.lookAt(0, 1.2, 0);
     ring(0.72, 0.06, trim, 0, 2, 0.03, w, Math.PI, 14); for (const s of [-1, 1]) rbox(0.12, 2, 0.12, 0.02, trim, s * 0.72, 1, 0.03, w, 0);
@@ -54,7 +54,7 @@ export function buildRoom(scene, hall) {
   }
   for (let i = 0; i < 9; i++) { // pillars
     const c = group(0, 0, 0, root); c.position.copy(at(i * 40 + 20, 6.6)); const m = matte(0x8a6c80);
-    tube(0.17, 0.2, 5.2, m, 0, 2.6, 0, c, 16); rbox(0.62, 0.18, 0.62, 0.03, matte(0x4a342b), 0, 0.09, 0, c, 0); tube(0.24, 0.28, 0.14, trim, 0, 0.25, 0, c, 16); ring(0.19, 0.03, trim, 0, 0.36, 0, c, Math.PI * 2, 16).rotation.x = Math.PI / 2;
+    tube(0.17, 0.2, 5.2, m, 0, 2.6, 0, c, 16); rbox(0.62, 0.18, 0.62, 0.03, matte(0x4a342b), 0, 0.09, 0, c, 0); tube(0.24, 0.28, 0.14, trim, 0, 0.25, 0, c, 16); any(new THREE.TorusGeometry(0.19, 0.03, 5, 14), trim, 0, 0.36, 0, c).rotation.x = Math.PI / 2;
     tube(0.3, 0.18, 0.3, trim, 0, 5.2, 0, c, 16); rbox(0.66, 0.14, 0.66, 0.02, matte(0x5a3d2c), 0, 5.42, 0, c, 0);
   }
   // the table
