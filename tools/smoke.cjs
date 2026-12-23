@@ -383,6 +383,9 @@ function check(name, t) {
           h.fingers.update = real; h.src = null; C.begin('screen'); return out;
         });
         clk.lined === 'p/p' && clk.once === 3 && clk.twice === 2 && clk.after === 0 ? ok('chess clock: a finger push takes back once; captured pieces line up and go back') : fail(`${name}: chess clock ${JSON.stringify(clk)}`);
+        // the captured pieces' trays: whole on the round table (0.52 across the middle, less its rim), and there on the Big Board too
+        const ty = await t.page.evaluate(() => { const C = window.__chess, T = C.play.tray; C.play.free(); C.screen.frame(); let far = 0; T.base.traverse(o => { const P = o.geometry?.attributes.position; if (P) for (let i = 0; i < P.count; i++) far = Math.max(far, Math.hypot(P.getX(i), P.getZ(i))); }); const seen = C.screen.big && T.base.visible; C.play.menu(); return { far, seen }; });
+        ty.far > 0.4 && ty.far < 0.5 && ty.seen ? ok('captured trays stand on the table, on the Big Board too') : fail(`${name}: trays ${JSON.stringify(ty)}`);
         // chess sets: switch live and keep the choice; Old Tock's hand holds the piece he moves
         const cs = await t.page.evaluate(async () => { const { SETS } = await import(performance.getEntriesByType('resource').find(r => /chess\/pieces\.js/.test(r.name)).name), C = window.__chess, out = []; for (const [id] of SETS.LIST) { SETS.use(id); C.board.update(0.01, 0); out.push(id + C.board.flock.kinds.wn.count + (C.board.flock.kinds.wn.geometry.index.count > 0) + JSON.parse(localStorage.getItem('chess:set'))); } SETS.use('wood');
           const o = C.board.things.e7; C.board.move('e7', 'e5', { wait: 0.5, secs: 0.6 }); C.tock.carry(o, 0.5, 0.6); for (let i = 0; i < 48; i++) { C.board.update(1 / 60, 0); C.tock.update(1 / 60, null); } const a = C.tock.arms.find(a => a.job); return [out.join(), a ? Math.hypot(a.p.x - o.position.x, a.p.z - 0.84 - o.position.z) < 0.001 : 'no hand'].join(' '); });
