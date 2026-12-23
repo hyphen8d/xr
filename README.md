@@ -610,6 +610,8 @@ chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   room.js           the bare hall (floor, walls, roof, window frames, painted lamplight) and the table
   furnish.js        what stands in the hall: shelves, fireplace, armchairs, trophies, clocks, lanterns, rugs, pictures
   curios.js         the rest of what stands there: the clock collection, workbench, drawer cabinet, sofa, telescope, reading table, globe, curtains, plants, and the painted band under the roof
+  mood.js           soft shadows under the furniture, the glow of the fire and lamps on the floor (one draw call), and the wood grain
+  cat.js            the ginger cat asleep by the fire: it breathes and twitches an ear
   globe.js          the map on the globe: real coastlines, thinned out from Natural Earth (public domain)
   old-tock.jpg      the painting of the first Old Tock
   dad.jpg           the painting of Dad in a top hat

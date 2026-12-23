@@ -22,7 +22,13 @@ export function lamplight(x, y, z, out) {
   return out.setRGB(d + l * 0.95 + f * 1.1, d + l * 0.68 + f * 0.55, d + l * 0.4 + f * 0.2);
 }
 const lc = new THREE.Color();
-export function light(g) { const p = g.attributes.position, c = g.attributes.color; for (let i = 0; i < p.count; i++) { lamplight(p.getX(i), p.getY(i), p.getZ(i), lc); c.setXYZ(i, c.getX(i) * lc.r, c.getY(i) * lc.g, c.getZ(i) * lc.b); } return g; }
+// and the fire warms whatever faces it
+const hearth = at(-80, 6.1, 0.5);
+function firelight(p, n, i, out) {
+  const x = hearth.x - p.getX(i), y = hearth.y - p.getY(i), z = hearth.z - p.getZ(i), d = Math.hypot(x, y, z) + 1e-6, k = Math.max(0, x * n.getX(i) + y * n.getY(i) + z * n.getZ(i)) / d * 2.2 / (1 + d * d * 0.55) * Math.min(1, d);
+  out.r += k; out.g += k * 0.42; out.b += k * 0.12;
+}
+export function light(g) { const p = g.attributes.position, c = g.attributes.color, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { lamplight(p.getX(i), p.getY(i), p.getZ(i), lc); if (n) firelight(p, n, i, lc); c.setXYZ(i, c.getX(i) * lc.r, c.getY(i) * lc.g, c.getZ(i) * lc.b); } return g; }
 
 // The bare hall (in `hall`: floor, walls, roof) and the table (straight in the scene, so it can stand without the hall).
 // WINDOWS says which of the nine bays have a window; furnish.js fills the others.

@@ -6,8 +6,9 @@ import * as THREE from 'three';
 import { V, MATS, matte, metal, glow, group, any, rbox, ball, tube, ring, limb, bake, merge, canvasTexture, seeded, grain } from './kit.js';
 import { at, light, LANTERNS } from './room.js';
 import { curios } from './curios.js';
+import { woody } from './mood.js';
 
-const OAK = matte(0x6b432b), DARK = matte(0x3a2419), BRASS = metal(0xb9823f), GOLD = metal(0xe8b44c), SILVER = metal(0xc4ccd8), INK = matte(0x1c1a24), STONE = matte(0x9a8a90), LEATHER = matte(0x7d3a34);
+const OAK = matte(0x6b432b), DARK = matte(0x3a2419), BRASS = metal(0xb9823f), GOLD = metal(0xe8b44c), SILVER = metal(0xc4ccd8), INK = matte(0x1c1a24), STONE = matte(0x9a8a90), LEATHER = matte(0x7d3a34), EDGE = matte(0x8a5a38);
 const BOOKS = [0x7a2f33, 0x2f4a6b, 0x35584a, 0x8a5a2c, 0x54365e, 0x2c3a4a, 0x9c7a45, 0x6b2a40, 0x3f6470, 0x85463a];
 const rnd = seeded(77), pick = (a) => a[Math.floor(rnd() * a.length)];
 const lathe = (pts, n = 14) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n);
@@ -123,13 +124,13 @@ export function furnish(root, hall) {
   tube(0.17, 0.19, 0.06, LEATHER, 0, 0.555, -0.86, root, 20); tube(0.19, 0.17, 0.025, BRASS, 0, 0.513, -0.86, root, 20); tube(0.035, 0.035, 0.46, BRASS, 0, 0.27, -0.86, root, 10); tube(0.06, 0.2, 0.05, BRASS, 0, 0.033, -0.86, root, 20);
   // behind you: a library wall with a ladder and a door (the wall of clocks is in curios.js)
   for (const d of [111.2, 120, 128.8]) shelf(root, d, 1.02, 3.6); const lp = place(124, 5.98, 0, root); for (const s of [-1, 1]) rod(V(s * 0.22, 0.05, 0.12), V(s * 0.22, 3.2, -0.34), 0.022, OAK, lp); for (let i = 0; i < 9; i++) rod(V(-0.22, 0.35 + i * 0.33, 0.076 - i * 0.048), V(0.22, 0.35 + i * 0.33, 0.076 - i * 0.048), 0.015, OAK, lp);
-  const dr = place(160, 6.84, 0, root); for (const s of [-1, 1]) { rbox(0.72, 2.5, 0.08, 0.02, OAK, s * 0.365, 1.25, 0, dr, 0); for (const y of [0.55, 1.35, 2.05]) rbox(0.48, y === 1.35 ? 0.62 : 0.5, 0.03, 0.02, DARK, s * 0.365, y, 0.04, dr, 0); rbox(0.13, 2.7, 0.16, 0.02, DARK, s * 0.8, 1.35, 0.02, dr, 0); ring(0.045, 0.01, BRASS, s * 0.08, 1.15, 0.07, dr, Math.PI * 2, 12); } rbox(1.9, 0.18, 0.24, 0.02, DARK, 0, 2.72, 0.03, dr, 0);
+  const dr = place(160, 6.84, 0, root); for (const s of [-1, 1]) { rbox(0.72, 2.5, 0.08, 0.02, OAK, s * 0.365, 1.25, 0, dr, 0); for (const y of [0.55, 1.35, 2.05]) { const h = y === 1.35 ? 0.62 : 0.5; rbox(0.48, h, 0.03, 0.02, DARK, s * 0.365, y, 0.04, dr, 0); rbox(0.36, h - 0.12, 0.03, 0.02, OAK, s * 0.365, y, 0.05, dr, 0); for (const q of [-1, 1]) { rbox(0.5, 0.03, 0.03, 0.008, EDGE, s * 0.365, y + q * h / 2, 0.055, dr, 0); rbox(0.03, h - 0.03, 0.03, 0.008, EDGE, s * 0.365 + q * 0.235, y, 0.055, dr, 0); } } rbox(0.13, 2.7, 0.16, 0.02, DARK, s * 0.8, 1.35, 0.02, dr, 0); ring(0.045, 0.01, BRASS, s * 0.08, 1.15, 0.07, dr, Math.PI * 2, 12); } rbox(1.9, 0.18, 0.24, 0.02, DARK, 0, 2.72, 0.03, dr, 0);
   // pictures and rugs
   const p = place(-93.2, 6.8, 1.95, root); frame(p, 0.62, 0.62); flat('tower', new THREE.PlaneGeometry(0.62, 0.62), p, 0, 0, 0.01);
   flat('rug', new THREE.CircleGeometry(2.1, 56), root, 0, 0.008, 0).rotation.x = -Math.PI / 2;
 
   // bake: paint lamplight onto everything, then 3 meshes (wood and stone, metal, glow)
-  const baked = bake(root, { matte: new THREE.MeshLambertMaterial({ vertexColors: true }), metal: MATS.metal, glow: MATS.glow }); baked.children.forEach(m => { if (m.material !== MATS.glow) light(m.geometry); }); hall.add(baked);
+  const baked = bake(root, { matte: woody(new THREE.MeshLambertMaterial({ vertexColors: true })), metal: MATS.metal, glow: MATS.glow }); baked.children.forEach(m => { if (m.material !== MATS.glow) light(m.geometry); }); hall.add(baked);
   const fg = merge(flats.map(({ g, o }) => ({ g, matrix: o.matrixWorld }))); light(fg); const c = fg.attributes.color, y = fg.attributes.position; for (let i = 0; i < c.count; i++) { if (fg.attributes.uv.getY(i) < 640 / 1664) { c.setXYZ(i, 1.75, 1.55, 1.3); continue; } const k = y.getY(i) < 0.01 ? 0.72 : 1.25; c.setXYZ(i, Math.min(1, c.getX(i) * k), Math.min(1, c.getY(i) * k), Math.min(1, c.getZ(i) * k)); } // pictures and clocks a little brighter, the rug under the board darker, so the board stands out; Old Old Tock has his own lamp
   hall.add(new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ map: sheet(), vertexColors: true })));
 
