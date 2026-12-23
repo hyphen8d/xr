@@ -1,6 +1,6 @@
 // Chess Quest: the hall as one thing. Builds it, runs what moves (fire, dust, clouds, clocks), and keeps the player's
 // choices: the time of day and how loud each background sound is. Nothing here moves the camera.
-//   hall.TIMES, hall.time, hall.setTime('night')      hall.SOUNDS, hall.volume('music'), hall.setVolume('music', 0..4)
+//   hall.TIMES, hall.time ('auto', 'day' or 'night', what was picked), hall.shown ('day' or 'night'), hall.setTime('night')      hall.SOUNDS, hall.volume('music'), hall.setVolume('music', 0..4)
 import * as THREE from 'three';
 import { buildRoom, LANTERNS, at } from './room.js';
 import { furnish } from './furnish.js';
@@ -11,9 +11,10 @@ import { createMood } from './mood.js';
 import { createCat } from './cat.js';
 import { canvasTexture, merge, seeded } from './kit.js';
 import { Save } from './save.js';
+import { isNight } from '../pond/daynight.js'; // Auto: day or night by this device's own clock, the same way as Blossom Pond
 
-const TIMES = [['sunset', 'Sunset'], ['night', 'Night'], ['rain', 'Rainy Evening']], SOUNDS = [['clocks', 'Clocks'], ['music', 'Music'], ['rain', 'Rain']];
-const FIRST = { time: 'sunset', clocks: 1, music: 2, rain: 2 };
+const TIMES = [['auto', 'Auto'], ['day', 'Day'], ['night', 'Night']], SOUNDS = [['clocks', 'Clocks'], ['music', 'Music']];
+const FIRST = { time: 'auto', clocks: 1, music: 2 };
 
 function flames(noise) { // two flat sheets of fire, one behind the other
   const o = new THREE.Object3D(), parts = [[0.12, 0.92, 0], [-0.06, 0.8, 0.5]].map(([z, w, c]) => { o.position.copy(at(-80, 6.62 - z, 0.47)); o.lookAt(0, 0.47, 0); o.updateMatrix(); return { g: new THREE.PlaneGeometry(w, 0.78), color: new THREE.Color(c, 0, 0), matrix: o.matrix.clone() }; });
@@ -44,14 +45,15 @@ export function createHall({ scene, renderer, time = null, often = false }) {
   const root = new THREE.Group(); scene.add(root); scene.background = new THREE.Color(0x1a1730); scene.fog = new THREE.Fog(0x2a2038, 6, 26);
   const hemi = new THREE.HemisphereLight(0xdcd4ff, 0x5c4a44, 1.6), key = new THREE.DirectionalLight(0xffecd2, 2.0), rim = new THREE.DirectionalLight(0xff9a62, 0.9); key.position.set(-1.2, 3.2, 1.6); rim.position.set(2, 1.4, -2.4); scene.add(hemi, key, rim);
   const things = furnish(buildRoom(scene, root), root), noise = noiseTexture(), out = createOutside(noise), fire = flames(noise), dust = motes(), glows = halos(), mood = createMood(), cat = createCat(); root.add(out.mesh, out.roof, fire.m, dust.m, glows, mood.mesh, cat.mesh);
-  const sound = createAmbience({ clock: things.clock }), saved = Save.json('hall', null), set = { ...FIRST, ...(saved && typeof saved === 'object' ? saved : {}) }; if (time) set.time = time; if (!SKIES[set.time]) set.time = 'sunset';
-  const sky = createSkylight({ uniforms: out.uniforms, sound, often }); root.add(...sky.meshes);
+  const sound = createAmbience({ clock: things.clock }), saved = Save.json('hall', null), set = { ...FIRST, ...(saved && typeof saved === 'object' ? saved : {}) }; if (time) set.time = time; if (!TIMES.some(([id]) => id === set.time)) set.time = 'auto';
+  const wanted = () => (isNight(set.time) ? 'night' : 'day'); let shown = wanted(), look = 0; // look: seconds until Auto checks the clock again
+  const sky = createSkylight({ uniforms: out.uniforms, often }); root.add(...sky.meshes);
   for (const [k] of SOUNDS) set[k] = Math.max(0, Math.min(4, Math.round(+set[k]) || 0)); // whatever was saved, stay in range
 
   // the time of day: every colour and number slides from where it is to where it should be
-  const now = {}; for (const [k, v] of Object.entries(SKIES[set.time])) now[k] = v.isColor ? v.clone() : v; let left = 1, t = 0, dim = 0, lift = 0, flare = 0, staged = false; const c = new THREE.Color(), head = new THREE.Vector3();
+  const now = {}; for (const [k, v] of Object.entries(SKIES[shown])) now[k] = v.isColor ? v.clone() : v; let left = 1, pace = 2.2, t = 0, dim = 0, lift = 0, flare = 0, staged = false; const c = new THREE.Color(), head = new THREE.Vector3();
   function paint(k) {
-    const to = SKIES[set.time]; for (const n in to) { if (to[n].isColor) now[n].lerp(to[n], k); else now[n] += (to[n] - now[n]) * k; const u = out.uniforms[n]; if (u) { if (to[n].isColor) u.value.copy(now[n]); else u.value = now[n]; } }
+    const to = SKIES[shown]; for (const n in to) { if (to[n].isColor) now[n].lerp(to[n], k); else now[n] += (to[n] - now[n]) * k; const u = out.uniforms[n]; if (u) { if (to[n].isColor) u.value.copy(now[n]); else u.value = now[n]; } }
     hemi.color.copy(now.hemiSky); hemi.groundColor.copy(now.hemiGround); hemi.intensity = now.hemi; rim.color.copy(now.rim); rim.intensity = now.rimI; key.intensity = now.key; dust.u.uAmt.value = 0.35 + now.lamp * 0.35;
     for (let i = 0; i < LANTERNS.length; i++) glows.setColorAt(i, c.setRGB(1, 0.62, 0.27).multiplyScalar(now.lamp)); glows.instanceColor.needsUpdate = true;
   }
@@ -59,18 +61,20 @@ export function createHall({ scene, renderer, time = null, often = false }) {
     const k = 1 - 0.86 * dim, b = 1 + 0.22 * lift; hemi.intensity = now.hemi * k * b; key.intensity = now.key * (1 - 0.5 * dim) * b; rim.intensity = now.rimI * k; scene.environmentIntensity = 0.55 * (1 - 0.5 * dim); dust.u.uAmt.value = (0.35 + now.lamp * 0.35) * k;
     for (let i = 0; i < LANTERNS.length; i++) glows.setColorAt(i, c.setRGB(1, 0.62, 0.27).multiplyScalar(now.lamp * (1 - 0.8 * dim) * (1 + 0.9 * lift))); fire.u.uFlare.value = flare; for (const n of ['patch_', 'shaft']) out.uniforms[n].value = now[n] * (1 - 0.8 * dim); staged = dim + lift + flare > 0;
   }
-  paint(1); left = 0; for (const [k] of SOUNDS) sound.level(k, set[k]); sound.time(set.time);
+  paint(1); left = 0; for (const [k] of SOUNDS) sound.level(k, set[k]); sound.time(shown);
+  function turn(secs, k) { const to = wanted(); if (to === shown) return; shown = to; left = secs; pace = k; sound.time(shown); }
   return {
     // celebrate.js: dim 0..1 darkens the hall, lift 0..1 brightens it, flare 0..1 makes the fire leap. All 0 = as usual. pop(0..1): the cuckoo
     stage(d, l, f) { dim = d; lift = l; flare = f; staged ||= d + l + f > 0; }, pop: things.pop, clocks: things.clocks, cuckoo: things.cuckoo,
     root, TIMES, SOUNDS, sound, sky,
-    get time() { return set.time; },
-    setTime(id) { if (!SKIES[id] || id === set.time) return; set.time = id; left = 3; sound.time(id); Save.set('hall', set); },
+    get time() { return set.time; }, get shown() { return shown; },
+    setTime(id) { if (!TIMES.some(t => t[0] === id) || id === set.time) return; set.time = id; turn(3, 2.2); Save.set('hall', set); },
     volume: (k) => set[k],
     setVolume(k, n) { if (!SOUNDS.some(s => s[0] === k)) return; set[k] = Math.max(0, Math.min(4, Math.round(n))); sound.level(k, set[k]); Save.set('hall', set); },
     update(dt, camera) {
-      t += dt; if (left > 0) { left -= dt; paint(left <= 0 ? 1 : Math.min(1, dt * 2.2)); } if (staged) play();
-      out.uniforms.uTime.value = fire.u.uTime.value = dust.u.uTime.value = t; dust.u.uH.value = renderer.xr.isPresenting ? 1760 : renderer.domElement.height; things.update(); sky.update(dt, set.time); cat.update(t); things.plants.update(t);
+      t += dt; if (set.time === 'auto' && (look -= dt) < 0) { look = 20; turn(45, 0.1); } // dusk or dawn while you play: the light changes slowly
+      if (left > 0) { left -= dt; paint(left <= 0 ? 1 : Math.min(1, dt * pace)); } if (staged) play();
+      out.uniforms.uTime.value = fire.u.uTime.value = dust.u.uTime.value = t; dust.u.uH.value = renderer.xr.isPresenting ? 1760 : renderer.domElement.height; things.update(); sky.update(dt, shown); cat.update(t); things.plants.update(t);
       const f = 0.42 + 0.05 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 11.9 + 1) + 0.03 * Math.sin(t * 3.1); glows.setColorAt(LANTERNS.length, c.setRGB(1, 0.42, 0.12).multiplyScalar(f * (1 + flare * 1.6))); mood.glow(f / 0.42 * (1 + flare)); mood.day(1 - 0.65 * Math.max(0, Math.min(1, (now.patch_ - 0.15) / 0.05))); // less glow when the sunset is on the rug already glows.instanceColor.needsUpdate = true;
       sound.update(camera, camera.getWorldPosition(head));
     },

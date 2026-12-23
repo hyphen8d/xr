@@ -24,7 +24,7 @@ export const NEWS = [
       ['gloves', 'Purple gloves in the headset.', 'They bend just like your own hands.'],
       ['key', 'Old Tock has a secret.', 'He would keep it under his hat, if he had one.'],
     ],
-    note: 'Plus lots of polish and fixes all over.' },
+    note: 'Plus brass panels straight from his workshop, and lots of polish and fixes.' },
   { version: 'Beta 2', date: 'December 2026',
     new: [
       ['name', 'A new name.', 'Chess Quest is now Chess With Old Tock.'],
@@ -33,7 +33,7 @@ export const NEWS = [
       ['clock', 'Beat The Clock.', 'Solve as many puzzles as you can in three minutes.'],
       ['daily', 'Daily Puzzle.', 'One special position a day. Keep your streak going!'],
       ['keys', 'Keyboard shortcuts.', 'H for a hint, Z to take back, V to change the view, M for the menu.'],
-      ['sky', 'Look up!', 'Shooting stars at night, and distant thunder when it rains.'],
+      ['sky', 'Look up!', 'Shooting stars cross the glass roof at night.'],
     ],
     better: [
       ['bigboard', 'Big Board.', 'A much bigger board on an iPad, phone or computer.'],
@@ -53,9 +53,8 @@ export const NEWS = [
       ['b1-quest', 'Challenges.', '2,407 positions in six ranks, from Pawn to King.'],
       ['b1-lessons', 'Lessons.', 'Seven short ones, from Rook to Special Moves.'],
       ['b1-closer', 'Look Closer.', 'Shrink and stand on the board.'],
-      ['b1-free', 'Free Board.', 'Move both sides yourself.'],
       ['b1-hands', 'Your own hands.', 'In the headset, the gloves follow your fingers.'],
-      ['b1-hall', 'The clock tower hall.', 'Sunset, night or a rainy evening.'],
+      ['b1-hall', 'The clock tower hall.', 'With a glass roof and a view over the city.'],
       ['b1-sets', 'Three chess sets.', 'Classic Wood, Marble and Robot.'],
     ] },
 ];

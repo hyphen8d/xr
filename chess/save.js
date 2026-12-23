@@ -1,7 +1,7 @@
 // Chess Quest: the one door to saved progress, built the same way as stomp/save.js.
 //   Save.json('learn', {})   Save.set('learn', {...})
 // Rules: add new keys to KEYS. Never change what an existing key holds in place: bump SCHEMA and add a step
-// to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?game, ?quest, ?daily, ?run, ?train, ?skills, ?engine, ?time, ?intro) call Save.off().
+// to MIGRATE (everything is copied to 'chess:backup' first). Test flags (?lesson, ?free, ?game, ?quest, ?daily, ?run, ?train, ?skills, ?engine, ?time, ?hour, ?intro) call Save.off().
 export const KEYS = {
   learn: 'chess:learn', // { rook: [2, 4, null], ... } fewest moves used on each step of each lesson (lessons.js); null = not done yet
   game: 'chess:game',   // { robot: 'tock' (the level, by its key in levels.js), moves: ['e2e4', ...], side: 'b' } the full game being played, or null. side = your colour; games kept before you could play Black have none, and were White
@@ -24,11 +24,16 @@ export const KEYS = {
   secret: 'chess:secret', // { found: true, four: { won, lost, drawn, level } } the game behind Old Tock's key, once it's found, and how it stands (four.js); liars: from Liar's Dice, taken out in December 2026, left alone; jack: { taught, gears, best, won, lost, tied, bet } Blackjack (jack.js); cups: { best, plays } Cups (cups.js); colors: { taught, won, lost, level } Colors (colors.js). level: how tightly he is wound for it
   checkers: 'chess:checkers', // { score: { won, lost, drawn, level }, game: { g: 64 numbers, who, opener, quiet } | null, opener } Checkers, and the game being played (checkers.js)
   news: 'chess:news',   // ['voice', ...] the ids of the What's New lines already seen, for the dot on the start card (news.js)
-  hall: 'chess:hall',   // { time: 'sunset' | 'night' | 'rain', clocks, music, rain: 0..4 } the hall's look and background volumes (hall.js). Older saves also hold fire, which nothing reads now
+  hall: 'chess:hall',   // { time: 'auto' | 'day' | 'night', clocks, music: 0..4 } the hall's look and background volumes (hall.js). Older saves also hold fire and rain, which nothing reads now
 };
-export const SCHEMA = 1;
+export const SCHEMA = 2;
 const SCHEMA_KEY = 'chess:schema', BACKUP_KEY = 'chess:backup';
-const MIGRATE = { 1: () => {} }; // 1 is the first layout: nothing to convert
+const MIGRATE = {
+  1: () => {}, // the first layout: nothing to convert
+  2: () => { // the hall's time was 'sunset' (the old default), 'night' or 'rain'. Night stays, the others become 'auto'
+    const s = ls.getItem(KEYS.hall), v = s && JSON.parse(s); if (v && typeof v === 'object' && v.time !== 'night') ls.setItem(KEYS.hall, JSON.stringify({ ...v, time: 'auto' }));
+  },
+};
 
 const ls = (() => { try { return window.localStorage; } catch (e) { return null; } })();
 let writes = true;

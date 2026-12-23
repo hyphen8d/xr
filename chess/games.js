@@ -15,7 +15,8 @@ export function createGames(parts) {
   const more = { ...parts, store, exit: () => pick() }, four = createFour(more), checkers = createCheckers(more), jack = createJack(more), cups = createCups(more), colors = createColors(more), LIST = [['Four In A Row', 'four', four], ['Checkers', 'checkers', checkers], ['Blackjack', 'cards', jack], ['Cups', 'cups', cups], ['Colors', 'colors', colors]];
   function pick(first = false) {
     enter('games'); if (!kept.found) store.keep({ found: true });
-    ui.show({ kicker: 'OLD TOCK\'S SECRET GAMES', title: 'Pick A Game', body: ['For a break between trainings.'], tiles: LIST.map(([label, icon, g]) => ({ label, icon, sub: g.sub, on: () => g.open() })), buttons: [{ label: 'Back To Chess', icon: 'home', on: () => menu() }] });
+    // a number stays with its word: on a small page the score breaks after the comma, never before the last number
+    ui.show({ kicker: 'OLD TOCK\'S SECRET GAMES', title: 'Pick A Game', body: ['For a break between trainings.'], tiles: LIST.map(([label, icon, g]) => ({ label, icon, sub: g.sub.replace(/ (?=\d)/g, '\u00a0'), on: () => g.open() })), buttons: [{ label: 'Back To Chess', icon: 'home', on: () => menu() }] });
     ui.say(first ? 'My secret games. Not a word to the chess pieces!' : 'What shall it be?');
   }
   return {

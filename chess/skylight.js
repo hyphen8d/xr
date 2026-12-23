@@ -1,12 +1,11 @@
-// Chess Quest: what comes in through the glass roof. Sunset beams with dust in them, pale moonlight, or the shadows of
-// rain running down the glass, all with the roof's ribs drawn on the floor (2 draw calls). And what happens in the sky
-// now and then: a shooting star at night, a soft flash and distant thunder in the rain.
-// Calm rules: nothing moves near the board, the light on the board never changes, and a flash is one slow swell, never a flicker.
+// Chess Quest: what comes in through the glass roof. Low sunbeams with dust in them by day, pale moonlight
+// at night, both with the roof's ribs drawn on the floor (2 draw calls). And now and then at night, a shooting star.
+// Calm rules: nothing moves near the board, and the light on the board never changes.
 // The colours and the way the light leans are in SKIES (outside.js); they are shared uniforms, so they slide with the time of day.
 import * as THREE from 'three';
 import { ROOF } from './room.js';
 
-const WAIT = { night: [[25, 60], [120, 260]], rain: [[35, 70], [80, 170]] }; // seconds: [until the first one, between the others]
+const WAIT = { night: [[25, 60], [120, 260]] }; // seconds: [until the first one, between the others]
 const between = ([a, b]) => a + Math.random() * (b - a);
 
 function floorLight(uniforms) {
@@ -14,17 +13,13 @@ function floorLight(uniforms) {
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec3 vP; void main() { vP = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }',
     fragmentShader: `
-      uniform sampler2D uNoise; uniform float uTime, rain, beamX, beamZ, patch_; uniform vec3 beam; varying vec3 vP;
+      uniform sampler2D uNoise; uniform float uTime, beamX, beamZ, patch_; uniform vec3 beam; varying vec3 vP;
       float hash(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
       void main() {
-        vec2 q = vP.xz + vec2(beamX, beamZ) * 6.6; float r = length(q), a = atan(q.x, q.y) * 2.8648, soft = 0.13 + 0.12 * rain; // q: where this bit of light came through the glass
+        vec2 q = vP.xz + vec2(beamX, beamZ) * 6.6; float r = length(q), a = atan(q.x, q.y) * 2.8648, soft = 0.13; // q: where this bit of light came through the glass
         float rib = abs(fract(a + 0.5) - 0.5) / 2.8648 * r, big = step(0.5, mod(floor(a + 0.5), 2.)), l = smoothstep(${ROOF.r.toFixed(2)}, 6.3, r) * smoothstep(0.35, 0.65, r);
         l *= smoothstep(0.02, soft, rib - 0.05 * big) * smoothstep(0.02, soft, abs(r - ${(ROOF.r * 0.64).toFixed(2)})) * smoothstep(0.02, soft, abs(r - ${(ROOF.r * 0.32).toFixed(2)}));
         l *= 0.7 + 0.6 * texture2D(uNoise, q * 0.05 + uTime * 0.0015).r; // clouds passing
-        if (rain > 0.01) { // the shadows of the streams on the glass, sliding outward
-          float s = a * 9., h = hash(vec2(floor(s), 5.)), f = fract(r * 0.34 - uTime * (0.045 + 0.05 * h) + h * 9.); s = abs(fract(s) - 0.5 + 0.12 * sin(r * 2.3 + h * 30.));
-          l *= 1. - rain * 0.45 * smoothstep(0.36, 0.06, s) * smoothstep(0., 0.7, f) * smoothstep(1., 0.9, f);
-        }
         l *= smoothstep(1., 2.3, length(vP.xz - vec2(0., -0.2))); gl_FragColor = vec4(beam * l * patch_, 1.); // fades out before the table
         #include <colorspace_fragment>
       }` })); m.renderOrder = 1; return m;
@@ -44,20 +39,18 @@ function shafts(uniforms) { // beams from single panes down to the floor, wide s
       }` })); m.frustumCulled = false; m.renderOrder = 2; return m;
 }
 
-export function createSkylight({ uniforms, sound, often = false }) { // often: ?sky=1, something every few seconds
-  const star = uniforms.star.value, glare = uniforms.flashAt.value; let time = null, wait = 0, starT = -1, flashT = -1;
+export function createSkylight({ uniforms, often = false }) { // often: ?sky=1, something every few seconds
+  const star = uniforms.star.value; let time = null, wait = 0, starT = -1;
   const api = {
-    meshes: [floorLight(uniforms), shafts(uniforms)], get busy() { return starT >= 0 || flashT >= 0; },
+    meshes: [floorLight(uniforms), shafts(uniforms)], get busy() { return starT >= 0; },
     now(kind) { // the test link and tools/smoke.cjs call this too
       const a = Math.random() * 1.6 - 0.8; // somewhere ahead of the chair, not behind it
       if (kind === 'star') { const s = Math.random() < 0.5 ? -1 : 1, L = 0.8 + Math.random() * 0.4; star.set(Math.sin(a) * 0.9 - s * L * 0.4, -Math.cos(a) * 0.85, s * L * 0.92, (Math.random() - 0.15) * L * 0.5); starT = 0; }
-      if (kind === 'thunder') { glare.set(Math.sin(a * 1.6) * 1.1, -Math.cos(a * 1.6) * 0.9); flashT = 0; sound.thunder(2.5 + Math.random() * 2.5); }
     },
     update(dt, when) {
       if (when !== time) { time = when; if (WAIT[time]) wait = often ? 3 : between(WAIT[time][0]); }
-      if (WAIT[time] && (wait -= dt) < 0) { api.now(time === 'night' ? 'star' : 'thunder'); wait = often ? 9 : between(WAIT[time][1]); }
+      if (WAIT[time] && (wait -= dt) < 0) { api.now('star'); wait = often ? 9 : between(WAIT[time][1]); }
       if (starT >= 0 && (starT += dt / 1.3) > 1) starT = -1; uniforms.starT.value = starT;
-      if (flashT >= 0 && (flashT += dt) > 2.2) flashT = -1; uniforms.flash.value = flashT < 0 ? 0 : THREE.MathUtils.smoothstep(flashT, 0, 0.3) * (1 - THREE.MathUtils.smoothstep(flashT, 0.35, 2.2));
     },
   };
   return api;
