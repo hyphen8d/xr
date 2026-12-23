@@ -2,7 +2,7 @@
 // everything is saved before it starts, so nothing is lost if it is skipped or the headset comes off.
 //   win: a hush, his king tips over, then every clock chimes, the fire flares, gears and sparks rain, and he throws up his hands.
 //   The first win on a level goes on: he bows, hands you its trophy (trophies.js), and it flies to the shelf over the fireplace. Beating Level 6 adds
-//   fireworks over the glass roof and your portrait. In the headset he holds out a fist: bump it with your own hand.
+//   fireworks over the glass roof. In the headset he holds out a fist: bump it with your own hand.
 //   const party = createCelebration({ ...play.js's parts, trophies, sparks, hall })
 //   party.win({ id, first, king: 'e8', line, done })   done() runs when it's over or skipped      party.skip()   a tap or a pinch
 //   party.stop()   everything back in its place, at once. play.js calls it whenever the view changes, so nothing here can linger
@@ -85,10 +85,10 @@ export function createCelebration({ scene, camera, board, tock, ui, sfx, hall, c
     at(B + 2.4, () => say('bow', line)); at(B + 4.7, () => { hand(id); say('', 'This is yours. The winning move is on it.'); }); at(B + 7.3, () => { send(id); say('', 'It goes over the fireplace. See?'); });
     if (id !== 'zenith') { at(B + 9.4, () => { offerFist(); if (inVR()) say('', 'Now, knuckles!'); }); at(B + (inVR() ? 9.6 : 9.4), finish); return; }
     at(B + 9.6, () => { say('cheer', 'Look up!'); tock.lookAt(p.set(0, 6, -3), 3); want = { dim: 0.55, lift: 0 }; look(V(0, 6.4, -5.2), 5.6); }); for (let i = 0; i < 9; i++) at(B + 10.2 + i * 0.52, () => sky(i));
-    at(B + 15.4, () => { want = { dim: 0, lift: 0.6 }; trophies.portrait.draw(true); p.copy(trophies.portrait.m.position); look(p.clone(), 3); sparks.burst(p.multiplyScalar(0.97), 90, 0.8, { life: 1.5, g: 0.4, size: 0.035 }); fan.shine(); say('nod', 'And there you hang, up by Old Old Tock. Champion!'); }); at(B + 18.2, () => { offerFist(); if (inVR()) say('', 'Knuckles, champion!'); }); at(B + 18.8, finish);
+    at(B + 15.4, () => { want = { dim: 0, lift: 0.6 }; fan.shine(); offerFist(); say('', inVR() ? 'Knuckles, champion!' : 'Every level beaten. Champion!'); }); at(B + 16.4, finish);
   }
   function finish() { // the show is over: the card comes back. What is still in the air comes down by itself, and his fist waits a little longer
-    if (!busy) return; busy = false; cues = []; opts.grow = null; want = { dim: 0, lift: 0 }; tock.offer = null; hall.sound.duck(1, 0.8); view = null; const { id, first, done } = opts; if (first) { if (skipped) trophies.home(); if (id === 'zenith') trophies.portrait.draw(true); } if (skipped) { if (tock.acting('cheer', 'bow', 'point')) tock.react('nod'); offerFist(); }
+    if (!busy) return; busy = false; cues = []; opts.grow = null; want = { dim: 0, lift: 0 }; tock.offer = null; hall.sound.duck(1, 0.8); view = null; const { first, done } = opts; if (first && skipped) trophies.home(); if (skipped) { if (tock.acting('cheer', 'bow', 'point')) tock.react('nod'); offerFist(); }
     if (turn) { turn = 0; home(); } stage(false); done?.();
   }
   function stop() {

@@ -16,7 +16,7 @@ export const NEWS = [
       ['reacts', 'Old Tock watches the game.', 'He eyes the piece you pick up, leans in when things get tense, and drums his fingers while he thinks. Try taking his queen!'],
       ['party', 'Beating Old Tock is a big deal now.', 'His king tips over, every clock chimes and it rains gears. In the headset, bump his fist!'],
       ['trophies', 'Six trophies to win.', 'One for each level, with your winning move engraved on it. They stand over the fireplace, and the levels you already beat count.'],
-      ['champion', 'Something special for Level 6.', 'Beat it and look up. There is an empty frame waiting, too.'],
+      ['champion', 'Something special for Level 6.', 'Beat it and look up.'],
       ['holo', 'Hologram chess pieces!', 'Colson\'s own idea. Pick Hologram in Settings, then take a piece and watch the sparks.'],
       ['gloves', 'New purple gloves in the headset.', 'Purple leather with gold stitches, brass knuckles and a gear on the back. They bend just like your own hands.'],
       ['clocks', 'A clock collection.', 'Find the cuckoo clock, and the one with chess pieces for numbers.'],
