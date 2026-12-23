@@ -13,7 +13,7 @@ WebXR games for Colson (a kid) to play on a Meta Quest 3S, served by GitHub Page
 ## Game rules from Matthew (don't undo these)
 - Citizens are never hurt or killed. Any hit makes them hop, scatter or run away. No gore, and no odd hair-colour "wig" effects.
 - No camera shake in VR (comfort). Use rumble (`stomp/haptics.js`) and visuals instead.
-- Colson plays upstairs: no real foot-stomping mechanics. Use arm and body movement.
+- No real foot-stomping mechanics. Use arm and body movement.
 - Button labels are in Title Case. No rooftop billboards.
 - City size N must stay odd (`cityplan.js` uses the middle cell).
 
