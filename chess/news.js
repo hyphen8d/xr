@@ -35,6 +35,8 @@ export const NEWS = [
       ['sounds', 'Sounds have their own page.', 'Settings is shorter, and its buttons are bigger in the headset.'],
       ['hall', 'More to see in the hall.', 'A clockmaker\'s workbench, a telescope, a cosy sofa and curtains.'],
       ['glow', 'The hall feels cosier.', 'The fire and lamps light up the floor, the furniture has shadows, and the wood looks like wood.'],
+      ['plants', 'More plants in the hall.', 'A tall palm, a fern, ivy hanging from the bookcases, and a cactus on a window sill. Can you find them all?'],
+      ['catfur', 'The cat has real stripes now.', 'And whiskers, white paws and a curly tail. Tap Look Around and get closer.'],
       ['globe', 'A globe of the real world.', 'It stands by the fire. Can you find where you live?'],
       ['logo', 'A new logo.', 'With Old Tock\'s own face on it.'],
       ['color', 'Numbers you can spot.', 'Your gears, your best scores and the square in a hint light up in color.'],

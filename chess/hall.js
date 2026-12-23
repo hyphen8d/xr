@@ -70,7 +70,7 @@ export function createHall({ scene, renderer, time = null, often = false }) {
     setVolume(k, n) { if (!SOUNDS.some(s => s[0] === k)) return; set[k] = Math.max(0, Math.min(4, Math.round(n))); sound.level(k, set[k]); Save.set('hall', set); },
     update(dt, camera) {
       t += dt; if (left > 0) { left -= dt; paint(left <= 0 ? 1 : Math.min(1, dt * 2.2)); } if (staged) play();
-      out.uniforms.uTime.value = fire.u.uTime.value = dust.u.uTime.value = t; dust.u.uH.value = renderer.xr.isPresenting ? 1760 : renderer.domElement.height; things.update(); sky.update(dt, set.time); cat.update(t);
+      out.uniforms.uTime.value = fire.u.uTime.value = dust.u.uTime.value = t; dust.u.uH.value = renderer.xr.isPresenting ? 1760 : renderer.domElement.height; things.update(); sky.update(dt, set.time); cat.update(t); things.plants.update(t);
       const f = 0.42 + 0.05 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 11.9 + 1) + 0.03 * Math.sin(t * 3.1); glows.setColorAt(LANTERNS.length, c.setRGB(1, 0.42, 0.12).multiplyScalar(f * (1 + flare * 1.6))); mood.glow(f / 0.42 * (1 + flare)); mood.day(1 - 0.65 * Math.max(0, Math.min(1, (now.patch_ - 0.15) / 0.05))); // less glow when the sunset is on the rug already glows.instanceColor.needsUpdate = true;
       sound.update(camera, camera.getWorldPosition(head));
     },
