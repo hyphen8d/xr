@@ -5,7 +5,7 @@
 //   voice.say(text)   start ('' = stop)      voice.skip()   show the rest at once and stop talking      voice.update(now)   every frame, now in ms
 import { Save } from './save.js';
 
-const MOOD = { worry: { up: -4, slow: 1.15 }, happy: { up: 3, slow: 0.95 }, think: { up: -1, slow: 1.1 } }, PLAIN = { up: 0, slow: 1 };
+const MOOD = { worry: { up: -4, slow: 1.15 }, happy: { up: 3, slow: 0.95 }, think: { up: -1, slow: 1.1 }, grump: { up: -5, slow: 1.12 } }, PLAIN = { up: 0, slow: 1 };
 const VOWEL = { a: 0, e: 2, i: 4, o: -3, u: -5, y: 3 }; // how high each vowel sits, in semitones
 const LONGEST = 4; // seconds: a long speech is squeezed to fit
 

@@ -12,6 +12,7 @@ import { createDaily, dailyCheck } from './daily.js';
 import { createRun } from './run.js';
 import { createCloser } from './closer.js';
 import { createTray } from './tray.js';
+import { createReactions } from './reactions.js';
 import { SETS } from './pieces.js';
 
 const NICE = ['Tidy.', 'Like clockwork.', 'Smooth as oil.', 'My springs approve.', 'Precisely so.'];
@@ -25,6 +26,7 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
   const enter = (v) => { view = v; run++; match?.stop(); quest?.stop(); run_?.stop(); closer.leave(); control.use(null); board.unmark(); tray.show(null); ui.took(null); board.sit('w'); };
   const closer = createCloser({ scene, camera, dolly, board, control, ui, sfx, inVR, home });
   const tray = createTray(board.root), captured = (game, wait = 0.1) => { const g = view === 'game' || view === 'free' ? game : null; tray.show(g, wait); ui.took(g && { who: view === 'game' ? ['You', match.robot.name] : ['White', 'Black'], me: near, ...tray.list() }); }; board.onSync = captured;
+  const reactions = createReactions({ tock, board, control, ui, sfx });
   const glance = (s) => tock.lookAt(V(sqX(s), Y0, sqZ(s)));
   const START = () => { const m = {}; for (const row of new Chess().board()) for (const q of row) if (q) m[q.square] = q.color === 'w' ? q.type.toUpperCase() : q.type; return m; };
 
@@ -149,7 +151,7 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
     ui.show({ kicker: 'ENGINE TEST', title: 'Engine Speed', body: ['Measures how fast the chess engine thinks on this device. Takes under a minute.'], buttons: [{ label: 'Run Test', kind: 'gold', on: go }, { label: 'Menu', on: () => menu() }] }); ui.say('Shall we see how fast I think?');
   }
 
-  const parts = { board, ui, control, tock, sfx, engine, later, save: Save, inVR, rulesFor, apply, enter, menu, closer, practise: (...a) => quest.practise(...a) }; match = createMatch(parts); quest = createQuest({ ...parts, run: () => run_ }); daily = createDaily({ ...parts, quest }); run_ = createRun({ ...parts, quest, clock });
-  const play = { menu, settings, tray, closer, lessons, lesson, free, match, quest, questCheck, daily, dailyCheck, run: run_, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
+  const parts = { board, ui, control, tock, sfx, engine, later, save: Save, inVR, rulesFor, apply, enter, menu, closer, reactions, practise: (...a) => quest.practise(...a) }; match = createMatch(parts); quest = createQuest({ ...parts, run: () => run_ }); daily = createDaily({ ...parts, quest }); run_ = createRun({ ...parts, quest, clock });
+  const play = { menu, settings, tray, closer, reactions, lessons, lesson, free, match, quest, questCheck, daily, dailyCheck, run: run_, engineTest, leave() { enter('none'); ui.hide(); }, frame: null, game: null, speed: null, get view() { return view; }, get at() { return at; }, get learn() { return learn; } };
   return play;
 }
