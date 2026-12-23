@@ -54,7 +54,7 @@ export function createControl({ renderer, scene, camera, dolly, board, ui, sfx }
     dolly.add(h.aimAt, h.grip); scene.add(h.glove); h.glove.visible = false;
     h.beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, -1)]), beamMat); h.beam.visible = false; h.beam.frustumCulled = false; scene.add(h.beam);
     h.aimAt.addEventListener('connected', (e) => { h.src = e.data; }); h.aimAt.addEventListener('disconnected', () => { h.src = null; if (held?.hand === h) putDown(null); });
-    const press = (trigger) => { if (mode !== 'vr') return; if (h.touching) return; if (trigger && h.over?.i >= 0) { h.over.on.press(h.over.i); return; } if (!game || held) return; if (h.near) { lift(h.near, h); buzz(h, 0.5, 30); return; } if (trigger && h.sq !== undefined) tapSquare(h.sq); };
+    const press = (trigger) => { if (mode !== 'vr') return; if (h.touching) { if (trigger) h.touching.on.pinch?.(); return; } if (trigger && h.over?.i >= 0) { h.over.on.press(h.over.i); return; } if (!game || held) return; if (h.near) { lift(h.near, h); buzz(h, 0.5, 30); return; } if (trigger && h.sq !== undefined) tapSquare(h.sq); };
     const let_go = () => { if (held?.hand === h) { const p = held.o.position, s = p.y < Y0 + 0.16 ? board.at(p) : null; buzz(h, 0.7, 35); putDown(s); } };
     h.aimAt.addEventListener('selectstart', () => { h.by ||= 'select'; press(true); }); h.aimAt.addEventListener('squeezestart', () => { h.by ||= 'squeeze'; press(false); });
     h.aimAt.addEventListener('selectend', () => { if (h.by === 'select') { h.by = null; let_go(); } }); h.aimAt.addEventListener('squeezeend', () => { if (h.by === 'squeeze') { h.by = null; let_go(); } });
