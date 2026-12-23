@@ -27,6 +27,7 @@ export const NEWS = [
     ],
     fixed: [
       ['stool', 'Old Tock was floating!', 'From behind, you could see he had no seat. Now he has a stool.'],
+      ['trays', 'Captured pieces stay on the table.', 'Their trays used to hang over the edge, and they vanished on the Big Board.'],
     ] },
   { version: 'Beta 2', date: 'December 2026',
     new: [

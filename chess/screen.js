@@ -43,7 +43,7 @@ export function createScreen({ renderer, scene, camera, dolly, tock, clock, play
     if (window_) mug.position.set(0, 1.36, 0.35), fit(mug, HEAD, [0, 0, r.width, r.height], r.width, r.height); key = now(); fly.aim();
   }
   const now = () => [mode(), play.view, table, play.closer.on, panel.offsetWidth, panel.offsetHeight, panel.classList.contains('long')].join();
-  function tidy() { clock.root.visible = mode() !== 'screen'; play.tray.hide(big()); } // on a screen the panel has Hint, Take Back and the captured pieces
+  function tidy() { clock.root.visible = mode() !== 'screen'; } // on a screen the panel has Hint and Take Back
   // a keyboard: H hint, Z take back, V swaps the view, M or Escape the menu (or the list you came from)
   const KEYS = { h: ['hint'], z: ['back'], m: ['home', 'list'], Escape: ['home', 'list'] };
   addEventListener('keydown', (e) => {
