@@ -343,6 +343,12 @@ function check(name, t) {
           M.open(true, '2'); out.two = M.id + M.robot.name + C.tock.worn + /OLD TOCK: LEVEL 2/.test(card()); C.play.menu(); out.back = C.tock.worn + localStorage.getItem('chess:game'); return out;
         });
         locked === 'true,true' && lad.next && lad.open === 'tock,pip' && lad.sum && lad.mate && lad.kept === 7 && lad.two === 'pipOld Tocktocktrue' && lad.back === 'tocknull' ? ok('levels: the next one opens after a win; review walks back through the game') : fail(`${name}: ladder ${locked} ${JSON.stringify(lad)}`);
+        // with every level beaten (all six trophies up) a game still opens
+        const all6 = await t.page.evaluate(() => {
+          const C = window.__chess, M = C.play.match, was = localStorage.getItem('chess:wins'); localStorage.setItem('chess:wins', JSON.stringify(Object.fromEntries(['tock', 'pip', 'dot', 'rivet', 'vane', 'zenith'].map(k => [k, { ...JSON.parse(was)[k], won: 1 }]))));
+          try { M.open(true, '6'); return M.id + /OLD TOCK: LEVEL 6/.test(document.getElementById('card').innerText); } catch (e) { return e.message; } finally { localStorage.setItem('chess:wins', was); C.play.menu(); }
+        });
+        all6 === 'zenithtrue' ? ok('levels: a game still opens once all six are beaten') : fail(`${name}: all six beaten: ${all6}`);
         // fix your mistakes: the position before a mistake comes back, the same slip is turned down, the better move counts, then practice of the same kind that leaves your challenge set alone
         const fx = await t.page.evaluate(async () => {
           const C = window.__chess, R = C.play.match.review, card = () => document.getElementById('card').innerText, out = {}, until = async (f) => { for (let i = 0; i < 400 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return !!f(); };
