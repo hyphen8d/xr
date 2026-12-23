@@ -67,7 +67,7 @@ export function createFour({ scene, camera, renderer, board, ui, tock, sfx, spar
   function show() {
     const you = yours && !over, s = score(), n = s.won + s.lost + s.drawn;
     ui.show({ kicker: 'FOUR IN A ROW', title: you ? 'Your Turn' : 'Old Tock Is Thinking', body: [moves.length > 2 ? (n ? `You *${s.won}*, Old Tock *${s.lost}*.` : 'Across, down or slanted all count.') : inVR() ? 'Point at a column, or push it with a finger.' : 'Tap a column to drop your disc. Get four in a row.'],
-      buttons: [...(you ? [{ label: 'Hint', kind: 'gold', on: hint }] : []), ...(you && moves.filter(m => m.who === 1).length ? [{ label: 'Take Back', on: back }] : []), { label: 'Other Games', icon: 'list', on: () => exit() }] });
+      buttons: [...(you ? [{ label: 'Hint', kind: 'gold', on: hint }] : []), ...(you && moves.filter(m => m.who === 1).length ? [{ label: 'Take Back', on: back }, { label: 'Start Over', on: sure }] : []), { label: 'Other Games', icon: 'list', on: () => exit() }] });
   }
   function open() {
     enter('four'); if (!root) build(); on = true; hover = -1; board.root.visible = false; root.visible = true; aside(true); opener = 1; fresh();
@@ -93,6 +93,7 @@ export function createFour({ scene, camera, renderer, board, ui, tock, sfx, spar
     wait(secs, () => { d.path = []; d.p.copy(over_(c)); d.flat = 0; put(1, c, d); const good = !lines(grid);
       if (good && wins(grid, 1).length > 1) { tock.react('no'); ui.say(pick(SAY.fork)); } else if (good && danger.includes(c)) { tock.react('grumble'); ui.say(pick(SAY.blocked)); wait(1.9, () => go(2)); return; } wait(0.8, () => go(2)); });
   }
+  function sure() { turn++; yours = false; ui.show({ kicker: 'FOUR IN A ROW', title: 'Start Over?', body: ['This game will be gone.'], buttons: [{ label: 'Keep Playing', kind: 'gold', on: () => go(1) }, { label: 'Start Over', on: fresh }] }); } // never throw a game away on one press
   function hint() { if (!yours) return; const mine = wins(grid, 1), his = wins(grid, 2); tip = mine[0] ?? his[0] ?? best(grid, 1, 5); tock.react('think'); ui.say(mine.length ? 'Look at the glowing ring. You can finish it!' : his.length ? 'I am about to get four. Block me there!' : 'I would drop one there.'); }
   function back() { // his last move and yours
     if (!yours || over) return; turn++; let n = 0; while (moves.length && n < 1) { const m = moves.pop(); grid[m.c * ROWS + m.r] = 0; m.d.cell = null; m.d.v = null; m.d.path = [{ to: over_(m.c), secs: 0.2, t: 0, flat: 0 }, { to: spot(m.d, V(0, 0, 0)).clone(), secs: 0.3, t: 0, flat: 1 }]; if (m.who === 1) n++; }

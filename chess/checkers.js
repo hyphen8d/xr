@@ -61,8 +61,9 @@ export function createCheckers({ scene, board, ui, control, tock, sfx, sparks, s
   function show() {
     const you = who > 0 && !over, jump = you && options()[0]?.takes.length;
     ui.show({ kicker: 'CHECKERS', title: !you ? 'Old Tock Is Thinking' : path.length ? 'Jump Again!' : jump ? 'You Can Jump!' : 'Your Turn', body: [jump ? 'A jump has to be taken. The glowing piece can do it.' : `You have *${count(1)}*, Old Tock has *${count(-1)}*.`],
-      buttons: [...(you ? [{ label: 'Hint', kind: 'gold', on: hint }] : []), ...(you && past.length ? [{ label: 'Take Back', on: back }] : []), { label: 'Other Games', icon: 'list', on: () => exit() }] });
+      buttons: [...(you ? [{ label: 'Hint', kind: 'gold', on: hint }] : []), ...(you && past.length ? [{ label: 'Take Back', on: back }] : []), ...(you && count(1) + count(-1) + past.length !== 24 ? [{ label: 'Start Over', on: sure }] : []), { label: 'Other Games', icon: 'list', on: () => exit() }] });
   }
+  function sure() { turn++; control.use(null); ui.show({ kicker: 'CHECKERS', title: 'Start Over?', body: ['This game will be gone.'], buttons: [{ label: 'Keep Playing', kind: 'gold', on: go }, { label: 'Start Over', on: fresh }] }); } // never throw a game away on one press
   function hint() { const m = path.length ? options()[0] : best(g, 1, 5), i = at(); if (!m) return; tock.react('think'); glow([[NAME(m.path[i]), 'good'], [NAME(m.path[i + 1]), 'good']]); ui.say(m.takes.length ? 'Hop from here to there!' : 'I would slide this one over there.'); }
   function back() { const w = past.pop(); if (!w) return; turn++; ({ g, quiet, last } = w); path = []; who = 1; lay(); saveGame(); sfx.click(); ui.say(pick(['Rewinding. I am good at that.', 'Tick, tock, back we go.'])); go(); }
 
@@ -87,7 +88,7 @@ export function createCheckers({ scene, board, ui, control, tock, sfx, sparks, s
   function fresh() { opener = kept.opener || 1; keep({ game: null }); begin(null); ui.say(SAY.start[who]); tock.react('nod'); show(); wait(0.6, go); }
   function open() {
     enter('checkers'); if (!kinds) build(); on = true; const was = kept.game; if (!was || was.g?.length !== 64) return fresh();
-    begin(was); ui.say('Welcome back. I kept the board just as it was.'); tock.react('nod'); ui.show({ kicker: 'CHECKERS', title: 'Welcome Back', body: [`You have *${count(1)}*, Old Tock has *${count(-1)}*.`], buttons: [{ label: 'Keep Playing', kind: 'gold', on: go }, { label: 'New Game', on: fresh }, { label: 'Other Games', icon: 'list', on: () => exit() }] });
+    begin(was); ui.say('Welcome back. I kept the board just as it was.'); tock.react('nod'); ui.show({ kicker: 'CHECKERS', title: 'Welcome Back', body: [`You have *${count(1)}*, Old Tock has *${count(-1)}*.`], buttons: [{ label: 'Keep Playing', kind: 'gold', on: go }, { label: 'Start Over', on: fresh }, { label: 'Other Games', icon: 'list', on: () => exit() }] });
   }
   function stop() { if (!on) return; on = false; turn++; board.clear(); for (const k of Object.values(kinds)) { k.count = 0; k.visible = false; } }
 

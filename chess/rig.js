@@ -37,15 +37,15 @@ export function createArm(rig, root, s, { body, trim, dark }) {
   });
   const w = V(), d = V(), e = V(), pole = V(), f = V(), q = new THREE.Quaternion(), r = new THREE.Quaternion(), p = V();
   const aim = (b, from, dir, along = 0) => { b.position.copy(from).addScaledVector(dir, along); b.quaternion.copy(q); };
-  return { hand, digits, side: s,
+  return { hand, digits, side: s, elbow: e, wrist: w,
     // turn: which way the hand faces (a quaternion; none = palm down, fingers toward you). bend: how far the wrist may fold, in radians: the hand gives way before it goes further
-    // curl: 0 = resting flat, 1 = open above a piece, 2 = closed on it. tap: small lifts of each finger (0..1). fist: 1 = closed, knuckles first
-    pose(shoulder, grip, { turn = null, bend = 0.8, curl = 0, tap = null, fist = 0 } = {}) {
+    // curl: 0 = resting flat, 1 = open above a piece, 2 = closed on it. tap: small lifts of each finger (0..1). fist: 1 = closed, knuckles first. over: 1 = elbow up, to reach past the other arm
+    pose(shoulder, grip, { turn = null, bend = 0.8, curl = 0, tap = null, fist = 0, over: high = 0 } = {}) {
       turn ? hand.quaternion.copy(turn) : hand.quaternion.identity();
       for (let n = 0; n < 6; n++) { // the arm follows the hand and the hand follows the arm, so settle them together
         p.set(0, GRIP, 0).applyQuaternion(hand.quaternion).add(grip); hand.position.copy(p); w.set(0, 0.02, -0.045).applyQuaternion(hand.quaternion).add(p);
         d.copy(w).sub(shoulder); const D = d.length(); d.divideScalar(D); const L2 = clamp(D * 1.015 - UP, FORE, MAX), c = clamp((UP * UP + D * D - L2 * L2) / (2 * UP * D), -1, 1);
-        pole.set(s, -0.55, -0.25); pole.addScaledVector(d, -pole.dot(d)).normalize(); e.copy(shoulder).addScaledVector(d, UP * c).addScaledVector(pole, UP * Math.sqrt(1 - c * c)); // where the elbow goes
+        pole.set(s * (1 - high * 0.5), -0.55 + high * 2, -0.25); pole.addScaledVector(d, -pole.dot(d)).normalize(); e.copy(shoulder).addScaledVector(d, UP * c).addScaledVector(pole, UP * Math.sqrt(1 - c * c)); // where the elbow goes
         p.copy(w).sub(e).normalize(); f.copy(Z).applyQuaternion(hand.quaternion); const over = f.angleTo(p) - bend; if (over < 0.01) break;
         q.setFromUnitVectors(f, p); hand.quaternion.premultiply(r.identity().slerp(q, over / (over + bend)));
       }
