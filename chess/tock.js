@@ -112,7 +112,8 @@ export function createTock(scene) {
     syllable(hard = 1) { talk = hard; if (hard === 1) sway = -sway; }, // one beat of his voice (voice.js): jaw, mustache and head go with it, then settle
     get feeling() { return feel; },
     // pick up piece o and go with it: his hand arrives after `wait` seconds and holds on for `secs`. board.move() slides the piece; he only follows it.
-    carry(o, wait, secs) { if (!o) return; const a = arms[o.position.x > 0 ? 1 : 0], b = arms[o.position.x > 0 ? 0 : 1]; b.job = null; a.job = { o, t: 0, wait, secs, from: a.p.clone(), up: HEIGHT[o.userData.shown || o.userData.type] * o.scale.y * 0.74 }; act = 'carry'; since = 0; mood('sly', wait + secs); },
+    // too: something for his other hand, at the same time (cups.js)
+    carry(o, wait, secs, too) { if (!o) return; const right = o.position.x > (too ? too.position.x : 0) ? 1 : 0, job = (a, o) => { a.job = o ? { o, t: 0, wait, secs, from: a.p.clone(), up: HEIGHT[o.userData.shown || o.userData.type] * o.scale.y * 0.74 } : null; }; job(arms[1 - right], too); job(arms[right], o); act = 'carry'; since = 0; mood('sly', wait + secs); },
     update(dt, you) {
       t += dt; since += dt; talk *= Math.exp(-dt * 11); bob += (talk - bob) * (1 - Math.exp(-dt * 16)); wiggle = Math.max(0, wiggle - dt); if ((feelFor -= dt) < 0) feel = 'calm';
       tense += (api.tense - tense) * (1 - Math.exp(-dt * 2)); if (act === 'think' && api.pondering) { since = Math.min(since, 4); feelFor = Math.max(feelFor, 0.5); }

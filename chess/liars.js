@@ -27,7 +27,7 @@ function die(mine) { // face 1 up, every pip a small disc
   for (const f in PIPS) { const n = OUT[f]; q.setFromUnitVectors(Z, n); for (const [x, y] of PIPS[f]) { const one = f === '1', p = V(x * D * 0.25, y * D * 0.25, 0).applyQuaternion(q).addScaledVector(n, HALF + 0.0002); parts.push({ g: new THREE.CircleGeometry(D * (one ? 0.15 : 0.098), one ? 12 : 9), color: one ? (mine ? 0xc23b2a : 0xffe08a) : mine ? 0x1c2740 : 0xfff0d2, matrix: new THREE.Matrix4().compose(p, q, V(1, 1, 1)) }); } }
   return merge(parts);
 }
-function cup(color, trim) { // upside down, its rim at 0: leather with brass bands
+export function cup(color, trim) { // upside down, its rim at 0: leather with brass bands
   const g = group(), side = [[0.066, 0], [0.066, 0.006], [0.063, 0.012], [0.056, 0.082], [0.05, 0.092], [0, 0.093]].map(p => new THREE.Vector2(...p)), band = (y, r) => any(new THREE.TorusGeometry(r, 0.003, 6, 30).rotateX(Math.PI / 2), metal(trim), 0, y, 0, g);
   any(new THREE.LatheGeometry(side, 30), matte(color), 0, 0, 0, g); band(0.006, 0.066); band(0.076, 0.0575); any(new THREE.CylinderGeometry(0.012, 0.016, 0.008, 16), metal(trim), 0, 0.096, 0, g); return bake(g);
 }

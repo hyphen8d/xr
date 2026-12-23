@@ -21,7 +21,7 @@ export const KEYS = {
   table: 'chess:table', // -20..20: how many cm higher (or lower) than usual this player likes the table in VR
   view: 'chess:view',   // 'big' or 'table': the Big Board or the seat across from the robot, on a screen (screen.js)
   intro: 'chess:intro', // the day number of the last full swoop into the seat on a screen: only a short glide for the rest of that day (flyby.js)
-  secret: 'chess:secret', // { found: true, four: { won, lost, drawn, level } } the game behind Old Tock's key, once it's found, and how it stands (four.js); liars: { taught, won, lost, level, left: [yours, his] | null, first } Liar's Dice and the dice left in an unfinished game (liars.js); jack: { taught, gears, best, won, lost, tied, bet } Blackjack (jack.js). level: how tightly he is wound for it
+  secret: 'chess:secret', // { found: true, four: { won, lost, drawn, level } } the game behind Old Tock's key, once it's found, and how it stands (four.js); liars: { taught, won, lost, level, left: [yours, his] | null, first } Liar's Dice and the dice left in an unfinished game (liars.js); jack: { taught, gears, best, won, lost, tied, bet } Blackjack (jack.js); cups: { best, plays } Cups (cups.js). level: how tightly he is wound for it
   checkers: 'chess:checkers', // { score: { won, lost, drawn, level }, game: { g: 64 numbers, who, opener, quiet } | null, opener } Checkers, and the game being played (checkers.js)
   news: 'chess:news',   // ['voice', ...] the ids of the What's New lines already seen, for the dot on the start card (news.js)
   hall: 'chess:hall',   // { time: 'sunset' | 'night' | 'rain', fire, clocks, music, rain: 0..4 } the hall's look and background volumes (hall.js)
