@@ -98,13 +98,14 @@ export function createTock(scene) {
     neck.scale.set(...(L.head || [1, 1, 1])); ears.forEach(e => e.scale.setScalar(L.ears ?? 1)); mustache.forEach(b => b.scale.setScalar(L.mustache === false ? 0.001 : 1)); key.scale.setScalar(L.key === false ? 0.001 : 1);
   }
 
-  let t = 0, blink = 2, act = null, since = 9, yaw = 0, pitch = 0.18, lean = 0.02, talk = 0, bob = 0, sway = 1, feel = 'calm', feelFor = 0, wiggle = 0, drum = 6, lookFor = 0, spin = 0, tense = 0, roll = 0, slapped = true, whirl = 0, twirl = 0, fisted = 0, knock = 9; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0), S = V(0, 0, 0), G = V(0, 0, 0), np = V(0, 0, 0), taps = [0, 0, 0, 0], down = [true, true, true];
+  let t = 0, blink = 2, act = null, since = 9, yaw = 0, pitch = 0.18, lean = 0.02, talk = 0, bob = 0, sway = 1, feel = 'calm', feelFor = 0, wiggle = 0, drum = 6, lookFor = 0, spin = 0, tense = 0, roll = 0, slapped = true, whirl = 0, twirl = 0, fisted = 0, knock = 9, tic = 0; const look = V(0, 1.2, 0.5), tmp = V(0, 0, 0), S = V(0, 0, 0), G = V(0, 0, 0), np = V(0, 0, 0), taps = [0, 0, 0, 0], down = [true, true, true];
   const mood = (m, secs) => { feel = m; feelFor = secs; };
   const api = {
     root, neck, key, arms, mesh, mouth: V(0, 1.3, -0.6), mood, wear, get worn() { return worn; },
     // reactions.js: tense 0..1 leans him in over the board; pondering: he's thinking about his move until told otherwise, one hand drumming; onHand('tap' | 'slap'): a finger or his palm just hit the table
     // celebrate.js: offer = { p, w } he holds a trophy at p (world) between his hands, w either side. fist = true holds one out to you: ready when it's there, knuckles is where, bump() when you hit it
-    offer: null, fist: false, knuckles: V(0, 0, 0), get ready() { return fisted > 0.9; }, bump() { knock = 0; mood('happy', 3); wiggle = 1.6; }, whirl(secs) { whirl = secs; }, acting: (...k) => k.includes(act) && since < 3,
+    offer: null, fist: false, knuckles: V(0, 0, 0), get ready() { return fisted > 0.9; }, bump() { knock = 0; mood('happy', 3); wiggle = 1.6; }, whirl(secs) { whirl = secs; }, twitch(secs) { tic = secs; }, // twitch: his right ear gear gives him away when he bluffs (liars.js)
+    acting: (...k) => k.includes(act) && since < 3,
     tense: 0, pondering: false, onHand: null, curious() { if (feelFor <= 0) mood('curious', 0.9); },
     react(kind, sq) { act = kind; since = 0; api.pondering = false; slapped = kind !== 'grumble'; if (kind === 'cheer' || kind === 'nod') wiggle = kind === 'cheer' ? 2.2 : 0.8; if (FEEL[kind]) mood(...FEEL[kind]); }, // 'nod', 'think', 'no', 'cheer', 'reach', 'grumble', 'bow', 'tip' (his key, like a hat), 'point' (at the fireplace)
     lookAt(p, secs = 1.5) { look.copy(p); lookFor = secs; },   // world position; goes back to you after a while
@@ -116,7 +117,7 @@ export function createTock(scene) {
       t += dt; since += dt; talk *= Math.exp(-dt * 11); bob += (talk - bob) * (1 - Math.exp(-dt * 16)); wiggle = Math.max(0, wiggle - dt); if ((feelFor -= dt) < 0) feel = 'calm';
       tense += (api.tense - tense) * (1 - Math.exp(-dt * 2)); if (act === 'think' && api.pondering) { since = Math.min(since, 4); feelFor = Math.max(feelFor, 0.5); }
       const k = 1 - Math.exp(-dt * 7), d = new Date(), sec = d.getSeconds() + Math.min(1, d.getMilliseconds() / 120) - 1, m = d.getMinutes() + d.getSeconds() / 60, h = d.getHours() % 12 + m / 60; secHand.rotation.z = -sec / 60 * PI * 2; minHand.rotation.z = -m / 60 * PI * 2; hourHand.rotation.z = -h / 12 * PI * 2;
-      const busy = act === 'think' && since < 5, pace = busy ? 3.2 : 1; spin += dt * pace; for (const w of wheels) w.b.rotation.z = spin * w.v * PI * 2; balance.rotation.z = Math.sin(spin * PI * 2) * 1.1; ears.forEach((e, i) => { e.rotation.x += dt * (busy ? 2.4 : 0.25) * (i ? 1 : -1); });
+      const busy = act === 'think' && since < 5, pace = busy ? 3.2 : 1; spin += dt * pace; for (const w of wheels) w.b.rotation.z = spin * w.v * PI * 2; balance.rotation.z = Math.sin(spin * PI * 2) * 1.1; ears.forEach((e, i) => { e.rotation.x += dt * (busy ? 2.4 : 0.25) * (i ? 1 : -1); }); tic = Math.max(0, tic - dt); ears[1].rotation.z = Math.sin(t * 42) * 0.2 * Math.min(1, tic * 3);
       key.rotation.y = Math.floor(t * 2) * 0.26 + Math.min(1, (t * 2 % 1) * 5) * 0.26 + (twirl += dt * 15 * Math.min(1, whirl = Math.max(0, whirl - dt))); // turns a click at a time
       // where he looks: the piece in his hand, then whatever he was asked to look at, then you
       const held = arms.find(a => a.job)?.job.o; if (held) look.copy(held.position); lookFor -= dt; tmp.copy(held || lookFor > 0 || !you ? look : you); neck.getWorldPosition(np); tmp.sub(np);
