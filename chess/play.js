@@ -1,4 +1,4 @@
-// Chess Quest: what happens on the board. The hall's menu, the piece refresher (lessons.js) and the Free Board. Full games are in match.js, challenges in quest.js.
+// Chess Quest: what happens on the board. The hall's menu, the piece refresher (lessons.js) and the Free Board (only ?free=1 opens it). Full games are in match.js, challenges in quest.js.
 import { Chess } from './lib/chess.js';
 import { LESSONS, letterOf, reach, fewest, par } from './lessons.js';
 import { near, sqX, sqZ, Y0 } from './board.js';
@@ -46,7 +46,7 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
     enter('menu'); board.set(START());
     ui.show({ kicker: 'CHESS WITH OLD TOCK', title: 'What Shall We Do?', hero: train.hero(),
       tiles: [{ label: match.saved() ? 'Continue' : 'Play', sub: LEVELS[match.savedRobot()]?.label || 'Six Levels', icon: 'tock', on: () => (match.saved() ? match.open() : match.pick()) }, { label: 'Challenges', sub: 'Find The Move', icon: 'target', on: () => quest.open() }, { label: 'Lessons', sub: 'Every Piece', icon: 'book', on: () => lessons() }],
-      buttons: [skills.button(), daily.button(), ...(match.saved() && !inVR() ? [{ label: 'New Game', on: () => match.renew() }] : []), { label: 'Free Board', on: () => free() }, ...(match.review.last() ? [{ label: 'Review Last Game', icon: 'chat', on: () => match.review.open() }] : []), { label: 'Settings', on: () => settings() }] });
+      buttons: [skills.button(), daily.button(), ...(match.saved() && !inVR() ? [{ label: 'New Game', on: () => match.renew() }] : []), ...(match.review.last() ? [{ label: 'Review Last Game', icon: 'chat', on: () => match.review.open() }] : []), { label: 'Settings', on: () => settings() }] });
     ui.say(hello ? `Good evening. I am Old Tock. ${train.count ? 'Shall we train?' : 'Ten minutes with me, and your gears will shine.'}` : train.words()); if (hello) tock.react('nod'); book.wake();
   }
   // ---- settings. The hall (hall.js) and the chess sets (pieces.js) say what they offer; a row is only here if they do.
@@ -87,7 +87,7 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
     control.use(null); const last = at.s === l.steps.length - 1, all = LESSONS.every(done), li = at.l, si = at.s, nx = LESSONS.findIndex((x, i) => i > li && !done(x)), to = nx >= 0 ? nx : LESSONS.findIndex(x => !done(x));
     sfx.win(); tock.react(last ? 'cheer' : 'nod'); ui.say(st.done || (moves <= best ? pick(NICE) : 'You got there. There is a shorter way, if you like puzzles.'));
     const body = st.fen ? ['That\'s the one.'] : [moves <= best ? `*${moves}* moves. You can't do it in fewer.` : `*${moves}* moves. It can be done in ${best}.`]; if (last) body.push(all ? 'Every lesson is finished!' : `${l.name} finished.`);
-    ui.show({ kicker: l.name.toUpperCase(), title: last ? 'Lesson Done' : 'Got It', body, dots: { n: l.steps.length, done: si + 1 }, buttons: [last ? (to >= 0 ? { label: `Next: ${LESSONS[to].name}`, kind: 'gold', on: () => lesson(to) } : { label: 'Free Board', kind: 'gold', on: () => free() }) : { label: 'Next', kind: 'gold', on: () => lesson(li, si + 1) }, { label: 'Try Again', on: () => lesson(li, si) }, { label: 'All Lessons', on: () => lessons() }] });
+    ui.show({ kicker: l.name.toUpperCase(), title: last ? 'Lesson Done' : 'Got It', body, dots: { n: l.steps.length, done: si + 1 }, buttons: [last ? (to >= 0 ? { label: `Next: ${LESSONS[to].name}`, kind: 'gold', on: () => lesson(to) } : { label: 'Play Old Tock', kind: 'gold', on: () => (match.saved() ? match.open() : match.pick()) }) : { label: 'Next', kind: 'gold', on: () => lesson(li, si + 1) }, { label: 'Try Again', on: () => lesson(li, si) }, { label: 'All Lessons', on: () => lessons() }] });
   }
   // collect every coin with one piece
   function coinStep(l, st) {
@@ -142,7 +142,7 @@ export function createPlay({ board, ui, control, tock, sfx, voice, engine, later
       } };
   }
 
-  // ---- Free Board: move both sides, by the rules
+  // ---- Free Board: move both sides, by the rules. Not on the menu: ?free=1 and the smoke test use it
   function free() {
     enter('free'); const game = new Chess(); board.clear(); board.sync(game); let rules;
     const show = () => {
