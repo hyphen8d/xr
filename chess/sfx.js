@@ -19,6 +19,8 @@ export function createSfx() {
     no() { tone(210, 0, 0.12, 0.16, 'triangle', 180); tone(165, 0.12, 0.18, 0.16, 'triangle', 140); },
     win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.4, 0.14, 'triangle')); },
     tick() { knock(2400, 0, 0.03, 0.4, 5); tone(880, 0, 0.04, 0.05, 'triangle'); },
+    drum() { knock(620 + Math.random() * 160, 0, 0.035, 0.16, 3); tone(240, 0, 0.03, 0.03, 'triangle', 190); }, // one of his fingers on the table
+    slap() { knock(300, 0, 0.12, 0.6, 1.5); tone(120, 0, 0.12, 0.25, 'triangle', 80); },
     click() { tone(660, 0, 0.05, 0.1, 'triangle'); },
   };
 }

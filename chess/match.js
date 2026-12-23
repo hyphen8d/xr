@@ -13,7 +13,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)], TOCK = LEVELS.tock.
 // if the engine can't run on this device: take the best piece on offer, or play anything legal
 export function simpleMove(game, rnd = Math.random) { const ms = game.moves({ verbose: true }); return ms.map(m => ({ m, v: (m.captured ? WORTH[m.captured] : 0) + rnd() })).sort((a, b) => b.v - a.v)[0].m.lan; }
 
-export function createMatch({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, inVR, practise }) {
+export function createMatch({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, reactions, inVR, practise }) {
   let id = 'tock', robot = LEVELS.tock, me = 'w'; const seen = new Map(); // seen: what the engine said about each position of this game, for the review
   let game = null, turn = 0, note = '', rules = null, before = null; // turn: goes up whenever something changes, so a late answer can tell it is late
   const wins = (who = id) => ({ won: 0, lost: 0, drawn: 0, ...save.json('wins', {})[who] }), open_ = (i) => i <= 0 || !save.writing || wins(LADDER[i - 1]).won > 0; // beat one level to open the next (test links: all of them)
@@ -52,9 +52,9 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
   }
   // whoever's turn it is, get them going
   function go() {
-    turn++; tips = 0; asked = null; trail(); if (game.isGameOver()) return over(); card();
+    turn++; tips = 0; asked = null; trail(); reactions.thinking(false); reactions.read(game); if (game.isGameOver()) return over(); card();
     if (game.turn() === me) { before = coaching() ? look(game.fen()) : null; control.use(rules); return; } // he studies your position while you do
-    control.use(null); const t = turn, fen = game.fen(), at = performance.now(), n = game.moves().length, ply = game.history().length; tock.react('think');
+    control.use(null); const t = turn, fen = game.fen(), at = performance.now(), n = game.moves().length, ply = game.history().length; reactions.thinking(true);
     engine.think(fen, { depth: robot.depth, lines: n }).then(r => pickMove(robot, fen, r.lines, { ply, last: game?.history({ verbose: true }).at(-1)?.lan })?.move).catch(() => null).then(move => {
       if (t !== turn) return; const wait = Math.max(0.05, 0.9 + Math.random() * 0.7 - (performance.now() - at) / 1000);
       soon(wait, () => { let m; try { m = apply(game, move || simpleMove(game), false, true); } catch (e) { m = apply(game, simpleMove(game), false, true); } note = `${robot.name}: ${tell(m)}.`; keep(); comment(m); turn++; soon(HAND.done, go); });
@@ -63,7 +63,7 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
   const look = (fen) => engine.think(fen, { depth: DEPTH, lines: 1 }).then(r => { seen.set(fen, r); return { fen, r }; }).catch(() => null);
   // your move is on the board: say something useful about it, or hold everything if it is a big mistake
   async function weigh(m) {
-    const t = turn, seen = before, fen = game.fen(), on = () => { if (t === turn && game) { turn++; soon(0.4, go); } };
+    const t = turn, seen = before, fen = game.fen(), on = () => { if (t === turn && game) { turn++; soon(reactions.moved(m, game), go); } };
     if (!seen || game.isCheckmate()) return on();
     const [a, b] = await Promise.all([seen, game.isGameOver() ? { r: { lines: [] } } : look(fen)]); if (t !== turn || !game) return; if (!a || !b || a.fen !== m.before) return on();
     const j = judge(a.fen, m.lan, a.r, b.r); api.last = j;
@@ -109,5 +109,5 @@ export function createMatch({ board, ui, control, tock, sfx, engine, later, save
     ui.say(old ? 'Welcome back. I kept the board just as it was.' : greet(wins().won ? 'again' : 'hello')); if (!old) tock.react('nod'); go();
   }
   const review = createReview({ board, ui, control, tock, sfx, engine, later, save, rulesFor, apply, enter, menu, closer, practise, again: (r) => open(true, r) });
-  const api = { last: null, open, pick: () => ladder(), renew, review, saved, savedRobot, wins, unlocked: () => LADDER.filter((_, i) => open_(i)), stop() { turn++; game = null; review.stop(); }, get game() { return game; }, get robot() { return robot; }, get id() { return id; }, get side() { return me; } }; return api;
+  const api = { last: null, open, pick: () => ladder(), renew, review, saved, savedRobot, wins, unlocked: () => LADDER.filter((_, i) => open_(i)), stop() { turn++; game = null; reactions.thinking(false); reactions.read(); review.stop(); }, get game() { return game; }, get robot() { return robot; }, get id() { return id; }, get side() { return me; } }; return api;
 }

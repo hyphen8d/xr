@@ -332,6 +332,7 @@ The home menu has three big choices, **Play**, **Challenges** and **Lessons**, w
 - **Captured pieces** line up beside the board: yours to the right, Old Tock's to the left.
 - **Rank badges.** Six clockwork badges, Pawn to King. Earning a rank lights up its badge and adds a ribbon.
 - **Old Tock talks.** His words appear one at a time while he mumbles in a gruff, gear-like voice, a sound for every syllable, and his jaw and head go with it. Questions rise at the end, warnings are lower and praise is brighter. Tap, or pinch in the headset, to see the rest at once. A line he has said before goes by quicker. **Robot Voice** in Settings turns the sound off.
+- **Old Tock reacts.** His eyes follow the piece you pick up. He leans in over the board when the game gets tense (a check, a queen in danger, a pawn about to be promoted, or a close game with few pieces left), drums his fingers on the table while he thinks about his move, and slaps the table and grumbles when you take his queen. He only reacts to what anyone can see on the board, so his face never gives a good move away.
 - **The way in.** On an iPad, phone or computer the camera drifts slowly round the hall behind the start card, past the fire, the clocks and the glass roof. Press Play and it swoops down into your seat while Old Tock looks up at you. The full swoop takes about three seconds and plays once a day, then it's a short glide. Tap or press any key to skip it. Devices set to reduce motion keep a still view, and so does the headset.
 - **What's New.** The version in the corner of the start card opens a running list of what's new, better and fixed, newest version first, older ones folded up. A dot shows when there's something you haven't seen. It isn't in the headset's hall.
 - **Settings.** Table height (in the headset), Old Tock's coaching, the chess set and the hall's time of day. The **Sounds** button opens a page with Old Tock's voice and the volume of the fire, clocks, music and (when it rains) the rain.
@@ -581,6 +582,7 @@ chess/              Chess With Old Tock (uses stomp/lib's Three.js)
   clock.js          the chess clock on the table: Hint and Take Back buttons you can push
   tray.js           captured pieces lined up beside the board
   tock.js           Old Tock: model, clock and gears, moods, reactions, carry(), which moves a piece with his hand, and wear(), which repaints him into another robot (on hold, unused)
+  reactions.js      when Old Tock reacts: watching your hand, tension() for leaning in, drumming while he thinks, his lost queen. How it looks is in tock.js
   voice.js          how Old Tock talks: plan() times his words and syllables, mumble() makes the sound
   rig.js            robot bones and telescoping arms with jointed hands: a whole robot in one draw call
   pieces.js         the three chess sets (SETS), createFlock(), which draws every piece in the scene with one draw call per kind, and coins
