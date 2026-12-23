@@ -324,6 +324,11 @@ function check(name, t) {
         // on a screen: the Big Board fills most of the space beside the panel, his face is in the panel, and Table View is one tap away and remembered
         const wide = async () => (await spot('h1'))[0] - (await spot('a1'))[0], bigW = await wide(), face = await t.page.evaluate(() => document.getElementById('face').offsetHeight > 60 && !!window.__chess.screen.gaze()); await t.page.keyboard.press('v'); const tableW = await wide(), kept_ = await t.page.evaluate(() => localStorage.getItem('chess:view') + window.__chess.screen.big); await t.page.click('#card button >> text=Big Board');
         bigW > tableW * 1.5 && face && kept_ === '"table"false' && await wide() === bigW ? ok('Big Board and Table View swap, and the choice is saved') : fail(`${name}: Big Board ${[bigW, tableW, face, kept_]}`);
+        // Look Around: the head turns, a drag never reaches the board, and the way back gives the same board view
+        const viewNow = () => t.page.evaluate(() => [...window.__chess.camera.position.toArray(), window.__chess.camera.fov].map(v => v.toFixed(3)).join()), view0 = await viewNow(); await t.page.click('#btnAround'); await t.page.waitForFunction(() => window.__chess.camera.fov > 60, null, { timeout: 20000 });
+        const yaw0 = await t.page.evaluate(() => window.__chess.around.want.yaw); await t.page.mouse.move(300, 300); await t.page.mouse.down(); await t.page.mouse.move(500, 320, { steps: 3 }); await t.page.mouse.up(); await t.page.keyboard.press('h');
+        const seen = await t.page.evaluate(y => [window.__chess.around.want.yaw > y + 0.05, window.__chess.play.match.game.history().length, document.getElementById('card').offsetHeight].join(), yaw0); await t.page.click('#around button');
+        seen === 'true,0,0' && await viewNow() === view0 && await t.page.evaluate(() => !window.__chess.around.on) ? ok('Look Around: turns the view, leaves the game alone, and comes back to the board') : fail(`${name}: Look Around ${seen} ${view0} ${await viewNow()}`);
         await tap2('e2', 'e4'); await yours(2); await tap2('d2', 'd4'); await yours(4);
         await t.page.click('#card button >> text=Take Back'); await yours(2);
         const kept = await t.page.evaluate(() => JSON.parse(localStorage.getItem('chess:game')).moves.length);
