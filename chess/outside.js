@@ -71,7 +71,7 @@ export function createOutside(noise) {
       }` });
   // the glass roof: the same sky overhead, laid out flat above you so it has no pinched middle, and rain running down the slope
   const cone = new THREE.ConeGeometry(ROOF.r, ROOF.h, 36, 1, true); cone.translate(0, ROOF.y + ROOF.h / 2, 0);
-  const roof = new THREE.Mesh(cone, new THREE.ShaderMaterial({ uniforms, side: THREE.BackSide,
+  const roof = new THREE.Mesh(cone, new THREE.ShaderMaterial({ uniforms, side: THREE.BackSide, depthWrite: false, // so fireworks far outside show through the glass (celebrate.js)
     vertexShader: 'varying vec3 vP; void main() { vP = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }',
     fragmentShader: `
       uniform sampler2D uNoise; uniform float uTime, clouds, stars, lamp, rain, starT, flash; uniform vec4 star; uniform vec2 flashAt; uniform vec3 top, mid, low, sun, cloud; varying vec3 vP;

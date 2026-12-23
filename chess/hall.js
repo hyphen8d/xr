@@ -15,12 +15,12 @@ const FIRST = { time: 'sunset', fire: 2, clocks: 1, music: 2, rain: 2 };
 
 function flames(noise) { // two flat sheets of fire, one behind the other
   const o = new THREE.Object3D(), parts = [[0.12, 0.92, 0], [-0.06, 0.8, 0.5]].map(([z, w, c]) => { o.position.copy(at(-80, 6.62 - z, 0.47)); o.lookAt(0, 0.47, 0); o.updateMatrix(); return { g: new THREE.PlaneGeometry(w, 0.78), color: new THREE.Color(c, 0, 0), matrix: o.matrix.clone() }; });
-  const u = { uTime: { value: 0 }, uNoise: { value: noise } };
+  const u = { uTime: { value: 0 }, uNoise: { value: noise }, uFlare: { value: 0 } };
   const m = new THREE.Mesh(merge(parts), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'attribute vec3 color; varying vec2 vU; varying float vS; void main() { vU = uv; vS = color.r; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform float uTime; uniform sampler2D uNoise; varying vec2 vU; varying float vS;
+    fragmentShader: `uniform float uTime, uFlare; uniform sampler2D uNoise; varying vec2 vU; varying float vS;
       void main() { float t = uTime * 0.42 + vS * 5.; float n = texture2D(uNoise, vec2(vU.x * 0.55 + vS, vU.y * 0.34 - t)).r * 0.6 + texture2D(uNoise, vec2(vU.x * 1.3 - vS, vU.y * 0.8 - t * 1.7)).r * 0.4; float x = abs(vU.x - 0.5 + (n - 0.5) * 0.3 * vU.y) * 2.;
-        float f = n * 1.5 + 0.28 - vU.y * 1.25 - x * x * 0.95; f *= smoothstep(0., 0.08, vU.y); float a = smoothstep(0.06, 0.5, f); gl_FragColor = vec4(mix(vec3(0.9, 0.12, 0.01), vec3(1.6, 0.85, 0.22), smoothstep(0.2, 0.8, f)) * a, a);
+        float f = n * 1.5 + 0.28 + uFlare * 0.55 - vU.y * 1.25 - x * x * 0.95; f *= smoothstep(0., 0.08, vU.y); float a = smoothstep(0.06, 0.5, f); gl_FragColor = vec4(mix(vec3(0.9, 0.12, 0.01), vec3(1.6, 0.85, 0.22), smoothstep(0.2, 0.8, f)) * a * (1. + uFlare * 0.8), a);
         #include <colorspace_fragment>
       }` })); m.renderOrder = 2; return { m, u };
 }
@@ -47,23 +47,29 @@ export function createHall({ scene, renderer, time = null, often = false }) {
   for (const [k] of SOUNDS) set[k] = Math.max(0, Math.min(4, Math.round(+set[k]) || 0)); // whatever was saved, stay in range
 
   // the time of day: every colour and number slides from where it is to where it should be
-  const now = {}; for (const [k, v] of Object.entries(SKIES[set.time])) now[k] = v.isColor ? v.clone() : v; let left = 1, t = 0; const c = new THREE.Color(), head = new THREE.Vector3();
+  const now = {}; for (const [k, v] of Object.entries(SKIES[set.time])) now[k] = v.isColor ? v.clone() : v; let left = 1, t = 0, dim = 0, lift = 0, flare = 0, staged = false; const c = new THREE.Color(), head = new THREE.Vector3();
   function paint(k) {
     const to = SKIES[set.time]; for (const n in to) { if (to[n].isColor) now[n].lerp(to[n], k); else now[n] += (to[n] - now[n]) * k; const u = out.uniforms[n]; if (u) { if (to[n].isColor) u.value.copy(now[n]); else u.value = now[n]; } }
     hemi.color.copy(now.hemiSky); hemi.groundColor.copy(now.hemiGround); hemi.intensity = now.hemi; rim.color.copy(now.rim); rim.intensity = now.rimI; key.intensity = now.key; dust.u.uAmt.value = 0.35 + now.lamp * 0.35;
     for (let i = 0; i < LANTERNS.length; i++) glows.setColorAt(i, c.setRGB(1, 0.62, 0.27).multiplyScalar(now.lamp)); glows.instanceColor.needsUpdate = true;
   }
+  function play() { // the lights during a celebration, on top of the time of day
+    const k = 1 - 0.86 * dim, b = 1 + 0.22 * lift; hemi.intensity = now.hemi * k * b; key.intensity = now.key * (1 - 0.5 * dim) * b; rim.intensity = now.rimI * k; scene.environmentIntensity = 0.55 * (1 - 0.5 * dim); dust.u.uAmt.value = (0.35 + now.lamp * 0.35) * k;
+    for (let i = 0; i < LANTERNS.length; i++) glows.setColorAt(i, c.setRGB(1, 0.62, 0.27).multiplyScalar(now.lamp * (1 - 0.8 * dim) * (1 + 0.9 * lift))); fire.u.uFlare.value = flare; for (const n of ['patch_', 'shaft']) out.uniforms[n].value = now[n] * (1 - 0.8 * dim); staged = dim + lift + flare > 0;
+  }
   paint(1); left = 0; for (const [k] of SOUNDS) sound.level(k, set[k]); sound.time(set.time);
   return {
+    // celebrate.js: dim 0..1 darkens the hall, lift 0..1 brightens it, flare 0..1 makes the fire leap. All 0 = as usual. pop(0..1): the cuckoo
+    stage(d, l, f) { dim = d; lift = l; flare = f; staged ||= d + l + f > 0; }, pop: things.pop, clocks: things.clocks, cuckoo: things.cuckoo,
     root, TIMES, SOUNDS, sound, sky,
     get time() { return set.time; },
     setTime(id) { if (!SKIES[id] || id === set.time) return; set.time = id; left = 3; sound.time(id); Save.set('hall', set); },
     volume: (k) => set[k],
     setVolume(k, n) { if (!SOUNDS.some(s => s[0] === k)) return; set[k] = Math.max(0, Math.min(4, Math.round(n))); sound.level(k, set[k]); Save.set('hall', set); },
     update(dt, camera) {
-      t += dt; if (left > 0) { left -= dt; paint(left <= 0 ? 1 : Math.min(1, dt * 2.2)); }
+      t += dt; if (left > 0) { left -= dt; paint(left <= 0 ? 1 : Math.min(1, dt * 2.2)); } if (staged) play();
       out.uniforms.uTime.value = fire.u.uTime.value = dust.u.uTime.value = t; dust.u.uH.value = renderer.xr.isPresenting ? 1760 : renderer.domElement.height; things.update(); sky.update(dt, set.time);
-      const f = 0.42 + 0.05 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 11.9 + 1) + 0.03 * Math.sin(t * 3.1); glows.setColorAt(LANTERNS.length, c.setRGB(1, 0.42, 0.12).multiplyScalar(f)); glows.instanceColor.needsUpdate = true;
+      const f = 0.42 + 0.05 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 11.9 + 1) + 0.03 * Math.sin(t * 3.1); glows.setColorAt(LANTERNS.length, c.setRGB(1, 0.42, 0.12).multiplyScalar(f * (1 + flare * 1.6))); glows.instanceColor.needsUpdate = true;
       sound.update(camera, camera.getWorldPosition(head));
     },
   };
