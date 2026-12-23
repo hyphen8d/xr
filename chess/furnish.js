@@ -108,11 +108,10 @@ export function furnish(root, hall) {
   // behind Old Tock, on your right of the window: Old Old Tock over a sideboard, instead of a bookshelf
   const old = place(12.6, 6.86, 2.32, root); frame(old, 0.84, 1.05); flat('tock', new THREE.PlaneGeometry(0.84, 1.05), old, 0, 0, 0.012); rbox(0.5, 0.1, 0.03, 0.01, GOLD, 0, -0.62, 0.03, old, 0); flat('plate', new THREE.PlaneGeometry(0.47, 0.08), old, 0, -0.62, 0.047); limb(V(0, 0.55, 0.02), V(0, 0.61, 0.16), 0.01, GOLD, old, 0.01, 6); tube(0.03, 0.03, 0.4, GOLD, 0, 0.615, 0.17, old, 8).rotation.z = Math.PI / 2; rbox(0.36, 0.012, 0.03, 0.004, glow(0xffe0a0), 0, 0.587, 0.165, old, 0); // with a picture lamp
   const sb = place(12.6, 6.66, 0, root); rbox(1.0, 0.78, 0.34, 0.02, OAK, 0, 0.45, 0, sb, 0); rbox(1.08, 0.05, 0.42, 0.015, DARK, 0, 0.865, 0, sb, 0); for (const s of [-1, 1]) { rbox(0.42, 0.6, 0.02, 0.008, DARK, s * 0.235, 0.46, 0.172, sb, 0); rbox(0.025, 0.025, 0.03, 0.005, BRASS, s * 0.05, 0.5, 0.19, sb, 0); rbox(0.08, 0.08, 0.3, 0.01, DARK, s * 0.44, 0.04, 0, sb, 0); tube(0.024, 0.024, 0.2, matte(0xf3ead2), s * 0.38, 1.03, 0, sb, 8); tube(0.05, 0.06, 0.04, BRASS, s * 0.38, 0.91, 0, sb, 8); ball(0.013, glow(0xffd27a), s * 0.38, 1.15, 0, sb, 5).scale.y = 1.9; } king(sb, 0, 0.89, 0, 0.3, GOLD);
-  // left: the fireplace, armchairs and a globe
+  // left: the fireplace, and armchairs (the globe is in curios.js)
   const f = fireplace(root, -80); flat('king', new THREE.PlaneGeometry(1.0, 1.25), f, 0, 2.55, 0.335); clock(f, 0, 1.485, 0.45, 0.115, false);
   const h = at(-80, 5.05, 0.012), hr = flat('hearth', new THREE.PlaneGeometry(2.3, 1.5), root, h.x, h.y, h.z); hr.rotation.set(-Math.PI / 2, 0, 80 * Math.PI / 180);
   const c1 = at(-60, 4.9), c2 = at(-100, 4.9), fo = at(-80, 6.3); armchair(root, c1.x, c1.z, fo.x * 0.93, fo.z); armchair(root, c2.x, c2.z, fo.x * 0.93, fo.z);
-  const gl = group(0, 0, 0, root); gl.position.copy(at(-67.5, 5.75)); tube(0.05, 0.05, 0.5, OAK, 0, 0.35, 0, gl, 8); tube(0.06, 0.22, 0.08, OAK, 0, 0.06, 0, gl, 12); ring(0.27, 0.02, BRASS, 0, 0.88, 0, gl, Math.PI * 2, 18).rotation.z = 0.4; ball(0.24, matte(0x3f7a86), 0, 0.88, 0, gl, 16); for (const [a, b, s] of [[0.4, 0.3, 0.12], [1.6, -0.2, 0.14], [2.9, 0.4, 0.1], [4.2, 0, 0.13], [5.3, 0.5, 0.09]]) { const l = ball(s, matte(0xc9a86a), Math.cos(a) * Math.cos(b) * 0.2, 0.88 + Math.sin(b) * 0.2, Math.sin(a) * Math.cos(b) * 0.2, gl, 8); l.scale.setScalar(0.6 + s); }
   // right: grandfather clock, trophy cabinet
   for (const d of [67.4, -146]) { const t = tallClock(root, d); clock(t, 0, 2.02, 0.218, 0.25, true, null); tick.push({ o: group(0, 1.6, 0.06, t), len: 0.72 }); }
   const cab = place(92.6, 6.66, 0, root); rbox(1.0, 0.7, 0.36, 0.02, OAK, 0, 0.35, 0, cab, 0); rbox(1.0, 2.5, 0.03, 0.01, matte(0x3a2430), 0, 1.3, -0.17, cab, 0); for (const s of [-1, 1]) for (const z of [-0.15, 0.15]) rbox(0.04, 1.85, 0.04, 0.005, BRASS, s * 0.48, 1.6, z, cab, 0); rbox(1.08, 0.12, 0.42, 0.02, OAK, 0, 2.55, 0, cab, 0);
@@ -124,7 +123,7 @@ export function furnish(root, hall) {
   const dr = place(160, 6.84, 0, root); for (const s of [-1, 1]) { rbox(0.72, 2.5, 0.08, 0.02, OAK, s * 0.365, 1.25, 0, dr, 0); for (const y of [0.55, 1.35, 2.05]) rbox(0.48, y === 1.35 ? 0.62 : 0.5, 0.03, 0.02, DARK, s * 0.365, y, 0.04, dr, 0); rbox(0.13, 2.7, 0.16, 0.02, DARK, s * 0.8, 1.35, 0.02, dr, 0); ring(0.045, 0.01, BRASS, s * 0.08, 1.15, 0.07, dr, Math.PI * 2, 12); } rbox(1.9, 0.18, 0.24, 0.02, DARK, 0, 2.72, 0.03, dr, 0);
   // pictures and rugs
   const p = place(-93.2, 6.8, 1.95, root); frame(p, 0.62, 0.62); flat('tower', new THREE.PlaneGeometry(0.62, 0.62), p, 0, 0, 0.01);
-  flat('rug', new THREE.CircleGeometry(2.1, 56), root, 0, 0.008, -0.25).rotation.x = -Math.PI / 2;
+  flat('rug', new THREE.CircleGeometry(2.1, 56), root, 0, 0.008, 0).rotation.x = -Math.PI / 2;
 
   // bake: paint lamplight onto everything, then 3 meshes (wood and stone, metal, glow)
   const baked = bake(root, { matte: new THREE.MeshLambertMaterial({ vertexColors: true }), metal: MATS.metal, glow: MATS.glow }); baked.children.forEach(m => { if (m.material !== MATS.glow) light(m.geometry); }); hall.add(baked);
