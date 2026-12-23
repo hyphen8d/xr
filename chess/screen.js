@@ -57,9 +57,9 @@ export function createScreen({ renderer, scene, camera, dolly, tock, clock, play
     layout() { if (on() && now() !== key) frame(); },
     // the button that swaps the two views, for the panel
     swap: () => playing() ? { label: table ? 'Big Board' : 'Table View', icon: table ? 'board' : 'eye', on: () => { table = !table; save.set('view', table ? 'table' : 'big'); ui.redraw(); } } : null,
-    gaze: () => on() && window_ ? mug.position : null,
+    gaze: () => on() && window_ && !body.contains('around') ? mug.position : null,
     face() {
-      if (!on() || fly.flying) { renderer.setScissorTest(false); return true; } const h = innerHeight; renderer.setScissorTest(true);
+      if (!on() || fly.flying || body.contains('around')) { renderer.setScissorTest(false); return true; } const h = innerHeight; renderer.setScissorTest(true);
       if (window_) { follow(); const [x, y, a, b] = window_; renderer.setViewport(x, h - y - b, a, b); renderer.setScissor(x, h - y - b, a, b); renderer.render(scene, mug); renderer.setViewport(0, 0, innerWidth, h); }
       if (!room) return false; const [x, y, a, b] = room; renderer.setScissor(x, h - y - b, a, b); return true;
     },

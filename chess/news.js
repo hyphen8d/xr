@@ -21,6 +21,7 @@ export const NEWS = [
       ['champion', 'Something special for Level 6.', 'Beat it and look up.'],
       ['holo', 'Hologram chess pieces!', 'Colson\'s own idea. Pick Hologram in Settings, then take a piece and watch the sparks.'],
       ['gloves', 'New purple gloves in the headset.', 'Purple leather with gold stitches, brass knuckles and a gear on the back. They bend just like your own hands.'],
+      ['around', 'Look round the hall.', 'On the iPad, tap Look Around in the corner, then drag. Pinch to see your trophies up close.'],
       ['key', 'Old Tock has a secret.', 'He is keeping something under his hat. Well, he would be, if he had a hat.'],
       ['cat', 'There is a cat by the fire!', 'Fast asleep on the rug. Watch it breathe, and look for a twitchy ear.'],
       ['key2', 'The secret got bigger.', 'If you know where to look, there is more than one now.'],
