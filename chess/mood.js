@@ -23,7 +23,7 @@ export function createMood() {
   for (let i = 0; i < 9; i++) shadow(i * 40 + 20, 6.6, 0.58, 0.58, 0.7);
   // on the floor: armchairs, globe, telescope, reading table and chair, stool, hat stand, log basket, plants
   const hearth = at(-80, 6.3); for (const d of [-60, -100]) { const p = at(d, 4.9); patch(p.x, FLOOR, p.z, 0.68, 0.64, Math.atan2(hearth.x * 0.93 - p.x, hearth.z - p.z), 1, 0.85); }
-  for (const [d, r, w, s] of [[-65.5, 5.6, 0.52, 0.6], [-119, 5.5, 0.55, 0.5], [122, 4.75, 0.68, 0.7], [50.5, 5.72, 0.34, 0.6], [172, 6.3, 0.36, 0.6], [-95.5, 6.2, 0.32, 0.75], [104.5, 6.2, 0.34, 0.75], [189, 6.4, 0.34, 0.75]]) shadow(d, r, w, w, s, 0);
+  for (const [d, r, w, s] of [[-65.5, 5.6, 0.52, 0.6], [-119, 5.5, 0.55, 0.5], [122, 4.75, 0.68, 0.7], [50.5, 5.72, 0.34, 0.6], [172, 6.3, 0.36, 0.6], [-95.5, 6.2, 0.32, 0.75], [104.5, 6.2, 0.34, 0.75], [189, 6.4, 0.34, 0.75], [147.6, 6.2, 0.42, 0.75], [-41, 6.25, 0.34, 0.7], [80, 6.3, 0.33, 0.75]]) shadow(d, r, w, w, s, 0);
   const table = at(122, 4.75), a = facing(table), side = (p, t, x, z) => [p.x + x * Math.cos(t) + z * Math.sin(t), p.z - x * Math.sin(t) + z * Math.cos(t)];
   { const [x, z] = side(table, a, -0.72, 0.25); patch(x, FLOOR, z, 0.36, 0.36, a + 1.25, 1, 0.65); }
   // the playing table and Old Tock's stool

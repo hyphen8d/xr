@@ -23,7 +23,7 @@ export function roundedBox(w, h, d, r, n = 1) { // corners get n rings of smooth
 export function star(r) { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, q = i % 2 ? r * 0.45 : r; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } return s; } // five points, one up
 export const group = (x = 0, y = 0, z = 0, parent) => { const g = new THREE.Group(); g.position.set(x, y, z); parent?.add(g); return g; };
 export const rbox = (w, h, d, r, m, x, y, z, p, n) => shape(roundedBox(w, h, d, r, n), m, x, y, z, p);
-export const ball = (r, m, x, y, z, p, n = 16) => shape(new THREE.SphereGeometry(r, n, Math.max(6, Math.round(n * 0.7))), m, x, y, z, p);
+export const ball = (r, m, x, y, z, p, n = 16) => shape(new THREE.SphereGeometry(r, n, Math.max(n < 8 ? 4 : 6, Math.round(n * 0.7))), m, x, y, z, p);
 export const tube = (rt, rb, h, m, x, y, z, p, n = 20) => shape(new THREE.CylinderGeometry(rt, rb, h, n), m, x, y, z, p);
 export const ring = (r, t, m, x, y, z, p, arc = Math.PI * 2, n = 24) => shape(new THREE.TorusGeometry(r, t, 7, n, arc), m, x, y, z, p);
 export const any = shape;

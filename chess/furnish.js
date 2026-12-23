@@ -7,6 +7,7 @@ import { V, MATS, matte, metal, glow, group, any, rbox, ball, tube, ring, limb, 
 import { at, light, LANTERNS } from './room.js';
 import { curios } from './curios.js';
 import { woody } from './mood.js';
+import { plants } from './plants.js';
 
 const OAK = matte(0x6b432b), DARK = matte(0x3a2419), BRASS = metal(0xb9823f), GOLD = metal(0xe8b44c), SILVER = metal(0xc4ccd8), INK = matte(0x1c1a24), STONE = matte(0x9a8a90), LEATHER = matte(0x7d3a34), EDGE = matte(0x8a5a38);
 const BOOKS = [0x7a2f33, 0x2f4a6b, 0x35584a, 0x8a5a2c, 0x54365e, 0x2c3a4a, 0x9c7a45, 0x6b2a40, 0x3f6470, 0x85463a];
@@ -44,7 +45,7 @@ function lantern(root, p) {
   const g = group(0, 0, 0, root); g.position.copy(p); g.lookAt(0, p.y, 0); const c = matte(0x3b2a20);
   tube(0.075, 0.085, 0.24, glow(0xffd894), 0, 0, 0, g, 6); tube(0.13, 0.1, 0.03, BRASS, 0, -0.14, 0, g, 6); tube(0.13, 0.13, 0.02, BRASS, 0, 0.135, 0, g, 6); tube(0.03, 0.14, 0.1, BRASS, 0, 0.19, 0, g, 6); ball(0.022, BRASS, 0, 0.255, 0, g, 6); ball(0.026, BRASS, 0, -0.17, 0, g, 6);
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; rbox(0.013, 0.27, 0.013, 0.002, c, Math.sin(a) * 0.108, 0, Math.cos(a) * 0.108, g, 0); }
-  rod(V(0, 0.27, 0), V(0, 0.36, -0.03), 0.012, BRASS, g); rod(V(0, 0.36, -0.03), V(0, 0.36, -0.28), 0.014, BRASS, g); rod(V(0, 0.08, -0.27), V(0, 0.33, -0.12), 0.01, BRASS, g); ring(0.19, 0.022, BRASS, 0, 0.22, -0.43, g, Math.PI * 2, 12).rotation.x = Math.PI / 2;
+  rod(V(0, 0.27, 0), V(0, 0.36, -0.03), 0.012, BRASS, g); rod(V(0, 0.36, -0.03), V(0, 0.36, -0.28), 0.014, BRASS, g); rod(V(0, 0.08, -0.27), V(0, 0.33, -0.12), 0.01, BRASS, g); any(new THREE.TorusGeometry(0.19, 0.022, 4, 12), BRASS, 0, 0.22, -0.43, g).rotation.x = Math.PI / 2;
 }
 function fireplace(root, deg) {
   const g = place(deg, 6.62, 0, root), k = matte(0x1a1216); // chimney breast with a stone surround
@@ -107,7 +108,7 @@ export function furnish(root, hall) {
   for (const p of LANTERNS) lantern(root, p);
   // ahead: calm shelves beside the windows, no moving second hands in front of you
   for (const d of [0, 40, -40, -120]) for (const s of [-1, 1]) if (d && d + s * 12.6 !== 52.6 && d + s * 12.6 !== -27.4 && d + s * 12.6 !== -132.6) shelf(root, d + s * 12.6);
-  const extra = curios({ root, clocks }); // the other three places have a workbench, a drawer cabinet and a sofa; also most of the clocks
+  const green = plants(root), extra = curios({ root, clocks }); // the other three places have a workbench, a drawer cabinet and a sofa; also most of the clocks
   // behind Old Tock, one each side of the window: Dad over a low bookcase on your left, Old Old Tock over a sideboard on your right
   const portrait = (deg, pic, plate) => { const old = place(deg, 6.86, 2.32, root); frame(old, 0.84, 1.05); flat(pic, new THREE.PlaneGeometry(0.84, 1.05), old, 0, 0, 0.012); rbox(0.5, 0.1, 0.03, 0.01, GOLD, 0, -0.62, 0.03, old, 0); flat(plate, new THREE.PlaneGeometry(0.47, 0.08), old, 0, -0.62, 0.047); limb(V(0, 0.55, 0.02), V(0, 0.61, 0.16), 0.01, GOLD, old, 0.01, 6); tube(0.03, 0.03, 0.4, GOLD, 0, 0.615, 0.17, old, 8).rotation.z = Math.PI / 2; rbox(0.36, 0.012, 0.03, 0.004, glow(0xffe0a0), 0, 0.587, 0.165, old, 0); }; // with a picture lamp
   portrait(12.6, 'tock', 'plate'); portrait(-12.6, 'dad', 'dadplate'); shelf(root, -12.6, 1.0, 1.08);
@@ -134,14 +135,14 @@ export function furnish(root, hall) {
   const fg = merge(flats.map(({ g, o }) => ({ g, matrix: o.matrixWorld }))); light(fg); const c = fg.attributes.color, y = fg.attributes.position; for (let i = 0; i < c.count; i++) { if (fg.attributes.uv.getY(i) < 640 / 1664) { c.setXYZ(i, 1.75, 1.55, 1.3); continue; } const k = y.getY(i) < 0.01 ? 0.72 : 1.25; c.setXYZ(i, Math.min(1, c.getX(i) * k), Math.min(1, c.getY(i) * k), Math.min(1, c.getZ(i) * k)); } // pictures and clocks a little brighter, the rug under the board darker, so the board stands out; Old Old Tock has his own lamp
   hall.add(new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ map: sheet(), vertexColors: true })));
 
-  extra.bake(hall);
+  extra.bake(hall); hall.add(green.mesh);
   const wing = (s) => { const w = new THREE.SphereGeometry(0.022, 7, 5); w.scale(0.4, 0.75, 1.3); w.translate(s * 0.028, 0, -0.008); return w; }, bird = new THREE.Mesh(merge([{ g: new THREE.SphereGeometry(0.03, 10, 7), color: 0x4f86a8 }, { g: new THREE.SphereGeometry(0.021, 9, 6).translate(0, 0.03, 0.014), color: 0x5f98ba }, { g: new THREE.ConeGeometry(0.009, 0.03, 5).rotateX(Math.PI / 2).translate(0, 0.03, 0.045), color: 0xe8b44c }, ...[-1, 1].map(s => ({ g: wing(s), color: 0x3a6a8a })), ...[-1, 1].map(s => ({ g: new THREE.SphereGeometry(0.004, 5, 4).translate(s * 0.011, 0.037, 0.031), color: 0x15151c })), { g: new THREE.BoxGeometry(0.012, 0.01, 0.2).translate(0, -0.03, -0.09), color: 0x7d5233 }]), MATS.matte); bird.applyMatrix4(extra.cuckoo.matrixWorld); hall.add(bird); const perch = bird.position.clone(), out = new THREE.Vector3(0, 0, 1).applyQuaternion(bird.quaternion);
   // moving parts: hour, minute and second hands (turned once a second) and pendulums
   const hand = new THREE.BoxGeometry(1, 1, 1); hand.translate(0, 0.38, 0); const hands = new THREE.InstancedMesh(hand, new THREE.MeshLambertMaterial({ color: 0xffffff }), clocks.length * 3), M = new THREE.Matrix4(), Z = new THREE.Matrix4(); hands.frustumCulled = false; clocks.forEach((c, i) => { for (let j = 0; j < 3; j++) hands.setColorAt(i * 3 + j, new THREE.Color(c.hand ?? 0x241c22)); }); hall.add(hands);
   const bob = merge([{ g: new THREE.BoxGeometry(0.014, 0.72, 0.008).translate(0, -0.36, 0) }, { g: new THREE.CylinderGeometry(0.085, 0.085, 0.02, 20).rotateX(Math.PI / 2).translate(0, -0.76, 0) }]), bobs = new THREE.InstancedMesh(bob, new THREE.MeshStandardMaterial({ color: 0xe8b44c, metalness: 0.85, roughness: 0.3 }), tick.length); bobs.frustumCulled = false; hall.add(bobs);
   let last = -1;
   return {
-    cuckoo: perch, clocks: clocks.filter(c => c.r > 0.18).map(c => new THREE.Vector3().setFromMatrixPosition(c.o.matrixWorld)), // where the chimes come from (celebrate.js)
+    plants: green, cuckoo: perch, clocks: clocks.filter(c => c.r > 0.18).map(c => new THREE.Vector3().setFromMatrixPosition(c.o.matrixWorld)), // where the chimes come from (celebrate.js)
     pop(k) { bird.position.copy(perch).addScaledVector(out, k * 0.15); bird.rotation.z = Math.sin(k * 9) * 0.05; }, // the cuckoo: 0 = at his door, 1 = right out
     clock: new THREE.Vector3().setFromMatrixPosition(clocks.find(c => c.sec).o.matrixWorld), // where the ticking comes from
     update() {
