@@ -281,7 +281,7 @@ function check(name, t) {
         if (s.tris > CHESS_BUDGET.tris || s.calls > CHESS_BUDGET.calls) fail(line); else ok(line);
         // the hall: time of day and volumes are kept, odd values are ignored, the sounds start and stop
         const hl = await t.page.evaluate(() => { const H = window.__chess.hall; H.setTime('night'); H.setTime('noon'); H.setVolume('music', 9); H.setVolume('clocks', 0); H.setVolume('drums', 2); return [localStorage.getItem('chess:hall'), H.sound.playing, H.sound.levels.clocks === 0 && H.sound.levels.music > 0].join(' '); });
-        hl === '{"time":"night","clocks":0,"music":4,"rain":2} true true' ? ok('hall: time of day and volumes saved, sound playing') : fail(`${name}: hall ${hl}`);
+        hl === '{"time":"night","clocks":0,"music":4} true true' ? ok('hall: time of day and volumes saved, sound playing') : fail(`${name}: hall ${hl}`);
         const ver = await t.page.evaluate(() => [document.querySelector('[data-version]').textContent, window.GAME_VERSIONS.chess, window.XR_VERSION]); ver[0] && ver[0] === ver[1] ? ok(`shows its own version, ${ver[0]} (the site is ${ver[2]})`) : fail(`${name}: version label ${ver}`);
         // What's New: a dot until it's opened, the newest version open and the rest folded, lines have their own ids, the last finished version is the one on the label, and what he has seen is kept
         const nw = await t.page.evaluate(() => { const C = window.__chess, N = C.news, b = document.getElementById('btnNews'), q = (s) => document.querySelectorAll('#news ' + s), out = { dot: b.classList.contains('fresh') }; C.leave(); b.click(); const ids = N.NEWS.flatMap(v => [...(v.new || []), ...(v.better || []), ...(v.fixed || [])].map(l => l[0]));
@@ -289,9 +289,9 @@ function check(name, t) {
           dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); out.shut = !N.on; localStorage.setItem('chess:news', JSON.stringify(ids.slice(1))); N.open(); out.marked = q('li.fresh').length === 1; q('button')[0].click(); out.back = !N.on && getComputedStyle(b).visibility === 'visible'; C.begin('screen'); C.fly.stop(); C.screen.frame(); return out; });
         for (const p of nw.pics.split(',').filter(Boolean)) if (!fs.existsSync(path.join(ROOT, 'chess', p))) nw.pics = null;
         nw.dot && nw.open && nw.ids && nw.label && nw.pics !== null && nw.seen && nw.shut && nw.marked && nw.back ? ok("What's New opens from the version, marks what he hasn't seen and remembers it") : fail(`${name}: What's New ${JSON.stringify(nw)}`);
-        // the sky: a shooting star and a far flash both start, and both end by themselves
-        const sk = await t.page.evaluate(() => { const H = window.__chess.hall, c = window.__chess.camera, out = []; for (const k of ['star', 'thunder']) { H.sky.now(k); H.update(0.05, c); out.push(H.sky.busy); for (let i = 0; i < 60; i++) H.update(0.05, c); out.push(H.sky.busy); } return out.join(); });
-        sk === 'true,false,true,false' ? ok('hall: shooting star and thunder come and go') : fail(`${name}: hall sky ${sk}`);
+        // the sky: a shooting star starts, and ends by itself
+        const sk = await t.page.evaluate(() => { const H = window.__chess.hall, c = window.__chess.camera, out = []; for (const k of ['star']) { H.sky.now(k); H.update(0.05, c); out.push(H.sky.busy); for (let i = 0; i < 60; i++) H.update(0.05, c); out.push(H.sky.busy); } return out.join(); });
+        sk === 'true,false' ? ok('hall: a shooting star comes and goes') : fail(`${name}: hall sky ${sk}`);
       // *stars* color a word or two on the card and in the bubble, and are never shown
       const key = await t.page.evaluate(() => { const C = window.__chess, was = C.ui.model, q = (s) => [...document.querySelectorAll(s)].map(e => e.textContent).join('|'); C.ui.show({ title: 'Test', body: ['You have *35* brass gears.', 'Not *two words*, one.'], buttons: [] }); C.ui.say('Try your *knight to e4*. Go on!');
         const out = [q('#main p'), q('#main .key'), document.getElementById('say').textContent.trim(), q('#say .key'), document.querySelectorAll('#say > span').length].join(' / '); C.ui.say(''); if (was) C.ui.show(was); return out; });
@@ -521,7 +521,7 @@ function check(name, t) {
 
     if (mine('chess notebook')) {
       // Old Tock's notebook: everything saved before it stays byte for byte, the last game is read, then puzzles and a new game are written down
-      const name = 'chess notebook', old = { 'chess:schema': '1', 'chess:quest': '{"skill":812,"best":{"pawn":7},"seen":["AATfX"],"set":null,"miss":{"0olA8":[1,99999]},"start":"pawn"}', 'chess:wins': '{"tock":{"won":2,"lost":1,"drawn":0}}', 'chess:learn': '{"rook":[2,4,4]}', 'chess:daily': '{"days":{"20000":2}}', 'chess:run': '{"best":9,"runs":3,"seen":["AATfX"]}', 'chess:review': '{"robot":"tock","moves":["e2e4","e7e5","d1h5","b8c6","h5e5","c6e5"],"side":"w","result":"lost"}' };
+      const name = 'chess notebook', old = { 'chess:schema': '2', 'chess:quest': '{"skill":812,"best":{"pawn":7},"seen":["AATfX"],"set":null,"miss":{"0olA8":[1,99999]},"start":"pawn"}', 'chess:wins': '{"tock":{"won":2,"lost":1,"drawn":0}}', 'chess:learn': '{"rook":[2,4,4]}', 'chess:daily': '{"days":{"20000":2}}', 'chess:run': '{"best":9,"runs":3,"seen":["AATfX"]}', 'chess:review': '{"robot":"tock","moves":["e2e4","e7e5","d1h5","b8c6","h5e5","c6e5"],"side":"w","result":"lost"}' };
       console.log(name); const t = await open(browser, base, 'chess/', { seed: old });
       try {
         await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 }); await t.page.evaluate(() => { window.__chess.renderer.render = () => {}; }); await t.page.click('#btnScreen');
@@ -675,6 +675,14 @@ function check(name, t) {
     }
 
     if (mine('saved progress')) console.log('saved progress');
+    if (mine('saved progress')) {
+      // chess: the hall's old times become Auto (Night stays Night) with the volumes kept and a backup, and Auto follows the clock
+      const out = []; for (const [time, hour] of [['rain', 13], ['sunset', 23], ['night', 13]]) {
+        const old = JSON.stringify({ time, clocks: 0, music: 3, rain: 1 }), t = await open(browser, base, `chess/?hour=${hour}`, { seed: { 'chess:schema': '1', 'chess:hall': old } }); await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 });
+        out.push(await t.page.evaluate((old) => { const H = window.__chess.hall; return [H.time, H.shown, H.volume('music'), JSON.parse(localStorage.getItem('chess:backup')).data['chess:hall'] === old].join(' '); }, old)); check('chess hall', t); await t.page.close();
+      }
+      out.join() === 'auto day 3 true,auto night 3 true,night night 3 true' ? ok('chess: old times of day become Auto, Night stays, Auto follows the clock') : fail(`chess hall: ${out}`);
+    }
     if (mine('saved progress')) {
       // an old (pre-schema) save must survive untouched and be backed up first
       const old = { 'kaiju:save': '{"level":4,"score":12345,"bossCount":1}', 'kaiju:stars': '17', 'kaiju:xp': '900', 'kaiju:monster': 'zazzra', 'kaiju:equip': '{"trail":null,"hat":null,"skin":"classic"}' };
