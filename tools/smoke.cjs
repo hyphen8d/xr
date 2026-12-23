@@ -34,7 +34,7 @@ const PARTS = [
   ['stomp/?paper=1', 'pond/', 'pond/?fast=1'],
   ['pond/?unlock=1&season=night&rain=1', 'pond/?phone=1', 'robot/'],
   ['chess/'],
-  ['chess/?engine=1', 'robot/?dev=1&short=1', 'saved progress', 'chess notebook', 'chess train'],
+  ['chess/?engine=1', 'robot/?dev=1&short=1', 'saved progress', 'chess notebook', 'chess train', 'chess secret'],
 ];
 const PART = process.argv[2];
 if (PART && !PARTS.some((_, i) => PART === `${i + 1}/${PARTS.length}`)) { console.error(`unknown part ${PART}: there are ${PARTS.length} (see PARTS)`); process.exit(1); }
@@ -544,6 +544,35 @@ function check(name, t) {
         plan === 'Warm Up,Forks,A Game With One Goal' && warm === '1Pkgx,A0Pr8' && kept === 'Today With Old Tockdone' && goal === 'Is My Queen Safe?' && end === 'Well Trained' && one.n === 1 && !one.on && one.last[0][1] === 'fork' ? ok('a whole training: missed puzzles, the rusty skill, one goal, and it carries on after Stop Here') : fail(`${name}: ${[plan, warm, kept, goal, end, JSON.stringify(one)].join(' | ')}`);
         await t.page.evaluate((day) => { localStorage.setItem('chess:train', JSON.stringify({ n: 1, last: [], on: { day, skill: 'pin', warm: [1, 0], drill: [1, 1, 0], had: 9, goal: 'all' } })); window.__chess.play.menu(); }, day); await t.page.click('#card .hero'); await press('Carry On'); await press('Let Us Play'); await ready(); await t.page.evaluate(() => { const C = window.__chess; C.control.tap('e2'); C.control.tap('e4'); }); await t.page.waitForFunction(() => window.__chess.ui.model.title === 'Well Trained', null, { timeout: 20000 }); await press('Keep Playing'); await ready(); const two = await train(), on = await t.page.evaluate(() => window.__chess.play.match.game.history().length + window.__chess.ui.model.title);
         two.n === 2 && !two.on && on === '2Your Move' ? ok('ten moves finish it, and the game goes on') : fail(`${name}: ${on} ${JSON.stringify(two)}`);
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t); await t.page.close();
+    }
+
+    if (mine('chess secret')) {
+      // the key on Old Tock's head: a real tap finds it, on a sideways and an upright page, and Four In A Row is played, saved and put away
+      const name = 'chess secret'; console.log(name); const t = await open(browser, base, 'chess/', { seed: { 'chess:schema': '1', 'chess:wins': '{"tock":{"won":2,"lost":1,"drawn":0}}' } });
+      try {
+        await t.page.waitForFunction(() => window.__chess, null, { timeout: 60000 }); await t.page.evaluate(() => { const C = window.__chess; C.draw = C.renderer.render.bind(C.renderer); C.renderer.render = () => {}; });
+        const until = (f) => t.page.waitForFunction(f, null, { timeout: 20000 }), begin = async (w, h) => { await t.page.setViewportSize({ width: w, height: h }); await t.page.evaluate(() => { const C = window.__chess; C.leave(); C.begin('screen'); C.fly.stop(); C.screen.frame(); }); await settle(t.page, 600); };
+        const tapKey = async () => { const at = await t.page.evaluate(() => { const C = window.__chess, up = document.body.classList.contains('faced'), r = up ? document.getElementById('face').getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight }, cam = up ? C.screen.mug : C.camera; cam.updateMatrixWorld(true); const v = C.tock.key.localToWorld(C.camera.position.clone().set(0, 0.045, 0)).project(cam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }); await t.page.mouse.click(...at); };
+        await begin(1180, 820); const before = await t.page.evaluate(() => /Four In A Row/.test(document.getElementById('card').innerText)); await tapKey(); await until(() => window.__chess.play.four.on && window.__chess.play.four.state.yours);
+        // a tap on the fourth column, his answer, Take Back
+        const col = await t.page.evaluate(() => { const C = window.__chess, v = C.camera.position.clone().set(0, 1, -0.05).project(C.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }); await t.page.mouse.click(...col); await until(() => window.__chess.play.four.state.yours && window.__chess.play.four.state.grid.filter(Boolean).length === 2);
+        const mid = await t.page.evaluate(() => window.__chess.play.four.state.grid[18]); await t.page.click('#card button >> text=Take Back'); const undone = await t.page.evaluate(() => window.__chess.play.four.state.grid.filter(Boolean).length);
+        // three in a column, and the fourth wins
+        await t.page.evaluate(() => { const F = window.__chess.play.four, g = F.state.grid; g[0] = g[1] = g[2] = 1; F.press(0); }); await until(() => window.__chess.play.four.state.over);
+        const won = await t.page.evaluate(() => { const C = window.__chess, i = C.renderer.info.render; C.draw(C.scene, C.camera); const out = { card: C.ui.model.title, tris: i.triangles, calls: i.calls, saved: JSON.parse(localStorage.getItem('chess:secret')), hidden: !C.board.root.visible }; C.play.menu(); out.back = C.board.root.visible && !C.play.four.on && /Four In A Row/.test(document.getElementById('card').innerText); out.wins = localStorage.getItem('chess:wins'); return out; });
+        !before && mid === 1 && undone === 0 && won.card === 'You Won!' && won.saved.found && won.saved.four.won === 1 && won.saved.four.level === 1 && won.hidden && won.back && won.wins === '{"tock":{"won":2,"lost":1,"drawn":0}}' && won.tris <= CHESS_BUDGET.tris && won.calls <= CHESS_BUDGET.calls ? ok(`a tap on the key opens Four In A Row; play, take back, win, saved, chessboard back (${Math.round(won.tris / 1000)}k tris, ${won.calls} draws)`) : fail(`${name}: ${JSON.stringify([before, mid, undone, won])}`);
+        await begin(820, 1180); await tapKey(); await until(() => window.__chess.play.four.on); ok('upright, the key in the little window works too');
+        // in the headset: point at the key and pull the trigger, then push a column with a fingertip
+        const vr = await t.page.evaluate(async () => {
+          const C = window.__chess, K = C.control, h = K.hands[1], F = C.play.four, V = C.camera.position.constructor, until = async (f) => { for (let i = 0; i < 300 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return !!f(); }, real = K.update; C.leave(); C.begin('vr'); await new Promise(r => setTimeout(r, 500)); K.update = () => {}; C.play.free(); C.dolly.position.set(0, 0, 0); C.dolly.rotation.set(0, 0, 0); h.aimAt.visible = h.grip.visible = true; h.src = { handedness: 'right', gamepad: { buttons: [] } };
+          const point = () => { const o = new V(0.1, 1.1, 0.2), m = h.aimAt.matrix; m.lookAt(o, C.tock.key.localToWorld(new V(0, 0.045, 0)), C.camera.up); m.setPosition(o); h.grip.matrix.copy(m); h.aimAt.matrixWorldNeedsUpdate = h.grip.matrixWorldNeedsUpdate = true; real(); h.aimAt.dispatchEvent({ type: 'selectstart' }); h.aimAt.dispatchEvent({ type: 'selectend' }); }, out = {};
+          point(); await new Promise(r => setTimeout(r, 1500)); out.busy = !F.on && C.play.view; C.play.menu(); point(); out.open = await until(() => F.on && F.state.yours);
+          h.src.hand = {}; const was = h.fingers.update; h.fingers.update = () => true; h.aimAt.visible = false; const push = (d) => { h.fingers.point.set(0.056, 0.95, -0.0475 + d); real(); }; push(0.04); push(0.01); push(-0.004); await until(() => F.state.grid.filter(Boolean).length); out.col = F.state.grid[24]; h.fingers.update = was; h.src = null; K.update = real; C.leave(); return out; });
+        vr.busy === 'free' && vr.open && vr.col === 1 ? ok('headset: pointing at the key opens it from the menu only, a finger drops a disc') : fail(`${name}: headset ${JSON.stringify(vr)}`);
+        const m = await t.page.evaluate(async () => { const M = await import(performance.getEntriesByType('resource').find(r => /chess\/fourmind\.js/.test(r.name)).name), g = Array(42).fill(0); g[0] = g[6] = g[12] = 1; const block = M.choose(g, 5); g[1] = g[2] = g[3] = 0; const h = Array(42).fill(0); h[0] = h[1] = h[2] = 2; h[6] = h[12] = h[18] = 1; const slant = Array(42).fill(0); for (const i of [0, 7, 14, 21]) slant[i] = 2; return [block, M.choose(h, 0), M.lines(slant)?.who, M.lines(g)].join(); });
+        m === '3,0,2,' ? ok('he blocks when fully wound, always takes a win, and slanted lines count') : fail(`${name}: his play ${m}`);
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t); await t.page.close();
     }

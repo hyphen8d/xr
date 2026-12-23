@@ -4,11 +4,11 @@
 // Who does what: hall.js the hall (room.js, furnish.js, outside.js, ambience.js), pieces.js the chess set, board.js the board, tock.js the coach, voice.js how he talks,
 // ui.js the card and speech bubble, control.js picking up and placing, lessons.js the refresher's steps,
 // play.js the flow, match.js full games, quest.js the challenges (positions in puzzles.js), daily.js the Daily Puzzle and its streak, run.js Beat The Clock, engine.js Stockfish, save.js saved progress.
-// notebook.js what Old Tock remembers: how every skill is going, and every finished game. train.js the gold Train button: a warm up, one skill, a game with one goal. celebrate.js what happens when you win (sparks.js, fanfare.js its sights and sounds) and trophies.js what you keep. reactions.js when Old Tock leans in, watches your hand, drums his fingers or grumbles. closer.js Look Closer: shrink and stand on the board. icons.js the card's pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces. screen.js the view and the panel on an iPad, phone or computer, flyby.js the way in there: round the hall, then down into the seat. news.js the What's New card: add a line there with every change.
+// notebook.js what Old Tock remembers: how every skill is going, and every finished game. train.js the gold Train button: a warm up, one skill, a game with one goal. celebrate.js what happens when you win (sparks.js, fanfare.js its sights and sounds) and trophies.js what you keep. reactions.js when Old Tock leans in, watches your hand, drums his fingers or grumbles. four.js Four In A Row (its rules and his play in fourmind.js), hidden behind the key on his head: secret.js. closer.js Look Closer: shrink and stand on the board. icons.js the card's pictures and rank badges, clock.js the Hint and Take Back buttons on the table, tray.js captured pieces. screen.js the view and the panel on an iPad, phone or computer, flyby.js the way in there: round the hall, then down into the seat. news.js the What's New card: add a line there with every change.
 //
 // Test flags (nothing is saved): ?lesson=knight opens one lesson, ?free=1 the Free Board, ?game=1 a new game (1 to 6: the level; add &side=black to play Black), ?quest=pawn (knight, bishop, rook, queen, king, or place for the placement round) a set of challenges, ?daily=5 the Daily Puzzle as if it were day 5 of a streak,
 // ?run=1 Beat The Clock, ?train=1 a training, ?engine=1 the engine speed test, ?time=night (sunset, rain) the time of day in the hall (add &sky=1 for a shooting star or thunder every few seconds), ?set=marble (wood, robot, holo) a chess set, ?intro=1 the full swoop into the seat every time,
-// ?win=3 one move from beating Level 3 for the first time (1 to 6; add &again=1 for a later win's shorter celebration).
+// ?win=3 one move from beating Level 3 for the first time (1 to 6; add &again=1 for a later win's shorter celebration), ?four=1 Four In A Row.
 import * as THREE from 'three';
 import { reflections } from './room.js';
 import { createHall } from './hall.js';
@@ -26,9 +26,10 @@ import { Save } from './save.js';
 import { createScreen } from './screen.js';
 import { createFlyby } from './flyby.js';
 import { createNews } from './news.js';
+import { createSecret } from './secret.js';
 
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search);
-if (['lesson', 'free', 'game', 'side', 'quest', 'daily', 'run', 'train', 'engine', 'time', 'set', 'sky', 'intro', 'win'].some(f => Q.has(f))) Save.off();
+if (['lesson', 'free', 'game', 'side', 'quest', 'daily', 'run', 'train', 'engine', 'time', 'set', 'sky', 'intro', 'win', 'four'].some(f => Q.has(f))) Save.off();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -54,10 +55,11 @@ addEventListener('resize', () => { if (!renderer.xr.isPresenting) { ui.redraw();
 
 // ---------------------------------------------------------------- starting and stopping
 const fly = createFlyby({ renderer, camera, save: Save, start: $('start'), always: Q.has('intro'), onArrive: () => tock.react('nod') });
+const secret = createSecret({ tock, mug: () => screen.mug, face: $('face'), onKnock: () => play.knock() }); control.panels.push(play.four, secret);
 let mode = 'menu', placed = false; screen = createScreen({ renderer, scene, camera, dolly, tock, clock, play, ui, save: Save, mode: () => mode, fly }); fly.settle = () => screen.frame();
 function begin(m) {
   mode = m; if (m === 'vr') fly.stop(); sfx.start(); hall.sound.start(sfx.ctx); document.body.classList.toggle('playing', m === 'screen'); $('start').style.display = 'none'; ui.setVR(m === 'vr'); control.setMode(m); placed = false; if (m === 'screen') screen.frame(); else screen.tidy();
-  const l = LESSONS.findIndex(x => x.id === Q.get('lesson')); if (Q.has('engine')) play.engineTest(); else if (Q.has('free')) play.free(); else if (Q.has('game')) play.match.open(true, Q.get('game'), { black: 'b', white: 'w' }[Q.get('side')]); else if (Q.has('win')) play.match.almost(Q.get('win') || 1, Q.has('again')); else if (Q.has('quest')) play.quest.begin(Q.get('quest')); else if (Q.has('daily')) { play.daily.pretend(+Q.get('daily') || 1); play.daily.open(); } else if (Q.has('run')) play.run.open(); else if (Q.has('train')) play.train.open(); else if (l >= 0) play.lesson(l); else { play.menu(true); if (m === 'screen') fly.swoop(); }
+  const l = LESSONS.findIndex(x => x.id === Q.get('lesson')); if (Q.has('engine')) play.engineTest(); else if (Q.has('free')) play.free(); else if (Q.has('game')) play.match.open(true, Q.get('game'), { black: 'b', white: 'w' }[Q.get('side')]); else if (Q.has('win')) play.match.almost(Q.get('win') || 1, Q.has('again')); else if (Q.has('quest')) play.quest.begin(Q.get('quest')); else if (Q.has('daily')) { play.daily.pretend(+Q.get('daily') || 1); play.daily.open(); } else if (Q.has('run')) play.run.open(); else if (Q.has('train')) play.train.open(); else if (Q.has('four')) play.four.open(); else if (l >= 0) play.lesson(l); else { play.menu(true); if (m === 'screen') fly.swoop(); }
 }
 function leave() { mode = 'menu'; fly.stop(); hall.sound.stop(); timers.length = 0; document.body.classList.remove('playing'); play.leave(); control.setMode('off'); ui.setVR(false); $('start').style.display = ''; screen.frame(); }
 // sit the player at the table: head at EYE, facing Old Tock (at the start, and when they recentre)
@@ -80,7 +82,7 @@ if (matchMedia('(pointer: coarse)').matches) $('btnScreen').textContent = 'Play 
 const you = new THREE.Vector3(); let last = 0, time = 0, since = 0;
 renderer.setAnimationLoop((now) => {
   const raw = now - last; last = now; const dt = Math.min(raw / 1000, 0.05); time += dt; play.frame?.(raw);
-  clock.update(dt); play.tray.update(dt); play.closer.update(dt); play.run.update(dt);
+  clock.update(dt); play.tray.update(dt); play.closer.update(dt); play.run.update(dt); play.four.update(dt); secret.update(dt, fly.flying);
   if (mode === 'vr' && !placed && camera.position.lengthSq() > 0.01 && ++since > 3) { since = 0; placed = true; play.closer.on ? play.closer.recentre() : seat(); }
   for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) timers.splice(i, 1)[0].fn();
   dolly.updateMatrixWorld(); control.update(); board.update(dt, time); camera.getWorldPosition(you); voice.update(now); play.reactions.update(dt); play.party.update(dt); tock.update(dt, fly.gaze() || screen.gaze() || you); fly.update(raw / 1000, mode); hall.update(dt, camera);
