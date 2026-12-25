@@ -3,7 +3,7 @@
 //   quests.tell('catch', { float, fast, clean, air, toy })   also 'stroke' (zone), 'doze', 'asks' (Xeno is showing its wish), 'visit' (a new day?)
 //                    'cuddle' (a good long stroke), 'grown' (a crystal came off its tail), 'tug' and 'light' (a round with that toy)
 //   quests.wish()    things it looks at to show its wish, or null
-//   quests.line()    one line for the Maker's sign and the screen
+//   quests.line()    one line for the Maker's sign (the menu and the bar show wishLive / missionLive from help.js)
 // A wish waits until it is done, however many days that takes. The next one comes on the next day he plays.
 import { trusts } from './care.js';
 import { TOYS, WAKE } from './own.js';
