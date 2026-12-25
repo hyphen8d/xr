@@ -19,7 +19,7 @@ export const sizeOf = (d) => { const s = STAGES[d.stage - 1].size; return s[0] +
 export function createMind({ rig, things, motes, snd, U, data, save, player, ground, dais, hint, buzz, bodyFor, onStage, quick = false }) {
   const touches = createTouch({ rig, snd, motes, buzz }), want = rig.want, a = V(), b = V(), c = V(), look = V(0, 1, 0), reach = V(), dest = V(); let state = 'off', t = 0, joy = 0, still = 0, act = null, actT = 2, jump = null, target = null, touch = 0, stroke = 0, zone = null, zoneT = 0, chew = null, wave = -1, growT = 0, sizeNow = sizeOf(data), hat = null, sinceTouch = 99, petted = 0, warmTo = null, tapT = 0, callT = 20, outT = 0, outRest = 0, restT = 0, lap = 0, trail = 0, find = false, hiT = 0; const col = new THREE.Color(0x4dffd2), base = new THREE.Color(0x35f5cc);
   const big = () => data.stage >= 3, set = (s) => { state = s; t = 0; }, eye = () => player.eye;
-  const home = (o = V()) => big() ? o.set(0, 0, -(0.62 + (rig.anatomy.mouth.z + 0.1) * rig.size)) : o.set(0, dais.height, dais.z + 0.02);
+  const home = (o = V()) => big() ? o.set(0, 0, -(0.5 + (rig.anatomy.mouth.z + 0.1) * rig.size)) : o.set(0, dais.height, dais.z + 0.02);
   const faceTo = (p, dt, rate = 4) => { const y = Math.atan2(p.x - rig.pos.x, p.z - rig.pos.z), d = THREE.MathUtils.euclideanModulo(y - rig.yaw + Math.PI, 2 * Math.PI) - Math.PI; rig.yaw += clamp(d * 5, -rate, rate) * dt; return Math.abs(d); };
   const slow = (dt) => rig.vel.multiplyScalar(Math.exp(-dt * 10));
   const care = () => { // he petted it or played with it: does today count now?
@@ -154,7 +154,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
       if (!act.sniff) { look.lerp(a.copy(act.to).setY(0.2), dt * 5); want.look = look; if (go(act.to, 0.9 + rig.size * 0.6, dt, 0.2)) act.sniff = 0.01; } else { act.sniff += dt; slow(dt); want.neck = 1.1; want.look = look.set(rig.pos.x + Math.sin(rig.yaw) * rig.size * 2 + Math.sin(t * 5) * 0.2, 0, rig.pos.z + Math.cos(rig.yaw) * rig.size * 2).clone(); if (act.sniff > 0.3 && !act.s2) { act.s2 = 1; snd.play('sniff', { at: rig.mouth }); } if (act.sniff > 2) { actT = 0; if (trusts(data, 'find') && data.foundOn !== day()) { data.foundOn = day(); save(); find = true; snd.say('excited'); } } }
       if (actT <= 0) { act = null; actT = 0; set('return'); } return;
     }
-    slow(dt); faceTo(player.head, dt, 2.2); const at = act.at && !(act.back && k > 0.5) ? act.at : player.head; look.lerp(at, Math.min(1, dt * 7)); want.look = look; attend(); if (touches.notice(dt, player.hands)) still = 0;
+    slow(dt); faceTo(player.head, dt, 2.2); const at = act.at && !(act.back && k > 0.5) ? act.at : hint.target && t % 5 < 1.6 ? hint.target.pos : player.head; look.lerp(at, Math.min(1, dt * 7)); want.look = look; attend(); if (touches.notice(dt, player.hands)) still = 0;
   }
   // big ones bring their head down to you
   function attend() { if (!big()) { want.reach = null; return; } const y = clamp(eye() - 0.22, 0.6, 1.5); want.reach = reach.set(rig.mouth.x, y, rig.mouth.z); want.drop = data.stage === 4 ? 0.16 : 0.05; }
