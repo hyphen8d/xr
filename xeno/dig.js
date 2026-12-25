@@ -16,7 +16,7 @@ export function createDig({ rig, things, motes, snd, data, day, save, player, mo
   const today = () => (data.digOn === day() ? data.digs : 0), ahead = (d, y = 0) => look.set(rig.pos.x + Math.sin(rig.yaw) * d * rig.size, rig.pos.y + y * rig.size, rig.pos.z + Math.cos(rig.yaw) * d * rig.size);
   function begin() {
     t = walk = 0; there = found = false; beat = -1; rig.pose({ fins: 0.9, pupil: 1, neck: 0.3 }); snd.say('curious'); snd.play('sniff', { at: rig.mouth });
-    const far = data.stage >= 3 ? 0.35 * rig.size : 0, list = SPOTS.filter(([x, z]) => mossAt(x, z) > 0.1), s = list[Math.random() * list.length | 0]; to.set(s[0] * (1 + far * 0.2), 0, s[1] - far); // a big one stands further back, so its paws land in the same place
+    const far = data.stage >= 3 ? 0.35 * rig.size : 0, list = SPOTS.filter(([x, z]) => mossAt(x, z) > 0.1), s = list[Math.random() * list.length | 0]; to.set(s[0] * (far ? 0.35 : 1), 0, s[1] - far); // a big one stands further back and in the middle, between the plant and the toy stand
   }
   function run(dt) {
     if (!there) { walk += dt; want.look = ahead(1.6, 0.05); want.neck = 0.7; want.wag = 0.6; want.wagSpeed = 11; if (walk < 0.5) { move.slow(dt); want.neck = 1; return false; } if (move.go(to, 1 + rig.size * 0.8, dt, 0.12) && move.faceTo(player.head, dt, 4) < 0.3) { there = true; rig.pose({}); } return walk > 14; }

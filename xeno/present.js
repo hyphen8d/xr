@@ -2,7 +2,7 @@
 // can hide it. There it shines and chimes until he takes it: it never leaves by itself. Taken, it bursts into sparks and flies to
 // where crystals are counted: the jar in the headset, the counter on a screen.
 //   const present = createPresent({ things, rig, motes, snd, buzz, viewer, screen, still, goal })
-//     viewer() his eyes;  screen() playing on a screen?;  still() true: stay put (the Maker's close-up);  goal(out) where a taken one flies
+//     viewer() his eyes;  screen() playing on a screen?;  still() true: stay put (the Maker's close-up);  goal(out) where a taken one flies;  front(out) where Xeno sits when it is home, so a present doesn't swing about while it walks
 //   things.shed(from, color, size)   makes one;  things.take(crystal, hand)   he takes it
 //   things.waiting                   the one that has waited longest, or null;  things.nudge()   Xeno pushes it a little closer (mind.js)
 //   things.bury(from, color)         one in a clump of moss (moss.js), to brush clean first;  things.rub(crystal, ray)   he rubs it on a screen
@@ -11,11 +11,11 @@ import { createMoss } from './moss.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, SMALL = 0.036, MOST = 3; // SMALL: metres, in the jar. More than MOST waiting: the oldest goes on its own
 
-export function createPresent({ things, rig, motes, snd, buzz, viewer, screen, still, goal, hint }) {
+export function createPresent({ things, rig, motes, snd, buzz, viewer, screen, still, goal, hint, front }) {
   const moss = createMoss({ motes, snd, buzz }); moss.onBare = () => hint.done('moss');
   const a = V(), b = V(), c = V(), dir = V(0, 0, -1), side = V(), mine = () => things.items.filter(o => o.kind === 'crystal' && o.state !== 'home'), chime = (o, vol) => snd.play('crystal', { at: o.pos, vol });
   function spot(o, out) { // in front of him, toward Xeno but always short of its mouth, a little to the left
-    const eye = viewer(); if (o.place === undefined) { const used = mine().map(q => q.place); o.place = 0; while (used.includes(o.place)) o.place++; } const i = o.place; a.copy(rig.head).sub(eye).setY(0); if (a.lengthSq() > 0.01) dir.copy(a).normalize(); side.set(dir.z, 0, -dir.x);
+    const eye = viewer(); if (o.place === undefined) { const used = mine().map(q => q.place); o.place = 0; while (used.includes(o.place)) o.place++; } const i = o.place; front(a).sub(eye).setY(0); if (a.lengthSq() > 0.01) dir.copy(a).normalize(); side.set(dir.z, 0, -dir.x);
     const gap = b.copy(rig.mouth).sub(eye).setY(0).dot(dir), d = clamp(gap - 0.12, 0.24, screen() ? 0.75 : 0.42) * (1 - 0.09 * (o.near || 0));
     return out.copy(eye).addScaledVector(dir, d).addScaledVector(side, 0.17 + 0.1 * i + (o.moss ? 0.03 * Math.sign(i) : 0)).setY(eye.y - 0.17 + 0.03 * i);
   }

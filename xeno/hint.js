@@ -1,10 +1,11 @@
 // Xeno: one short line of help at a time, floating beside the creature's face. Each hint shows until he does the thing once, then never again.
 //   hint.want('feed')   ask to show a hint;  hint.done('feed')   he did it;  hint.flash('Text', 'more')   a message for a few seconds
+//   hint.onShow = (kind) => {}   a tip about 'fruit', 'orb' or 'maker' just came up, so its station can come forward
 //   For fruit and the orb, an arrow on the card, drifting sparkles and the thing itself (things.beckon) show where to reach.
 import * as THREE from 'three';
 export const HINTS = { egg: ['Warm The Egg', 'Hold Your Hands Close To It'], pet: ['Stroke Xeno', 'Find Its Favorite Spot'], feed: ['Xeno Wants Light', 'Feed It A Glowing Fruit'], orb: ['Xeno Wants To Play', 'Grab The Orb And Throw It'],
-  crystal: ['A Crystal For You!', 'Reach Out And Take It'], moss: ['Xeno Dug Something Up!', 'Brush The Moss Off'], blue: ['Xeno Can Float!', 'Throw The Orb High'], gold: ['Xeno Is Super Fast!', 'Throw The Orb Far'], come: ['Xeno Trusts You More', 'Hold Out Your Hand'], doze: ['Xeno Feels Safe With You', 'Rest Your Hand On It'], maker: ['Wake Up The Maker', 'It Is On Your Right, By The Crystals'] };
-const SCREEN = { egg: 'Press And Hold On It', pet: 'Press And Drag On It', feed: 'Drag A Glowing Fruit To Its Mouth', orb: 'Drag The Orb And Flick Up', come: 'Hold The Pointer Near It', doze: 'Press And Hold On It', crystal: 'Tap It', moss: 'Rub The Moss Off', maker: 'Tap The Maker Button' };
+  crystal: ['A Crystal For You!', 'Reach Out And Take It'], moss: ['Xeno Dug Something Up!', 'Brush The Moss Off'], blue: ['Xeno Can Float!', 'Throw The Orb High'], gold: ['Xeno Is Super Fast!', 'Throw The Orb Far'], come: ['Xeno Trusts You More', 'Hold Out Your Hand'], doze: ['Xeno Feels Safe With You', 'Rest Your Hand On It'], maker: ['Wake Up The Maker', 'Drop In Crystals From The Jar'] };
+const SCREEN = { egg: 'Press And Hold On It', pet: 'Press And Drag On It', feed: 'Drag A Glowing Fruit To Its Mouth', orb: 'Drag The Orb And Flick Up', come: 'Hold The Pointer Near It', doze: 'Press And Hold On It', crystal: 'Tap It', moss: 'Rub The Moss Off', maker: 'Tap The Make Button' };
 const POINT = { feed: 'fruit', orb: 'orb', blue: 'orb', gold: 'orb', maker: 'maker' };
 export function createHint({ scene, save, snd, motes, things }) {
   const seen = save.json('hints', {}) || {}, cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const g = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -17,13 +18,13 @@ export function createHint({ scene, save, snd, motes, things }) {
     if (!placed || k < 0.05) at.copy(b); else at.lerp(b, Math.min(1, dt * 1.6)); placed = true; m.scale.setScalar(w);
   }
   const api = {
-    get busy() { return flash > 0; }, get showing() { return now; }, get target() { return now && k > 0.5 && flash <= 0 && POINT[now] ? things.items.find(o => o.kind === POINT[now] && o.state === 'rest' && o.scale > 0.7) || null : null; }, mesh: m, setMode(x) { mode = x; },
+    get busy() { return flash > 0; }, get showing() { return now; }, get target() { return now && k > 0.5 && flash <= 0 && POINT[now] ? things.items.find(o => o.kind === POINT[now] && o.state === 'rest' && o.scale > 0.7) || null : null; }, mesh: m, onShow: null, setMode(x) { mode = x; },
     want(n) { if (!seen[n] && now !== n) next = n; }, done(n) { if (!seen[n]) { seen[n] = true; save.set('hints', seen); } if (now === n) { now = null; } if (next === n) next = null; },
     forget(all) { if (all) for (const n in seen) delete seen[n]; now = next = null; queue.length = 0; }, // dev.js: drop the tip on show; all: he has never seen any
     flash(text, sub) { if (queue.length < 3) queue.push([text, sub]); },
     // face: { p, r } the middle and size of its head (or the egg);  home: is it sitting in front of him?
     update(dt, cam, face, home, big) {
-      t += dt; wait -= dt; if (flash > 0) { flash -= dt; if (flash <= 0) wait = 0.4; } else if (queue.length && wait <= 0 && k < 0.05) { draw(...queue.shift()); flash = 3.4; snd.play('scan', { vol: 0.35 }); } else if (next && !now && wait <= 0) { now = next; next = null; draw(HINTS[now][0], mode === 'vr' ? HINTS[now][1] : SCREEN[now] || HINTS[now][1], (side = POINT[now] === 'fruit' ? -1 : POINT[now] ? 1 : 0)); t = 0; }
+      t += dt; wait -= dt; if (flash > 0) { flash -= dt; if (flash <= 0) wait = 0.4; } else if (queue.length && wait <= 0 && k < 0.05) { draw(...queue.shift()); flash = 3.4; snd.play('scan', { vol: 0.35 }); } else if (next && !now && wait <= 0) { now = next; next = null; draw(HINTS[now][0], mode === 'vr' ? HINTS[now][1] : SCREEN[now] || HINTS[now][1], (side = POINT[now] === 'fruit' ? -1 : POINT[now] ? 1 : 0)); t = 0; if (POINT[now]) api.onShow?.(POINT[now]); }
       const on = flash > 0 || (now && !queue.length && t < 25); if (now && t >= 25 && !flash) { now = null; } k += ((on ? 1 : 0) - k) * Math.min(1, dt * 7); m.visible = k > 0.02; m.material.opacity = k; place(dt, cam, face, home, big); m.position.copy(at); m.position.y += (1 - k) * -0.04 + Math.sin(t * 1.2) * 0.006; m.lookAt(cam.x, cam.y, cam.z);
       const o = api.target; things.beckon = o ? o.kind : null; if (o) { dots += dt; if (dots > 0.09) { dots = 0; const q = (t * 0.6) % 1.5; if (q < 1) { a.lerpVectors(face.p, o.pos, q); a.y += Math.sin(q * Math.PI) * 0.12; motes.puff(a, { n: 3, color: o.color, speed: 0.05, size: 0.045, life: 0.9, spread: 0.012 }); } } }
     } };

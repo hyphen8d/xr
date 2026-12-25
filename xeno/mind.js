@@ -63,7 +63,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
       if (d < dais.r + 0.55 + rig.size * 0.7) { slow(dt); if (faceTo(to, dt, 7) < 0.5) leap(to, 0.3); return false; }
     } else if (d < stop) { slow(dt); return true; }
     // go around the player and the dais, never through them
-    const way = around(a.copy(to), player.head.x, player.head.z, rig.size * (big() ? 0.9 : 0.6) + 0.62) || (dais.height > 0.05 && !onDais() && Math.hypot(to.x, to.z - dais.z) > dais.r && around(a.copy(to), 0, dais.z, dais.r + 0.12 + rig.size * 0.45)) || (!inNest() && around(a.copy(to), NEST.x, NEST.z, big() ? wide() * 0.97 : RIM * 0.8 + rig.size * 0.3)); if (!way) a.copy(to); a.sub(rig.pos).setY(0).normalize();
+    const way = around(a.copy(to), player.head.x, player.head.z, rig.size * (big() ? 0.9 : 0.6) + 0.62) || (dais.height > 0.05 && !onDais() && Math.hypot(to.x, to.z - dais.z) > dais.r && around(a.copy(to), 0, dais.z, dais.r + 0.12 + rig.size * 0.45)) || (!inNest() && around(a.copy(to), NEST.x, NEST.z, big() ? wide() * 0.97 : RIM * 0.8 + rig.size * 0.3)) || things.stands.some(s => Math.hypot(s.x - player.head.x, s.z - player.head.z) > 0.75 && Math.hypot(to.x - s.x, to.z - s.z) > s.r && around(a.copy(to), s.x, s.z, s.r + 0.06 + rig.size * 0.3)); if (!way) a.copy(to); a.sub(rig.pos).setY(0).normalize();
     b.copy(rig.pos).add(a); const err = faceTo(b, dt, 6.5), v = speed * clamp(1.25 - err, 0.12, 1) * clamp(d / (0.25 + rig.size * 0.35), 0.25, 1); c.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw)).multiplyScalar(v); rig.vel.x += (c.x - rig.vel.x) * Math.min(1, dt * 6); rig.vel.z += (c.z - rig.vel.z) * Math.min(1, dt * 6); return false;
   }
   function move(dt) {
