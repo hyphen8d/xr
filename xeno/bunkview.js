@@ -31,9 +31,9 @@ export function createBunkView({ scene, camera, dolly, bunk, own, snd, buzz }) {
   const choose = (s) => { slot = s; sel = bunk.at(s)?.id || null; };
   function flip(d) { const l = things(); if (l.length < 2) return; sel = l[(l.indexOf(pick()) + d + l.length) % l.length].id; snd.play('scan', { vol: 0.35 }); }
   function look() {
-    if (!slot) return { name: 'Your Bunk', info: 'Five Places, And They Are All Yours', go: 'See The Maker', icon: 'make', act: () => api.onMore?.('bed'), n: 0 };
+    if (!slot) return { name: 'Your Bunk', info: 'Five Places, And They Are All Yours.', go: 'See The Maker', icon: 'make', act: () => api.onMore?.('bed'), n: 0 };
     const g = pick(), l = things(); if (!g) return { name: SPOTS[slot].name, info: SPOTS[slot].empty, go: 'See What Fits Here', icon: 'make', act: () => api.onMore?.(slot), n: 0 };
-    if (!bunk.isIn(g.id)) return { name: g.name, info: 'In The Drawer', go: 'Put It In', icon: 'bunk', act: () => bunk.put(g.id), n: l.length, more: true }; const b = bunk.label(slot); return { name: g.name, info: g.does, go: b.text, icon: b.icon, act: () => bunk.use(slot), n: l.length, more: true, away: true };
+    if (!bunk.isIn(g.id)) return { name: g.name, info: 'In The Drawer.', go: 'Put It In', icon: 'bunk', act: () => bunk.put(g.id), n: l.length, more: true }; const b = bunk.label(slot); return { name: g.name, info: g.does, go: b.text, icon: b.icon, act: () => bunk.use(slot), n: l.length, more: true, away: true };
   }
   function draw() {
     const s = look(), key = [slot, s.name, s.info, s.go, s.n, s.away, s.more].join('|'); if (key === drawn) return; drawn = key; $('.name').textContent = s.name; $('.info').textContent = s.info; go.textContent = s.go; go.dataset.icon = s.icon; $('.pair').hidden = !s.more; $('.away').hidden = !s.away; for (const f of [prev, next]) f.classList.toggle('off', s.n < 2);

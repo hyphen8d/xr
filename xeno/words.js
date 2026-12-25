@@ -8,12 +8,12 @@
 // A name that was told is kept with the followed tips (save key 'hints'), as 'word-crystal'.
 import { RANK } from './hint.js';
 export const WORDS = {
-  hello: ['This Is Xeno', 'It Chose You To Look After It'],
-  light: ['Xeno Is Full Of Light', 'Playing Turns Light Into Crystals'],
-  dark: ['Xeno Is Out Of Light', 'Feed It Fruit To Grow More Crystals'],
-  crystal: ['Your First Crystal!', 'Three Can Wake Something On The Ship'],
-  maker: ['Meet The Maker', 'It Turns Crystals Into Gear For Xeno'],
-  jobs: ['The Ship Needs Your Help', 'Every Mission Earns You Something'],
+  hello: ['This Is Xeno', 'It Chose You To Look After It.'],
+  light: ['Xeno Is Full Of Light', 'Playing Turns Light Into Crystals.'],
+  dark: ['Xeno Is Out Of Light', 'Feed It Fruit To Grow More Crystals.'],
+  crystal: ['Your First Crystal!', 'Three Can Wake Something On The Ship.'],
+  maker: ['Meet The Maker', 'It Turns Crystals Into Gear For Xeno.'],
+  jobs: ['The Ship Needs Your Help', 'Every Mission Earns You Something.'],
 };
 const AFTER = { feed: 'light', crystal: 'crystal' }; // the first time he follows this tip, he is told that word. Someone who has long done it isn't
 const READ = 5, CALM = 1.5; // seconds a card stays, and how long the card must have been empty before a word is told
