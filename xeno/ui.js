@@ -7,7 +7,7 @@
 //   button(c, b, near)                           a button { x, y, w, h, label, icon (a name in icons.js), look: 'teal' | 'lilac' | 'off' }
 //   createBoard({ scene, snd, buzz, spot, w, h, drop })   a standing panel for the headset, pressed with any fingertip:
 //     board.draw(paint)   paint(c, W, H, near) draws on the canvas and returns its buttons, each with press();  near = the one a finger is close to
-//     board.setEye(y)  board.show(on)  board.at(id, out)  board.update(dt, hands)
+//     board.setEye(y, to)  board.show(on)  board.at(id, out)  board.update(dt, hands)
 import * as THREE from 'three';
 import { glyph } from './icons.js';
 export const COLORS = { teal: '#4dffd2', lilac: '#cfc8ff', gold: '#ffcf87', ink: '#0c0a24', white: '#eafffa', dim: '#a79fe0', off: '#5b5490', gem: '#7fe8ff' };
@@ -47,7 +47,7 @@ export function createBoard({ scene, snd, buzz, spot, w = 0.28, h = 0.32, drop =
   const redraw = () => { c.clearRect(0, 0, W, H); buttons = paint(c, W, H, near) || []; tex.needsUpdate = true; };
   return {
     group: g, W, H, draw(p) { paint = p; redraw(); }, show(on) { g.visible = on; armed = false; near = null; }, get buttons() { return buttons.map(b => b.id); },
-    setEye(eye) { const t = Math.max(0.5, eye - drop); top.position.y = t; top.lookAt(0, eye, 0); post.scale.y = t - 0.12; },
+    setEye(eye, to) { const t = Math.max(0.5, eye - drop); top.position.y = t; top.lookAt(to?.x || 0, eye, to?.z || 0); post.scale.y = t - 0.12; },
     at(id, out) { const b = buttons.find(b => b.id === id); return b ? top.localToWorld(out.set((b.x + b.w / 2) / PX - w / 2, h / 2 - (b.y + b.h / 2) / PX, 0)) : null; }, // the middle of a button
     update(dt, hands) {
       if (!g.visible || !paint) return; let d = 9, bd = 0.07, b = null, who = null; top.updateWorldMatrix(true, false); // d: the finger closest to the panel;  b: the button with a finger closest to it
