@@ -14,8 +14,8 @@ export function createBud({ rig, gem }) {
     set(v, color) { k = v ? 0.4 + 0.6 * v : 0; if (color !== undefined) mat.color.set(color); if (!v) { now = vel = 0; m.visible = false; } }, pulse() { flash = 1; },
     update(dt) {
       const A = rig.anatomy; if (!A) return; if (on !== A) { on = A; rig.bones[rig.I.tail5].add(m); m.position.copy(A.bud).sub(A.P.tail5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0.25, -1).normalize()); }
-      vel += ((k - now) * 120 - vel * 11) * Math.min(dt, 0.04); now = Math.max(0, now + vel * Math.min(dt, 0.04)); flash = Math.max(0, flash - dt * 1.4); m.visible = now > 0.02; m.scale.setScalar(Math.max(0.0001, full() * now)); mat.emissiveIntensity = 0.38 + flash * 2;
+      vel += ((k - now) * 120 - vel * 11) * Math.min(dt, 0.04); now = Math.max(0, now + vel * Math.min(dt, 0.04)); flash = Math.max(0, flash - dt * 1.4); m.visible = now > 0.02; m.scale.setScalar(Math.max(0.0001, full() * now)); mat.emissiveIntensity = 0.75 + flash * 2;
     },
   };
-  return api;
+  return rig.bud = api;
 }

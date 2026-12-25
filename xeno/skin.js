@@ -78,7 +78,13 @@ export function skinMaterial(U) {
           e += (uGlow * 0.22 + vec3(0.05, 0.10, 0.2)) * rim * (0.6 + 0.4 * uPower) * (1.0 - gum) * step(vInfo.y, 3.5);
           for (int i = 0; i < 2; i++) { float d = length(vWorld - uTouch[i].xyz) / (0.2 * max(0.45, uScale)); float w = exp(-d * d * 1.6) + 0.45 * exp(-pow((d - fract(uTime * 0.9) * 2.4) * 4.0, 2.0)) * (1.0 - fract(uTime * 0.9)); e += uGlow * w * uTouch[i].w * (0.28 + lit); }
           float wv = exp(-pow((vRest.z - uWave.x) * 5.0, 2.0)) * uWave.y; e += uWaveColor * wv * (0.55 + lit);
-          { float full = mix(uLit.x, uLit.y, smoothstep(-0.05, 0.05, vRest.z - uLit.z)), face = clamp(dot(normal, V), 0.0, 1.0); full *= step(vInfo.y, 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, uLitColor * (0.35 + 0.5 * dot(diffuseColor.rgb, vec3(0.33))), mix(0.9, 0.6, min(1.0, mix(uPatA, uPatB, swept))) * pow(full, 0.55)); e *= 1.0 - 0.5 * full; e += uLitColor * full * (0.12 + 0.6 * face * face) * (0.92 + 0.08 * sin(uTime * 2.2)); } // it shines from the inside, like a lantern
+          { // full of light: its own skin goes darker, and the light shows through at the edges, in veins under the scales and in its marks
+            float full = mix(uLit.x, uLit.y, smoothstep(-0.05, 0.05, vRest.z - uLit.z)) * step(vInfo.y, 0.5), edge = pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 1.8);
+            vec3 q = vRest * 5.0; float v1 = abs(sin(q.x * 1.3 + sin(q.y * 1.7 + 1.0) * 1.2 + sin(q.z * 1.1) * 1.3)), v2 = abs(sin(q.z * 1.6 + sin(q.x * 1.4) * 1.1 + sin(q.y * 1.2 + 2.0) * 1.4));
+            float vein = (pow(1.0 - v1, 9.0) + 0.7 * pow(1.0 - v2, 11.0)) * (1.0 - lit) * (1.0 - lip), beat = 0.84 + 0.16 * sin(uTime * 2.2 - vRest.z * 4.0);
+            float pale = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); vec3 deep = diffuseColor.rgb * mix(diffuseColor.rgb / max(0.05, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))), vec3(1.0), 0.2) * 0.85; deep = mix(deep, deep * uLitColor * 1.1, 0.75 * smoothstep(0.15, 0.6, pale)); float glow = full * sqrt(full); // pale skin, like the belly, lets the most light through
+            diffuseColor.rgb = mix(diffuseColor.rgb, deep, min(1.0, full * 1.4) * (1.0 - gum)); e *= 1.0 - 0.35 * full;
+            e += uLitColor * glow * beat * (0.55 * edge + 1.1 * vein + 0.75 * smoothstep(0.15, 0.6, pale) * (1.0 - lit)) + mix(uLitColor, vec3(1.0), 0.25) * glow * lit * beat * 0.9; }
           e += uGlow * exp(-pow((vRest.z - uSweep) * 14.0, 2.0)); e *= 1.0 - 0.85 * gum; totalEmissiveRadiance += e; totalEmissiveRadiance = mix(totalEmissiveRadiance, uGlow * 0.6 + 0.9, uFlash); }`);
   };
   m.userData.hide = own.uHide; return m;
