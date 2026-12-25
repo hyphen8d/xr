@@ -80,11 +80,12 @@ export function createDev({ scene, hands, things, wear, own, data, rig, U, hint,
   @media (max-aspect-ratio: 3/4) and (max-width: 600px) { #dev { top: auto; width: 100vw; max-height: 52vh; border-left: 0; border-top: 2px solid #ffcf87; padding-top: 14px; } }`;
   const btn = el('button', 'menu', 'Dev'), box = el('div', ''); btn.id = 'devBtn'; box.id = 'dev'; box.hidden = true; document.body.append(btn, box); btn.onclick = () => flip();
   addEventListener('keydown', (e) => { if (e.code === 'Backquote') flip(); });
+  const leave = el('button', '', 'Leave Dev Mode'); leave.dataset.icon = 'leave'; leave.style.marginTop = '14px'; leave.onclick = () => { location.href = './'; }; // back to the real Xeno
   function drawPage(v) {
     const at = box.scrollTop, top = el('div', 'row top', 'Dev Mode'), tabs = el('div', 'row'), row = el('div', 'row'), x = el('button', '', 'Close'); x.onclick = () => flip(false); top.append(x);
     PAGES.forEach((p, i) => { const b = el('button', `tab${i === page ? ' on' : ''}`, p.name); b.onclick = () => turn(i); tabs.append(b); });
     for (const b of v.buttons) { const e = el('button', b[2] ? 'on' : b[3] || '', b[0]); e.onclick = () => tap(b); row.append(e); }
-    box.replaceChildren(top, tabs, el('div', 'info', v.info), row, el('div', 'foot', 'Dev mode has its own save. Only the Real Save page can change the real one.')); box.scrollTop = at;
+    box.replaceChildren(top, tabs, el('div', 'info', v.info), row, el('div', 'foot', 'Dev mode has its own save. Only the Real Save page can change the real one.'), leave); box.scrollTop = at;
   }
 
   // ---------------------------------------------------------------- in the headset: a tag that opens a board, pressed with a fingertip
@@ -111,9 +112,9 @@ export function createDev({ scene, hands, things, wear, own, data, rig, U, hint,
   }
 
   function draw() { const v = view(), vr = mode() === 'vr'; was = JSON.stringify([v.info, v.buttons.map(b => [b[0], b[2]])]); box.hidden = !open || vr; if (!open) return; if (vr) drawBoard(v); else drawPage(v); }
-  let t = 0, last = 'menu';
+  let t = 0, last = 'menu'; if (location.hash === '#panel') flip(true); // he came by tapping the version label
   return {
-    PAGES, tap(label) { const b = view().buttons.find(b => b[0] === label); if (!b) throw new Error(`no dev button "${label}"`); tap(b); }, open: (n) => { flip(true); turn(PAGES.findIndex(p => p.name === n)); }, get spots() { return spots; }, board: big.m, tag: tag.m, size: [W, H, PX], // for tests
+    PAGES, flip, tap(label) { const b = view().buttons.find(b => b[0] === label); if (!b) throw new Error(`no dev button "${label}"`); tap(b); }, open: (n) => { flip(true); turn(PAGES.findIndex(p => p.name === n)); }, get spots() { return spots; }, board: big.m, tag: tag.m, size: [W, H, PX], // for tests
     update(dt) {
       const m = mode(); if (m !== last) { last = m; btn.classList.toggle('menu', m === 'menu'); big.m.visible = tag.m.visible = false; armed = false; draw(); }
       if (m === 'vr') press(dt); if (open && (t -= dt) < 0) { t = 0.4; const v = view(); if (JSON.stringify([v.info, v.buttons.map(b => [b[0], b[2]])]) !== was) draw(); } // it hatched, a crystal came in

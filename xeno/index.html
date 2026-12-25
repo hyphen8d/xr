@@ -30,7 +30,7 @@
   .bar, #bar { --p: 0; margin: 9px 0; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--teal) calc(var(--p) * 100%), rgba(207,200,255,.25) 0); }
   .gem { font-size: 20px; color: #bff6ff; } .gem i { display: inline-block; width: 13px; height: 18px; margin-right: 7px; background: var(--gem); clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%); vertical-align: -2px; } .gem.got { animation: got .5s ease-out; transform-origin: 0 50%; } @keyframes got { 35% { transform: scale(1.5); color: #fff; } }
   #wish { margin-top: 7px; max-width: 210px; font-size: 16px; line-height: 1.2; color: var(--gold); } #wish:empty { display: none; }
-  .right { display: flex; gap: 10px; } #hud button { pointer-events: auto; height: 50px; padding: 0 20px; border-radius: 18px; font-size: 20px; background: var(--lilac); box-shadow: 0 3px 14px rgba(12,10,36,.45); } body[data-view] #hud, body[data-view] #go { visibility: hidden; }
+  .right { display: flex; gap: 10px; } #hud button { pointer-events: auto; height: 50px; padding: 0 20px; border-radius: 18px; font-size: 20px; background: var(--lilac); box-shadow: 0 3px 14px rgba(12,10,36,.45); } body[data-view] #hud, body[data-view] #go, body[data-view] .ver { visibility: hidden; }
   #go { position: fixed; z-index: 3; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: none; gap: 12px; } #go button { min-width: 112px; height: 60px; padding: 0 24px; border-radius: 20px; font-size: 25px; background: var(--lilac); box-shadow: 0 3px 14px rgba(12,10,36,.45); } #go button.on { background: var(--teal); } #go button.ask { animation: ask .9s ease-in-out infinite alternate; } @keyframes ask { to { background: var(--gold); transform: scale(1.08); } } #go button:active { background: var(--gold); } #go button:focus-visible { outline: 4px solid var(--gold); outline-offset: 3px; }
   .two { display: flex; gap: 10px; align-items: center; justify-content: space-between; } .card .two button { width: auto; margin: 8px 0 0; padding: 11px 22px; font-size: 20px; } .card .two .home { margin-top: 8px; }
   #menu { position: fixed; inset: 0; z-index: 7; display: flex; justify-content: flex-end; align-items: center; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); touch-action: manipulation; }
@@ -43,11 +43,12 @@
   .pic { position: relative; aspect-ratio: 5/3; border-radius: 20px; overflow: hidden; background: #1b1745; } .pic img { width: 100%; height: 100%; object-fit: cover; display: block; } .pic em { position: absolute; left: 10px; top: 10px; padding: 6px 14px; border-radius: 16px; font: 17px "Lilita One", system-ui, sans-serif; color: var(--ink); background: var(--gold); } .pic em:empty { display: none; } .pic em.done { background: var(--teal); }
   .help { text-align: center; } .help h2 { margin: 18px 0 6px; font-size: 34px; line-height: 1; font-weight: normal; color: #eafffa; } .help p { min-height: 52px; margin: 0; font-size: 20px; line-height: 26px; color: var(--lilac); } .dots { display: flex; justify-content: center; gap: 8px; min-height: 10px; margin: 12px 0 4px; } .dots i { width: 10px; height: 10px; border-radius: 5px; background: rgba(207,200,255,.3); } .dots .on { width: 24px; background: var(--teal); }
   .row { display: flex; gap: 10px; } .row [data-do=back] { flex: 1.6; } .row .main { flex: 1; }
-  .ver { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); z-index: 6; font: 600 13px system-ui, sans-serif; color: rgba(216,210,255,.65); pointer-events: none; }
+  .ver { position: fixed; right: 0; bottom: 0; z-index: 6; padding: 14px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 20px; font: 600 13px/16px system-ui, sans-serif; color: rgba(216,210,255,.65); cursor: default; } /* 5 quick taps open dev mode (main.js) */
   @media (max-aspect-ratio: 1/1) { #start { align-items: flex-end; background: linear-gradient(0deg, rgba(8,6,30,.94) 26%, rgba(8,6,30,.55) 44%, transparent 58%); } .card { margin: auto auto 0; } h1 { font-size: 92px; } #menu { align-items: flex-end; justify-content: center; } .sheet { max-width: 560px; } @keyframes slide { from { transform: translateY(40px); opacity: 0; } } }
   @media (max-width: 480px) { .left { min-width: 0; width: 158px; padding: 10px 12px; } #name { font-size: 20px; gap: 6px; } #day { font-size: 14px; } .right { gap: 6px; } #hud button { height: 48px; padding: 0 12px; font-size: 17px; border-radius: 15px; } }
   @media (max-height: 480px) { .card { max-width: 300px; } h1 { font-size: 64px; } .sub { margin: 6px 0; font-size: 18px; } .facts { margin-bottom: 6px; } .card button { padding: 9px; margin: 6px 0; } #btnVR { font-size: 24px; } .note { font-size: 12px; } a.home { padding: 2px 0; margin: 0; } .card .two button { padding: 6px 18px; margin: 0; } .sheet { padding: 14px; } .sheet button { min-height: 48px; margin-top: 8px; } .sheet .home .main { margin-top: 10px; } .who b { font-size: 32px; } .day { font-size: 17px; } .sheet .bar { margin: 8px 0; } .sheet li { margin: 6px 0; font-size: 18px; }
     .pic { height: 150px; aspect-ratio: auto; } .help h2 { margin: 10px 0 4px; font-size: 26px; } .help p { min-height: 44px; font-size: 17px; line-height: 22px; } .dots { margin: 6px 0 0; } }
+  @media (max-width: 720px) { #go { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 32px); } #start { padding-bottom: calc(max(8px, env(safe-area-inset-bottom)) + 32px); } } /* room for the version label under the buttons */
 </style>
 <script type="importmap">{ "imports": { "three": "../stomp/lib/three.module.js" } }</script>
 </head>
@@ -68,7 +69,7 @@
   <div class="right"><button id="btnHelp" data-icon="help">Help</button><button id="btnMenu" data-icon="menu">Menu</button></div>
 </div>
 <div id="go"><button id="btnFeed" data-icon="feed">Feed</button><button id="btnPlay" data-icon="play">Play</button><button id="btnMaker" data-icon="make">Make</button></div>
-<div class="ver">Alpha 1</div>
+<div class="ver" id="ver">Early Access - Alpha 1</div>
 <script type="module" src="main.js"></script>
 </body>
 </html>

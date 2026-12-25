@@ -314,6 +314,14 @@ function check(name, t) {
         const bad = Object.keys(r).filter(k => !r[k]); bad.length ? fail(`${name}: ${bad.join(', ')}`) : ok(`${Object.keys(r).join(', ')}`);
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t); await t.page.close();
+      // the way in: 5 quick taps on the version label. His own progress is saved first and he can come back to it
+      const u = await open(browser, base, 'xeno/', { seed: real }); try {
+        const ready = () => u.page.waitForFunction(() => window.__xeno && window.__xeno.ready, null, { timeout: 60000 }); await ready(); await u.page.click('#btnScreen'); await u.page.evaluate(() => { __xeno.renderer.setAnimationLoop(null); __xeno.things.setCount(11); });
+        for (let i = 0; i < 4; i++) await u.page.click('#ver'); const still = !u.page.url().includes('dev=1'); await u.page.click('#ver'); await u.page.waitForURL(/dev=1/); await ready(); await u.page.waitForSelector('#dev:not([hidden])'); const pet = await u.page.evaluate(() => JSON.parse(localStorage.getItem('xeno:pet')));
+        await u.page.click('text=Leave Dev Mode'); await u.page.waitForURL(u => !u.search); await ready(); const back = await u.page.evaluate(() => __xeno.data.stage === 3 && __xeno.things.count === 11);
+        still && pet.stage === 3 && pet.crystals === 11 && back ? ok('5 taps on the version label open it, progress saved') : fail(`${name}: tapping the label: ${JSON.stringify({ still, pet, back })}`);
+      } catch (e) { fail(`${name}: tapping the label: ${e.message.split('\n')[0]}`); }
+      u.errs.length ? fail(`${name}: tapping the label: ${u.errs[0]}`) : ok('no errors on the way'); await u.page.close(); // not check(): it opens the same page with and without ?dev=1 on purpose
     }
     if (mine('xeno/')) {
       // Xeno: the egg hatches when warmed, it eats, grows and all of it is saved; test flags save nothing
