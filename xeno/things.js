@@ -2,6 +2,7 @@
 // and the crystals the creature sheds, which fly into a jar. Things fall slowly in here, and nothing gets lost: whatever is left
 // lying around floats back to its place.
 //   const things = createThings({ scene, motes, snd, buzz })
+//   things.beckon = 'fruit' | 'orb' | null   that kind swells and sparkles, to say 'pick me up'
 //   things.setEye(y)      sets every height to suit whoever is playing
 //   things.items          { kind: 'fruit' | 'orb' | 'crystal', color, pos, vel, r, state: 'rest' | 'held' | 'free' | 'hover' | 'mouth' | 'home' | 'gone', hand }
 //   things.shed(from, color)   a crystal pops out;  things.onCrystal = () => {} when it is collected
@@ -13,14 +14,14 @@ export const FOOD = { gold: 0xffb52e, blue: 0x3f8cff, pink: 0xff4fa8 }, RIPE = [
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export function createThings({ scene, motes, snd, buzz, ground }) {
-  const items = [], P = { plant: V(-0.62, 0, -0.4), stand: V(0.62, 0, -0.4), jar: V(0.84, 0, -0.74) }; let eye = 1.4, count = 0, clock = 0; const a = V(), b = V();
+  const items = [], P = { plant: V(-0.5, 0, -0.3), stand: V(0.5, 0, -0.3), jar: V(0.84, 0, -0.74) }; let eye = 1.4, count = 0, clock = 0; const a = V(), b = V();
   const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.4, ...o });
   // ---- the plant: a pot, three stems that bow under their fruit, and a few leaves
   const plant = new THREE.Group(), stems = new THREE.Group(); plant.position.copy(P.plant); scene.add(plant); plant.add(stems);
   const dark = std(0x2a2550, { roughness: 0.35, metalness: 0.4 }), green = std(0x2f9d86, { side: THREE.DoubleSide, emissive: 0x0b3a38 });
   const lathe = (pts, m, seg = 28) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), seg), m), glowBand = (color) => new THREE.MeshBasicMaterial({ color });
   const pot = lathe([[0, 0], [0.15, 0], [0.13, 0.05], [0.07, 0.12], [0.06, 0.3], [0.09, 0.42], [0.15, 0.5], [0.155, 0.54], [0.13, 0.545], [0.12, 0.5], [0, 0.48]], dark); plant.add(pot); const band = new THREE.Mesh(new THREE.TorusGeometry(0.153, 0.006, 6, 40), glowBand(0xffb066)); band.rotation.x = Math.PI / 2; band.position.y = 0.52; plant.add(band);
-  const slots = [[0.13, 0.2, 0.17], [-0.08, 0.3, 0.2], [0.2, 0.06, -0.02]].map(([x, y, z]) => V(x, y, z)); // where the fruit hangs, from the middle of the pot's top
+  const slots = [[0.14, 0.2, 0.02], [-0.04, 0.3, -0.03], [-0.15, 0.1, 0.14]].map(([x, y, z]) => V(x, y, z)); // where the fruit hangs, from the middle of the pot's top
   const parts = []; for (const s of slots) { const top = s.clone().add(V(0, 0.09, 0)), c = new THREE.CatmullRomCurve3([V(s.x * 0.1, -0.04, s.z * 0.1), V(s.x * 0.1, s.y * 0.7, s.z * 0.1), V(s.x * 0.55, s.y + 0.15, s.z * 0.55), top.clone().add(V(0, 0.02, 0)), top.clone().add(V(0, -0.045, 0))]); parts.push(new THREE.TubeGeometry(c, 22, 0.008, 6)); }
   for (let i = 0; i < 9; i++) { const q = i * 2.4, g = new THREE.SphereGeometry(1, 10, 6); g.scale(0.035, 0.006, 0.1); g.translate(0, 0, 0.1); const p = g.attributes.position; for (let k = 0; k < p.count; k++) p.setY(k, p.getY(k) - p.getZ(k) ** 2 * 2.2 + p.getZ(k) * (0.5 + (i % 3) * 0.35)); g.rotateY(q); g.translate(0, (i % 3) * 0.03, 0); g.computeVertexNormals(); parts.push(g); }
   for (const g of parts) stems.add(new THREE.Mesh(g, green)); mergeInto(stems, green);
@@ -76,7 +77,7 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
       else if (o.state === 'hover') { o.pos.lerp(a.copy(o.at).setY(o.at.y + Math.sin(clock * 2) * 0.015), Math.min(1, dt * 6)); o.mesh.rotation.y += dt * 1.2; if (o.t > (o.kind === 'crystal' ? 14 : 9)) { o.state = 'home'; o.t = 0; o.vel.set(0, 0, 0); } }
       else if (o.state === 'home') { seat(o, a); const d = o.pos.distanceTo(a); o.vel.addScaledVector(b.copy(a).sub(o.pos).normalize(), dt * (6 + o.t * 8)); o.vel.multiplyScalar(Math.exp(-dt * 4)); o.pos.addScaledVector(o.vel, dt); if (d < 0.09 || o.t > 6) { if (o.kind === 'crystal') { collect(o); continue; } o.state = 'rest'; o.vel.set(0, 0, 0); } }
       o.squash += ((o.state === 'mouth' ? o.fit : 1) - o.squash) * Math.min(1, dt * 14); // a small Xeno's mouth is smaller than the orb, so it shrinks to fit
-      o.mesh.scale.setScalar(Math.max(0.0001, o.kind === 'crystal' ? (o.size0 && o.state === 'pop' ? THREE.MathUtils.lerp(o.size0, 0.036, Math.min(1, o.t)) : 0.036 * Math.min(1, o.t * 4 + (o.state === 'pop' ? 0 : 1))) : o.r * o.scale * o.squash));
+      o.mesh.scale.setScalar(Math.max(0.0001, o.kind === 'crystal' ? (o.size0 && o.state === 'pop' ? THREE.MathUtils.lerp(o.size0, 0.036, Math.min(1, o.t)) : 0.036 * Math.min(1, o.t * 4 + (o.state === 'pop' ? 0 : 1))) : o.r * o.scale * o.squash * (api.beckon === o.kind && o.state === 'rest' ? 1.08 + 0.12 * Math.sin(clock * 5) : 1)));
     }
   }
   const api = { gem: { geometry: gemG, material: gemMat }, coming: 0, get owed() { return api.coming + items.filter(o => o.kind === 'crystal').length; }, items, orb, plant, P, setEye, setCount, shed, eat, tidy, update, seat, fling: () => {}, onCrystal: null, onThrow: null, onTake: null, get count() { return count; } }; setEye(eye); setCount(0); return api;
