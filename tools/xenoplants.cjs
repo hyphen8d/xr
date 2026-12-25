@@ -5,7 +5,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
 const root = path.resolve(__dirname, '..'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.webp': 'image/webp' };
 const MARKS = { // [text in the file, what goes in front of it]
   'shiptree.js': [['const p = wall(d * D2R, 0, inn);', '__mark(k + " " + d); '], ['for (const [p, r] of clusters)', '__mark("tree wood"); '], ['// lanterns: the biggest', '__mark("tree leaves"); '], ['return { hook: b1(0.6)', '__mark("lanterns"); '], ['const th = x * WIN.half,', '__mark("vine " + x); ']],
-  'ship.js': [['const tree = growTree(', 'const parts = window.__parts = { W, H1, K, P, G, Q }, marks = window.__marks = []; window.__mark = (n) => marks.push([n, ...Object.values(parts).map(b => b.idx.length)]); __mark("shell"); '], ['const near = (x, z, p, r)', '__mark("after plants"); '], ['// the pad: a carved', '__mark("nest and cushions"); ']],
+  'ship.js': [['const tree = growTree(', 'const parts = window.__parts = { W, H1, K, P, G, Q }, marks = window.__marks = []; window.__mark = (n) => marks.push([n, ...Object.values(parts).map(b => b.idx.length)]); __mark("shell"); '], ['// the moss: it leaves room', '__mark("after plants"); '], ['// the pad: a carved', '__mark("nest and cushions"); ']],
 };
 
 function clashes() { // runs in the page
