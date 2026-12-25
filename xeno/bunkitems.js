@@ -1,5 +1,5 @@
 // Xeno: the seven things for his bunk, as small made models (craft.js), in metres, standing at their place in the bunk (bunkplaces.js).
-//   partsOf(id)     craft() parts of one of the GOODS (own.js)
+//   partsOf(id)     craft() parts of one of the GOODS (own.js);  partsOf('tidelamp', lit, still), seaOf(lit): its water by itself
 //   emptyOf(slot)   craft() parts for a place with nothing in it, [] when bare furniture says it all
 //   keepsake(job)   craft() parts of the little reminder of a finished Mission, about 8 cm, standing on y = 0
 //   shopOf(it)      one geometry round its own middle, 1 = its longest half, for the Maker's picture of light
@@ -41,6 +41,14 @@ function blossom(f, r, turn, color) { // five round petals lying flat;  f(a, b, 
 const lying = (x, s, h) => { const p = mossAt(x, s); p.y = max(p.y, s < 0.8 ? bedAt(x, p.z) + 0.004 : -9); return s < 0.84 ? p.add(V(0, h, 0)) : p.add(V(0, 0, h)); }; // on the moss, or on the mattress just past its ends
 const leaf = (x, s, dx, ds, l) => { const W = [0.45, 0.88, 1, 0.8, 0.12], T = [0, 0.3, 0.6, 0.86, 1], g = sheet(2, 4, (u, v) => { const k = Math.round(clamp(v, 0, 1) * 4), w = (u - 0.5) * l * 0.8 * W[k], t = T[k] * l; return lying(x + dx * t + ds * w, s + ds * t - dx * w, 0.005 + 0.006 * sin(T[k] * PI) - 0.004 * abs(u * 2 - 1)); }), n = g.attributes.normal, y = s < 0.84 ? 0.95 : 0.3; for (let i = 0; i < n.count; i++) n.setXYZ(i, -dx * 0.25, -y, -Math.sqrt(1 - y * y)); return g; }; // small and round-ended, lit like the moss it grows from (sheets face down, and are seen from behind)
 
+const SEA = { y: 0.15, r: 0.092 }, seaBlue = (lit, y) => (lit ? new THREE.Color(0x0d4fae).lerp(new THREE.Color(0x35c8ea), clamp((y + 0.06) * 12, 0, 1)) : new THREE.Color(0x0a1226).lerp(new THREE.Color(0x1b2c4a), clamp((y + 0.06) * 12, 0, 1)));
+export const SEA_AT = SEA.y; // the middle of the Tide Lamp's ball above its foot
+export function seaOf(lit = true) { // the water in it, round the middle of the ball
+  const R = SEA.r, top = (x) => (lit ? 0.012 + 0.02 * sin(x * 42 - 0.6) : 0.004), sea = lathe([[0, -0.9], [0.44, -0.89], [0.75, -0.66], [0.94, -0.33], [0.99, 0]].map(([r, y]) => [r * R * 0.96, y * R * 0.96]), 16), p = sea.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > -0.001) p.setY(i, top(p.getX(i))); sea.computeVertexNormals();
+  const water = sheet(8, 4, (u, v) => { const x = (u * 2 - 1) * R * 0.94, d = Math.sqrt(max(0, R * R * 0.88 - x * x)); return V(x, top(x), d * (1 - v * 2)); }), up = water.attributes.normal; for (let i = 0; i < up.count; i++) up.setXYZ(i, 0, 1, 0); // the sheet pinches shut at both ends
+  const parts = [[sea, (x, y) => seaBlue(lit, y), lit ? 0.6 : 0], [water, lit ? 0x7fe9ff : 0x2a3f5e, lit ? 0.65 : 0]]; if (lit) parts.push([at(tube([[-0.032, 0, 0], [-0.012, 0.03, 0], [0.016, 0.044, 0], [0.034, 0.03, 0], [0.026, 0.016, 0], [0.014, 0.022, 0]], 0.0095, 9, 4), [0.006, 0.012, 0.038]), 0xe8fbff, 0.8]); return parts; // and the foam
+}
+
 const MODELS = {
   quilt() { // patches of night and plum, puffed between the seams, gold stars sewn on
     const NX = 9, NS = 7, LEN = 1.12, X = (u) => HEAD + FOLD + u * (FOOT - HEAD - FOLD), f = (u, v) => { const px = u * NX % 1, py = v * NS % 1, puff = Math.pow(max(0, sin(clamp(px, 0, 1) * PI) * sin(clamp(py, 0, 1) * PI)), 0.5); return over(X(u), v * LEN, 0.008 + 0.024 * puff * smooth(u, 0.03, 0.14) - 0.028 * smooth(u, 0.96, 1)); }, parts = [], tones = [NAVY, PLUM, 0x3a4c96, ROSE];
@@ -58,11 +66,10 @@ const MODELS = {
     [...BUDS, ...HANG].forEach(([x, s], i) => parts.push(blossom((a, b, h) => lying(x + a, s + b, h), 0.026 + 0.007 * sin(i * 3), i * 1.9, PETALS[i % 3])));
     const soft = pillow(0x6f9a48, [[-0.09, 0.13, 0.034, 0], [-0.045, 0.19, 0.024, 2], [-0.1, 0.215, 0.02, 1]].map(([x, z, r, c]) => blossom((a, b, h) => V(PIL.x + x + a, pillowTop(PIL.x + x + a, PIL.z + z + b) + h * 0.7, PIL.z + z + b), r, z * 30, PETALS[c]))); soft[0][3] = KIND.moss; return [...parts, ...soft];
   },
-  tidelamp() { // a small sea in a glass ball, one wave always about to break
-    const R = 0.092, Y = 0.15, top = (x) => 0.012 + 0.02 * sin(x * 42 - 0.6), sea = lathe([[0, -0.9], [0.44, -0.89], [0.75, -0.66], [0.94, -0.33], [0.99, 0]].map(([r, y]) => [r * R * 0.96, y * R * 0.96]), 16), p = sea.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > -0.001) p.setY(i, top(p.getX(i))); sea.computeVertexNormals();
-    const water = sheet(8, 4, (u, v) => { const x = (u * 2 - 1) * R * 0.94, d = Math.sqrt(max(0, R * R * 0.88 - x * x)); return V(x, top(x), d * (1 - v * 2)); }), up = water.attributes.normal; for (let i = 0; i < up.count; i++) up.setXYZ(i, 0, 1, 0); // the sheet pinches shut at both ends
-    const parts = [[lathe([[0, 0], [0.066, 0], [0.074, 0.012], [0.045, 0.026], [0.036, 0.046], [0.052, 0.07], [0.046, 0.072], [0, 0.05]], 14), BRASS, 0.12], [at(half(R, 10, 7), [0, Y, 0]), 0x1f5fb8, 0.45], [at(sea, [0, Y, 0]), (x, y) => new THREE.Color(0x0d4fae).lerp(new THREE.Color(0x35c8ea), clamp((y - Y + 0.06) * 12, 0, 1)), 0.6], [at(water, [0, Y, 0]), 0x7fe9ff, 0.65]];
-    parts.push([at(tube([[-0.032, 0, 0], [-0.012, 0.03, 0], [0.016, 0.044, 0], [0.034, 0.03, 0], [0.026, 0.016, 0], [0.014, 0.022, 0]], 0.0095, 9, 4), [0.006, Y + 0.012, 0.038]), 0xe8fbff, 0.8], [at(hoop(R, 0.0035, 24, 3), [0, Y, 0.004]), 0xa8e6ff, 0.7], [at(hoop(R * 0.78, 0.003, 7, 3, 0.9), [0, Y, 0.052], [0, 0, 2]), 0xffffff, 0.9]); // foam, the rim of the glass, a glint
+  tidelamp(lit = true, still = true) { // a small sea in a glass ball. Off: dark, flat water. On: one wave always about to break. still: false leaves the sea out, for one that moves (seaOf)
+    const Y = SEA.y, R = SEA.r, k = lit ? 1 : 0.05, glass = lit ? 0xa8e6ff : 0x5b6f86;
+    const parts = [[lathe([[0, 0], [0.066, 0], [0.074, 0.012], [0.045, 0.026], [0.036, 0.046], [0.052, 0.07], [0.046, 0.072], [0, 0.05]], 14), BRASS, 0.12], [at(half(R, 10, 7), [0, Y, 0]), lit ? 0x1f5fb8 : 0x141b33, 0.45 * k], ...(still ? seaOf(lit).map(([g, ...c]) => [at(g, [0, Y, 0]), typeof c[0] === 'function' ? (x, y) => seaBlue(lit, y - Y) : c[0], c[1]]) : [])];
+    parts.push([at(hoop(R, 0.0035, 24, 3), [0, Y, 0.004]), glass, 0.7 * k], [at(hoop(R * 0.78, 0.003, 7, 3, 0.9), [0, Y, 0.052], [0, 0, 2]), lit ? 0xffffff : 0x8fa3ba, 0.9 * k]); // the rim of the glass, a glint
     parts.push([lathe([[0.03, 0.234], [0.034, 0.244], [0.02, 0.254], [0, 0.257]], 12), BRASS, 0.15], [at(new THREE.SphereGeometry(0.019, 8, 4, 0, PI).scale(1.15, 1, 0.45), [0.001, 0.068, 0.058], [-0.35, 0, 0]), 0xffc9b0, 0.4]); for (let i = -2; i < 3; i++) parts.push([rod([0, 0.052, 0.068], [i * 0.0095, 0.083 - abs(i) * 0.003, 0.062], 0.0016), 0xfff0e0, 0.4]); return parts;
   },
   musicbox() { // open, its drum of pins showing, and somebody curled up asleep on the stage
@@ -91,7 +98,7 @@ const MODELS = {
     parts.push([put(lathe([[0, -0.03], [0.03, -0.03], [0.034, -0.012], [0.03, -0.006], [0.036, 0.018], [0.046, 0.024], [0.046, 0.033], [0.038, 0.034], [0.036, 0.024]], 18)), BRASS, 0.12], [put(new THREE.SphereGeometry(0.05, 14, 3, 0, TAU, 0, 0.8).translate(0, -0.013, 0)), 0x2f7fb0, 0.55], [at(ball(0.006, 6, 4), [-0.014, 0.182, 0.088]), 0xffffff, 1], [put(flat(0.0325, 0.0035, 18, 4).translate(0, -0.009, 0)), PLUM, 0.05]); parts.push([at(ball(0.009, 7, 5), [0.036, 0.208, 0.036]), 0xe2705a, 0.6]); return parts;
   },
 };
-export const partsOf = (id) => MODELS[id]();
+export const partsOf = (id, ...how) => MODELS[id](...how);
 
 const EMPTY = {
   bed() { // three straps, undone: one end lies on the mattress, the other hangs over the edge

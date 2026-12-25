@@ -54,6 +54,7 @@ export function createBunkView({ scene, camera, dolly, bunk, own, snd, buzz }) {
   // ---- in the headset: a fade, and he is there. The world moves, he doesn't
   const veil = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 8), new THREE.MeshBasicMaterial({ color: 0x05031a, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false })); veil.renderOrder = 99; veil.frustumCulled = false; veil.visible = false; scene.add(veil);
   let dark = 0, swap = null, sat = false, tall = false; const back = { p: V(), r: 0 }, head = V(), dir = V(), over = [false, false], hov = [null, null], ray = new THREE.Ray();
+  const quick = (s) => s === 'lamp' && !!bunk.at(s); // a lamp is a switch: one tap or pinch, also from across the room
   const fade = (f) => { if (!swap) swap = f; };
   function stand(x, z, yaw, y) { // his head comes to x, z, looking along yaw
     camera.getWorldDirection(dir); dolly.rotation.y += yaw - Math.atan2(-dir.x, -dir.z); dolly.updateMatrixWorld(true); camera.getWorldPosition(head); dolly.position.x += x - head.x; dolly.position.z += z - head.z; dolly.position.y = y; dolly.updateMatrixWorld(true);
@@ -74,14 +75,14 @@ export function createBunkView({ scene, camera, dolly, bunk, own, snd, buzz }) {
     camera.getWorldPosition(head); veil.position.copy(head); if (swap && (dark = Math.min(1, dark + dt / 0.16)) >= 1) { swap(); swap = null; camera.getWorldPosition(veil.position); } else if (!swap) dark = Math.max(0, dark - dt / 0.28); veil.visible = dark > 0; veil.material.opacity = dark;
     if (sat) { const s = look(), key = ['vr', slot, s.name, s.info, s.go, s.n, s.away].join('|'); board.update(dt, hands); if (key !== drawn) { drawn = key; board.draw((g, W, H, near) => { const B = paint(g, W, H); for (const b of B) button(g, b, near === b.id); return B; }); } }
     for (const h of hands) { // point and pinch: from his place by the pad to come over, and from the bunk to use what is out of reach
-      let hit = null; if (!swap && h.on && !h.holding && !h.near && !(sat && board.group.position.distanceTo(c.copy(h.palm).setY(board.group.position.y)) < 0.3)) { ray.origin.copy(h.palm); ray.direction.copy(h.dir).normalize(); hit = bunk.point(ray); if (sat && (!hit?.slot || hit.slot === 'bed')) hit = null; } over[h.i] = !!hit; if (hit && !hov[h.i]) buzz(h, 0.2, 15); hov[h.i] = hit; if (hit && h.pressed) { buzz(h, 0.6, 40); snd.play('button', { at: hit.p }); if (hit.slot) choose(hit.slot); if (sat) bunk.use(hit.slot); else { hov[h.i] = null; sit(); } }
+      let hit = null; if (!swap && h.on && !h.holding && !h.near && !(sat && board.group.position.distanceTo(c.copy(h.palm).setY(board.group.position.y)) < 0.3)) { ray.origin.copy(h.palm); ray.direction.copy(h.dir).normalize(); hit = bunk.point(ray); if (sat && (!hit?.slot || hit.slot === 'bed')) hit = null; } over[h.i] = !!hit; if (hit && !hov[h.i]) buzz(h, 0.2, 15); hov[h.i] = hit; if (hit && h.pressed) { buzz(h, 0.6, 40); snd.play('button', { at: hit.p }); if (hit.slot) choose(hit.slot); if (sat || quick(hit.slot)) bunk.use(hit.slot); else { hov[h.i] = null; sit(); } }
     }
   }
   api = {
     get on() { return on; }, get k() { return k; }, get slot() { return slot; }, get sat() { return sat; }, get tall() { return sat && tall; }, get moving() { return !!swap || dark > 0; }, over, board, onMore: null, onSit: null, sit, rise, reach, look,
     open(s = null) { choose(s); drawn = ''; if (on) { draw(); return; } on = true; el.classList.add('on'); document.body.dataset.view = 'bunk'; draw(); fit(); at.copy(goal); q.copy(goalQ); fv = fovOf(); },
     close(now) { if (now) { k = 0; if (sat) { sat = false; board.show(false); } swap = null; dark = 0; veil.visible = false; over.fill(false); } if (!on) return; on = false; el.classList.remove('on'); if (document.body.dataset.view === 'bunk') delete document.body.dataset.view; },
-    point: (r) => bunk.point(r), tap(s) { if (s && s === slot && bunk.at(s)) bunk.use(s); else { choose(s); snd.play('scan', { vol: 0.35 }); } draw(); },
+    point: (r) => bunk.point(r), quick, tap(s) { if (s && (s === slot || quick(s)) && bunk.at(s)) { if (s !== slot) choose(s); bunk.use(s); } else { choose(s); snd.play('scan', { vol: 0.35 }); } draw(); },
     view(camera, dt) {
       k = clamp(k + (on ? dt : -dt) / 0.9, 0, 1); if (!k) return; const e = k * k * (3 - 2 * k), f = THREE.MathUtils.lerp(camera.fov, fv, e); if (Math.abs(camera.fov - f) > 1e-3) { camera.fov = f; camera.updateProjectionMatrix(); }
       if (on) { fit(); const g = 1 - Math.exp(-dt * 5); at.lerp(goal, g); q.slerp(goalQ, g); fv += (fovOf() - fv) * g; if ((T -= dt) < 0) { T = 0.1; draw(); } } camera.position.lerp(at, e); camera.quaternion.slerp(q, e); camera.updateMatrixWorld();
