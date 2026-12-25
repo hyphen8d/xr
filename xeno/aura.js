@@ -15,7 +15,8 @@ export function createAura({ scene, U, rig, things, ground, pad }) {
       void main() { vQ = position.xy; vC = aTint.rgb; vK = aTint.w; vE = aEdge; vec3 w = aAt.xyz;
         if (vK < .5) w.xz += vQ * aAt.w; else { vec3 z = normalize(cameraPosition - w), x = normalize(vec3(z.z, 0., -z.x)); w += (x * vQ.x + cross(z, x) * vQ.y - z * .38) * aAt.w; } // a haze sits just behind what it belongs to, so nothing is cut in half by it
        
-        vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
+        vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
+        if (vK < .5 && w.y < .03) { vec4 q = projectionMatrix * viewMatrix * vec4(w + normalize(cameraPosition - w) * .07, 1.); gl_Position.z = q.z / q.w * gl_Position.w; } } // on the floor it also lights the tops of the moss`,
     fragmentShader: `varying vec2 vQ; varying vec3 vC, vW; varying vec4 vE; varying float vK;
       void main() { float d = length(vQ); if (d > 1.) discard; float f = 1. - d, k = vK < .5 ? f * f * (3. - 2. * f) : f * f * f;
         if (vK < .5) { if (vE.z > 0.) k *= smoothstep(vE.z, vE.z * .9, length(vW.xz - vE.xy)); } else k *= smoothstep(vE.x, vE.x + vE.y, vW.y);
