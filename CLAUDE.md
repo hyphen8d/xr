@@ -15,6 +15,7 @@ WebXR games for Colson (a kid) to play on a Meta Quest 3S, served by GitHub Page
 - No camera shake in VR (comfort). Use rumble (`stomp/haptics.js`) and visuals instead.
 - No real foot-stomping mechanics. Use arm and body movement.
 - Button labels are in Title Case. No rooftop billboards.
+- In Xeno, text that explains something ends with a period (or ! or ?), even when it is one short sentence. Titles, buttons, labels and counts never do. `node tools/sentences.cjs` checks it (part of the smoke test).
 - City size N must stay odd (`cityplan.js` uses the middle cell).
 
 ## Checking your change

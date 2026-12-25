@@ -33,7 +33,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   const slow = (dt) => rig.vel.multiplyScalar(Math.exp(-dt * 10));
   const care = () => { // he petted it or played with it: does today count now?
     const was = sizeOf(data), done = careFor(data, quick); save(); if (!done) return; snd.play('unlock', { at: rig.head }); motes.puff(rig.head, { n: 40, color: col, speed: 0.7, size: 0.024, spread: 0.12 });
-    hint.flash(`Day ${data.together} Together`, restless(data) ? 'Something Is Changing. Come Back Tomorrow!' : data.stage < TOP && sizeOf(data) > was ? 'Xeno Grew A Little' : '', { rank: RANK.day }); if (trusts(data, 'come')) hint.want('come');
+    hint.flash(`Day ${data.together} Together`, restless(data) ? 'Something Is Changing. Come Back Tomorrow!' : data.stage < TOP && sizeOf(data) > was ? 'Xeno Grew A Little.' : '', { rank: RANK.day }); if (trusts(data, 'come')) hint.want('come');
   };
   const boost = () => power(data) === 'fast' ? SPEED : 1, floaty = () => power(data) === 'float';
   const day = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -102,7 +102,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
     if (stroke > 0.1) {
       const fav = zone === data.fav || (data.fav === 'top' && zone === 'nose'); joy = Math.min(1, joy + dt * stroke * (fav ? 0.7 : 0.3)); petted += dt * stroke; const sparks = fav && heart.open; if (sparks) heart.pet(dt, stroke, at.palm); else heart.seek(dt); zoneT = fav ? zoneT + dt : 0; snd.pet(stroke);
       if (!sparks && Math.random() < dt * (fav ? 16 : 5) * stroke) motes.puff(at.palm, { n: 1, color: fav ? 0xffd37a : col, speed: 0.12, size: fav ? 0.022 : 0.015, life: 1.3, up: 0.3 });
-      tell('stroke', { zone, dt }); if (fav && zoneT > 1.5 && !data.favFound) { data.favFound = true; save(); snd.play('unlock', { at: rig.head }); snd.say('love'); motes.puff(rig.head, { n: 40, color: 0xffd37a, speed: 0.6, size: 0.024, spread: 0.1 }); hint.flash('You Found Its Favorite Spot!', sparks ? 'Keep Petting It There' : ''); }
+      tell('stroke', { zone, dt }); if (fav && zoneT > 1.5 && !data.favFound) { data.favFound = true; save(); snd.play('unlock', { at: rig.head }); snd.say('love'); motes.puff(rig.head, { n: 40, color: 0xffd37a, speed: 0.6, size: 0.024, spread: 0.1 }); hint.flash('You Found Its Favorite Spot!', sparks ? 'Keep Petting It There.' : ''); }
       if (petted > CUDDLE) { petted = 0; if (data.dayPet < 6) { data.dayPet++; care(); } save(); tell('cuddle'); if (Math.random() < 0.6) snd.say(Math.random() < 0.5 ? 'love' : 'murmur'); hint.done('pet'); }
     }
   }
