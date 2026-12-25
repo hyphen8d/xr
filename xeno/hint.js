@@ -19,7 +19,7 @@ export function createHint({ scene, save, snd, motes, things }) {
   }
   const api = {
     get busy() { return flash > 0; }, get showing() { return now; }, get target() { return now && k > 0.5 && flash <= 0 && POINT[now] ? things.items.find(o => o.kind === POINT[now] && o.state === 'rest' && o.scale > 0.7) || null : null; }, mesh: m, onShow: null, setMode(x) { mode = x; },
-    want(n) { if (!seen[n] && now !== n) next = n; }, done(n) { if (!seen[n]) { seen[n] = true; save.set('hints', seen); } if (now === n) { now = null; } if (next === n) next = null; },
+    want(n) { if (seen[n] || now === n) return; next = n; if ((n === 'crystal' || n === 'moss') && POINT[now]) { now = null; wait = 0.4; } }, done(n) { if (!seen[n]) { seen[n] = true; save.set('hints', seen); } if (now === n) { now = null; } if (next === n) next = null; },
     forget(all) { if (all) for (const n in seen) delete seen[n]; now = next = null; queue.length = 0; }, // dev.js: drop the tip on show; all: he has never seen any
     flash(text, sub) { if (queue.length < 3) queue.push([text, sub]); },
     // face: { p, r } the middle and size of its head (or the egg);  home: is it sitting in front of him?
