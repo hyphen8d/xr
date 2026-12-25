@@ -10,7 +10,7 @@ export const WORDS = {
   dark: ['Xeno Is Out Of Light', 'Feed It Fruit To Grow More Crystals'],
   crystal: ['Your First Crystal!', 'Three Can Wake Something On The Ship'],
   maker: ['Meet The Maker', 'It Turns Crystals Into Gear For Xeno'],
-  jobs: ['The Ship Needs Your Help', 'Every Ship Job Earns You Something'],
+  jobs: ['The Ship Needs Your Help', 'Every Mission Earns You Something'],
 };
 const AFTER = { feed: 'light', crystal: 'crystal' }; // the first time he follows this tip, he is told that word. Someone who has long done it isn't
 const READ = 5; // seconds a card stays
@@ -21,7 +21,7 @@ export function createWords({ hint, own, calm }) {
   return {
     tell, clear() { wait = []; },
     update() {
-      if (!calm()) return; const j = own.awake() && own.job(); if (j) { tell('jobs'); tell('job-' + j.id, [`Ship Job: ${j.name}`, j.how]); } // each new job says what to do
+      if (!calm()) return; const j = own.awake() && own.job(); if (j) { tell('jobs'); tell('job-' + j.id, [`Mission: ${j.name}`, j.how]); } // each new job says what to do
       if (wait.length && !hint.busy) { const { n, card } = wait.shift(); hint.done(key(n)); hint.flash(...card, READ); }
     },
   };
