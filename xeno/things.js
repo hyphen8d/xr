@@ -13,11 +13,13 @@
 //   things.coin(hand)     a crystal out of the jar, on its way to the Maker (maker.js);  things.spent = () => how many he has used
 //   things.owed   crystals still on their way to the jar;  things.gem   their shape and material
 //   things.tidy()         fruit and orb go straight back to their places
+//   a fruit in state 'send' is in Xeno's jaws: meal.js places it. o.tug: still on its stem (pluck.js)
 //   things.recall()       every toy that is out flies back to the stand;  things.out   is one out?;  things.pointStand(ray) is the stand under the pointer, things.nearStand(ray) anywhere on or beside it
 //   a toy that hovers unused for AWAY seconds floats home by itself
 //   things.onThrow(item, speed)  things.onTake(item) taken from the creature's mouth
 import * as THREE from 'three';
 import { fruit, gemGeometry, gemMaterial, jarFootGeometry, jarGlass, orbMaterial, orbStandGeometry, plantGeometry, potGeometry, standCup, standMaterial } from './props.js'; // what they look like
+import { createPluck } from './pluck.js';
 export const FOOD = { gold: 0xffb52e, blue: 0x3f8cff, pink: 0xff4fa8 }, RIPE = ['gold', 'blue']; // pink has no power yet: a closed bud
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const AWAY = 15, WIDE = 0.2, DWELL = 0.35; // seconds a toy waits in the air; how far round the stand's middle still counts as the stand while a toy is out; how long a hand rests there to call
@@ -28,7 +30,7 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
   const plant = new THREE.Group(), stems = new THREE.Group(); plant.position.copy(P.plant); scene.add(plant); plant.add(stems);
   const stuff = standMaterial(), pot = new THREE.Mesh(potGeometry(), stuff); plant.add(pot);
   const slots = [[0.14, 0.2, 0.02], [-0.04, 0.3, -0.03], [-0.15, 0.1, 0.14]].map(([x, y, z]) => V(x, y, z)); // where the fruit hangs, from the middle of the pot's top
-  stems.add(new THREE.Mesh(plantGeometry(slots), stuff));
+  const stalks = new THREE.Mesh(plantGeometry(slots), stuff), pluck = createPluck({ stems: stalks, slots, snd, buzz, motes }); stems.add(stalks);
   // ---- the toy stand, and the crystal jar with its foot: the lower half of the Maker (maker.js)
   const stand = new THREE.Group(); stand.position.copy(P.stand); scene.add(stand); const post = new THREE.Mesh(orbStandGeometry(), stuff); stand.add(post); const cup = standCup(); stand.add(cup); // the lit ring, and the button in the bowl
   const jar = new THREE.Group(); jar.position.copy(P.jar); scene.add(jar); const foot = new THREE.Mesh(jarFootGeometry(), stuff); jar.add(foot);
@@ -86,15 +88,16 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
       let near = null, nd = 9; if (h.on && !h.holding) for (const o of items) { if (o.state === 'held' || o.state === 'fly' || o.state === 'send' || o.scale < 0.7) continue; const d = Math.min(h.tip.distanceTo(o.pos), h.palm.distanceTo(o.pos)) - o.r; if (d < nd) { nd = d; near = o; } }
       if (near?.kind === 'crystal' && nd < 0.06) { api.take(near, h); near = null; }
       const can = near && near.kind !== 'crystal' && nd < (mode === 'vr' ? 0.085 : 0.12); if (can && h.near !== near) buzz(h, 0.15, 12); h.near = can ? near : null;
-      if (can && h.pressed) { const was = near.state; if (near.kind === 'orb' && near !== active) { if (active.state !== 'held') { active.state = 'home'; active.t = 0; } active = near; } near.state = 'held'; near.hand = h; h.holding = near; near.t = 0; buzz(h, 0.6, 40); snd.play(near.kind === 'fruit' && was === 'rest' ? 'foodPop' : 'grab', { at: near.pos }); if (was === 'mouth') api.onTake?.(near); }
-      else if (h.holding && (h.released || !h.on)) { const o = h.holding; drop(o); if (o.kind === 'toy') { o.state = 'hover'; o.t = 0; o.at = o.pos.clone(); snd.play('drop', { at: o.pos }); continue; } o.state = 'free'; o.t = 0; o.touched = false; api.fling(h, o.vel); const sp = o.vel.length(); o.spin.set(Math.random(), Math.random(), Math.random()).multiplyScalar(sp * 1.5); if (sp > 1) { if (o.vel.length() > 6) o.vel.setLength(6); snd.play('throw', { at: o.pos, power: Math.min(1, sp / 5) }); } api.onThrow?.(o, sp); }
+      if (can && h.pressed) { const was = near.state; if (near.kind === 'orb' && near !== active) { if (active.state !== 'held') { active.state = 'home'; active.t = 0; } active = near; } near.state = 'held'; near.hand = h; h.holding = near; near.t = 0; buzz(h, 0.6, 40); if (near.kind === 'fruit' && was === 'rest') pluck.start(near); else snd.play('grab', { at: near.pos }); if (was === 'mouth') api.onTake?.(near); }
+      else if (h.holding && (h.released || !h.on)) { const o = h.holding; drop(o); if (o.tug) { pluck.back(o); o.state = 'rest'; continue; } if (o.kind === 'toy') { o.state = 'hover'; o.t = 0; o.at = o.pos.clone(); snd.play('drop', { at: o.pos }); continue; } o.state = 'free'; o.t = 0; o.touched = false; api.fling(h, o.vel); const sp = o.vel.length(); o.spin.set(Math.random(), Math.random(), Math.random()).multiplyScalar(sp * 1.5); if (sp > 1) { if (o.vel.length() > 6) o.vel.setLength(6); snd.play('throw', { at: o.pos, power: Math.min(1, sp / 5) }); } api.onThrow?.(o, sp); }
     }
     for (const o of [...items]) {
       if (o.state !== 'rest') o.sat = null; if (o.state !== 'home') o.ease = null;
       if (o.state === 'worn' || o.state === 'send' || o.state === 'fly' || o.state === 'back') { if (o.state === 'fly') o.mesh.scale.setScalar(0.036); continue; } if (o.toy === 'disc') glide(o, dt);
       if (o.kind === 'crystal') { o.t += dt; api.guide(o, dt, clock, hands); continue; }
       o.t += dt; if (o.scale < 1) { o.scale = Math.min(1, o.scale + (o.t > 5 ? dt * 0.8 : 0)); if (o.scale > 0 && !o.grew) { o.grew = true; motes.puff(o.pos, { n: 6, color: o.color, speed: 0.15 }); } } else o.grew = false;
-      if (o.state === 'held') { const h = o.hand; o.pos.lerp(a.copy(h.tip).addScaledVector(h.dir, mode === 'vr' ? o.r * 0.35 : 0), Math.min(1, dt * 30)); o.mesh.rotation.y += dt * 0.4; }
+      if (o.state === 'held' && o.tug) pluck.pull(o, seat(o, a), o.hand.tip, dt);
+      else if (o.state === 'held') { const h = o.hand; o.pos.lerp(a.copy(h.tip).addScaledVector(h.dir, mode === 'vr' ? o.r * 0.35 : 0), Math.min(1, dt * 30)); o.mesh.rotation.y += dt * 0.4; }
       else if (o.state === 'rest') { seat(o, a); if (o.sat) o.pos.add(b.copy(a).sub(o.sat)); (o.sat ||= V()).copy(a); /* rides along with what it rests on */ o.pos.lerp(a, Math.min(1, dt * 12)); if (o.kind === 'orb') { o.mesh.rotation.y += dt * 0.5; o.mesh.rotation.z = 0.3; } else if (o.slot >= 0) o.mesh.rotation.set(Math.sin(clock * 0.9 + o.slot * 2) * 0.1, o.slot, 0); }
       else if (o.state === 'free') { // slow, floaty falling with soft bounces
         o.vel.y -= (o.toy === 'disc' ? THREE.MathUtils.lerp(1.6, 0.45, Math.min(1, Math.hypot(o.vel.x, o.vel.z) / 1.6)) : o.kind === 'orb' ? 1.7 : 2.4) * dt; o.vel.multiplyScalar(Math.exp(-dt * 0.18)); o.pos.addScaledVector(o.vel, dt); const r = o.r, f = ground(o.pos.x, o.pos.z) + r, v = o.vel;
@@ -107,7 +110,8 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
       else if (o.state === 'home') { seat(o, a); const d = o.pos.distanceTo(a); o.vel.addScaledVector(b.copy(a).sub(o.pos).normalize(), dt * (6 + o.t * 8)); o.vel.multiplyScalar(Math.exp(-dt * 4)); o.pos.addScaledVector(o.vel, dt); if (d < 0.09 || o.t > 6) { if (o.kind === 'coin') { o.state = 'back'; continue; } o.state = 'rest'; o.vel.set(0, 0, 0); } }
       o.squash += ((o.state === 'mouth' ? o.fit : 1) - o.squash) * Math.min(1, dt * 14); // jaws.js: the orb is resized a little to suit the mouth
       flat(o); if (!o.size) o.mesh.scale.setScalar(Math.max(0.0001, o.kind === 'coin' ? COIN : o.r * o.scale * o.squash * (o.state !== 'rest' ? 1 : api.plea && o.kind === 'fruit' ? 1.3 + 0.2 * Math.sin(clock * 6) : api.beckon === o.kind ? 1.08 + 0.12 * Math.sin(clock * 5) : 1)));
-    }
+      if (o.kind === 'fruit') { pluck.shape(o, dt); o.mesh.visible = o.scale > 0.01; }
+    } pluck.update(dt);
   }
   const api = { gem: { geometry: gemG, material: gemMat }, coming: 0, plea: false, get owed() { return api.coming + items.filter(o => o.kind === 'crystal').length; }, items, add, get cupY() { return cup.position.y; }, addDisc, label, coin, remove, jarAt, set spent(f) { spent = f; setCount(count); }, get orb() { return active; }, collect, get waiting() { return items.find(o => o.kind === 'crystal' && o.state === 'hover') || null; }, plant, stand, P, place, bend: (q) => stems.quaternion.copy(q), float: 0, stands: [], solids: null, setEye, setCount, shed, eat, tidy, recall, pointStand, nearStand, get out() { return items.some(isOut); }, update, seat, fling: () => {}, onCrystal: null, onThrow: null, onTake: null, get count() { return count; } }; setEye(eye); setCount(0); return api;
 }
