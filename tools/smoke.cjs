@@ -268,7 +268,7 @@ function check(name, t) {
       const name = 'xeno/ maker'; console.log(name); let t = await open(browser, base, 'xeno/'); const pet = { born: 1, stage: 4, together: 25, counted: '', light: null, foundOn: '', crystals: 40, meals: ['blue'], fav: 'chin', favFound: true, fetches: 9, day: '2026-12-20', days: 2, dayPet: 0, dayFetch: 0, seen: 1 };
       const boot = async () => { await t.page.waitForFunction(() => window.__xeno && window.__xeno.ready, null, { timeout: 60000 }); await t.page.evaluate(() => __xeno.renderer.setAnimationLoop(null)); await t.page.click('#btnScreen'); };
       try {
-        await t.page.evaluate((p) => { localStorage.setItem('xeno:schema', '2'); localStorage.setItem('xeno:pet', JSON.stringify(p)); }, pet); await t.page.reload(); await boot();
+        await t.page.evaluate((p) => { p.foundOn = __xeno.mind.day(); /* it already found today's crystal, so the count below is exact */ localStorage.setItem('xeno:schema', '2'); localStorage.setItem('xeno:pet', JSON.stringify(p)); }, pet); await t.page.reload(); await boot();
         const r = await t.page.evaluate(() => {
           const X = window.__xeno, V = X.THREE.Vector3, out = {}, run = (s, until) => { for (let i = 0; i < s * 30; i++) { X.step(1 / 30); if (until?.()) return true; } return !until; }; run(12, () => X.state === 'home');
           const pay = (n) => { for (let i = 0; i < n; i++) { X.maker.tap('bowl'); run(1); } }, pick = (id) => { while (X.maker.pick.id !== id) X.maker.choose(1); }; pay(3); out.awake = X.own.awake();
