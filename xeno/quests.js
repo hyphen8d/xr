@@ -1,4 +1,4 @@
-// Xeno: one wish a day and the Ship Jobs. mind.js tells what happens; this counts it and hands out the thanks.
+// Xeno: one wish a day and the Missions. mind.js tells what happens; this counts it and hands out the thanks.
 //   const quests = createQuests({ own, data, things, hint, snd, rig, ... })
 //   quests.tell('catch', { float, fast, clean, air, toy })   also 'stroke' (zone), 'doze', 'asks' (Xeno is showing its wish), 'visit' (a new day?)
 //                    'cuddle' (a good long stroke), 'grown' (a crystal came off its tail), 'tug' and 'light' (a round with that toy)
@@ -18,7 +18,7 @@ export const WISHES = {
   tug: { text: 'Play Tug With The Ribbon', need: 1, look: ['ribbon'], when: (d, own) => own.hasToy('ribbon') },
   light: { text: 'Let Xeno Catch The Light Five Times', need: 1, look: ['wand'], when: (d, own) => own.hasToy('wand') },
 };
-const WORK = { cuddle: 'loom', grown: 'corners' }; // what moves a Ship Job along
+const WORK = { cuddle: 'loom', grown: 'corners' }; // what moves a Mission along
 const THANKS = ['spin', 'hop', 'howl'];
 
 export function createQuests({ own, data, things, hint, snd, motes, rig, today, cheer, color, onToy, word = () => {} }) {
@@ -34,8 +34,8 @@ export function createQuests({ own, data, things, hint, snd, motes, rig, today, 
     s.wish.done = today(); const kind = THANKS[s.wishes++ % THANKS.length]; own.keep(); snd.play('unlock', { at: rig.head }); motes.puff(rig.head, { n: 40, color: 0xffd37a, speed: 0.7, size: 0.024, spread: 0.1 }); hint.flash('Wish Granted!', 'Xeno Made You A Crystal'); cheer(kind);
     setTimeout(() => things.shed(rig.head.clone(), color()), 900);
   }
-  function work(id) { // one step of the Ship Job he is on, if this is it
-    const j = own.job(), done = own.step(id); if (done) { snd.play('gift'); hint.flash('Ship Job Done!', `You Got The ${TOYS[done.toy]}`); onToy(done.toy); } else if (j?.id === id) hint.flash(j.name, `${s.jobN} Of ${j.need} ${j.did || j.text}`);
+  function work(id) { // one step of the Mission he is on, if this is it
+    const j = own.job(), done = own.step(id); if (done) { snd.play('gift'); hint.flash('Mission Complete!', `You Got The ${TOYS[done.toy]}`); onToy(done.toy); } else if (j?.id === id) hint.flash(j.name, `${s.jobN} Of ${j.need} ${j.did || j.text}`);
   }
   function tell(what, e) {
     if (what === 'visit') { day(); nudge(); return; } const w = now(), id = w && s.wish.id;
@@ -50,6 +50,6 @@ export function createQuests({ own, data, things, hint, snd, motes, rig, today, 
   return {
     tell, nudge, update(dt) { clock += dt; },
     wish() { const w = now(); if (!w) return null; return w.look.map(k => k === 'toy' ? things.orb.pos : things.items.find(o => o.food === k || o.toy === k)?.pos).filter(Boolean); },
-    line() { const w = now(), j = own.job(); if (w) return `Wish: ${w.text}${w.need > 1 ? ` ${s.wish.n}/${w.need}` : ''}`; return j?.text ? `Ship Job: ${j.text} ${s.jobN}/${j.need}` : ''; },
+    line() { const w = now(), j = own.job(); if (w) return `Wish: ${w.text}${w.need > 1 ? ` ${s.wish.n}/${w.need}` : ''}`; return j?.text ? `Mission: ${j.text} ${s.jobN}/${j.need}` : ''; },
   };
 }
