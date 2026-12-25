@@ -15,7 +15,7 @@ export const WAKE = 3; // crystals that start the Maker
 export const JOBS = [  // one at a time; own.job is the one he is on
   { id: 'maker', name: 'Start The Maker', need: WAKE },
   { id: 'air', name: 'Clear The Air', need: 5, text: 'Floating Catches', toy: 'disc' },
-  { id: 'loom', name: 'Warm The Loom', need: 4, text: 'Long Cuddles', toy: 'ribbon' },
+  { id: 'loom', name: 'Pet Xeno', need: 4, text: 'Pet Xeno Until It Shines', did: 'Times It Shone', toy: 'ribbon' },
   { id: 'corners', name: 'Light The Dark Corners', need: 2, text: 'Crystals Grown', toy: 'wand' },
 ];
 export const TOYS = { disc: 'Glide Disc', ribbon: 'Tug Ribbon', wand: 'Light Wand' };

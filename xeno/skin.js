@@ -9,6 +9,7 @@ export const skinUniforms = () => ({
   uTouch: { value: [new THREE.Vector4(0, -9, 0, 0), new THREE.Vector4(0, -9, 0, 0)] }, // world position and strength of each hand
   uWave: { value: new THREE.Vector2(9, 0) }, uWaveColor: { value: new THREE.Color(1, 1, 1) }, // z in body units, strength
   uLit: { value: new THREE.Vector3(0, 0, 0) }, uLitColor: { value: new THREE.Color(1, 1, 1) }, // light from fruit inside the body: how full it is behind and in front of a line, and that line's z in body units
+  uWarm: { value: new THREE.Vector3(-9, 0, 0) }, // violet light in its marks (warm.js): lit up to this height (y in body units), strength, and the shine when it is full
   uFlash: { value: 0 }, uScale: { value: 1 },
   uSkinA: { value: [0, 0, 0].map(() => new THREE.Color()) }, uSkinB: { value: [0, 0, 0].map(() => new THREE.Color()) }, uPatA: { value: 0 }, uPatB: { value: 0 }, uSweep: { value: -9 }, // the skin before and after, and how far the change has come (z in body units)
 });
@@ -44,7 +45,7 @@ export function skinMaterial(U) {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vInfo; varying vec3 vSpot; varying vec2 vMark; varying vec3 vRest; varying vec3 vRestN; varying vec3 vWorld; uniform sampler2D uScales; uniform float uHide;
-      uniform vec3 uGlow, uWaveColor; uniform float uPower, uTime, uFlash, uScale; uniform vec4 uTouch[2]; uniform vec2 uWave; uniform vec3 uLit, uLitColor;
+      uniform vec3 uGlow, uWaveColor; uniform float uPower, uTime, uFlash, uScale; uniform vec4 uTouch[2]; uniform vec2 uWave; uniform vec3 uLit, uLitColor, uWarm;
       uniform vec3 uSkinA[3], uSkinB[3]; uniform float uPatA, uPatB, uSweep;
       vec3 dressed(vec3 c, vec3 dk, vec3 md, vec3 lt, float pat, vec3 p) {
         if (pat < 0.5) return c; float l = dot(c, vec3(0.3, 0.6, 0.1)); vec3 o = mix(mix(dk, md, smoothstep(0.0, 0.14, l)), lt, smoothstep(0.3, 0.62, l));
@@ -85,6 +86,9 @@ export function skinMaterial(U) {
             float pale = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); vec3 deep = diffuseColor.rgb * mix(diffuseColor.rgb / max(0.05, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))), vec3(1.0), 0.2) * 0.85; deep = mix(deep, deep * uLitColor * 1.1, 0.75 * smoothstep(0.15, 0.6, pale)); float glow = full * sqrt(full); // pale skin, like the belly, lets the most light through
             diffuseColor.rgb = mix(diffuseColor.rgb, deep, min(1.0, full * 1.4) * (1.0 - gum)); e *= 1.0 - 0.35 * full;
             e += uLitColor * glow * beat * (0.55 * edge + 1.1 * vein + 0.75 * smoothstep(0.15, 0.6, pale) * (1.0 - lit)) + mix(uLitColor, vec3(1.0), 0.25) * glow * lit * beat * 0.9; }
+          { float a = vRest.y - uWarm.x, m = min(1.0, lit) * uWarm.y; vec3 v = vec3(0.62, 0.36, 1.0); // stroked: its marks go dark, then light up one by one in violet behind a thin bright line
+            diffuseColor.rgb *= 1.0 - 0.8 * m; e = mix(e, mix(uGlow * 0.15, v * (1.15 + 0.5 * uWarm.z), 1.0 - smoothstep(-0.02, 0.02, a)), m);
+            e += v * skinny * uWarm.y * (0.9 * exp(-pow(a * 30.0, 2.0)) * (1.0 - uWarm.z) + 1.5 * rim * uWarm.z); }
           e += uGlow * exp(-pow((vRest.z - uSweep) * 14.0, 2.0)); e *= 1.0 - 0.85 * gum; totalEmissiveRadiance += e; totalEmissiveRadiance = mix(totalEmissiveRadiance, uGlow * 0.6 + 0.9, uFlash); }`);
   };
   m.userData.hide = own.uHide; return m;
