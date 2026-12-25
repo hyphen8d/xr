@@ -111,8 +111,8 @@ export function createRibbon({ things, rig, snd, motes, buzz, hint, player, U })
       want.neck = -0.35; want.fins = 1; want.tail = 0.9; want.grin = 0.6; want.pitch = 0; want.drop = 0; want.headRoll = 0; want.mouth = 0; want.reach = null; const way = [[1.5, -2.6], [-1.2, -2.4]][lap]; if (way && t < 6) { want.look = null; if (kit.go(b.set(way[0], 0, way[1]).clone(), (1.7 + rig.size * 1.3) * kit.boost(), dt, 0.5)) lap++; return true; }
       if (t < 12 && !(kit.go(kit.home(c), 1.5 + rig.size * 1.4, dt, big ? 0.15 : 0.08) && kit.faceTo(player.head, dt, 5) < 0.3)) return true; go('give');
     }
-    if (phase === 'give') { // opens its jaws, and the ribbon drifts up in front of him
-      kit.slow(dt); kit.attend(); want.neck = 0; want.pitch = 0.15; want.fins = 0.8; if (t < 0.5) return true; want.mouth = 0.5; letGo(); item.state = 'hover'; item.t = 0; item.at = V(0.17, player.eye - 0.36, -0.42); snd.play('drop', { at: rig.grip }); motes.puff(rig.grip, { n: 12, color: item.color, speed: 0.3, size: 0.018 }); rest = 0.3; go('done'); return true;
+    if (phase === 'give') { // opens its jaws, and the ribbon floats out to him (jaws.js)
+      kit.slow(dt); kit.attend(); want.neck = 0; want.pitch = 0.15; want.fins = 0.8; if (t < 0.5) return true; want.mouth = 0.5; letGo(); things.letGo(item); rest = 0.3; go('done'); return true;
     }
     kit.slow(dt); kit.attend(); want.pitch = 0.35; want.neck = -0.4; want.fins = 1; want.mouth = 0; kit.look.copy(item.pos); return t < 2 && item.state === 'hover'; // ready for another go
   }
