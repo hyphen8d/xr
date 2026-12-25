@@ -8,6 +8,7 @@ export const skinUniforms = () => ({
   uGlow: { value: new THREE.Color(0x4dffd2) }, uPower: { value: 1 }, uTime: { value: 0 },
   uTouch: { value: [new THREE.Vector4(0, -9, 0, 0), new THREE.Vector4(0, -9, 0, 0)] }, // world position and strength of each hand
   uWave: { value: new THREE.Vector2(9, 0) }, uWaveColor: { value: new THREE.Color(1, 1, 1) }, // z in body units, strength
+  uLit: { value: new THREE.Vector3(0, 0, 0) }, uLitColor: { value: new THREE.Color(1, 1, 1) }, // light from fruit inside the body: how full it is behind and in front of a line, and that line's z in body units
   uFlash: { value: 0 }, uScale: { value: 1 },
 });
 
@@ -35,7 +36,7 @@ export function skinMaterial(U) {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vInfo; varying vec3 vSpot; varying vec2 vMark; varying vec3 vRest; varying vec3 vRestN; varying vec3 vWorld; uniform sampler2D uScales; uniform float uHide;
-      uniform vec3 uGlow, uWaveColor; uniform float uPower, uTime, uFlash, uScale; uniform vec4 uTouch[2]; uniform vec2 uWave;`)
+      uniform vec3 uGlow, uWaveColor; uniform float uPower, uTime, uFlash, uScale; uniform vec4 uTouch[2]; uniform vec2 uWave; uniform vec3 uLit, uLitColor;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float hard = step(0.5, vInfo.y) * step(vInfo.y, 2.5); roughnessFactor = mix(roughnessFactor, 0.16, hard); if (vInfo.y > 2.5 && vInfo.y < 3.5) roughnessFactor = 0.25;
         float skinny = 1.0 - step(0.5, vInfo.y);
@@ -61,6 +62,7 @@ export function skinMaterial(U) {
           e += (uGlow * 0.22 + vec3(0.05, 0.10, 0.2)) * rim * (0.6 + 0.4 * uPower) * (1.0 - gum) * step(vInfo.y, 3.5);
           for (int i = 0; i < 2; i++) { float d = length(vWorld - uTouch[i].xyz) / (0.2 * max(0.45, uScale)); float w = exp(-d * d * 1.6) + 0.45 * exp(-pow((d - fract(uTime * 0.9) * 2.4) * 4.0, 2.0)) * (1.0 - fract(uTime * 0.9)); e += uGlow * w * uTouch[i].w * (0.28 + lit); }
           float wv = exp(-pow((vRest.z - uWave.x) * 5.0, 2.0)) * uWave.y; e += uWaveColor * wv * (0.55 + lit);
+          { float full = mix(uLit.x, uLit.y, smoothstep(-0.05, 0.05, vRest.z - uLit.z)), face = clamp(dot(normal, V), 0.0, 1.0); full *= step(vInfo.y, 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, uLitColor * (0.35 + 0.5 * dot(diffuseColor.rgb, vec3(0.33))), 0.9 * pow(full, 0.55)); e *= 1.0 - 0.5 * full; e += uLitColor * full * (0.12 + 0.6 * face * face) * (0.92 + 0.08 * sin(uTime * 2.2)); } // it shines from the inside, like a lantern
           e *= 1.0 - 0.85 * gum; totalEmissiveRadiance += e; totalEmissiveRadiance = mix(totalEmissiveRadiance, uGlow * 0.6 + 0.9, uFlash); }`);
   };
   m.userData.hide = own.uHide; return m;

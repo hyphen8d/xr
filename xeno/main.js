@@ -39,7 +39,7 @@ if (Q.has('stage')) { const s = clamp(+Q.get('stage') || 1, 1, 4); Object.assign
 if (Q.has('away')) { data.born ||= 1; data.seen = Date.now() - (+Q.get('away') || 1) * 864e5; data.day = 'before'; }
 if (Q.has('days')) Object.assign(data, { born: data.born || 1, together: clamp(+Q.get('days') || 0, 0, 99), counted: '', day: 'before' });
 data.together = Math.max(data.together || 0, DAYS[data.stage - 1]); // test links read a save that was never converted
-const save = () => { data.crystals = things.count; Save.set('pet', data); };
+const save = () => { data.crystals = things.count + things.owed; Save.set('pet', data); };
 const U = skinUniforms(), rig = createRig({ scene, U }), ship = createShip({ scene, renderer }), motes = createMotes(scene);
 { // soft reflections of a violet room with a bright window, for wet skin, glass and crystals
   const p = new THREE.PMREMGenerator(renderer), s = new THREE.Scene(), box = (c, k, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); };
