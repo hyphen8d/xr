@@ -17,7 +17,7 @@ const star = (r, d) => { const s = new THREE.Shape(); for (let i = 0; i < 10; i+
 
 const MODELS = {
   goggles() { // pushed up on the forehead
-    const parts = [[at(new THREE.TorusGeometry(1, 0.075, 6, 32), [0, 0.4, -0.02], [Math.PI / 2 - 0.42, 0, 0], [1.0, 1.02, 1.9]), LEATHER]];
+    const gap = 0.42, parts = [[at(new THREE.TorusGeometry(1, 0.075, 6, 32, Math.PI * 2 - gap * 2).rotateZ(Math.PI / 2 + gap) /* the strap ends inside the cups: whole, it cut through the lenses */, [0, 0.4, -0.02], [Math.PI / 2 - 0.42, 0, 0], [1.0, 1.02, 1.9]), LEATHER]];
     for (const x of [-1, 1]) {
       const p = [x * 0.34, 0.8, 0.86], r = [-0.62, x * 0.22, 0];
       parts.push([at(new THREE.TorusGeometry(0.27, 0.07, 7, 20), p, r), BRASS, 0.12], [at(new THREE.CylinderGeometry(0.29, 0.33, 0.16, 20, 1, true).rotateX(Math.PI / 2).translate(0, 0, -0.08), p, r), LEATHER], [at(new THREE.SphereGeometry(0.27, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.35), p, r), 0x3fd8e8, 0.45]);
@@ -26,9 +26,9 @@ const MODELS = {
     parts.push([at(new THREE.TorusGeometry(0.1, 0.035, 6, 12, Math.PI), [0, 0.86, 0.9], [-0.5, 0, 0]), BRASS]); return parts;
   },
   cap() { // worn a little to one side
-    const T = [0.06, 0.62, 0.08], tilt = [0.02, 0, -0.1], put = (g) => at(g, T, tilt), peak = new THREE.CircleGeometry(0.62, 26, 0, Math.PI); peak.rotateX(Math.PI / 2 + 0.1); { const p = peak.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - p.getX(i) ** 2 * 0.2); peak.computeVertexNormals(); }
+    const T = [0.06, 0.62, 0.21] /* far enough forward to cover the gem on the brow */, tilt = [0.02, 0, -0.1], put = (g) => at(g, T, tilt), peak = new THREE.CircleGeometry(0.62, 26, 0, Math.PI).scale(1, 1.2, 1); peak.rotateX(Math.PI / 2 + 0.1); { const p = peak.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - p.getX(i) ** 2 * 0.2); peak.computeVertexNormals(); }
     const parts = [[put(lathe([[0.6, 0], [0.62, 0.12], [0.6, 0.26]])), 0x141a3c], [put(lathe([[0.6, 0.26], [0.78, 0.44], [0.8, 0.52], [0.7, 0.58], [0.3, 0.6], [0, 0.6]])), NAVY], [put(new THREE.TorusGeometry(0.61, 0.03, 4, 28).rotateX(Math.PI / 2).translate(0, 0.25, 0)), BRASS, 0.25], [put(new THREE.TorusGeometry(0.795, 0.02, 4, 28).rotateX(Math.PI / 2).translate(0, 0.49, 0)), BRASS, 0.15]];
-    parts.push([put(at(peak, [0, 0.12, 0.42])), 0x141a3c], [put(at(star(0.15, 0.04), [0, 0.32, 0.66], [-0.3, 0, 0])), STAR, 0.7]); for (const x of [-1, 1]) parts.push([put(new THREE.SphereGeometry(0.045, 8, 6).translate(x * 0.55, 0.14, 0.32)), BRASS, 0.3]); return parts;
+    parts.push([put(at(peak, [0, 0.12, 0.28])), 0x141a3c], [put(at(star(0.15, 0.04), [0, 0.32, 0.66], [-0.3, 0, 0])), STAR, 0.7]); for (const x of [-1, 1]) parts.push([put(new THREE.SphereGeometry(0.045, 8, 6).translate(x * 0.55, 0.14, 0.32)), BRASS, 0.3]); return parts;
   },
   collar() { // its lights are the colour of Xeno's own
     const parts = [[new THREE.TorusGeometry(1.06, 0.13, 6, 32).rotateX(Math.PI / 2).scale(1, 1.5, 1), 0x2b2458]]; for (const y of [-0.17, 0.17]) parts.push([new THREE.TorusGeometry(1.1, 0.035, 5, 32).rotateX(Math.PI / 2).translate(0, y, 0), BRASS, 0.15]);
@@ -53,7 +53,7 @@ export function createWear({ scene, things, rig, U, own, snd, motes, buzz, mat, 
   const list = [], a = V(), b = V(), seatP = V(), seatQ = new THREE.Quaternion(), fits = {}; let body = null, sweep = -9;
   function refit() { // where things sit on this body
     const A = body = rig.anatomy, P = A.P, dir = P.neck2.clone().sub(P.neck1).normalize(), mid = P.neck1.clone().lerp(P.neck2, THREE.MathUtils.lerp(0.1, 0.45, A.a));
-    fits.hat = { bone: rig.I.head, p: A.H.clone().sub(P.head), q: new THREE.Quaternion(), k: A.R }; fits.neck = { bone: rig.I.neck1, p: mid.sub(P.neck1), q: new THREE.Quaternion().setFromUnitVectors(Y, dir), k: THREE.MathUtils.lerp(0.245, 0.215, A.a) }; tintLids();
+    fits.hat = { bone: rig.I.head, p: A.H.clone().sub(P.head), q: new THREE.Quaternion(), k: A.R }; fits.neck = { bone: rig.I.neck1, p: mid.sub(P.neck1), q: new THREE.Quaternion().setFromUnitVectors(Y, dir), k: THREE.MathUtils.lerp(0.245, 0.215, A.a) * Math.max(1, 1.2 - A.a * 0.21) }; /* small ones have thicker necks */ fits.neck.p.addScaledVector(V(0, 0, -1).applyQuaternion(fits.neck.q), fits.neck.k * 0.06); tintLids();
   }
   function seat(slot) { const f = fits[slot], bone = rig.bones[f.bone]; seatP.copy(f.p).applyMatrix4(bone.matrixWorld); bone.getWorldQuaternion(seatQ).multiply(f.q); return f.k * rig.size; }
   // ---- skins
