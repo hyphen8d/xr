@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { fbm, noise } from './shipkit.js';
 
-export const KIND = { plain: 0, horn: 1, brass: 2, cloth: 3, leather: 4, lacquer: 5, leaf: 6 };
+export const KIND = { plain: 0, horn: 1, brass: 2, cloth: 3, leather: 4, lacquer: 5, leaf: 6, moss: 7 };
 const BY_COLOR = { 0xd9a441: 'brass', 0xffb066: 'brass', 0x6b3a2a: 'leather', 0x141a3c: 'leather', 0x2b2458: 'leather', 0x27346e: 'cloth', 0xf3e7cf: 'cloth', 0x8a2f6b: 'cloth', 0x9d3a7b: 'cloth', 0x8d6f86: 'horn', 0x2a2550: 'lacquer', 0x5b4aa8: 'lacquer', 0x3a2f8a: 'lacquer' };
 export const finishOf = (color) => KIND[BY_COLOR[color]] || 0;
 
@@ -50,12 +50,14 @@ export function wearFinish(s, grain = 1) {
         else if (f < 3.5) { c *= .5 + .75 * gr.r; c *= 1. + .25 * m; grH.r = .35; grR = 2.2; grM = 0.; }
         else if (f < 4.5) { c *= .65 + .42 * gr.g; c *= 1. + .5 * m; grH.g = .3; grR = 1.5; grM = 0.; }
         else if (f < 5.5) { c = mix(c * (.6 + .8 * gr.a), c * vec3(1.9, 1.1, 1.5), smoothstep(.5, .85, gr.a) * .7); float ln = smoothstep(.13, .03, gr.g) * smoothstep(.5, .62, gr.a); c = mix(c, vec3(.95, .6, .26), ln * .8); grR = .55 + .3 * gr.a; }
+        else if (f > 6.5) { vec4 fz = texture2D(uGrain, vP.zy * 3.) * w.x + texture2D(uGrain, vP.xz * 3.) * w.y + texture2D(uGrain, vP.xy * 3.) * w.z; c *= .55 + .9 * fz.a; c *= 1. + .5 * m; grH.a = .3; grR = 3.; grM = 0.; }
         else { c *= .8 + .4 * gr.b; c *= 1. + .3 * m; grH.b = .2; }
         diffuseColor.rgb = c; }`)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * grR, .12, 1.);')
     .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (grM >= 0.) metalnessFactor = grM;')
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { bool ax = w.x > w.y && w.x > w.z, ay = !ax && w.y > w.z; vec2 q = ax ? vP.zy : ay ? vP.xz : vP.xy; const float E = 1.5 / 256.; // the slope of the grain on the side that faces us most
+      { bool ax = w.x > w.y && w.x > w.z, ay = !ax && w.y > w.z; vec2 q = ax ? vP.zy : ay ? vP.xz : vP.xy; if (vFin > 6.5) q *= 3.; const float E = 1.5 / 256.; // the slope of the grain on the side that faces us most
         float h0 = dot(texture2D(uGrain, q), grH); vec2 g = vec2(dot(texture2D(uGrain, q + vec2(E, 0.)), grH), dot(texture2D(uGrain, q + vec2(0., E)), grH)) - h0; g *= 5. * clamp(max(w.x, max(w.y, w.z)) * 2. - .8, 0., 1.);
-        vec3 t = normalMatrix * (ax ? vec3(0., g.y, g.x) : ay ? vec3(g.x, 0., g.y) : vec3(g.x, g.y, 0.)); t *= 1. / max(1e-6, length(normalMatrix * vec3(.577))); normal = normalize(normal - t + normal * dot(t, normal)); }`);
+        vec3 t = normalMatrix * (ax ? vec3(0., g.y, g.x) : ay ? vec3(g.x, 0., g.y) : vec3(g.x, g.y, 0.)); t *= 1. / max(1e-6, length(normalMatrix * vec3(.577))); normal = normalize(normal - t + normal * dot(t, normal));
+        if (vFin > 6.5) { float rim = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.); diffuseColor.rgb *= 1. + .9 * rim * rim; } } // moss is fuzzy: its edges catch the light`);
 }

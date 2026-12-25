@@ -33,6 +33,7 @@ export function createBunk({ scene, U, own, save, blank, motes, snd, buzz, fx, r
     still.geometry.dispose(); still.geometry = craft(parts); const h = !flying('hook') && at('hook'); swing.visible = !!h; if (h) { swing.geometry.dispose(); swing.geometry = craft(partsOf(h.id)); }
     effects();
   }
+  const under = new THREE.Matrix4().makeTranslation(-0.65, BUNK.top + 0.004, -0.02).scale(V(0.74, 1, 1.12)).premultiply(M); // the pillow's soft shadow
   const flowers = FLOWERS.map(p => toRoom(V(...p).add(V(...SPOTS.bed.p))));
   function effects() { const on = (k) => !flying(k) && at(k); fx.lamp(s.lit && on('lamp') ? at('lamp').id : null); fx.sky(on('dial') ? at('dial').id : null); if (!on('shelf')) fx.tunes.stop(); if (on('hook')?.id !== 'jar' && fx.flies.out) fx.flies(false, mids.hook); picture(); }
   // ---- the picture of Xeno in the frame
@@ -83,7 +84,7 @@ export function createBunk({ scene, U, own, save, blank, motes, snd, buzz, fx, r
     const l = ray.clone().applyMatrix4(M.clone().invert()), hit = l.intersectBox(new THREE.Box3(V(-1.03, 0.05, -0.5), V(1.03, 0.62, 0.55)), a) || l.intersectBox(new THREE.Box3(V(-1.03, 0.4, -0.5), V(1.03, 1.75, -0.38)), a); if (!hit) return null; const slot = hit.y < 0.63 && hit.y > 0.34 ? 'bed' : null; a.copy(hit).applyMatrix4(M); return { kind: 'bunk', slot, p: a.clone(), d: a.distanceTo(ray.origin) };
   }
   api = {
-    s, mids, group, bloom: 0, nudge(v) { swingV += v; }, onPut: null, onUse: null, at, isIn: (id) => at(it(id)?.slot)?.id === id, slotOf: (id) => it(id).slot, owned: (slot) => GOODS.filter(g => g.slot === slot && own.has(g.id)), label: (slot) => (at(slot) ? ACT[at(slot).id] : null), busy: () => flights.length > 0,
+    s, mids, group, bloom: 0, nudge(v) { swingV += v; }, onPut: null, onUse: null, at, isIn: (id) => at(it(id)?.slot)?.id === id, slotOf: (id) => it(id).slot, shade: (mesh, i) => mesh.setMatrixAt(i, under), owned: (slot) => GOODS.filter(g => g.slot === slot && own.has(g.id)), label: (slot) => (at(slot) ? ACT[at(slot).id] : null), busy: () => flights.length > 0,
     deliver(g, from) { fly(g, from, 2.6); }, put(id) { const g = it(id); if (!own.has(id) || api.isIn(id)) return; snd.play('drop', { at: drawer() }); fly(g, drawer(), 1.1); }, away(slot) { if (!at(slot)) return; delete s.in[slot]; keep(); snd.play('drop', { at: drawer() }); motes.puff(mids[slot], { n: 12, color: 0xcfc8ff, speed: 0.3, size: 0.016 }); draw(); },
     refresh() { if (!blank) { const o = save.json('bunk', null) || {}; Object.assign(s, { in: { ...o.in }, lit: o.lit !== false, pic: o.pic || null }); } for (const k of SLOTS) if (!at(k)) { const g = GOODS.find(g => g.slot === k && own.has(g.id)); if (g) s.in[k] = g.id; else delete s.in[k]; } keep(); drawn = ''; draw(); }, use, snap, update, point,
   }; draw(); return api;

@@ -100,8 +100,8 @@ export function createBunkFx({ scene, ship, motes, snd }) {
 
   // ---------------- flowers on the moss blanket
   let bed = null, spots = null, open = 0, wantK = 0; const M = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UP = V(0, 1), s3 = V(), TINTS = [0xffb3c8, 0xfff0b0, 0xb9c8ff, 0xffffff];
-  function buildBed() { // five petals round a yellow button, 14 triangles
-    const p = [], c = []; const put = (col3, ...v) => { for (const x of v) { p.push(...x); c.push(...col3); } }; for (let i = 0; i < 5; i++) { const t = i / 5 * TAU, r = (n, w, y) => [cos(t + w) * n, y, sin(t + w) * n]; put([1, 1, 1], r(0.12, 0, 0.12), r(0.72, -0.44, 0.34), r(1, 0, 0.4), r(0.12, 0, 0.12), r(1, 0, 0.4), r(0.72, 0.44, 0.34)); } for (let i = 0; i < 4; i++) { const t = i / 4 * TAU, n = t + TAU / 4; put([1, 0.62, 0.1], [cos(t) * 0.26, 0.16, sin(t) * 0.26], [0, 0.34, 0], [cos(n) * 0.26, 0.16, sin(n) * 0.26]); }
+  function buildBed() { // five round petals lying nearly flat round a yellow button, 19 triangles
+    const p = [], c = []; const put = (col3, ...v) => { for (const x of v) { p.push(...x); c.push(...col3); } }; for (let i = 0; i < 5; i++) { const t = i / 5 * TAU, r = (n, w, y) => [cos(t + w) * n, y, sin(t + w) * n], a = r(0.12, 0, 0.14); put([1, 1, 1], a, r(0.95, 0.2, 0.2), r(0.72, 0.5, 0.18), a, r(0.95, -0.2, 0.2), r(0.95, 0.2, 0.2), a, r(0.72, -0.5, 0.18), r(0.95, -0.2, 0.2)); } for (let i = 0; i < 4; i++) { const t = i / 4 * TAU, n = t + TAU / 4; put([1, 0.62, 0.1], [cos(t) * 0.26, 0.16, sin(t) * 0.26], [0, 0.26, 0], [cos(n) * 0.26, 0.16, sin(n) * 0.26]); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); bed = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }), FLOWERS); bed.frustumCulled = false; bed.name = 'bunk-flowers'; bed.visible = false; scene.add(bed);
   }
   function flower(k, at) { wantK = clamp(k); if (at && at !== spots) { spots = at; if (bed) bed.count = min(FLOWERS, at.length); } }
