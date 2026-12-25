@@ -13,6 +13,7 @@ Everything runs in the browser, so there's nothing to install. The games also wo
 | Kaiju Stomp | [/xr/stomp/](https://hyphen8d.github.io/xr/stomp/) | Be a giant monster and smash a tiny city |
 | Blossom Pond | [/xr/pond/](https://hyphen8d.github.io/xr/pond/) | Breathe with a glowing blossom in a cherry blossom garden |
 | Runaway Robot | [/xr/robot/](https://hyphen8d.github.io/xr/robot/) | Pump your arms to run a winding chase track: duck, climb, combo, dodge goofy drones |
+| Xeno (alpha) | [/xr/xeno/](https://hyphen8d.github.io/xr/xeno/) | Hatch an alien egg, look after the creature inside and watch it grow into a giant beast |
 | Chess With Old Tock | [/chess/](https://hyphen8d.github.io/chess/) | Learn chess at a clockwork robot's table: a refresher on every piece, and full games against him. Lives in its own repository, [hyphen8d/chess](https://github.com/hyphen8d/chess) |
 
 ---
@@ -282,6 +283,30 @@ Open [`/xr/pond/?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) once and a *
 
 The test links for Blossom Pond are listed under [Test links](#test-links) below.
 
+## Xeno (Alpha 1)
+
+An alien virtual pet. You wake on a quiet ship next to an egg that has chosen you. Warm it with your hands, meet what hatches, and look after it while it grows from a cat-sized Hatchling into a Titan that lowers its head to be stroked. It lives on light: whatever it eats glows through its skin and comes out as a crystal, so there is nothing to clean up. It never gets ill, never runs away, and is only ever happier to see you after a break.
+
+### What you can do
+
+- **Hatch it.** Hold your hands close to the egg. The veins light up, it wobbles, cracks and opens.
+- **Stroke it.** Its skin glows under your hand, it leans in, closes its eyes and purrs (the controllers purr too). Every Xeno has one favorite spot to find.
+- **Feed it.** Pick a glowing fruit from the plant on your left and hold it near its mouth. Gold, blue and pink fruit slowly change the color of its glow. It has room for 4, and one place frees up every 40 minutes.
+- **Play fetch.** Throw the orb from the stand on your right. Things fall slowly here, so it chases, leaps and catches it in the air, then brings it back.
+- **Collect crystals.** Touch one, or leave it and it floats into the jar by itself. They will pay for outfits later.
+- **Watch it grow.** The ring in the floor fills as you care for it. Hatchling, Cub (first visit), Prowler (after a few days) and Titan (about a week or two). Come back each day for a small gift.
+
+### How to play
+
+- **Headset:** bare hands work best (pinch or make a fist to grab), and controllers work too (grip or trigger; right stick turns, left stick steps). Everything stands within reach, at a height that suits you sitting or standing.
+- **Computer, iPad or phone:** press and drag on Xeno to stroke it, drag a fruit to its mouth, drag the orb and flick up to throw it, drag anywhere else to look around.
+
+### How it is made
+
+`sculpt.js` melts soft shapes into one smooth mesh, `anatomy.js` says which shapes at each age, `skin.js` is the glow and the eyes, `rig.js` the movement, `mind.js` what it wants. `things.js` is the fruit, orb and crystals, `egg.js` the egg, `hands.js` the gloves, `ship.js` the room, `audio.js` every sound, `hint.js` the tips, and `save.js` the saved progress (`xeno:pet`). The next body is sculpted in small bites while you play, so growing never freezes the headset. The hand shape in `lib/hand.js` is from the WebXR Input Profiles project (MIT).
+
+---
+
 ## Runaway Robot
 
 You're a small robot escaping a junkyard. **Pump your arms like you're running**: the faster your arms swing, the faster the robot runs. Each stage is one long winding **chase track** through the junk, new every run, ending at the glowing **Escape Gate**. There are no dead ends or wrong turns: where the track splits around a junk island, both lanes join again a few metres on. Each stage is about a minute of running. Stage 1 is 380 m, and each next stage is 60 m longer, with things to do a little closer together and slightly faster drones. The end screen shows your time, bolts, best combo and full rows, then **Next Stage**. Upbeat **chase music** follows your arms: it speeds up from 100 to 150 BPM and adds drums, a tune and a sprint arpeggio the faster you run, with a drum-fill sting on your first step and a fanfare at the gate (`robot/music.js`, all made live with Web Audio).
@@ -392,6 +417,7 @@ The hub at [hyphen8d.github.io/xr](https://hyphen8d.github.io/xr/) has one big t
 - [`?paper=1`](https://hyphen8d.github.io/xr/stomp/?paper=1): show The Daily Stomp front page two seconds after you start playing (not saved)
 - [`?closeup=0`](https://hyphen8d.github.io/xr/stomp/?closeup=0): turn off knuckle crumbs and near-face smoke
 - Blossom Pond (none of these save): [`?fast=1`](https://hyphen8d.github.io/xr/pond/?fast=1) one-breath sessions, [`?unlock=1`](https://hyphen8d.github.io/xr/pond/?unlock=1) every streak reward and a full pond, [`?streak=7`](https://hyphen8d.github.io/xr/pond/?streak=7) pretend a 7 day streak, [`?koi=30`](https://hyphen8d.github.io/xr/pond/?koi=30) pretend 30 sessions this month (full, grown pond), [`?min=20`](https://hyphen8d.github.io/xr/pond/?min=20) pretend 20 minutes are done, [`?season=night`](https://hyphen8d.github.io/xr/pond/?season=night) start at night, [`?rain=1`](https://hyphen8d.github.io/xr/pond/?rain=1) start in the rain, [`?hour=22`](https://hyphen8d.github.io/xr/pond/?hour=22) pretend the clock says 22:00 (for Auto), [`?lantern=1`](https://hyphen8d.github.io/xr/pond/?lantern=1) the Gratitude Lantern right after you start, [`?phone=1`](https://hyphen8d.github.io/xr/pond/?phone=1) the phone menu sheet on a computer (`?phone=0` turns it off on a phone), [`?stats=1`](https://hyphen8d.github.io/xr/pond/?stats=1) opens the Stats page with ten weeks of made-up practice. [`?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) shows the Test Tools button (this one does save)
+- Xeno (`?egg`, `?stage`, `?fast` and `?away` never save): [`?egg=1`](https://hyphen8d.github.io/xr/xeno/?egg=1) start from the egg, [`?stage=1`](https://hyphen8d.github.io/xr/xeno/?stage=1) to [`?stage=4`](https://hyphen8d.github.io/xr/xeno/?stage=4) meet it as a Hatchling, Cub, Prowler or Titan, [`?fast=1`](https://hyphen8d.github.io/xr/xeno/?fast=1) grow quickly, [`?away=3`](https://hyphen8d.github.io/xr/xeno/?away=3) the welcome after 3 days away
 - Runaway Robot (`?short`, `?seed`, `?drones`, `?pipes`, `?climb`, `?ramps`, `?bolts` and `?dev` never save): [`?short=1`](https://hyphen8d.github.io/xr/robot/?short=1) a short 120 m track with one drone, [`?seed=42`](https://hyphen8d.github.io/xr/robot/?seed=42) the same track every run, [`?dev=1`](https://hyphen8d.github.io/xr/robot/?dev=1) the Dev panel (toggles and tuning sliders, see Dev mode above), [`?climb=0`](https://hyphen8d.github.io/xr/robot/?climb=0) no crate walls, [`?drones=0`](https://hyphen8d.github.io/xr/robot/?drones=0) no drones, [`?pipes=0`](https://hyphen8d.github.io/xr/robot/?pipes=0) no pipes, [`?ramps=0`](https://hyphen8d.github.io/xr/robot/?ramps=0) no jump pads or slides, [`?music=0`](https://hyphen8d.github.io/xr/robot/?music=0) chase music off (M key toggles it on a computer), [`?touch=1`](https://hyphen8d.github.io/xr/robot/?touch=1) / [`?touch=0`](https://hyphen8d.github.io/xr/robot/?touch=0) the Run pad on or off, [`?bolts=2000`](https://hyphen8d.github.io/xr/robot/?bolts=2000) start with 2000 bolts to try the Garage (nothing is saved)
 - **Test Mode panel on the hub:** tap the version label (bottom right) 5 times quickly, or open [`?test=1`](https://hyphen8d.github.io/xr/?test=1). It has buttons for the test links above (Pond Tools, Everything Unlocked, Max Monster Level, Boss Fight, Sandbox...), so there's nothing to type on the Quest. The links are in [`testmode.js`](testmode.js); add one when a game gets a new test flag.
 

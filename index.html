@@ -122,7 +122,14 @@
   .boltbob { animation: boltbob 1.2s ease-in-out infinite; }
   @keyframes boltbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 
-  @media (min-width: 1100px) { main { max-width: 800px; } } @media (min-width: 1560px) { main { max-width: 1550px; } } /* four tiles: 2 by 2 or 4 across, never 3 and 1 */
+  @media (min-width: 1100px) { main { max-width: 1180px; } } /* five tiles: 3 and 2 across */
+
+  /* Xeno tile: it breathes, blinks, glows and swishes its tail */
+  .xeno .name { color: #4dffd2; }
+  .xeno .info { background: #e6defc; }
+  .xhead { transform-origin: 50% 100%; animation: xhead 3.6s ease-in-out infinite; } @keyframes xhead { 0%, 100% { transform: rotate(-3deg); } 50% { transform: translateY(3px) rotate(4deg); } }
+  .xtail { transform-origin: 0 90%; animation: xtail 1.2s ease-in-out infinite; } @keyframes xtail { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg); } }
+  .xeye { transform-origin: 50% 50%; animation: teyes 4s infinite; } .xglow { animation: lampglow 1.8s ease-in-out infinite; }
 
   /* Chess Quest tile: Old Tock blinks and ticks, the knight hops, the lamps glow and the rank badges swing */
   .chess .name { color: #3fd0c0; }
@@ -326,6 +333,37 @@
       <div class="play">RUN ▶</div>
     </div>
   </a>
+  <a class="game xeno" href="xeno/">
+    <div class="art" style="background: #1a1248;">
+      <div class="prog" id="xenoProg" hidden></div>
+      <svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <!-- the ship's window, a ringed planet -->
+        <rect x="26" y="-30" width="348" height="164" rx="70" fill="#0d0a2c" stroke="#222" stroke-width="16"/><rect x="26" y="-30" width="348" height="164" rx="70" fill="none" stroke="#8a4fd0" stroke-width="8"/>
+        <path d="M70 30h2M110 74h2M96 110h2M150 24h2M200 16h2M330 98h2M348 44h2M238 40h2" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+        <g stroke="#222" stroke-width="4"><circle cx="300" cy="52" r="32" fill="#f0b06a"/><path d="M270 42q30 12 61 0M269 60q32 12 63 0" fill="none" stroke="#c97a4a" stroke-width="5"/><path d="M262 74C226 92 250 98 302 76S376 24 336 34" fill="none" stroke="#ffe2b0" stroke-width="6" stroke-linecap="round"/></g>
+        <path d="M0 176Q200 150 400 176V230H0Z" fill="#5a2f9c" stroke="#222" stroke-width="5"/><ellipse cx="190" cy="208" rx="122" ry="24" fill="#b0508c" stroke="#222" stroke-width="5"/><ellipse cx="190" cy="201" rx="112" ry="17" fill="#c9679f"/>
+        <!-- Xeno -->
+        <g stroke="#222" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+          <path class="xtail" d="M232 176Q282 178 286 138Q288 122 300 118Q306 140 300 158Q286 204 232 200Z" fill="#2a7fc0"/>
+          <path d="M150 204V150Q190 124 230 150V204Z" fill="#27a5b4"/><path d="M168 200Q166 156 190 152Q214 156 212 200Z" fill="#d3f5ea" stroke="none"/>
+          <rect x="140" y="184" width="34" height="24" rx="12" fill="#2b63b4"/><rect x="206" y="184" width="34" height="24" rx="12" fill="#2b63b4"/>
+          <g class="xhead"><path d="M138 84L104 46Q92 74 116 92L92 88Q92 108 124 108ZM242 84L276 46Q288 74 264 92L288 88Q288 108 256 108Z" fill="#8f7bff"/>
+            <path d="M190 52Q258 52 256 106Q254 156 190 156Q126 156 124 106Q122 52 190 52Z" fill="#2fb3bf"/><path d="M134 126Q150 154 190 154Q230 154 246 126Q218 116 190 116Q162 116 134 126Z" fill="#d3f5ea" stroke="none"/>
+            <path d="M184 60l6 -20 6 20Z" fill="#a8fff0"/>
+            <g class="xeye"><circle cx="156" cy="100" r="20" fill="#ffd36b"/><circle cx="224" cy="100" r="20" fill="#ffd36b"/><circle cx="159" cy="101" r="13" fill="#111" stroke="none"/><circle cx="221" cy="101" r="13" fill="#111" stroke="none"/><circle cx="154" cy="95" r="5" fill="#fff" stroke="none"/><circle cx="216" cy="95" r="5" fill="#fff" stroke="none"/></g>
+            <path d="M172 134Q190 148 208 134" fill="none"/><path d="M183 118h14" stroke-width="7"/></g>
+        </g>
+        <g fill="#4dffd2"><circle class="xglow" cx="160" cy="70" r="5"/><circle class="xglow" cx="220" cy="70" r="5"/><circle class="xglow" cx="238" cy="166" r="6"/><circle class="xglow" cx="250" cy="180" r="4"/></g>
+        <!-- a glowing fruit -->
+        <path d="M44 226V170Q46 132 78 140" fill="none" stroke="#222" stroke-width="12" stroke-linecap="round"/><path d="M44 226V170Q46 132 78 140" fill="none" stroke="#35b08f" stroke-width="5" stroke-linecap="round"/><circle cx="80" cy="156" r="15" fill="#ff5fb0" stroke="#222" stroke-width="5"/><path d="M73 151q4 -5 9 -4" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/>
+      </svg>
+    </div>
+    <div class="info">
+      <div class="name">XENO</div>
+      <div class="desc">An alien egg chose you. Raise the beast inside!</div>
+      <div class="play">HATCH ▶</div>
+    </div>
+  </a>
   <a class="game chess" href="https://hyphen8d.github.io/chess/">
     <div class="art" style="background: #4a3658;">
       <div class="prog" id="chessProg" hidden></div>
@@ -429,6 +467,12 @@
       p.textContent = streak > 0 ? `🌸 ${streak} Day Streak` : `🌸 ${koi} Koi`;
       p.hidden = false;
     }
+  } catch (e) {}
+
+  // Xeno: how big his creature is (xeno/save.js owns this key; the hub only reads it)
+  try {
+    const x = JSON.parse(localStorage.getItem('xeno:pet') || 'null');
+    if (x && x.born) { const p = document.getElementById('xenoProg'); p.textContent = `👾 ${['Hatchling', 'Cub', 'Prowler', 'Titan'][x.stage - 1] || 'Hatchling'}`; p.hidden = false; document.querySelector('.xeno .play').textContent = 'VISIT ▶'; }
   } catch (e) {}
 
   // Chess Quest: is today's puzzle still waiting, and the streak (daily.js in hyphen8d/chess counts it the same way; the hub only reads the key, which both sites share)
