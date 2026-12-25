@@ -10,6 +10,7 @@
 //   maker.face(k, p)     turns it from him (0) to face p (1)
 //   maker.peg(id)        where a thing hangs
 import * as THREE from 'three';
+import { RANK } from './hint.js';
 import { at, craft, lathe } from './craft.js';
 import { CATALOG, WAKE } from './own.js';
 import { MINI, modelOf } from './wear.js';
@@ -74,7 +75,7 @@ export function createMaker({ scene, things, U, own, wear, snd, motes, hint, buz
   function coin(h) { if (!own.take()) { snd.play('button', { at: things.jarAt(a), vol: 0.5 }); hint.flash('No Crystals Left', 'Feed Xeno, Then Play Fetch'); return null; } const o = things.coin(h); coins.push(o); things.setCount(things.count); return o; }
   function drop(o) { // into the bowl
     things.remove(o); coins.splice(coins.indexOf(o), 1); own.pay(); things.setCount(things.count); snd.play('crystalGet', { at: bowl }); motes.puff(bowl, { n: 16, color: 0x7fe8ff, speed: 0.4, size: 0.018, up: 0.4 }); flash = 1;
-    if (!own.awake()) { if (own.step('maker')) { hint.done('maker'); snd.play('grow', { at: bowl }); motes.puff(bowl, { n: 80, color: 0xffd37a, speed: 1, size: 0.025, up: 0.5 }); hint.flash('The Maker Is Awake!', 'Your First Hat Is Free'); } } else if (enough() && !due && !flying()) make();
+    if (!own.awake()) { if (own.step('maker')) { hint.done('maker'); snd.play('grow', { at: bowl }); motes.puff(bowl, { n: 80, color: 0xffd37a, speed: 1, size: 0.025, up: 0.5 }); hint.flash('The Maker Is Awake!', 'Your First Hat Is Free', { rank: RANK.mission }); } } else if (enough() && !due && !flying()) make();
   }
   function update(dt, hands, m) {
     mode = m; T.value += dt; const up = own.awake(); wake.value += ((up ? 1 : own.s.jobN * 0.12 + 0.06) - wake.value) * Math.min(1, dt * 2);
