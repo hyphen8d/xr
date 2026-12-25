@@ -21,7 +21,7 @@ export function buildBunk({ horn: H, quilt: Q, light }) {
   H.surf(44, 5, (u, v) => { const k = 0.93 + 0.07 * sin(v * PI * 0.6), [x, z] = box(-u * TAU, 1.02 * k, 0.445 * k, 5); return V(x, mix(0, 0.42, v), z - 0.045); }, { c: (u, v) => lerpC(DEEP, MID, v * 0.9), uvs: [10, 1] });
   H.tube((v) => { const [x, z] = box(-v * TAU, 1.03, 0.455, 5); return V(x, 0.415, z - 0.045); }, () => [0.035, 0.03], 6, 44, { ref: V(0, 1, 0), c: PALE, uvs: [1, 12] });
   H.surf(36, 1, (u, v) => { const [x, z] = box(-u * TAU, 1.02 * (1 - v), 0.445 * (1 - v), 5); return V(x, 0.405, z - 0.045); }, { c: DEEP, uvs: [4, 1] }); // closed inside, so nobody looks through beside the mattress
-  H.surf(10, 3, (u, v) => { const x = (u - 0.5) * 1.24, y = 0.12 + v * 0.22; return V(x, y, 0.41 + 0.018 * sin(u * PI) * sin(v * PI)); }, { c: (u, v) => lerpC(MID, PALE, 0.25 + v * 0.3), uvs: [4, 1] });
+  H.surf(10, 7, (u, v) => { const t = 0.985 * sin((v - 0.5) * PI), x = (u - 0.5) * 1.24 * pow(1 - pow(t, 6), 1 / 6), y = 0.23 + 0.112 * t; return V(x, y, 0.41 + 0.018 * sin(u * PI) * sin(v * PI)); }, { c: (u, v) => lerpC(MID, PALE, 0.25 + v * 0.3), uvs: [4, 1] });
   H.tube((v) => { const [x, y] = box(v * TAU, 0.62, 0.112, 6); return V(x, 0.23 + y, 0.411); }, () => 0.012, 4, 28, { ref: V(0, 0, 1), c: DEEP });
   for (const x of [-0.3, 0.3]) H.ball(V(x, 0.24, 0.43), 0.05, 0.022, 0.028, 8, 5, { c: GOLD });
   // the mattress
