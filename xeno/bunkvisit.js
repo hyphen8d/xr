@@ -15,7 +15,7 @@ const LIE = { // in the bunk's metres (bunkplaces.js): where the middle of it li
 const FITS = 0.5; // the biggest size that lies on the bed with nothing over the edge
 const EVERY = [70, 130]; // seconds between visits nobody asked for
 export function createBunkVisit({ rig, bunk, view, fx, own, things, snd, motes, player, calm }) {
-  const want = rig.want, a = V(), b = V(), look = V(), chin = V(), tap = { n: 'FL', p: V() }; let next = null, on = null, slot = null, phase = '', t = 0, wait = R(35, 60), done = 0, up = false, last = '', fly = -1, spot = V(), step = 0, asked = false;
+  const want = rig.want, a = V(), b = V(), look = V(), chin = V(), tap = { n: 'FL', p: V() }; let next = null, on = null, slot = null, phase = '', t = 0, wait = R(35, 60), done = 0, up = false, last = '', fly = -1, spot = V(), step = 0, asked = false, side = 0; // side: it stands at that end of the bunk, -1 or 1, and walks round the front to get there
   const held = () => things.items.some(o => o.state === 'held' && ['fruit', 'orb', 'toy'].includes(o.kind)), local = (x, y, z, o = V()) => toRoom(o.set(x, y, z));
   const fits = () => rig.size <= FITS, lies = () => (fits() ? (view.sat && !view.tall ? LIE.seated : LIE.foot) : view.sat ? LIE.beside : LIE.floor), facing = (l, p) => Math.atan2(player.head.x - p.x, player.head.z - p.z) + l.turn;
   const long = () => (rig.anatomy.mouth.z + 0.1) * rig.size; // from its feet to its mouth
@@ -32,7 +32,7 @@ export function createBunkVisit({ rig, bunk, view, fx, own, things, snd, motes, 
     run(dt, kit) {
       t += dt; const stop = held() || things.waiting || (next && next !== on); want.fins = 0.6; want.wag = 0.7;
       if (phase === 'go') {
-        const p = bunk.mids[slot]; look.lerp(p, Math.min(1, dt * 5)); want.look = look; if (stop) return false; if (kit.go(spot, 1.1 + rig.size * 1.2, dt, 0.12)) { t = 0; phase = 'turn'; } else if (t > 12) return false; return true;
+        const p = bunk.mids[slot]; look.lerp(p, Math.min(1, dt * 5)); want.look = look; if (stop) return false; const over = side && here().x * side < 0 && a.z < 1.5; if (kit.go(over ? local(side * 0.3, 0, 1.75, a).clone() : spot, 1.1 + rig.size * 1.2, dt, 0.12) && !over) { t = 0; phase = 'turn'; } else if (t > 12) return false; return true;
       }
       if (phase === 'turn') {
         kit.slow(dt); const bed = BED.includes(on), l = bed && fits(), at = l ? local(lies().x, 0, lies().z) : bed ? player.head : bunk.mids[slot]; if (!(kit.faceTo(at, dt, 5) < 0.2 || t > 2)) return true; t = 0; phase = 'there';
@@ -44,8 +44,11 @@ export function createBunkVisit({ rig, bunk, view, fx, own, things, snd, motes, 
       there(dt, k, kit); return true;
     },
   };
+  const here = () => bunk.group.worldToLocal(a.copy(rig.pos)); // where it is, as seen from the bunk
   function place() { // where it stands for that
+    side = 0;
     if (slot === 'bed') { const l = lies(); if (!fits()) local(l === LIE.beside ? l.x + Math.max(0, 0.8 - rig.size) * 1.4 : l.x, 0, l.z, spot); else local(view.tall ? 1.3 : l.x, 0, view.tall ? 0.7 : 0.95 + rig.size * 0.4, spot); return; }
+    if (rig.size > 0.7 && (view.on || view.sat)) { const p = SPOTS[slot].p, far = 0.4 + long() * 0.86 - p[2]; side = (slot === 'frame' ? here().x : p[0]) < 0 ? -1 : 1; local(p[0] + side * 0.87 * far, 0, p[2] + 0.5 * far, spot); return; } // he is close by and a big one would stand in his way: beside the thing, not before it
     const x = clamp(SPOTS[slot].p[0], -0.8, 0.75), z = rig.size > 0.7 ? 0.52 + long() * 0.86 : 0.62 + rig.size * 0.55; local(on === 'lens' ? x + 0.15 : x, 0, on === 'lens' ? z + 0.35 : z, spot);
   }
   const gaze = (p, dt, r = 6) => { look.lerp(p, Math.min(1, dt * r)); want.look = look; };

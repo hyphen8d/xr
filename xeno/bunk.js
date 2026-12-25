@@ -19,7 +19,7 @@ import { BUNK, SPOTS, bunkMatrix, spotAt, toRoom } from './bunkplaces.js';
 import { TUNES } from './bunkfx.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), SLOTS = Object.keys(SPOTS), clamp = THREE.MathUtils.clamp, smooth = (k) => k * k * (3 - 2 * k);
-const MID = { bed: 0.06, lamp: 0.13, shelf: 0.1, hook: -0.2, frame: 0 }, PIC = [320, 240]; // how far the middle of a thing is above its place; the picture's size in pixels
+const MID = { bed: 0.06, lamp: 0.13, shelf: 0.1, hook: -0.2, frame: 0 }, PIC = [640, 480]; // how far the middle of a thing is above its place; the picture's size in pixels
 export function createBunk({ scene, U, own, save, blank, motes, snd, buzz, fx, renderer, rig }) {
   const old = blank ? {} : save.json('bunk', null) || {}, s = { in: { ...old.in }, lit: old.lit !== false, pic: old.pic || null }, keep = () => save.set('bunk', s), it = (id) => GOODS.find(g => g.id === id), M = bunkMatrix(), a = V(), b = V(), sphere = new THREE.Sphere();
   const group = new THREE.Group(); group.matrixAutoUpdate = false; group.matrix.copy(M); scene.add(group); const mat = craftMaterial(U, { value: 1 }, 7), still = new THREE.Mesh(new THREE.BufferGeometry(), mat), swing = new THREE.Mesh(new THREE.BufferGeometry(), mat), sea = new THREE.Mesh(craft(seaOf()), mat); swing.position.fromArray(SPOTS.hook.p); sea.position.fromArray(SPOTS.lamp.p); sea.position.y += SEA_AT; group.add(still, swing, sea);
@@ -42,8 +42,8 @@ export function createBunk({ scene, U, own, save, blank, motes, snd, buzz, fx, r
   let shot = null, plane = null; const cv = document.createElement('canvas'); [cv.width, cv.height] = PIC;
   function picture() {
     const on = !flying('frame') && at('frame')?.id === 'lens' && s.pic; if (!on) { if (plane) plane.visible = false; return; } if (plane && shot === s.pic) { plane.visible = true; return; } shot = s.pic;
-    if (!plane) { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; plane = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.24), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.25 })); plane.position.fromArray(SPOTS.frame.p); plane.position.z += 0.012; group.add(plane); }
-    const m = new Image(); m.onload = () => { cv.getContext('2d').drawImage(m, 0, 0); plane.material.map.needsUpdate = true; plane.visible = true; }; m.src = s.pic;
+    if (!plane) { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; plane = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.48), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.25 })); plane.position.fromArray(SPOTS.frame.p); plane.position.z += 0.012; group.add(plane); }
+    const m = new Image(); m.onload = () => { cv.getContext('2d').drawImage(m, 0, 0, ...PIC); plane.material.map.needsUpdate = true; plane.visible = true; }; m.src = s.pic;
   }
   function snap() { // the lens sees the room from where it hangs
     const [W, H] = PIC, c = new THREE.PerspectiveCamera(34, W / H, 0.05, 120), rt = new THREE.WebGLRenderTarget(W, H, { samples: 4, colorSpace: THREE.SRGBColorSpace }), px = new Uint8Array(W * H * 4), xr = renderer.xr.enabled, was = renderer.getRenderTarget(); rt.isXRRenderTarget = true; rt.texture.internalFormat = 'RGBA8'; // so the colours come out as they do on the screen

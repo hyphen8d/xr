@@ -115,10 +115,10 @@ const MODELS = {
     [[-0.035, -0.22, 0.03], [0.03, -0.25, 0.04], [0.004, -0.205, 0.01], [-0.045, -0.29, 0.034], [0.046, -0.31, 0.03], [-0.008, -0.275, 0.052], [0.02, -0.325, 0.058]].forEach(([x, y, z], i) => parts.push([gem(i % 2 ? 0.0085 : 0.011).translate(x, y, z), i % 3 ? 0xffc02a : 0xffdc50, 1])); return parts;
   },
   lens() { // clipped to the top of the frame, bending down to look at whoever stands before it
-    const W = 0.336, H = 0.256, parts = [[at(new THREE.PlaneGeometry(0.34, 0.26), [0, 0, 0.006]), 0x1d1a3a, 0.02, KIND.leather]]; for (const s of [-1, 1]) parts.push([at(new THREE.BoxGeometry(W + 0.008, 0.007, 0.01), [0, s * H / 2, 0.016]), STAR, 0.3], [at(new THREE.BoxGeometry(0.007, H, 0.01), [s * W / 2, 0, 0.016]), STAR, 0.3]);
+    const W = 0.656, H = 0.496, UP = H / 2 - 0.128, parts = [[at(new THREE.PlaneGeometry(0.66, 0.5), [0, 0, 0.006]), 0x1d1a3a, 0.02, KIND.leather]]; for (const s of [-1, 1]) parts.push([at(new THREE.BoxGeometry(W + 0.008, 0.007, 0.01), [0, s * H / 2, 0.016]), STAR, 0.3], [at(new THREE.BoxGeometry(0.007, H, 0.01), [s * W / 2, 0, 0.016]), STAR, 0.3]);
     for (const x of [-1, 1]) for (const y of [-1, 1]) parts.push([at(gem(0.012), [x * W / 2, y * H / 2, 0.02]), TEAL, 0.7]);
-    const L = [0.0, 0.178, 0.05], tip = [0.32, 0, 0], put = (g) => at(g.rotateX(PI / 2), L, tip); parts.push([at(new THREE.BoxGeometry(0.05, 0.028, 0.036), [0, 0.158, 0.018]), BRASS, 0.12], [tube([[0, 0.17, 0.02], [0, 0.2, 0.012], [0, 0.198, 0.03]], 0.007, 6, 5), BRASS, 0.12]);
-    parts.push([put(lathe([[0, -0.03], [0.03, -0.03], [0.034, -0.012], [0.03, -0.006], [0.036, 0.018], [0.046, 0.024], [0.046, 0.033], [0.038, 0.034], [0.036, 0.024]], 18)), BRASS, 0.12], [put(new THREE.SphereGeometry(0.05, 14, 3, 0, TAU, 0, 0.8).translate(0, -0.013, 0)), 0x2f7fb0, 0.55], [at(ball(0.006, 6, 4), [-0.014, 0.182, 0.088]), 0xffffff, 1], [put(flat(0.0325, 0.0035, 18, 4).translate(0, -0.009, 0)), PLUM, 0.05]); parts.push([at(ball(0.009, 7, 5), [0.036, 0.208, 0.036]), 0xe2705a, 0.6]); return parts;
+    const L = [0.0, 0.178 + UP, 0.05], tip = [0.32, 0, 0], put = (g) => at(g.rotateX(PI / 2), L, tip); parts.push([at(new THREE.BoxGeometry(0.05, 0.028, 0.036), [0, 0.158 + UP, 0.018]), BRASS, 0.12], [tube([[0, 0.17 + UP, 0.02], [0, 0.2 + UP, 0.012], [0, 0.198 + UP, 0.03]], 0.007, 6, 5), BRASS, 0.12]);
+    parts.push([put(lathe([[0, -0.03], [0.03, -0.03], [0.034, -0.012], [0.03, -0.006], [0.036, 0.018], [0.046, 0.024], [0.046, 0.033], [0.038, 0.034], [0.036, 0.024]], 18)), BRASS, 0.12], [put(new THREE.SphereGeometry(0.05, 14, 3, 0, TAU, 0, 0.8).translate(0, -0.013, 0)), 0x2f7fb0, 0.55], [at(ball(0.006, 6, 4), [-0.014, 0.182 + UP, 0.088]), 0xffffff, 1], [put(flat(0.0325, 0.0035, 18, 4).translate(0, -0.009, 0)), PLUM, 0.05]); parts.push([at(ball(0.009, 7, 5), [0.036, 0.208 + UP, 0.036]), 0xe2705a, 0.6]); return parts;
   },
 };
 export const partsOf = (id, ...how) => (PIECES[id] ? whole(id) : MODELS[id](...how));
@@ -135,7 +135,7 @@ const EMPTY = {
   },
   hook: () => [[at(hoop(0.011, 0.0025, 10, 4), [0, -0.011, 0]), BRASS, 0.15]],
   frame() { // the dark board, with corners that would hold a picture
-    const parts = [[at(new THREE.PlaneGeometry(0.34, 0.26), [0, 0, 0.006]), 0x1d1a3a, 0.02, KIND.leather]]; for (const x of [-1, 1]) for (const y of [-1, 1]) { const g = new THREE.BufferGeometry(), t = 0.034; g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -x * t, 0, 0, 0, -y * t, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); parts.push([g.translate(x * 0.152, y * 0.112, 0.012), CREAM, 0.05]); } return parts;
+    const parts = [[at(new THREE.PlaneGeometry(0.66, 0.5), [0, 0, 0.006]), 0x1d1a3a, 0.02, KIND.leather]]; for (const x of [-1, 1]) for (const y of [-1, 1]) { const g = new THREE.BufferGeometry(), t = 0.06; g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -x * t, 0, 0, 0, -y * t, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); parts.push([g.translate(x * 0.312, y * 0.232, 0.012), CREAM, 0.05]); } return parts;
   },
 };
 export const emptyOf = (slot) => EMPTY[slot]();
