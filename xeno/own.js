@@ -12,6 +12,7 @@ export const CATALOG = [
   { id: 'ember', name: 'Ember Skin', slot: 'skin', price: 12 },
 ];
 export const WAKE = 3; // crystals that start the Maker
+export const FREE = 'Your First Hat Is Free'; // on the Maker's card and sign until he has made it
 export const JOBS = [  // one at a time; own.job is the one he is on. text: the short line beside the count; how: what to do, when it starts (words.js)
   { id: 'maker', name: 'Start The Maker', need: WAKE },
   { id: 'air', name: 'Clear The Air', need: 5, text: 'Catches While Floating', how: 'Let Xeno Float And Catch 5 Times', toy: 'disc' },

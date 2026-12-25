@@ -3,11 +3,11 @@
 //   const bench = createBench({ maker, own, wear, rig, mind, things, line })
 //   bench.open()  bench.close(now)  bench.on
 //   bench.view(camera, dt, fov)   after the normal camera is set: glides from there to the close-up and back
-//   bench.act()                   what the big button does now;  bench.say(text)  a message on the card
+//   bench.act()                   what the big button does now;  bench.say(text)  a headline on the card for a few seconds; the line under it keeps saying what to do next
 //   bench.swipe(dx)               a sideways swipe on empty space
 import * as THREE from 'three';
 import { PLACES } from './stations.js';
-import { CATALOG, WAKE } from './own.js';
+import { CATALOG, FREE, WAKE } from './own.js';
 
 const CSS = `
 #bench { position: fixed; z-index: 4; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; font-family: "Lilita One", system-ui, sans-serif; color: #eafffa; }
@@ -15,20 +15,23 @@ body[data-view="maker"] #hud { visibility: hidden; }
 #bench.on { opacity: 1; visibility: visible; } #bench button { pointer-events: auto; font: inherit; border: 0; cursor: pointer; color: var(--ink, #0c0a24); background: var(--lilac, #cfc8ff); border-radius: 18px; }
 #bench button:focus-visible { outline: 4px solid var(--gold, #ffcf87); outline-offset: 3px; }
 #bench .top { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); display: flex; justify-content: space-between; align-items: center; }
-#bench .have { font-size: 26px; text-shadow: 0 2px 8px #0c0a24; } #bench .done { height: 50px; padding: 0 26px; font-size: 22px; }
+#bench .have { font-size: 26px; text-shadow: 0 2px 8px #0c0a24; }
 #bench i { display: inline-block; width: 15px; height: 21px; background: #7fe8ff; clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%); vertical-align: -3px; } #bench .have i { margin-right: 8px; }
 #bench .card { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(520px, calc(100% - 24px)); max-width: none; margin: 0; padding: 14px; border-radius: 28px; background: var(--night, rgba(14,12,44,.88)); pointer-events: auto; }
 #bench .row { display: flex; align-items: center; gap: 10px; } #bench .mid { flex: 1; min-width: 0; text-align: center; } #bench .flip { width: 60px; height: 60px; font-size: 26px; padding: 0; margin: 0; flex: none; }
 #bench .name { font-size: 28px; line-height: 1.1; } #bench .info { margin-top: 6px; min-height: 24px; font-size: 18px; line-height: 24px; color: var(--gold, #ffcf87); } #bench .info i { margin: 0 3px; opacity: .25; } #bench .info i.full { opacity: 1; } #bench .info i.many { width: 10px; height: 14px; margin: 0 2px; vertical-align: -1px; }
+#bench .info.free { display: inline-block; padding: 4px 16px; border-radius: 17px; background: var(--gold, #ffcf87); color: #0c0a24; } /* stays until he has made it */
 #bench .dots { display: flex; justify-content: center; gap: 8px; margin: 8px 0 10px; } #bench .dots b { width: 10px; height: 10px; border-radius: 5px; background: rgba(207,200,255,.3); } #bench .dots b.mine { background: var(--gold, #ffcf87); } #bench .dots b.now { width: 26px; }
-#bench .go { display: block; width: 100%; margin: 0; padding: 0 14px; height: 60px; font-size: 26px; background: var(--teal, #4dffd2); } #bench .go i { background: #0c0a24; margin: 0 2px 0 8px; } #bench .go:disabled { background: #39335f; color: #a79fe0; cursor: default; }
+#bench .acts { display: flex; gap: 16px; } #bench .acts button { height: 60px; margin: 0; font-size: 25px; white-space: nowrap; } #bench .done { flex: none; width: 132px; padding: 0; margin: 0; } /* always in the same place, whatever the big button says */
+#bench .go { flex: 1; min-width: 0; padding: 0 8px; background: var(--teal, #4dffd2); } #bench .go i { background: #0c0a24; margin: 0 2px 0 8px; } #bench .go:disabled { background: #39335f; color: #a79fe0; cursor: default; } #bench .go:disabled i { background: #7fe8ff; margin: 0 7px; }
 #bench.asleep .flip, #bench.asleep .dots { visibility: hidden; }
-@media (max-height: 480px) { #bench .card { left: auto; right: max(12px, env(safe-area-inset-right)); bottom: 12px; transform: none; width: min(330px, 44%); padding: 10px; } #bench .name { font-size: 21px; } #bench .info { font-size: 15px; } #bench .flip { width: 48px; height: 48px; } #bench .go { height: 50px; font-size: 21px; } #bench .dots { margin: 4px 0 6px; } }`;
+@media (max-width: 480px) { #bench .acts { gap: 12px; } #bench .acts button { font-size: 20px; } #bench .done { width: 104px; } #bench .name { font-size: 23px; } }
+@media (max-height: 480px) { #bench .card { left: auto; right: max(12px, env(safe-area-inset-right)); bottom: 12px; transform: none; width: min(330px, 44%); padding: 10px; } #bench .name { font-size: 21px; } #bench .info { font-size: 15px; } #bench .flip { width: 48px; height: 48px; } #bench .acts { gap: 12px; } #bench .acts button { height: 50px; font-size: 18px; } #bench .done { width: 92px; } #bench .dots { margin: 4px 0 6px; } }`;
 
 export function createBench({ maker, own, wear, rig, mind, line }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
-  const el = document.createElement('div'); el.id = 'bench'; el.innerHTML = `<div class="top"><div class="have"><i></i><span></span></div><button class="done" data-icon="done">Done</button></div>
-    <div class="card"><div class="row"><button class="flip" data-icon="prev" aria-label="Previous"></button><div class="mid"><div class="name"></div><div class="info" aria-live="polite"></div></div><button class="flip" data-icon="next" aria-label="Next"></button></div><div class="dots">${CATALOG.map(() => '<b></b>').join('')}</div><button class="go"></button></div>`;
+  const el = document.createElement('div'); el.id = 'bench'; el.innerHTML = `<div class="top"><div class="have"><i></i><span></span></div></div>
+    <div class="card"><div class="row"><button class="flip" data-icon="prev" aria-label="Previous"></button><div class="mid"><div class="name"></div><div class="info" aria-live="polite"></div></div><button class="flip" data-icon="next" aria-label="Next"></button></div><div class="dots">${CATALOG.map(() => '<b></b>').join('')}</div><div class="acts"><button class="go"></button><button class="done" data-icon="done">Done</button></div></div>`;
   document.body.append(el); const $ = (s) => el.querySelector(s), [prev, next] = el.querySelectorAll('.flip'), go = $('.go'), box = $('.card'), dots = [...el.querySelectorAll('.dots b')];
   let on = false, k = 0, msg = null, msgT = 0, drawn = '', T = 0; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), head = V(0, 0.95, -0.7);
 
@@ -36,14 +39,14 @@ export function createBench({ maker, own, wear, rig, mind, line }) {
   function look() { // what the card says and what the button does
     const it = maker.pick, up = own.awake(), p = up ? own.price(it) : WAKE, bank = up ? own.s.bank : own.s.jobN, short = p - bank - own.left(), o = item();
     if (maker.busy) return { name: up ? it.name : 'Waking Up', info: gems(bank, p), go: up ? 'Making It' : 'Waking Up', off: true };
-    if (!up) return { name: 'The Maker Is Asleep', info: short > 0 ? 'It Turns Crystals Into Gear For Xeno' : gems(bank, p), go: short > 0 ? `${short} More ${short > 1 ? 'Crystals' : 'Crystal'} To Wake It` : `Wake It Up ${p - bank}<i></i>`, icon: short > 0 ? '' : 'wake', off: short > 0, act: maker.pay };
+    if (!up) return { name: 'The Maker Is Asleep', info: short > 0 ? 'It Turns Crystals Into Gear For Xeno' : gems(bank, p), go: short > 0 ? `${short}<i></i>More To Wake It` : `Wake It Up ${p - bank}<i></i>`, icon: short > 0 ? '' : 'wake', off: short > 0, act: maker.pay };
     if (o) return o.state === 'send' ? { name: it.name, info: '', go: 'Here It Comes', off: true } : wearing() ? { name: it.name, info: 'Xeno Is Wearing It', go: 'Take It Off', icon: 'back', act: () => (it.slot === 'skin' ? wear.send(o) : wear.off(o)) } : { name: it.name, info: 'Yours! Drag It Onto Xeno', go: 'Put It On', icon: 'wear', act: () => wear.send(o) };
-    if (!p) return { name: it.name, info: 'Your First Hat Is Free', go: 'Make It', icon: 'make', act: maker.pay };
-    return { name: it.name, info: short > 0 ? 'Play, Pet And Dig For Crystals' : gems(bank, p), go: short > 0 ? `${short} More ${short > 1 ? 'Crystals' : 'Crystal'} To Make It` : `Make It ${p - bank}<i></i>`, icon: short > 0 ? '' : 'make', off: short > 0, act: maker.pay };
+    if (!p) return { name: it.name, info: FREE, free: true, go: 'Make It Free', icon: 'make', act: maker.pay };
+    return { name: it.name, info: own.s.free > 0 ? FREE : short > 0 ? 'Play, Pet And Dig For Crystals' : gems(bank, p), free: own.s.free > 0, go: short > 0 ? `${short}<i></i>More To Make It` : `Make It ${p - bank}<i></i>`, icon: short > 0 ? '' : 'make', off: short > 0, act: maker.pay };
   }
   function draw() {
-    const s = look(), info = msgT > 0 ? msg : s.info, key = [s.name, info, s.go, s.off, own.left(), own.s.items.length, maker.pick.id, own.awake()].join('|'); if (key === drawn) return; drawn = key;
-    $('.name').textContent = s.name; $('.info').innerHTML = info; go.innerHTML = s.go; go.disabled = !!s.off; if (s.icon) go.dataset.icon = s.icon; else delete go.dataset.icon; $('.have span').textContent = own.left(); el.classList.toggle('asleep', !own.awake()); dots.forEach((d, i) => { d.className = `${own.has(CATALOG[i].id) ? 'mine' : ''} ${CATALOG[i] === maker.pick ? 'now' : ''}`; });
+    const s = look(), name = msgT > 0 ? msg : s.name, info = s.info, key = [name, info, s.free, s.go, s.off, own.left(), own.s.items.length, maker.pick.id, own.awake()].join('|'); if (key === drawn) return; drawn = key;
+    $('.name').textContent = name; $('.info').innerHTML = info; $('.info').classList.toggle('free', !!s.free); go.innerHTML = s.go; go.disabled = !!s.off; if (s.icon) go.dataset.icon = s.icon; else delete go.dataset.icon; $('.have span').textContent = own.left(); el.classList.toggle('asleep', !own.awake()); dots.forEach((d, i) => { d.className = `${own.has(CATALOG[i].id) ? 'mine' : ''} ${CATALOG[i] === maker.pick ? 'now' : ''}`; });
   }
 
   // ---- the camera: as close as it can be with both of them between the top bar and the card
