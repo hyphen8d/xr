@@ -3,7 +3,7 @@
 //   const wear = createWear({ scene, things, rig, U, own, snd, motes, buzz, mat })
 //   wear.add(item, from)      a thing he owns: on Xeno, on its peg (peg(id) says where), or popping out of the Maker at 'from'
 //   wear.update(dt)           after rig.update
-//   wear.off(item)            back to its peg
+//   wear.off(item)            back to its peg;  wear.send(item)  it flies to Xeno and goes on by itself
 //   wear.onDress = (item) => {}
 // Hats are modelled around the middle of the skull (1 = skull half width), collars around the neck (1 = neck half width).
 import * as THREE from 'three';
@@ -71,6 +71,7 @@ export function createWear({ scene, things, rig, U, own, snd, motes, buzz, mat, 
     else { const was = list.find(x => x !== o && x.slot === o.slot && x.state === 'worn'); if (was) off(was); o.state = 'worn'; o.on = 0; own.wear(o.slot, o.it.id); }
     api.onDress?.(o.it);
   }
+  function send(o) { const h = o.hand; if (h) { h.holding = null; o.hand = null; } if (o.state === 'worn' || o.state === 'send') return; o.state = 'send'; o.t = 0; o.from = o.pos.clone(); snd.play('throw', { at: o.pos, power: 0.2 }); }
   function update(dt) {
     if (rig.anatomy !== body) refit(); if (sweep > -2) { sweep -= dt * 1.9; U.uSweep.value = sweep; }
     const shown = rig.group.visible;
@@ -79,15 +80,19 @@ export function createWear({ scene, things, rig, U, own, snd, motes, buzz, mat, 
       if (o.state === 'worn') {
         const k = seat(o.slot); o.on = Math.min(1, (o.on ?? 1) + dt * 4); const e = o.on * o.on * (3 - 2 * o.on); o.k += (k - o.k) * Math.max(e, 0); o.mesh.scale.setScalar(o.k); o.mesh.position.lerp(seatP, e); o.mesh.quaternion.slerp(seatQ, e); o.mesh.visible = shown; o.free = false; o.r = o.slot === 'hat' ? k * 0.75 : k; continue;
       }
-      o.r = 0.055; let want = mini, near = 0; if (o.state === 'held' && o.hand?.holding !== o) { o.state = 'home'; o.t = 0; }
+      if (o.state === 'send') {
+        o.t = Math.min(1, o.t + dt * 1.25); const e = o.t * o.t * (3 - 2 * o.t), k = o.slot === 'skin' ? mini : seat(o.slot); if (o.slot === 'skin') seatP.copy(rig.mouth); else o.mesh.quaternion.slerp(seatQ, e * 0.3);
+        b.copy(seatP); if (o.slot === 'hat') b.y += k * 0.5; o.pos.lerpVectors(o.from, b, e); o.pos.y += Math.sin(e * Math.PI) * 0.1; o.k += (THREE.MathUtils.lerp(mini * peg.big, k, e * e) - o.k) * Math.min(1, dt * 12); o.mesh.scale.setScalar(o.k); if (o.t >= 1) dress(o); continue;
+      }
+      const shownOff = peg.shown(o.it.id); o.r = shownOff ? 0.075 : 0.055; let want = shownOff ? mini * peg.big : mini, near = 0; if (o.state === 'held' && o.hand?.holding !== o) { o.state = 'home'; o.t = 0; }
       if (o.state === 'held' && o.slot !== 'skin' && own.s.worn[o.slot] === o.it.id) own.wear(o.slot, null); // he took it off
       if (o.state === 'held') {
         if (o.slot === 'skin') { let d = 9; for (const B of rig.balls) d = Math.min(d, o.pos.distanceTo(B.p) - B.r); if (d > 0.16) o.free = true; if (shown && o.free && d < 0.045) { o.free = false; dress(o); } }
-        else { const k = seat(o.slot), reach = 0.1 + k * 0.6; b.copy(seatP); if (o.slot === 'hat') b.addScaledVector(a.set(0, 1, 0).applyQuaternion(seatQ), k * 0.75); const d = o.pos.distanceTo(b); if (d > reach + 0.12) o.free = true; near = shown && o.free ? clamp(1 - (d - reach) / 0.35, 0, 1) : 0; want = THREE.MathUtils.lerp(mini, k, near * near * 0.8); if (near >= 1) dress(o); }
+        else { const k = seat(o.slot), reach = 0.1 + k * 0.6; b.copy(seatP); if (o.slot === 'hat') b.addScaledVector(a.set(0, 1, 0).applyQuaternion(seatQ), k * 0.75); let d = o.pos.distanceTo(b); for (const B of rig.balls) d = Math.min(d, o.pos.distanceTo(B.p) - B.r - 0.03 + reach); /* touching Xeno anywhere will do */ if (d > reach + 0.12) o.free = true; near = shown && o.free ? clamp(1 - (d - reach) / 0.35, 0, 1) : 0; want = THREE.MathUtils.lerp(mini, k, near * near * 0.8); if (near >= 1) dress(o); }
       } else { o.free = true; if (o.state === 'free') { o.state = 'home'; o.t = 0; } }
-      o.k += (want * o.born - o.k) * Math.min(1, dt * 12); o.mesh.scale.setScalar(Math.max(1e-4, o.k)); if (o.state === 'rest') o.mesh.rotation.set(0, peg.turn, 0); else if (near) o.mesh.quaternion.slerp(seatQ, Math.min(1, dt * 8));
+      o.k += (want * o.born - o.k) * Math.min(1, dt * 12); o.mesh.scale.setScalar(Math.max(1e-4, o.k)); if (o.state === 'rest') { if (shownOff) o.mesh.rotation.set(0.12, o.spin1 = (o.spin1 || 0) + dt * 0.8, 0); else o.mesh.rotation.set(0, peg.turn, 0); } else if (near) o.mesh.quaternion.slerp(seatQ, Math.min(1, dt * 8));
     }
   }
   cols(own.s.worn.skin, U.uSkinB.value); U.uPatB.value = SKINS[own.s.worn.skin || 'own'].pattern; U.uSweep.value = -9;
-  const api = { list, add, off, update, onDress: null }; return api;
+  const api = { list, add, off, send, update, onDress: null }; return api;
 }
