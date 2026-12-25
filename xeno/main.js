@@ -2,7 +2,7 @@
 // gravity, and it grows from a cat-sized hatchling into a beast that towers over you.
 //
 // Who does what: anatomy.js the creature's shape at any age (sculpt.js melts it into one mesh), skin.js its glow and eyes, rig.js how it
-// moves, mind.js what it wants, touch.js how it answers a hand, manners.js its little habits, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, audio.js every sound,
+// moves, mind.js what it wants, touch.js how it answers a hand, manners.js its little habits, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, solids.js what toys and Xeno bump into in it, audio.js every sound,
 // own.js what he owns and what it costs, maker.js the machine that makes it, bench.js its close-up on a screen, stations.js where the plant, toys and Maker stand, wear.js hats, collars and skins, quests.js wishes and Ship Jobs, craft.js small made things,
 // hint.js the floating tips, menu.js the menu and Help on a screen, panel.js the same in the headset, help.js the Help cards, ui.js the shared look, motes.js sparkles, save.js saved progress.
 //
@@ -23,6 +23,7 @@ import { createHint } from './hint.js';
 import { createPanel } from './panel.js';
 import { createMenu } from './menu.js';
 import { cardsNow, petted, played } from './help.js';
+import { createSolids } from './solids.js';
 import { createShip } from './ship.js';
 import { XenoAudio as Snd } from './audio.js';
 import { Save } from './save.js';
@@ -71,7 +72,7 @@ function sculptAhead() { if (!job && data.stage < 4 && !bodies[data.stage + 1]) 
 // ---------------------------------------------------------------- the room and everything in it
 const dais = { z: ship.dais.z, r: ship.dais.r, height: 0.6, goal: 0.6 }, hands = createHands({ renderer, scene, dolly, camera }); hands.glow = U.uGlow.value;
 const ground = (x, z) => Math.hypot(x - ship.dais.x, z - dais.z) < dais.r ? dais.height : 0;
-const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }); things.setCount(data.crystals); things.spent = () => things.count - own.left(); things.fling = (h, o) => fling(h, o); things.onCrystal = () => { save(); hint.done('crystal'); quests.nudge(); hud(); const g = $('gems').parentNode; g.classList.remove('got'); void g.offsetWidth; g.classList.add('got'); };
+const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }); things.solids = createSolids({ things, snd: Snd, motes }); things.setCount(data.crystals); things.spent = () => things.count - own.left(); things.fling = (h, o) => fling(h, o); things.onCrystal = () => { save(); hint.done('crystal'); quests.nudge(); hud(); const g = $('gems').parentNode; g.classList.remove('got'); void g.offsetWidth; g.classList.add('got'); };
 const hint = createHint({ scene, save: Save, snd: Snd, motes, things }), player = { eye: EYE.y, head: V().copy(EYE), hands: hands.list };
 const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, quick: Q.has('fast'), tell: (what, e) => quests.tell(what, e), wish: () => quests.wish(), onStage: (s) => { ship.stage(s); Snd.setGrowth((s - 1) / 3); setHeights(); hud(); } });
 // what he owns: the Maker, its pegs, the glide disc, wishes and jobs
