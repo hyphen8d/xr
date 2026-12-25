@@ -2,7 +2,7 @@
 // gravity, and it grows from a cat-sized hatchling into a beast that lowers its head to be stroked.
 //
 // Who does what: anatomy.js the creature's shape at any age (sculpt.js melts it into one mesh), skin.js its glow and eyes, aura.js the light it spills around it, rig.js how it
-// moves, mind.js what it wants, touch.js how it answers a hand, manners.js its little habits, dig.js and moss.js what it digs up, rose.js the rose crystal, warm.js the light he pets into its marks, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, signs.js the floor ring, lamps and door, solids.js what toys and Xeno bump into in it, audio.js every sound,
+// moves, mind.js what it wants, touch.js how it answers a hand, manners.js its little habits, dig.js and moss.js what it digs up, star.js the star crystal for petting, warm.js the light he pets into its marks, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, signs.js the floor ring, lamps and door, solids.js what toys and Xeno bump into in it, audio.js every sound,
 // own.js what he owns and what it costs, maker.js the machine that makes it, bench.js its close-up on a screen, stations.js where the plant, toys and Maker stand, moves.js how they get there, hatch.js the lid the Maker comes out of, wear.js hats, collars and skins, jaws.js holding a toy and letting it go, plea.js asking for light after a fetch without any, quests.js wishes and Ship Jobs, ribbon.js and wand.js the two toys with a game of their own, craft.js small made things,
 // hint.js the floating tips, words.js what the names in the game mean, said once, menu.js the menu and Help on a screen, panel.js the same in the headset, help.js the Help cards, ui.js the shared look, motes.js sparkles, save.js saved progress.
 //
@@ -14,6 +14,7 @@ import { anatomy, grow } from './anatomy.js';
 import { skinUniforms } from './skin.js';
 import { createRig } from './rig.js';
 import { createMind, fresh, sizeOf, STAGES } from './mind.js';
+import { PETS } from './touch.js';
 import { DAYS, FETCHES, TOP, dayNumber, ring } from './care.js';
 import { createThings } from './things.js';
 import { createHands } from './hands.js';
@@ -122,7 +123,7 @@ let mode = 'menu', paused = false, chose = -99; const el = renderer.domElement, 
 const toRay = () => { ray.setFromCamera({ x: ptr.x / innerWidth * 2 - 1, y: 1 - ptr.y / innerHeight * 2 }, camera); return ray.ray; };
 function pointAt() { // what the pointer is over: an item, the creature or the egg
   const r = toRay(); let best = null, bd = 9; for (const o of things.items) { if (o.state === 'held' || (o.state === 'worn' && !bench.on) || o.state === 'send' || o.state === 'fly' || o.kind === 'coin' || (bench.on && o.kind !== 'wear') || o.scale < 0.7) continue; const d = r.distanceToPoint(o.pos), k = o.pos.distanceTo(r.origin) - (o.state === 'worn' ? rig.size : o.state === 'mouth' ? rig.size * 0.2 : 0); if (d < o.r + (o.state === 'worn' ? 0 : 0.035) && k < bd && k < (bench.on ? 6 : 1.8)) { bd = k; best = { kind: 'item', o, p: o.pos, d: k }; } }
-  const s = new THREE.Sphere(); if (rig.group.visible) for (const B of rig.balls) { s.set(B.p, B.r); if (r.intersectSphere(s, tmp)) { const k = tmp.distanceTo(r.origin); if (k < bd && k < (bench.on ? 6 : 2.4)) { bd = k; best = { kind: 'pet', p: tmp.clone(), d: k }; } } }
+  const s = new THREE.Sphere(), was = best; if (rig.group.visible) for (const B of rig.balls) { s.set(B.p, B.r); if (r.intersectSphere(s, tmp)) { const k = tmp.distanceTo(r.origin); if (k < bd && k < (bench.on ? 6 : 2.4)) { bd = k; best = PETS.includes(B.zone) ? { kind: 'pet', p: tmp.clone(), d: k } : was; } } }
   const five = bench.on || best?.kind === 'item' ? null : mind.five; if (five && r.distanceToPoint(five.p) < five.r) { bd = five.p.distanceTo(r.origin); best = { kind: 'five', p: five.p, d: bd }; } // the paw it holds up
   const st = bench.on || best?.kind === 'item' || stations.k('play') < 0.9 ? null : things.pointStand(r); if (st && st.d < bd) { bd = st.d; best = st; }
   const go = bench.on ? null : stations.point(r); if (go && go.d < bd) { bd = go.d; best = go; }
