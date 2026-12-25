@@ -1,4 +1,4 @@
-// Smoke test + perf budget for the hub, Kaiju Stomp, Blossom Pond and Runaway Robot. Runs headless (no headset, no GPU) in
+// Smoke test + perf budget for the hub, Kaiju Stomp, Blossom Pond, Runaway Robot and Xeno. Runs headless (no headset, no GPU) in
 // about a minute, locally or on every pull request (.github/workflows/check.yml).
 //
 //   node tools/smoke.cjs            (needs Playwright: npm i playwright && npx playwright install chromium)
@@ -21,6 +21,7 @@ const BUDGET = {            // per view, desktop camera at the start of a level.
 const BUSY = { tris: 450000, calls: 175 }; // city 3 in the thick of it: blasts, meteors and running citizens. Measured 2026-12-21 over 3 random cities: peaks 377k to 439k, up to 155 draws
 const POND_BUDGET = { tris: 240000, calls: 70 }; // Blossom Pond, per view. 2026-12-16: 174k/46 at v1; raised to 230k for 8 more cherry trees + fuller bushes (~200k), 2026-12-16 later: 240k/70 for the island, double grass and garden props (~215k/58); Kaiju Stomp allows 270k/160
 const ROBOT_BUDGET = { tris: 150000, calls: 100 }; // Runaway Robot, per view. 2026-12-20 first alley: ~60k/18 (the plan targets 150k/100 with drones and obstacles)
+const XENO_BUDGET = { tris: 130000, calls: 60 }; // Xeno, per view. 2026-12-25 alpha: ~100k/38 (creature ~45k, ship ~41k, gloves 4k)
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' };
 // Who tests what when the check is split over several machines. Sized to finish together: software drawing makes each page
@@ -32,7 +33,7 @@ const PARTS = [
   ['stomp/?touch=1', 'stomp/?news=1', 'robot/?bolts=500'],
   ['stomp/?paper=1', 'pond/', 'pond/?fast=1'],
   ['pond/?unlock=1&season=night&rain=1', 'pond/?phone=1', 'robot/'],
-  ['robot/?dev=1&short=1', 'saved progress'],
+  ['robot/?dev=1&short=1', 'saved progress', 'xeno/'],
 ];
 const PART = process.argv[2];
 if (PART && !PARTS.some((_, i) => PART === `${i + 1}/${PARTS.length}`)) { console.error(`unknown part ${PART}: there are ${PARTS.length} (see PARTS)`); process.exit(1); }
@@ -260,6 +261,33 @@ function check(name, t) {
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t);
       await t.page.close();
+    }
+
+    if (mine('xeno/')) {
+      // Xeno: the egg hatches when warmed, it eats, grows and all of it is saved; test flags save nothing
+      for (const q of ['', '?stage=4']) {
+        const name = 'xeno/' + q; console.log(name);
+        const t = await open(browser, base, name);
+        try {
+          await t.page.waitForFunction(() => window.__xeno && window.__xeno.ready, null, { timeout: 60000 });
+          await t.page.click('#btnScreen');
+          const r = await t.page.evaluate((egg) => {
+            const X = window.__xeno, run = (s, until) => { for (let i = 0; i < s * 30; i++) { X.step(1 / 30); if (until?.()) return true; } return !until; }; X.renderer.setAnimationLoop(null); // stepped by hand, so slow machines see the same thing
+            const out = {}; if (egg) { X.egg.warm = 1; out.hatched = run(12, () => X.state === 'home'); } else out.hatched = run(12, () => X.state === 'home');
+            const f = X.things.items.find(o => o.kind === 'fruit'), V = X.THREE.Vector3; f.state = 'held'; f.hand = { holding: f, tip: new V(0, X.player.eye - 0.35, -0.25), dir: new V(0, 0, -1), i: 0, trail: [] };
+            out.ate = run(8, () => { if (f.hand) f.hand.tip.lerp(X.rig.mouth, 0.06); return X.state === 'eat'; }) && run(8, () => X.data.meals.at(-1) === f.food && X.state === 'home'); run(8);
+            const o = X.things.orb; run(12, () => X.state === 'home'); o.state = 'free'; o.t = 0; o.pos.set(0.1, 1.2, -0.4); o.vel.set(0.4, 1.8, -3); X.things.onThrow(o, 3); out.fetched = run(20, () => X.state === 'offer'); run(8);
+            if (egg) { X.data.points = 15; run(20, () => X.state === 'grow'); out.grew = run(8, () => X.data.stage === 2); run(6); } X.renderer.render(X.scene, X.camera); const i = X.renderer.info.render; return { ...out, tris: i.triangles, calls: i.calls, saved: localStorage.getItem('xeno:pet') };
+          }, !q);
+          r.hatched ? ok(q ? 'wakes up and comes over' : 'the egg hatches') : fail(`${name}: ${q ? 'never came over' : 'the egg did not hatch'}`); r.ate ? ok('eats') : fail(`${name}: did not eat`); r.fetched ? ok('fetches the orb') : fail(`${name}: did not bring the orb back`);
+          const line = `ship: ${Math.round(r.tris / 1000)}k tris, ${r.calls} draws (budget ${XENO_BUDGET.tris / 1000}k, ${XENO_BUDGET.calls})`; if (r.tris > XENO_BUDGET.tris || r.calls > XENO_BUDGET.calls) fail(line); else ok(line);
+          if (q) r.saved ? fail(`${name}: test flag wrote saves`) : ok('test flags save nothing');
+          else { r.grew ? ok('grows') : fail(`${name}: did not grow`); const s = JSON.parse(r.saved || 'null'); s?.born && s.stage === 2 && s.meals.length === 1 && s.fetches === 1 ? ok('saved') : fail(`${name}: saved ${r.saved}`);
+            await t.page.reload(); await t.page.waitForFunction(() => window.__xeno && window.__xeno.ready, null, { timeout: 60000 }); const b = await t.page.evaluate(() => window.__xeno.data.stage); b === 2 ? ok('still there after a reload') : fail(`${name}: stage ${b} after a reload`); }
+        } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+        check(name, t);
+        await t.page.close();
+      }
     }
 
     if (mine('saved progress')) console.log('saved progress');

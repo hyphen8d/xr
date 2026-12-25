@@ -36,7 +36,7 @@ if (Q.has('egg')) Object.assign(data, fresh());
 if (Q.has('stage')) { const s = clamp(+Q.get('stage') || 1, 1, 4); Object.assign(data, { ...fresh(), born: 1, stage: s, points: STAGES[s - 1].at + 1, meals: s > 1 ? ['gold', 'blue', 'pink', 'blue'].slice(0, s) : [], day: 'test' }); }
 if (Q.has('away')) { data.born ||= 1; data.seen = Date.now() - (+Q.get('away') || 1) * 864e5; data.day = 'before'; }
 const save = () => { data.crystals = things.count; Save.set('pet', data); };
-const U = skinUniforms(), rig = createRig({ scene, U }), ship = createShip({ scene, renderer }), motes = createMotes(scene);
+const U = skinUniforms(), rig = createRig({ scene, U }), ship = createShip({ scene, renderer }), motes = createMotes(scene); ship.lights.hemi.intensity *= 0.72; // a dimmer room lets the glow show
 { // soft reflections of a violet room with a bright window, for wet skin, glass and crystals
   const p = new THREE.PMREMGenerator(renderer), s = new THREE.Scene(), box = (c, k, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); };
   box(0x2a2358, 1, 0, 0, 0, 20, 12, 20); box(0x7fc4ff, 5, 0, 2, -9, 9, 5, 0.2); box(0xffb070, 5, 0, 5.6, 0, 5, 0.2, 5); box(0x6a55d8, 2.5, 9, 1, 2, 0.2, 5, 5); box(0x35d9c0, 1.6, -9, 0, 2, 0.2, 3, 5); scene.environment = p.fromScene(s, 0.03).texture; scene.environmentIntensity = 0.55; p.dispose();
@@ -56,7 +56,7 @@ const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }
 const hint = createHint({ scene, save: Save, snd: Snd }), player = { eye: EYE.y, head: V().copy(EYE), hands: hands.list };
 const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, gain: Q.has('fast') ? 10 : 1, onStage: (s) => { ship.stage(s); Snd.setGrowth((s - 1) / 3); setHeights(); hud(); } });
 rig.onStep = (k, speed) => { if (rig.size > 0.4 || speed > 2) Snd.play('step', { at: rig.pos, power: clamp(rig.size * 0.5 + speed * 0.05, 0.05, 1) }); };
-let egg = null; const blob = shadows();
+let egg = null, hatching = 0; const blob = shadows();
 
 function setHeights() { // everything sits at a good height for whoever is playing, sitting or standing
   things.setEye(player.eye); dais.goal = data.stage >= 3 ? 0 : clamp(player.eye - (data.born ? 0.42 + 1.12 * sizeOf(data) : 0.72), 0.12, 0.75);
@@ -110,7 +110,7 @@ function card() { const s = STAGES[data.stage - 1]; $('sub').textContent = !data
 function hud() { $('name').textContent = data.born ? STAGES[data.stage - 1].name : 'Egg'; $('gems').textContent = things.count; $('bar').style.setProperty('--p', data.born ? progress(data) : egg?.warm || 0); }
 
 // ---------------------------------------------------------------- loop
-const clock = new THREE.Clock(); let time = 0, hudT = 0;
+let time = 0, hudT = 0, last = 0;
 function step(dt) {
   time += dt;
   if (mode === 'vr') { sticks(dt); hands.update(dt, 'vr'); camera.getWorldPosition(player.head); if (settled > 0) { settled -= dt; player.eye = clamp(player.head.y, 0.8, 1.9); setHeights(); if (settled <= 0) { dais.height = dais.goal; } } }
@@ -119,18 +119,19 @@ function step(dt) {
   // the dais slides to the right height, and sinks into the floor once Xeno has outgrown it
   const away = data.stage < 3 || rig.pos.y < 0.03 || Math.hypot(rig.pos.x, rig.pos.z - dais.z) > dais.r + 0.2; if (away) dais.height += clamp(dais.goal - dais.height, -dt * 0.25, dt * 0.25); if (data.stage >= 3 && dais.height > 0.02 && mode !== 'menu' && rig.pos.y > 0.05 && !rig.air && mind.state === 'home') mind.set('return'); ship.dais.setHeight(Math.max(0, dais.height));
   if (egg) { egg.at(0, dais.height, dais.z); egg.update(dt, time, mode === 'menu' ? [] : hands.list, hands.buzz); if (egg.done) { egg.remove(); egg = null; } }
+  if (hatching > 0 && (hatching -= dt) <= 0) { rig.group.visible = true; setHeights(); mind.arrive('hatch'); }
   if (mode !== 'menu') { if (rig.group.visible && data.born) { mind.update(dt, time, hands.list); } things.update(dt, hands.list, mode); } else { rig.want.look = player.head; things.update(dt, [], mode); }
   if (rig.group.visible) rig.update(dt, time); if (things.orb.state === 'mouth') things.orb.pos.copy(rig.mouth).addScaledVector(tmp.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw)), 0.05 * rig.size);
   Snd.update(dt); if (rig.group.visible) rig.want.jaw = Snd.mouth; blob(); motes.update(dt, renderer.getDrawingBufferSize(sz).y * 0.6);
-  hint.update(dt, player.head, player.eye + 0.3, data.stage >= 3 ? -1.0 : -1.5); ship.growth(data.born ? progress(data) : egg?.warm || 0); ship.update(dt, time); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); } if (mode !== 'menu') sculptAhead();
+  hint.update(dt, player.head, player.eye + (data.stage >= 3 ? 0.12 : 0.3), data.stage >= 3 ? -1.0 : -1.5, data.stage >= 3 ? -0.52 : 0); hint.mesh.scale.setScalar(data.stage >= 3 ? 0.62 : 1); ship.growth(data.born ? progress(data) : egg?.warm || 0); ship.update(dt, time); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); } if (mode !== 'menu') sculptAhead();
 }
 const sz = new THREE.Vector2();
-function loop() { const dt = Math.min(clock.getDelta(), 0.05); if (!paused) step(dt); renderer.render(scene, camera); }
+function loop(now) { const dt = Math.min(Math.max(0, now - last) / 1000, 0.05); last = now; if (!paused) step(dt); renderer.render(scene, camera); }
 function resize() { camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 82 : 62; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); } addEventListener('resize', resize); resize();
 
 setHeights(); dais.height = dais.goal; ship.stage(data.stage); card();
 requestAnimationFrame(() => setTimeout(() => { // let the page show first: sculpting the creature takes a moment
   const B = bodyFor(data.stage); rig.wear(B.A, B.g); Snd.follow(rig.headBone); Snd.setGrowth((data.stage - 1) / 3); if (!data.born) egg = createEggNow(); showcase(); renderer.setAnimationLoop(loop); $('btnScreen').disabled = false; window.__xeno.ready = true;
 }, 30));
-function createEggNow() { return createEgg({ scene, U, motes, snd: Snd, onHatch: () => { data.born = Date.now(); data.day = mind.day(); data.days = 1; data.seen = Date.now(); save(); hint.done('egg'); setTimeout(() => { rig.group.visible = true; setHeights(); mind.arrive('hatch'); }, 250); } }); }
+function createEggNow() { return createEgg({ scene, U, motes, snd: Snd, onHatch: () => { data.born = Date.now(); data.day = mind.day(); data.days = 1; data.seen = Date.now(); save(); hint.done('egg'); hatching = 0.25; } }); }
 window.__xeno = { THREE, renderer, scene, camera, dolly, rig, mind, things, hands, data, dais, ship, hint, step, start, stop, player, ready: false, get mode() { return mode; }, set mode(m) { mode = m; }, get egg() { return egg; }, get state() { return mind.state; } };

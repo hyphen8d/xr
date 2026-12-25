@@ -25,15 +25,15 @@ export function skinMaterial(U) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float hard = step(0.5, vInfo.y) * step(vInfo.y, 2.5); roughnessFactor = mix(roughnessFactor, 0.16, hard); if (vInfo.y > 2.5 && vInfo.y < 3.5) roughnessFactor = 0.25;
         float skinny = 1.0 - step(0.5, vInfo.y); float peb = bumps(vRest * 105.0) * skinny;
-        diffuseColor.rgb *= 1.0 + 0.10 * peb; roughnessFactor -= 0.12 * peb;`)
+        diffuseColor.rgb *= 1.0 + 0.07 * peb; roughnessFactor -= 0.12 * peb;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 dx = dFdx(vViewPosition), dy = dFdy(vViewPosition); float hx = dFdx(peb) , hy = dFdy(peb); float fade = clamp(1.0 - length(fwidth(vRest)) * 100.0, 0.0, 1.0);
           vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1); vec3 gr = sign(det) * (hx * r1 + hy * r2) * 0.0016 * uScale * fade; normal = normalize(abs(det) * normal - gr); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { vec3 V = normalize(vViewPosition); float rim = pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 2.6);
           float breathe = 0.82 + 0.18 * sin(uTime * 1.7 + vRest.z * 5.0);
-          float g = vInfo.x * uPower * breathe; vec3 e = uGlow * g * 0.95 + mix(uGlow, vec3(1.0), 0.4) * g * g * 0.12;
-          e += (uGlow * 0.34 + vec3(0.05, 0.10, 0.2)) * rim * (0.6 + 0.4 * uPower);
+          float g = vInfo.x * uPower * breathe; vec3 e = uGlow * g * 1.25 + mix(uGlow, vec3(1.0), 0.4) * g * g * 0.12;
+          e += (uGlow * 0.22 + vec3(0.05, 0.10, 0.2)) * rim * (0.6 + 0.4 * uPower);
           for (int i = 0; i < 2; i++) { float d = length(vWorld - uTouch[i].xyz) / (0.2 * max(0.45, uScale)); float w = exp(-d * d * 1.6) + 0.45 * exp(-pow((d - fract(uTime * 0.9) * 2.4) * 4.0, 2.0)) * (1.0 - fract(uTime * 0.9)); e += uGlow * w * uTouch[i].w * (0.28 + vInfo.x); }
           float wv = exp(-pow((vRest.z - uWave.x) * 5.0, 2.0)) * uWave.y; e += uWaveColor * wv * (0.55 + vInfo.x);
           totalEmissiveRadiance += e; totalEmissiveRadiance = mix(totalEmissiveRadiance, uGlow * 0.6 + 0.9, uFlash); }`);

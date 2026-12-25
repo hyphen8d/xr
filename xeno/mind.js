@@ -31,15 +31,20 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   // ---- getting around: walk or run to a spot; hop on and off the dais
   function leap(to, up = 0.35) { const g = 5.5, dy = to.y - rig.pos.y, h = Math.max(0.06, up * (0.5 + rig.size * 0.7) + Math.max(0, dy)), vy = Math.sqrt(2 * g * h), T = vy / g + Math.sqrt(Math.max(0.01, 2 * (h - dy) / g)); jump = { g, T, t: 0, to: to.clone() }; rig.vel.set((to.x - rig.pos.x) / T, 0, (to.z - rig.pos.z) / T); rig.vy = vy; rig.air = true; snd.play('hop', { at: rig.pos, power: clamp(rig.size, 0.2, 1) }); }
   const onDais = () => rig.pos.y > 0.05 && Math.hypot(rig.pos.x, rig.pos.z - dais.z) < dais.r + 0.1;
+  function around(to, ox, oz, r) { // if the straight way passes too close to (ox, oz), turn 'to' into a spot beside it
+    const x = to.x - rig.pos.x, z = to.z - rig.pos.z, l = Math.hypot(x, z) || 1, px = rig.pos.x - ox, pz = rig.pos.z - oz, along = -(px * x + pz * z) / l, off = (px * z - pz * x) / l; if (along < 0 || along > l || Math.abs(off) > r) return false;
+    const s = off >= 0 ? 1 : -1; to.set(ox + z / l * s * r * 1.3, 0, oz - x / l * s * r * 1.3); return true;
+  }
   function go(to, speed, dt, stop = 0.06) { // returns true once there
+    if (jump) return false;
     a.copy(to).sub(rig.pos).setY(0); const d = a.length();
     if (Math.abs(to.y - rig.pos.y) > 0.05 || (onDais() && Math.hypot(to.x, to.z - dais.z) > dais.r)) { // up or down a level
       if (onDais()) { a.normalize(); if (a.z > -0.2) a.set(Math.sign(a.x || 1), 0, -0.4).normalize(); b.copy(a).multiplyScalar(dais.r + 0.35 + rig.size * 0.7).add(rig.pos).setY(0); b.z = Math.min(b.z, -1.1); if (faceTo(b, dt, 7) < 0.6) leap(b, 0.2); slow(dt); return false; }
+      if (rig.pos.z > dais.z + 0.35) { const side = Math.sign(rig.pos.x) || 1; b.set(side * 1.3, 0, rig.pos.z > 0.1 && Math.abs(rig.pos.x) < 0.95 ? rig.pos.z : dais.z - 0.2); const v = speed; if (faceTo(b, dt, 7) < 1) { rig.vel.x += (Math.sin(rig.yaw) * v - rig.vel.x) * Math.min(1, dt * 9); rig.vel.z += (Math.cos(rig.yaw) * v - rig.vel.z) * Math.min(1, dt * 9); } else slow(dt); return false; } // hop up from the side, not through the player
       if (d < dais.r + 0.55 + rig.size * 0.7) { slow(dt); if (faceTo(to, dt, 7) < 0.5) leap(to, 0.3); return false; }
     } else if (d < stop) { slow(dt); return true; }
-    a.normalize(); const pr = rig.size * 0.9 + 0.55, px = rig.pos.x, pz = rig.pos.z, pd = Math.hypot(px, pz); // go around the player, never through
-    if (pd < pr + 0.5 && a.x * -px + a.z * -pz > 0) { const s = Math.sign(px * a.z - pz * a.x) || 1; a.x += (-pz / pd) * -s * 1.4 + px / pd * Math.max(0, pr - pd) * 4; a.z += (px / pd) * -s * 1.4 + pz / pd * Math.max(0, pr - pd) * 4; a.normalize(); }
-    const dd = Math.hypot(px, pz - dais.z); if (dais.height > 0.05 && !onDais() && Math.hypot(to.x, to.z - dais.z) > dais.r && dd < dais.r + 0.25 + rig.size * 0.4) { a.x += px / dd * 1.5; a.z += (pz - dais.z) / dd * 1.5; a.normalize(); }
+    // go around the player and the dais, never through them
+    const way = around(a.copy(to), player.head.x, player.head.z, rig.size * (big() ? 0.9 : 0.6) + 0.62) || (dais.height > 0.05 && !onDais() && Math.hypot(to.x, to.z - dais.z) > dais.r && around(a.copy(to), 0, dais.z, dais.r + 0.12 + rig.size * 0.45)); if (!way) a.copy(to); a.sub(rig.pos).setY(0).normalize();
     b.copy(rig.pos).add(a); const err = faceTo(b, dt, 6.5), v = speed * clamp(1.25 - err, 0.12, 1) * clamp(d / (0.25 + rig.size * 0.35), 0.25, 1); c.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw)).multiplyScalar(v); rig.vel.x += (c.x - rig.vel.x) * Math.min(1, dt * 9); rig.vel.z += (c.z - rig.vel.z) * Math.min(1, dt * 9); return false;
   }
   function move(dt) {
@@ -144,6 +149,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
       case 'grow': growing(dt); break;
       case 'chase': {
         want.look = look.lerp(orb.pos, Math.min(1, dt * 14)); want.sit = want.lie = want.pitch = want.curl = want.headRoll = 0; want.fins = 0.5; want.pupil = 1; want.lids = 1.1; want.wag = 0.5; want.neck = 0.2; if (orb.state !== 'free' && orb.state !== 'hover') { set('return'); break; }
+        if (big() && orb.pos.z > player.head.z - 0.9 && Math.hypot(orb.pos.x - rig.pos.x, orb.pos.z - rig.pos.z) > 0.8) { slow(dt); faceTo(orb.pos, dt, 2); want.reach = null; want.headRoll = 0.3; if (t > 3) { orb.state = 'home'; orb.t = 0; set('return'); } break; } // a big one never charges past you: it waits for the orb to float back
         const v = orb.vel, r = 0.14 + rig.size * 0.2, d = orb.pos.distanceTo(rig.mouth), T = clamp(a.copy(orb.pos).sub(rig.pos).setY(0).length() / (2.4 + rig.size), 0, 1.4); want.mouth = d < 0.5 + rig.size * 0.4 ? 1 : 0.15; want.reach = d < 0.5 + rig.size * 0.6 && !jump ? reach.copy(orb.pos) : null;
         if (d < r) { orb.state = 'mouth'; orb.vel.set(0, 0, 0); set('carry'); snd.play('catch', { at: orb.pos }); want.mouth = 0.45; motes.puff(orb.pos, { n: 16, color: 0xffa050, speed: 0.5 }); if (jump) { joy = 1; hint.flash('Air Catch!'); } break; }
         if (jump) break; b.copy(orb.pos).addScaledVector(v, T).setY(0); a.copy(b).sub(rig.pos).setY(0); const ahead = rig.anatomy.mouth.z * rig.size, flat = Math.hypot(orb.pos.x - rig.pos.x, orb.pos.z - rig.pos.z); // run so that the mouth, not the feet, gets there

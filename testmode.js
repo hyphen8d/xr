@@ -27,6 +27,15 @@
       ['Touch Pad', 'robot/?touch=1'],
       ['Garage With 2000 Bolts', 'robot/?bolts=2000'],
     ]],
+    ['Xeno', [
+      ['Start From The Egg', 'xeno/?egg=1'],
+      ['Hatchling', 'xeno/?stage=1'],
+      ['Cub', 'xeno/?stage=2'],
+      ['Prowler', 'xeno/?stage=3'],
+      ['Titan', 'xeno/?stage=4'],
+      ['Grow Ten Times Faster', 'xeno/?egg=1&fast=1'],
+      ['Back After 5 Days', 'xeno/?away=5'],
+    ]],
     ['Chess With Old Tock', [
       ['Engine Speed Test', 'https://hyphen8d.github.io/chess/?engine=1'],
       ['Play Old Tock', 'https://hyphen8d.github.io/chess/?game=1'],

@@ -113,7 +113,7 @@ export function createRig({ scene, U }) {
     group.updateMatrixWorld(true);
     // ---- the face
     blink -= dt; if (blink < 0) { blink = 1.6 + Math.random() * 3.6; shut = 1; } shut = Math.max(0, shut - dt * 6.5); const sh = Math.sin(Math.min(1, shut) * Math.PI);
-    const open = clamp(now.lids * (1 - sh), 0, 1.2) * (1 - now.smile * 0.72), lo = clamp(now.lids * (1 - sh * 0.7), 0, 1) * (1 - now.smile * 0.85); for (const l of lids) l.g.rotation.x = l.up > 0 ? -open * 0.86 : lo * 0.9;
+    const open = clamp(now.lids * (1 - sh), 0, 1.2), lo = clamp(now.lids * (1 - sh * 0.7), 0, 1), sm = clamp(now.smile, 0, 1); for (const l of lids) l.g.rotation.x = l.up > 0 ? THREE.MathUtils.lerp(-open * 0.86, -0.3, sm) : THREE.MathUtils.lerp(lo * 0.9, -0.3, sm); // smiling pushes the lower lids up, so the eyes curve like ^ ^
     dartT -= dt; if (dartT < 0) { dartT = 0.6 + Math.random() * 2; dart.set((Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.07, 0); }
     for (const E of eyes) { if (want.look) a.copy(want.look); else a.copy(head).addScaledVector(b.set(0, 0, 1).applyQuaternion(q[I.head]).applyQuaternion(group.quaternion), 3); E.o.worldToLocal(a).normalize(); a.add(dart); if (a.z < 0.8) { a.z = 0; a.normalize().multiplyScalar(0.6); a.z = 0.8; } E.m.uniforms.uLook.value.lerp(a, Math.min(1, dt * 22)).normalize(); E.m.uniforms.uPupil.value = now.pupil; }
     mouth.copy(A.mouth).sub(rest[I.head]).applyMatrix4(bones[I.head].matrixWorld); head.copy(A.H).sub(rest[I.head]).applyMatrix4(bones[I.head].matrixWorld);

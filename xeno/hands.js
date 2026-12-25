@@ -31,7 +31,7 @@ function pose(k, out) { JOINTS.forEach((q, i) => { const B = BEND[q], m = out[i]
 { const o = JOINTS.map(() => new THREE.Matrix4()); SEAT.makeRotationFromEuler(new THREE.Euler(0.3, 0.2, 0, 'YXZ')); pose(1, o); SEAT.setPosition(V().setFromMatrixPosition(o[j('thumb-tip')]).lerp(V().setFromMatrixPosition(o[j('index-finger-tip')]), 0.5).negate()); }
 
 export function createHands({ renderer, scene, dolly, camera }) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0x2b2f55, roughness: 0.5 }), glowU = { uGlow: { value: new THREE.Color(0x4dffd2) } };
+  const mat = new THREE.MeshStandardMaterial({ color: 0x8d84d6, roughness: 0.55 }), glowU = { uGlow: { value: new THREE.Color(0x4dffd2) } };
   mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, glowU); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow; uniform vec3 uGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uGlow * (vGlow * 0.8 + 0.22 * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5));'); };
   const a = V(), b = V(), c = V(), q = new THREE.Quaternion(), flip = new THREE.Matrix4().makeScale(-1, 1, 1);

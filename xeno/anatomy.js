@@ -34,11 +34,11 @@ export function anatomy(a) {
     egg(P.hips.clone().add(V(0, 0, -0.03)), [L(0.27, 0.26), L(0.26, 0.27), L(0.27, 0.3)], k, 'hips'),
     col(P.chest.clone().add(V(0, 0.08, 0.06)), P.neck2, L(0.24, 0.23), L(0.2, 0.155), k, ['neck1', 'neck2']), col(P.neck2, P.head.clone().add(V(0, 0, 0.03)), L(0.2, 0.15), L(0.22, 0.15), 0.1, ['neck2', 'head']),
     // the head: a wide skull, heavy cheeks, a short snout with a soft brow
-    egg(H, [R, R * L(0.86, 0.8), R * L(0.9, 1.12)], 0.12, 'head'),
+    egg(H, [R, R * L(0.97, 0.9), R * L(0.92, 1.12)], 0.12, 'head'),
     ...[1, -1].map(x => egg(H.clone().add(V(x * R * 0.55, -R * 0.36, R * 0.3)), [R * 0.5, R * 0.42, R * 0.52], 0.1, 'head')),
     col(H.clone().add(V(0, -R * 0.16, R * 0.5)), muz, R * 0.52, R * L(0.36, 0.42), 0.12, 'head'),
     ...[1, -1].map(x => egg(muz.clone().add(V(x * R * 0.18, R * 0.02, R * 0.12)), [R * 0.25, R * 0.24, R * 0.24], 0.06, 'head')),
-    ...[1, -1].map(x => col(H.clone().add(V(x * R * 0.36, R * L(0.44, 0.4), R * 0.78)), H.clone().add(V(x * R * 0.78, R * L(0.42, 0.58), R * 0.36)), R * L(0.12, 0.13), R * L(0.12, 0.17), 0.12, 'head')),
+    ...[1, -1].map(x => col(H.clone().add(V(x * R * 0.36, R * L(0.36, 0.36), R * 0.76)), H.clone().add(V(x * R * 0.74, R * L(0.32, 0.46), R * 0.36)), R * L(0.12, 0.13), R * L(0.1, 0.16), 0.12, 'head')),
     egg(muz.clone().add(V(0, R * 0.17, R * 0.24)), [R * 0.2, R * 0.12, R * 0.12], 0.05, 'head'),
   ];
   for (let i = 1; i <= 5; i++) { const w = (t) => L(0.17, 0.2) * (1 - t * 0.135), p = P[`tail${i}`], q = i < 5 ? P[`tail${i + 1}`] : tip; body.push(col(i === 1 ? P.hips.clone().add(V(0, 0.04, -0.08)) : p, q, w(i - 1), w(i) * (i === 5 ? 0.8 : 1), 0.08, i < 5 ? [`tail${i}`, `tail${i + 1}`] : 'tail5')); }
@@ -66,7 +66,7 @@ export function anatomy(a) {
   // round places a hand can stroke: [name, bone, centre, radius]
   const touch = [['top', 'head', H.clone().add(V(0, R * 0.3, -R * 0.05)), R * 0.72], ['nose', 'head', muz, R * 0.42], ['chin', 'jaw', jt.clone().lerp(J, 0.4), R * 0.4], ['cheek', 'head', H.clone().add(V(R * 0.55, -R * 0.2, 0)), R * 0.55], ['cheek', 'head', H.clone().add(V(-R * 0.55, -R * 0.2, 0)), R * 0.55],
     ['neck', 'neck1', P.neck1.clone().lerp(P.neck2, 0.4), L(0.23, 0.2)], ['back', 'chest', P.chest.clone(), 0.31], ['back', 'spine', P.spine.clone(), 0.28], ['rump', 'hips', P.hips.clone(), 0.28], ['tail', 'tail2', P.tail2.clone(), 0.16], ['tail', 'tail4', P.tail4.clone(), 0.13], ['fin', 'finL', P.finL.clone().add(V(R * 0.4, R * 0.1, -R * 0.2)), R * 0.4], ['fin', 'finR', P.finR.clone().add(V(-R * 0.4, R * 0.1, -R * 0.2)), R * 0.4]].map(([zone, bone, c, r]) => ({ zone, bone, c, r }));
-  return { a, P, R, H, muz, jt, tip, body, jaw, eyes, touch, mouth: muz.clone().add(V(0, -R * 0.3, R * 0.12)), gem: H.clone().add(V(0, R * L(0.7, 0.66), R * L(0.52, 0.66))) };
+  return { a, P, R, H, muz, jt, tip, body, jaw, eyes, touch, mouth: muz.clone().add(V(0, -R * 0.3, R * 0.12)), gem: H.clone().add(V(0, R * L(0.74, 0.7), R * L(0.56, 0.66))) };
 }
 
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -82,11 +82,11 @@ export function* grow(A, cell) {
   const top = mix(lin(0x1f9aa8), lin(0x1b4f86), a), deep = mix(lin(0x2a63b8), lin(0x1a1f55), a), belly = mix(lin(0xc9f2e4), lin(0x9fd0d8), a), mouth = lin(0xc23a78), paw = mix(lin(0x2b57a6), lin(0x161a44), a);
   const paint = (x, y, z, nx, ny, nz, g, bone) => {
     const name = BONES[bone]; let c, glow = 0, kind = 0;
-    if (g === 1) { c = belly; if (ny > 0.35 && Math.abs(x) < R * 0.42) { c = mouth; kind = 3; } else c = mix(c, top, ss(0.5, 0.9, Math.abs(x) / R) * 0.7); return [...c, 0, kind]; }
+    if (g === 1) { c = belly; const m = ss(0.3, 0.62, ny) * ss(0.42, 0.32, Math.abs(x) / R) * ss(A.jt.z + R * 0.22, A.jt.z + R * 0.12, z); c = mix(mix(c, top, ss(0.5, 0.9, Math.abs(x) / R) * 0.7), mouth, m); return [...c, 0, kind]; }
     const line = z > P.chest.z ? P.chest.y + (z - P.chest.z) * 0.35 : P.chest.y, isHead = /^head|^jaw|^fin/.test(name) || (/^neck2/.test(name) && z > P.head.z + 0.04 && y > P.head.y);
     if (name.startsWith('fin') && Math.hypot(x - P[name].x, y - P[name].y, z - P[name].z) > R * 0.3) { // fins: dark at the root, glowing toward the rim
       const o = P[name], d = Math.hypot(x - o.x, y - o.y, z - o.z) / (R * L(1, 1.15)), rib = 0.75 + 0.25 * Math.cos(Math.atan2(y - o.y, Math.abs(x - o.x)) * 26); return [...mix(mix(top, deep, 0.35), mix(top, lin(0x7a4fd0), 0.55), ss(0.25, 0.8, d)), ss(0.5, 1.0, d) * 0.62 * rib, 0]; }
-    if (isHead) { const t = ss(-0.15, -0.5, (y - H.y) / R) * ss(-0.1, 0.6, (z - H.z) / R); c = mix(mix(top, deep, ss(0.35, 0.85, (y - H.y) / R)), belly, t); if (z > H.z + R * 0.3 && y < muz.y - R * 0.16 && ny < -0.45 && Math.abs(x) < R * 0.4) { c = mouth; kind = 3; } const s = Math.hypot(x / 1.3, y - muz.y - R * 0.2, z - muz.z - R * 0.3) / R; c = mix(lin(0x173a5e), c, ss(0.1, 0.17, s)); }
+    if (isHead) { const t = ss(-0.15, -0.5, (y - H.y) / R) * ss(-0.1, 0.6, (z - H.z) / R); c = mix(mix(top, deep, ss(0.35, 0.85, (y - H.y) / R)), belly, t); c = mix(c, mouth, ss(-0.45, -0.8, ny) * ss(0.44, 0.32, Math.abs(x) / R) * ss(0.2, 0.4, (z - H.z) / R) * ss(muz.y - R * 0.1, muz.y - R * 0.2, y)); const s = Math.hypot(x / 1.3, y - muz.y - R * 0.2, z - muz.z - R * 0.3) / R; c = mix(lin(0x173a5e), c, ss(0.1, 0.17, s)); }
     else if (/^[FH][LR]/.test(name) && y < P.FL1.y - 0.12) { c = mix(paw, top, ss(0.12, 0.42, y)); if (y < 0.035) c = mix(c, lin(0xe07aa8), 0.7); }
     else if (name.startsWith('tail')) { const t = (P.tail1.z - z) / (P.tail1.z - A.tip.z); c = mix(mix(top, deep, ss(-0.2, 0.9, ny)), belly, ss(-0.2, -0.8, ny) * (1 - ss(0.7, 1, t))); c = mix(c, deep, ss(0.6, 1.1, t)); glow = Math.max(ss(0.72, 0.95, Math.cos(t * L(16, 24))) * ss(0.15, 0.3, t) * (1 - ss(0.85, 0.95, t)) * 0.8, ss(1.0, 1.22, t)); if (ny < -0.5) glow *= 0.3; }
     else { c = mix(top, deep, ss(0.05, 0.75, ny)); c = mix(c, belly, ss(0.02, -0.16, y - line + 0.05) * ss(0.35, -0.35, ny) * ss(0.24, 0.17, Math.abs(x))); }
