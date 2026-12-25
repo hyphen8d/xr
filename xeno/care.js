@@ -27,6 +27,12 @@ export const progress = (d) => between(d, d.together);                 // its si
 const today = (d) => (d.dayPet > 0 ? 0.4 : 0) + Math.min(FETCHES, d.dayFetch) / FETCHES * 0.4;
 export const ring = (d) => (d.stage < TOP ? between(d, d.together + (counted(d) ? 0 : today(d))) : counted(d) ? 1 : today(d)); // the floor ring also shows today, and only today once Xeno is full grown
 
+// The days of this size, for the card and the headset panel: { of: days it takes, done, part: how much of today }, or null when it is full grown
+export function growth(d) {
+  if (d.stage >= TOP) return null; const span = DAYS[d.stage] - DAYS[d.stage - 1]; if (enough(d)) return { of: span, done: span, part: 0 };
+  const left = DAYS[d.stage] - d.together, of = Math.max(left, Math.round(left / (1 - progress(d)))); return { of, done: of - left, part: counted(d) ? 0 : today(d) };
+}
+
 // He petted it or played with it. Returns true when that makes today count. quick (?fast=1) starts a new "day" straight away.
 export function careFor(d, quick = false) {
   if (counted(d) || d.dayPet < 1 || d.dayFetch < FETCHES) return false;

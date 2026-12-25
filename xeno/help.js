@@ -1,6 +1,6 @@
 // Xeno: the Help cards. Each is one picture, a few words, and only shows once it is something he can really do.
 //   const cards = cardsNow({ data, own, screen })   what to try next comes first: [{ id, title, text, live, tag, look }]
-// text is what a thing is and never changes. What he is doing right now goes in live: { label, text, n, of }, a small gold block
+// text is what a thing is and never changes. What he is doing right now goes in live: { icon, label, text, n, of }, a small gold block
 // under it, with n of the pips lit. (menu.js draws it on a screen, live() in ui.js in the headset.)
 //   wishLive(own), missionLive(own)   the same blocks for the menu and the bar, or null
 // Pictures are xeno/help/<id>.webp, taken in the game itself by tools/xenohelp.cjs. Run that again when the look of things changes.
@@ -9,8 +9,8 @@ import { trusts, counted, FETCHES } from './care.js';
 import { WISHES } from './quests.js';
 import { WAKE, CATALOG } from './own.js';
 
-export const wishLive = (own) => { const w = own.s.wish, k = w && !w.done && WISHES[w.id]; return k ? { label: 'Its Wish', text: k.text, n: w.n, of: k.need } : null; };
-export const missionLive = (own) => { const j = own.awake() && own.job(); return j ? { label: 'Your Mission', text: j.how, n: own.s.jobN, of: j.need } : null; };
+export const wishLive = (own) => { const w = own.s.wish, k = w && !w.done && WISHES[w.id]; return k ? { card: 'wish', label: 'Its Wish', text: k.text, n: w.n, of: k.need } : null; };
+export const missionLive = (own) => { const j = own.awake() && own.job(); return j ? { card: 'jobs', icon: 'mission', label: 'Your Mission', text: j.how, n: own.s.jobN, of: j.need } : null; };
 export const petted = (d) => counted(d) || d.dayPet > 0, played = (d) => (counted(d) ? FETCHES : Math.min(FETCHES, d.dayFetch));
 // text: [in the headset, on a screen];  live: what he is doing right now;  when: is it possible at all;  now: is it a good next step;  done: finished for today
 export const CARDS = [
