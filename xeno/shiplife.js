@@ -56,15 +56,15 @@ export function createBlooms(parent) { // light under Xeno's feet
 }
 
 export function createPetals(U, parent) { // all in the shader: each leaf falls, rests on the floor a while, and starts again
-  const N = 26, p = [], q = [], s = [], idx = []; for (let i = 0; i < N; i++) { const x = rr(-5, 0.6), z = rr(-6.4, -0.9), a = rnd(), b = rnd(); for (const [u, v] of [[0, -1], [0.45, 0], [-0.45, 0], [0, 1]]) { p.push(x, 4, z); q.push(u, v); s.push(a, b); } const k = i * 4; idx.push(k, k + 1, k + 3, k, k + 3, k + 2); }
+  const N = 26, p = [], q = [], s = [], idx = []; for (let i = 0; i < N; i++) { const x = rr(-5, 0.6), z = rr(-6.4, -0.9), a = rnd(), b = rnd(); for (const [u, v] of [[-0.5, -1], [0.5, -1], [-0.5, 1], [0.5, 1]]) { p.push(x, 4, z); q.push(u, v); s.push(a, b); } const k = i * 4; idx.push(k, k + 1, k + 3, k, k + 3, k + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(q, 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(s, 2)); g.setIndex(idx);
   add(g, new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide,
-    vertexShader: `attribute vec2 aQ, aS; uniform float uTime; varying vec3 vC; ${SUNHOLE}
-      void main() { float t = uTime * .03 + aS.x * 7.3, c = floor(t), f = fract(t), fall = min(1., f / .3), h = 1. - fall; float r = fract(sin(c * 12.9 + aS.y * 78.) * 43758.); vec3 o = position; o.x += (r - .5) * 1.6; o.y = mix(.03, 3.9, h);
+    vertexShader: `attribute vec2 aQ, aS; uniform float uTime; varying vec3 vC; varying vec2 vQ; ${SUNHOLE}
+      void main() { vQ = aQ; float t = uTime * .03 + aS.x * 7.3, c = floor(t), f = fract(t), fall = min(1., f / .3), h = 1. - fall; float r = fract(sin(c * 12.9 + aS.y * 78.) * 43758.); vec3 o = position; o.x += (r - .5) * 1.6; o.y = mix(.03, 3.9, h);
         float a = uTime * (1.2 + aS.y) + aS.x * 9., flat_ = step(.999, fall); o.x += sin(a) * .28 * h + r * .5; o.z += cos(a * .8) * .22 * h; float tilt = (1. - flat_) * sin(a * 1.4) * 1.1, sz = .055 * smoothstep(1., .9, f) * smoothstep(0., .02, f);
         float y = r * 6.3 + a * .4 * (1. - flat_); vec2 d = vec2(aQ.x * cos(tilt), aQ.y); vec3 w = o + vec3(d.x * cos(y) - d.y * sin(y), aQ.x * sin(tilt), d.x * sin(y) + d.y * cos(y)) * sz;
-        vC = mix(vec3(.62, .14, .16), vec3(.85, .4, .1), aS.y) * (.35 + 1.2 * sunHole(w)); gl_Position = projectionMatrix * modelViewMatrix * vec4(w, 1.); }`,
-    fragmentShader: `varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.); ${OUT} }` }), 'petals', 5, parent);
+        vC = mix(vec3(.62, .14, .16), vec3(.85, .4, .1), aS.y) * (.35 + .8 * sunHole(w)); gl_Position = projectionMatrix * modelViewMatrix * vec4(w, 1.); }`,
+    fragmentShader: `varying vec3 vC; varying vec2 vQ; void main() { float y = vQ.y * .5 + .5, w = .5 * sin(3.1416 * pow(y, .7)) * (1. - .25 * y), x = abs(vQ.x); if (x > w && x > .035) discard; /* a small leaf: pointed, with a stem and a vein */ gl_FragColor = vec4(vC * (x < .035 ? .55 : .8 + .4 * x), 1.); ${OUT} }` }), 'petals', 5, parent);
 }
 
 export function createGiant(U, parent) {

@@ -7,6 +7,7 @@
 //   bench.swipe(dx)               a sideways swipe on empty space
 //   bench.setBunk(b)              { isIn(id), put(id) };  bench.onSee = (slot) => {}   show him that place in his bunk
 import * as THREE from 'three';
+import { SPOTS } from './bunkplaces.js';
 import { PLACES } from './stations.js';
 import { FREE, SHELVES, WAKE, WHO, forYou } from './own.js';
 
@@ -45,7 +46,7 @@ export function createBench({ maker, own, wear, rig, mind, line }) {
     if (maker.busy) return { name: up ? it.name : 'Waking Up', info: gems(bank, p), go: up ? 'Making It' : 'Waking Up', off: true };
     if (!up) return { name: 'The Maker Is Asleep', info: short > 0 ? 'It Turns Crystals Into Gear For Xeno.' : gems(bank, p), go: short > 0 ? `${short}<i></i>More To Wake It` : `Wake It Up ${p - bank}<i></i>`, icon: short > 0 ? '' : 'wake', off: short > 0, act: maker.pay };
     if (o) return o.state === 'send' ? { name: it.name, info: '', go: 'Here It Comes', off: true } : wearing() ? { name: it.name, info: 'Xeno Is Wearing It.', go: 'Take It Off', icon: 'back', act: () => (it.slot === 'skin' ? wear.send(o) : wear.off(o)) } : { name: it.name, info: 'Yours! Drag It Onto Xeno.', go: 'Put It On', icon: 'wear', act: () => wear.send(o) };
-    if (forYou(it) && own.has(it.id)) return bunk?.isIn(it.id) ? { name: it.name, info: 'In Your Bunk.', go: 'See It', icon: 'bunk', act: () => api.onSee?.(it.slot) } : { name: it.name, info: 'In The Drawer Under Your Bunk.', go: 'Put It In', icon: 'bunk', act: () => { bunk?.put(it.id); api.onSee?.(it.slot); } };
+    if (forYou(it) && own.has(it.id)) return bunk?.isIn(it.id) ? { name: it.name, info: 'In Your Bunk.', go: 'See It', icon: 'bunk', act: () => api.onSee?.(it.slot) } : { name: it.name, info: 'In The Drawer Under Your Bunk.', go: SPOTS[it.slot].put, icon: 'bunk', act: () => { bunk?.put(it.id); api.onSee?.(it.slot); } };
     if (forYou(it)) return { name: it.name, info: it.does, go: !p ? 'Make It For Free' : short > 0 ? `${short}<i></i>More To Make It` : `Make It ${p - bank}<i></i>`, icon: short > 0 ? '' : 'make', off: short > 0, act: maker.pay };
     if (!p) return { name: it.name, info: FREE, free: true, go: 'Make It For Free', icon: 'make', act: maker.pay };
     return { name: it.name, info: short > 0 ? 'Play, Pet And Dig For Crystals.' : gems(bank, p), go: short > 0 ? `${short}<i></i>More To Make It` : `Make It ${p - bank}<i></i>`, icon: short > 0 ? '' : 'make', off: short > 0, act: maker.pay };
