@@ -67,9 +67,9 @@ export function createMaker({ scene, things, U, own, wear, snd, motes, hint, buz
   function make() {
     const it = pick(); if (!own.make(it)) return false; const from = V(0, y + 0.17, 0).applyMatrix4(g.matrixWorld); wear.add(it, from); snd.play('gift', { at: from }); motes.puff(from, { n: 50, color: 0xffd37a, speed: 0.6, size: 0.022, spread: 0.06 }); motes.puff(from, { n: 40, color: 0x7dffe0, speed: 1.1, size: 0.014, spread: 0.03, up: 0.5 }); hint.flash('You Made It!', it.slot === 'skin' ? 'Touch Xeno With It' : it.slot === 'hat' ? 'Put It On Its Head' : 'Put It Around Its Neck'); return true;
   }
-  function touchGhost() { if (!own.awake()) return; if (mine()) { const o = wear.list.find(o => o.it === pick()); if (o.state === 'worn') wear.off(o); return; } if (!pay()) { snd.play('button', { at: bowl, vol: 0.5 }); hint.flash('It Needs More Crystals', 'Play Fetch To Make More'); } }
+  function touchGhost() { if (!own.awake()) return; if (mine()) { const o = wear.list.find(o => o.it === pick()); if (o.state === 'worn') wear.off(o); return; } if (!pay()) { snd.play('button', { at: bowl, vol: 0.5 }); hint.flash('It Needs More Crystals', 'Feed Xeno, Then Play Fetch'); } }
   // ---- crystals: out of the jar, into the bowl
-  function coin(h) { if (!own.take()) { snd.play('button', { at: things.jarAt(a), vol: 0.5 }); hint.flash('No Crystals Left', 'Play Fetch To Make More'); return null; } const o = things.coin(h); coins.push(o); things.setCount(things.count); return o; }
+  function coin(h) { if (!own.take()) { snd.play('button', { at: things.jarAt(a), vol: 0.5 }); hint.flash('No Crystals Left', 'Feed Xeno, Then Play Fetch'); return null; } const o = things.coin(h); coins.push(o); things.setCount(things.count); return o; }
   function drop(o) { // into the bowl
     things.remove(o); coins.splice(coins.indexOf(o), 1); own.pay(); things.setCount(things.count); snd.play('crystalGet', { at: bowl }); motes.puff(bowl, { n: 16, color: 0x7fe8ff, speed: 0.4, size: 0.018, up: 0.4 }); flash = 1;
     if (!own.awake()) { if (own.step('maker')) { hint.done('maker'); snd.play('grow', { at: bowl }); motes.puff(bowl, { n: 80, color: 0xffd37a, speed: 1, size: 0.025, up: 0.5 }); hint.flash('The Maker Is Awake!', 'Your First Hat Is Free'); } } else if (enough() && !due && !flying()) make();
