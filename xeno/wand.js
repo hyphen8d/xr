@@ -9,11 +9,12 @@ import * as THREE from 'three';
 import { at, craft, lathe } from './craft.js';
 import { BUNK, bunkMatrix, toRoom } from './bunkplaces.js';
 import { GATE, NEST } from './solids.js';
+import { NEST as BED, PAWS } from './nest.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, R = (a, b) => a + Math.random() * (b - a), Y = V(0, 1), Z = V(0, 0, 1);
 export const SONG = 5, NOTES = [1, 1.125, 1.25, 1.5, 2]; // catches in a song, and their pitches
 const TIP = 0.115, WALL = 6.5, MID = -2.5;               // from his grip to the lit end; the round room's wall and middle
-const BOWL = { rim: 1.45, top: 0.75, stand: 1.62, inside: 0.75, outside: 1.55 }; // the nest, as mind.js walks round it: how far out and up its rope reaches, how close a big one stands, and where a small one's feet may land
+const BOWL = { rim: BED.rim + 0.09, top: BED.high + 0.19, stand: PAWS.stand, inside: PAWS.inside - 0.05, outside: PAWS.outside + 0.05 }; // the nest, as mind.js walks round it: how far out and up its rope reaches, how close a big one stands, and where a small one's feet may land
 
 export function createWand({ scene, things, rig, snd, motes, buzz, hint, player, U, mat, ground, aim, surface }) {
   const a = V(), b = V(), c = V(), turn = V(), dir = V(0, 0, -1), tip = V(), last = V(), dot = { pos: V(), normal: V(0, 1), on: null, zone: null, speed: 0 }, ball = new THREE.Sphere(), ray = new THREE.Ray(), q = new THREE.Quaternion(), turnTo = new THREE.Quaternion();
@@ -70,7 +71,7 @@ export function createWand({ scene, things, rig, snd, motes, buzz, hint, player,
   }
   function perchOn(p, S) { // where its feet go up there
     if (ledge === 'bed') { local(p, c); return toRoom(V(clamp(c.x - Math.sign(c.x - local(rig.pos, a).x) * S * 0.42, -0.72, 0.72), BUNK.top, clamp(c.z, -0.12, 0.15))); }
-    a.copy(p).sub(NEST).setY(0); return a.clampLength(0, 0.3).add(NEST).setY(0.08).clone();
+    a.copy(p).sub(NEST).setY(0); return a.clampLength(0, 0.12).add(NEST).setY(BED.y + 0.01).clone();
   }
   function getDown(kit) { // down again, on the open side
     const S = rig.size, to = ledge === 'bed' ? front(rig.pos, false, S).addScaledVector(toRoom(V(0, 0, 1)).sub(toRoom(V())), 0.15) : V().copy(NEST).addScaledVector(GATE, BOWL.stand + 0.13 + S * 0.62); ledge = null; rig.perch = null; near = wiggle = 0; kit.leap(to, 0.2, 0.1); go('down');
@@ -117,7 +118,7 @@ export function createWand({ scene, things, rig, snd, motes, buzz, hint, player,
     }
     if (flat > reach) { near = 0; wiggle = 0; want.neck = 0.2; want.mouth = 0.15; kit.go(a.copy(p).setY(kit.level(p)).clone(), (2.1 + S * 1.8) * kit.boost(), dt, reach * 0.7); if (t > 5 && kit.still()) { t = 0; snd.say('call'); } return true; }
     near += dt; const calm = dot.speed < 0.6; slow(dt); const off = kit.faceTo(p, dt, 6); if (calm) wiggle += dt; want.pitch = 0.16; want.drop = 0.1; want.fins = -0.3; want.wag = 0.8; want.wagSpeed = 20; want.roll = Math.sin(clock * 21) * 0.09 * Math.min(1, wiggle * 3); want.tail = 0.6; // down low, and wiggle, wiggle...
-    if (off < 0.6 && (wiggle > enough(S) || near > 1.6)) { high = false; wiggle = near = 0; a.copy(p).sub(rig.pos).setY(0); const l = a.length(), to = Math.max(0, l - S * 0.42); a.multiplyScalar(l ? to / l : 0).add(rig.pos); { const n = nestD(a); if (!big && n > BOWL.inside && n < BOWL.outside) a.sub(NEST).setY(0).setLength(nestD(rig.pos) < 1.1 ? BOWL.inside : BOWL.outside).add(NEST); } a.y = kit.level(a); kit.leap(a, 0.3, 0.1); if (Math.random() < 0.4) snd.say('excited'); go('pounce'); }
+    if (off < 0.6 && (wiggle > enough(S) || near > 1.6)) { high = false; wiggle = near = 0; a.copy(p).sub(rig.pos).setY(0); const l = a.length(), to = Math.max(0, l - S * 0.42); a.multiplyScalar(l ? to / l : 0).add(rig.pos); { const n = nestD(a); if (!big && n > BOWL.inside && n < BOWL.outside) a.sub(NEST).setY(0).setLength(nestD(rig.pos) < PAWS.edge ? BOWL.inside : BOWL.outside).add(NEST); } a.y = kit.level(a); kit.leap(a, 0.3, 0.1); if (Math.random() < 0.4) snd.say('excited'); go('pounce'); }
     return true;
   }
   const enough = (S) => 0.42 + Math.min(0.25, S * 0.15) + R(0, 0.1); // seconds of wiggling: a big one takes its time

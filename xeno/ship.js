@@ -11,18 +11,19 @@
 //   ship.flare()                                       // the newest piece of the ring flashes (signs.js)
 //   ship.door.wake() .hover(on)                        // its signs answer;  .at .plane .spot(x, y, out)   where it is
 //   ship.dais.setHeight(0..0.92)                       // top of the round pad, in metres
-//   ship.dais.{x,z,r} · ship.nest.{x,z,r,y,gate} · ship.door.{x,y,z} · ship.lights · ship.env (reflections)
+//   ship.dais.{x,z,r} · ship.door.{x,y,z} · ship.lights · ship.env (reflections)
 //
 // Metres, floor at y = 0, the player stands at (0,0,0) facing -z. The camera needs far >= 110.
 // shipkit.js builder, textures and materials (and how the light works), shiptree.js what grows, shipmoss.js the moss, shiplife.js what moves about.
 import * as THREE from 'three';
 import { Build, CX, CZ, R, H, D2R, TAU, CH, ACTORS, WIN, SUN, SUNHOLE, SWAY, LEVEL, OUT, V, col, WHITE, lerpC, mix, clamp, smooth, rnd, rr, reseed, prof, wall, ARC, strut,
   roomMaterial, glowMaterial, wallTexture, hornTextures, weaveTextures, leafShade, floorTexture, skyTexture, planetTexture } from './shipkit.js';
-import { growTree, growVines, growPlants, C, NESTX, NESTZ } from './shiptree.js';
+import { growTree, growVines, growPlants, C } from './shiptree.js';
 import { growCarpet, carpetGeometry, growSprigs, mossMaterial } from './shipmoss.js';
 import { LEAF, leafTexture, moonTexture, QUILT, quiltTextures } from './shippaint.js';
 import { HATCH, PLACES } from './stations.js';
 import { TOP } from './care.js';
+import { NEST, buildNest } from './nest.js';
 import { buildBunk } from './bunkframe.js';
 import { BUNK } from './bunkplaces.js';
 import { createDrifters, createBlooms, createPetals, createGiant } from './shiplife.js';
@@ -30,8 +31,6 @@ import { createDrifters, createBlooms, createPetals, createGiant } from './shipl
 const { sin, cos, abs, min, max, pow, sqrt, PI } = Math;
 const STANDS = Object.values(PLACES).flatMap(p => [p.rest, p.here]); // the moss lies flat under these
 const DAIS = { x: 0, z: -0.85, r: 0.5 };
-const OPEN = Math.atan2(DAIS.z - NESTZ, DAIS.x - NESTX), GAP = 0.4;                       // the nest's way in faces the pad
-const NEST = { x: NESTX, z: NESTZ, r: 0.85, y: 0.07, gate: { x: NESTX + cos(OPEN) * 1.6, z: NESTZ + sin(OPEN) * 1.6 } };
 const DOOR_A = 73 * D2R, DOOR_Y = 1.55;                                                    // angle from the window, to the right
 const S_TOP = 6.0, RAIL = 0.95;                                                            // where wall becomes ceiling; the height of the rail
 const RIBS = [54, 92, 117, 138, 159, 180, -159, -138, -116, -92, -54].map((d) => d * D2R);
@@ -117,15 +116,11 @@ export function createShip({ scene, renderer }) {
   /* what stands in the room */
   const tree = growTree({ bark: H1, leaf: P, glow: G }, L); growVines({ leaf: P }); growPlants({ bark: H1, leaf: P, glow: G }, L);
   // the moss: it leaves room for the ring round the pad, the nest, the hatch and whatever stands on it
-  const GAPS = [[DAIS.x, DAIS.z, 0.765], [NEST.x, NEST.z, 1.33], [...HATCH, 0.205]], ROOM = [...GAPS, ...STANDS.map(([x, z]) => [x, z, 0.17])], open = (x, z) => min(...ROOM.map(([a, b, r]) => Math.hypot(x - a, z - b) - r)), M = new Build(); growCarpet(M, open); growSprigs({ leaf: P, glow: G }, L, open);
+  const GAPS = [[DAIS.x, DAIS.z, 0.765], [NEST.x, NEST.z, NEST.rim], [...HATCH, 0.205]], ROOM = [...GAPS, ...STANDS.map(([x, z]) => [x, z, 0.17])], open = (x, z) => min(...ROOM.map(([a, b, r]) => Math.hypot(x - a, z - b) - r)), M = new Build(); growCarpet(M, open); growSprigs({ leaf: P, glow: G }, L, open);
 
-  // the nest: coils of rope with a gap to walk through, fleece inside, two pillows
-  const coil = (r, y, t, c, gap) => K.tube((v) => { const e = 0.5 - 0.5 * cos(clamp(v) * PI), a = OPEN + gap + mix(v, e, 0.8) * (TAU - 2 * gap); return V(NEST.x + cos(a) * r, y + 0.012 * sin(a * 5 + r * 9), NEST.z + sin(a) * r); }, (v) => t * sqrt(max(0.004, 1 - pow(abs(clamp(v) * 2 - 1), 7))), 9, 46, { ref: V(0, 1, 0), c: (u, v) => c.clone().multiplyScalar(0.92 + 0.1 * sin(v * 40)), uvs: [2, 34] });
-  coil(1.2, 0.1, 0.135, col(0xb9803f), GAP); coil(1.25, 0.29, 0.125, col(0xd6a05a), GAP + 0.03); coil(1.2, 0.46, 0.11, col(0xe6b870), GAP + 0.09); coil(1.08, 0.1, 0.09, col(0xe6b870), GAP);
-  Q.lathe(NEST.x, NEST.z, (v) => { if (v < 0.15) return [1.17 - v * 0.2, v / 0.15 * 0.1]; const r = 1.14 * (1 - v) / 0.85; return [r, NEST.y + 0.03 * pow(r, 5)]; }, 28, 7, { uvf: (u, v, p) => QUILT.rug(p.x - NEST.x, p.z - NEST.z) });
   // a square cushion, plump in the middle: s wide, t thick, lying flat or leaning (tip, turn)
   const cushion = (x, y, z, s, t, tip, turn, c, look) => { Q.m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(tip, turn, 0, 'YXZ')).setPosition(x, y, z); Q.surf(16, 8, (u, v) => { const a = u * TAU, q = v * PI, r = s * pow(sin(q), 0.7) / pow(pow(abs(cos(a)), 5) + pow(abs(sin(a)), 5), 0.2), k = r / s; return V(cos(a) * r, -cos(q) * t * (1 - 0.35 * pow(min(1, k), 3)), -sin(a) * r); }, { c: col(c), uvf: (u, v) => { const a = u * TAU, k = min(0.98, pow(sin(v * PI), 0.7)) / pow(pow(abs(cos(a)), 5) + pow(abs(sin(a)), 5), 0.2) * 0.86; return look(cos(a) * k, sin(a) * k); } }); Q.m = null; };
-  for (const [a, r, s, c] of [[PI + 0.35, 0.84, 0.27, 0x3f98a4], [PI - 0.5, 0.88, 0.23, 0xf0708c]]) cushion(NEST.x + cos(OPEN + a) * r, 0.31, NEST.z + sin(OPEN + a) * r, s, 0.13, 0.75, PI / 2 - OPEN - a + PI, c, c === 0x3f98a4 ? QUILT.star : QUILT.stripe);
+  buildNest({ horn: H1, rope: K, quilt: Q, cushion });
   // a caretaker's corner behind the player: someone sat here and watched, long before Colson
   { const p = wall(170 * D2R, 0, 1.0), q = (x, y, z, s, t, tip, turn, c, look) => cushion(p.x + x, y, p.z + z, s, t, tip, turn, c, look); q(0, 0.13, 0, 0.6, 0.14, 0, 0.15, 0xd8604a, QUILT.stripe); q(-0.28, 0.5, 0.3, 0.29, 0.12, -1.25, 0.2, 0xffc060, QUILT.star); q(0.32, 0.47, 0.32, 0.27, 0.12, -1.2, -0.25, 0x3f98a4, QUILT.stripe); q(0.72, 0.1, -0.42, 0.25, 0.1, 0, 0.7, 0xf0dcc0, QUILT.star); }
 
@@ -167,7 +162,7 @@ export function createShip({ scene, renderer }) {
   const mWall = roomMaterial(U, { map: wallTexture(aniso), roughness: 0.85 }), mHorn = roomMaterial(U, { map: tx.horn.map, normalMap: tx.horn.normal, normalScale: v2(0.35), roughness: 0.34 }, { key: 'n' });
   const mCloth = roomMaterial(U, { map: tx.weave.map, normalMap: tx.weave.normal, normalScale: v2(0.8), roughness: 0.9 }, { key: 'n' });
   const quilt = quiltTextures(aniso), mQuilt = roomMaterial(U, { map: quilt.map, normalMap: quilt.normal, normalScale: v2(0.9), roughness: 0.95 }, { key: 'n' });
-  const mLeaf = roomMaterial(U, { map: leafTexture(aniso), alphaTest: 0.45, alphaToCoverage: true, roughness: 0.62, side: THREE.DoubleSide }, { sun: 1.5, wrap: 1.3 }), mFloor = roomMaterial(U, { map: floorTexture(aniso, [[DAIS.x, DAIS.z, 0.5, 1.0, 0.7], [NEST.x, NEST.z, 1.2, 1.9, 0.8], [tree.root.x, tree.root.z, 0.4, 1.7, 0.7], ...[-0.55, 0, 0.55].map(d => [BUNK.x + cos(BUNK.turn) * d, BUNK.z - sin(BUNK.turn) * d, 0.3, 0.95, 0.42])]), roughness: 0.6 }, { sun: 1.0 }), mMoss = mossMaterial(U, aniso, GAPS);
+  const mLeaf = roomMaterial(U, { map: leafTexture(aniso), alphaTest: 0.45, alphaToCoverage: true, roughness: 0.62, side: THREE.DoubleSide }, { sun: 1.5, wrap: 1.3 }), mFloor = roomMaterial(U, { map: floorTexture(aniso, [[DAIS.x, DAIS.z, 0.5, 1.0, 0.7], [NEST.x, NEST.z, NEST.rim - 0.13, NEST.rim + 0.45, 0.8], [tree.root.x, tree.root.z, 0.4, 1.7, 0.7], ...[-0.55, 0, 0.55].map(d => [BUNK.x + cos(BUNK.turn) * d, BUNK.z - sin(BUNK.turn) * d, 0.3, 0.95, 0.42])]), roughness: 0.6 }, { sun: 1.0 }), mMoss = mossMaterial(U, aniso, GAPS);
   const mGlow = glowMaterial(U);
   const mesh = { wall: add(W.geometry(), mWall, 'ship-wall', 3), horn: add(H1.geometry(), mHorn, 'ship-horn', 1), nest: add(K.geometry(), mCloth, 'ship-cloth', 0), quilt: add(Q.geometry(), mQuilt, 'ship-quilt', 0), floor: add(F.geometry(), mFloor, 'ship-floor', 4), leaf: add(P.geometry(), mLeaf, 'ship-leaves', 2), glow: add(G.geometry(), mGlow, 'ship-glow', 1), moss: add(carpetGeometry(M), mMoss, 'ship-moss', 3) };
   const pad = new THREE.Group(); pad.position.set(DAIS.x, 0.012, DAIS.z); group.add(pad);
@@ -270,7 +265,7 @@ export function createShip({ scene, renderer }) {
     group, env, giant, drifters,
     lights: { hemi, key, rim: rimL },
     dais: { ...DAIS, setHeight(y) { pad.position.y = clamp(y, 0.012, 0.92); } },
-    nest: NEST, door: { x: dp.x, y: dp.y, z: dp.z, at: dp.clone(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(dn, dp), wake() { touch = 1; }, hover(on) { over = on ? 1 : 0; }, spot: (x, y, out) => out.set(x, y, 0.3).applyMatrix4(DM) }, lamps: lampP,
+    door: { x: dp.x, y: dp.y, z: dp.z, at: dp.clone(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(dn, dp), wake() { touch = 1; }, hover(on) { over = on ? 1 : 0; }, spot: (x, y, out) => out.set(x, y, 0.3).applyMatrix4(DM) }, lamps: lampP,
     mood, planet, // mood: how far the bunk's lamps have taken over the light, 0..1 each, and where the lamp stands (bunkfx.js)
     flare() { flare = 1; },
     growth(v) { growT = clamp(+v || 0); },
