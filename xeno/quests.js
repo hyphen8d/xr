@@ -5,6 +5,7 @@
 //   quests.wish()    things it looks at to show its wish, or null
 //   quests.line()    one line for the Maker's sign (the menu and the bar show wishLive / missionLive from help.js)
 // A wish waits until it is done, however many days that takes. The next one comes on the next day he plays.
+import { RANK } from './hint.js';
 import { trusts } from './care.js';
 import { TOYS, WAKE } from './own.js';
 
@@ -31,15 +32,15 @@ export function createQuests({ own, data, things, hint, snd, motes, rig, today, 
   const nudge = () => { if (!own.awake() && own.left() >= WAKE) { word('maker'); hint.want('maker'); } };
   function step() {
     const w = now(); if (++s.wish.n < w.need) { own.keep(); snd.play('scan', { vol: 0.4 }); return; }
-    s.wish.done = today(); const kind = THANKS[s.wishes++ % THANKS.length]; own.keep(); snd.play('unlock', { at: rig.head }); motes.puff(rig.head, { n: 40, color: 0xffd37a, speed: 0.7, size: 0.024, spread: 0.1 }); hint.flash('Wish Granted!', 'Xeno Made You A Crystal'); cheer(kind);
+    s.wish.done = today(); const kind = THANKS[s.wishes++ % THANKS.length]; own.keep(); snd.play('unlock', { at: rig.head }); motes.puff(rig.head, { n: 40, color: 0xffd37a, speed: 0.7, size: 0.024, spread: 0.1 }); hint.flash('Wish Granted!', 'Xeno Made You A Crystal', { rank: RANK.wish }); cheer(kind);
     setTimeout(() => things.shed(rig.head.clone(), color()), 900);
   }
   function work(id) { // one step of the Mission he is on, if this is it
-    const j = own.job(), done = own.step(id); if (done) { snd.play('gift'); hint.flash('Mission Complete!', `You Got The ${TOYS[done.toy]}`); onToy(done.toy); } else if (j?.id === id) hint.flash(j.name, `${s.jobN} Of ${j.need} ${j.did || j.text}`);
+    const j = own.job(), done = own.step(id); if (done) { snd.play('gift'); hint.flash('Mission Complete!', `You Got The ${TOYS[done.toy]}`, { rank: RANK.mission }); onToy(done.toy); } else if (j?.id === id) { snd.play('glint', { at: rig.head }); motes.puff(rig.head, { n: 24, color: 0xffd37a, speed: 0.8, size: 0.022, spread: 0.1, up: 0.4 }); } // how far he is stands in the menu, and on the Missions card in Help
   }
   function tell(what, e) {
     if (what === 'visit') { day(); nudge(); return; } const w = now(), id = w && s.wish.id;
-    if (what === 'asks') { if (w && clock > quiet) { quiet = clock + 75; hint.flash('Xeno Has A Wish', w.text); } return; }
+    if (what === 'asks') { if (w && clock > quiet) { if (hint.flash('Xeno Has A Wish', w.text)) quiet = clock + 75; } return; }
     if (what === 'catch') {
       if ((id === 'float' && e.float) || (id === 'fast' && e.fast) || (id === 'disc' && e.toy === 'disc' && e.air)) step();
       else if (id === 'clean') { if (e.clean) step(); else if (s.wish.n) { s.wish.n = 0; own.keep(); } }

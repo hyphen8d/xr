@@ -58,7 +58,7 @@ export function createWand({ scene, things, rig, snd, motes, buzz, hint, player,
   const go = (p) => { phase = p; t = 0; };
   function got(kit) { // under its paw!
     const n = caught++; gone = caught >= SONG ? 1.5 : 0.75; for (const [k, col] of [[26, U.uGlow.value.getHex()], [12, 0xffffff]]) motes.puff(dot.pos, { n: k, color: col, speed: 0.9, size: 0.024, spread: 0.05, up: 0.6 }); snd.play('glint', { at: dot.pos, pitch: NOTES[n] }); if (item.hand) buzz(item.hand, 0.5 + n * 0.1, 70); kit.happy(0.12);
-    if (caught >= SONG) { caught = 0; motes.puff(dot.pos, { n: 60, color: 0xffd37a, speed: 1.6, size: 0.03, spread: 0.1, life: 1.6, up: 0.5 }); snd.play('unlock', { at: rig.head }); snd.say('proud'); hint.flash('Xeno Caught The Light!'); hint.done('wand'); kit.played('light'); go('won'); } else { if (Math.random() < 0.5) snd.say('happy'); go('got'); }
+    if (caught >= SONG) { caught = 0; motes.puff(dot.pos, { n: 60, color: 0xffd37a, speed: 1.6, size: 0.03, spread: 0.1, life: 1.6, up: 0.5 }); snd.play('unlock', { at: rig.head }); snd.say('proud'); hint.done('wand'); kit.played('light'); go('won'); } else { if (Math.random() < 0.5) snd.say('happy'); go('got'); }
   }
   function run(dt, kit) {
     const { want } = rig, big = kit.big(), S = rig.size, p = dot.pos; t += dt; const lit = item?.state === 'held' && dot.on; if (!lit && phase !== 'got' && phase !== 'won' && !kit.jumping()) { caught = 0; rest = 0.3; return false; }

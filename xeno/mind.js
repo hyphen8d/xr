@@ -12,6 +12,7 @@ import { createDig } from './dig.js';
 import { createHeart } from './heart.js';
 import { createPlea } from './plea.js';
 import { PETS, createTouch } from './touch.js';
+import { RANK } from './hint.js';
 import { createManners } from './manners.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, R = (a, b) => a + Math.random() * (b - a);
@@ -31,7 +32,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   const slow = (dt) => rig.vel.multiplyScalar(Math.exp(-dt * 10));
   const care = () => { // he petted it or played with it: does today count now?
     const done = careFor(data, quick); save(); if (!done) return; snd.play('unlock', { at: rig.head }); motes.puff(rig.head, { n: 40, color: col, speed: 0.7, size: 0.024, spread: 0.12 });
-    hint.flash(restless(data) ? 'Something Is Changing. Come Back Tomorrow!' : 'A Good Day Together!', restless(data) ? '' : data.stage < TOP ? 'Every One Helps Xeno Grow' : ''); if (trusts(data, 'come')) hint.want('come');
+    hint.flash(restless(data) ? 'Something Is Changing. Come Back Tomorrow!' : 'A Good Day Together!', restless(data) ? '' : data.stage < TOP ? 'Every One Helps Xeno Grow' : '', { rank: RANK.day }); if (trusts(data, 'come')) hint.want('come');
   };
   const boost = () => power(data) === 'fast' ? SPEED : 1, floaty = () => power(data) === 'float';
   const day = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -159,7 +160,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   function growing(dt) {
     slow(dt); t += 0; const k = t / 3.4; want.look = null; want.lie = 1; want.curl = 0.8; want.lids = 0; want.fins = -0.6; want.wag = 0; want.neck = 0.5; U.uFlash.value = clamp((k - 0.3) / 0.55, 0, 1) ** 1.5; if (Math.random() < dt * 60) { a.set(R(-1, 1), R(0, 1.2), R(-1, 1)).multiplyScalar(rig.size).add(rig.pos); motes.puff(a, { n: 1, color: col, speed: 0.2, size: 0.03, up: 0.6 }); }
     if (k >= 1 && !growT) { growT = 0.001; data.stage++; save(); const B = bodyFor(data.stage); rig.wear(B.A, B.g); onStage(data.stage); want.curl = want.lie = 0; motes.puff(b.copy(rig.pos).setY(rig.pos.y + 0.6 * rig.size), { n: 90, color: col, speed: 1.6, size: 0.05, life: 1.8, spread: 0.3 }); for (const h of player.hands) buzz(h, 1, 300); }
-    if (growT) { growT += dt; U.uFlash.value = Math.max(0, 1 - growT / 1.1); want.curl = want.lie = 0; want.lids = 1; want.fins = 1; want.neck = -0.4; want.mouth = growT > 0.7 && growT < 1.9 ? 1 : 0; want.look = look; if (growT > 0.7 && !hat) { hat = 1; snd.say('roar'); hint.flash(`Xeno Grew! Now A ${STAGES[data.stage - 1].name}`); } if (growT > 2.6) { growT = 0; hat = null; U.uFlash.value = 0; joy = 1; set('return'); } }
+    if (growT) { growT += dt; U.uFlash.value = Math.max(0, 1 - growT / 1.1); want.curl = want.lie = 0; want.lids = 1; want.fins = 1; want.neck = -0.4; want.mouth = growT > 0.7 && growT < 1.9 ? 1 : 0; want.look = look; if (growT > 0.7 && !hat) { hat = 1; snd.say('roar'); hint.flash(`Xeno Grew! Now A ${STAGES[data.stage - 1].name}`, '', { rank: RANK.grew }); } if (growT > 2.6) { growT = 0; hat = null; U.uFlash.value = 0; joy = 1; set('return'); } }
   }
 
   // ---- the little things it does by itself
@@ -256,7 +257,7 @@ shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at:
         want.look = look.lerp(orb.pos, Math.min(1, dt * 14)); want.sit = want.lie = want.pitch = want.curl = want.headRoll = 0; want.fins = 0.5; want.pupil = 1; want.lids = 1.1; want.wag = 0.5; want.neck = 0.2; if (orb.state !== 'free' && orb.state !== 'hover') { set('return'); break; }
         if (big() && orb.pos.z > player.head.z - 0.9 && Math.hypot(orb.pos.x - rig.pos.x, orb.pos.z - rig.pos.z) > 0.8) { slow(dt); faceTo(orb.pos, dt, 2); want.reach = null; want.headRoll = 0.3; if (t > 3) { orb.state = 'home'; orb.t = 0; set('return'); } break; } // a big one never charges past you: it waits for the orb to float back
         const v = orb.vel, r = 0.14 + rig.size * 0.2, d = orb.pos.distanceTo(rig.mouth), T = clamp(a.copy(orb.pos).sub(rig.pos).setY(0).length() / (2.4 + rig.size), 0, 1.4) / boost(); want.mouth = d < 0.5 + rig.size * 0.4 ? 1 : 0.15; want.reach = d < 0.5 + rig.size * 0.6 && !jump ? reach.copy(orb.pos) : null;
-        if (d < r) { tell('catch', { float: !!jump?.float, air: !!jump, fast: boost() > 1, clean: !orb.touched, toy: orb.toy }); orb.state = 'mouth'; orb.vel.set(0, 0, 0); set('carry'); snd.play('catch', { at: orb.pos }); want.mouth = 0.45; motes.puff(orb.pos, { n: 16, color: 0xffa050, speed: 0.5 }); if (jump) { joy = 1; hint.flash('Air Catch!'); } break; }
+        if (d < r) { tell('catch', { float: !!jump?.float, air: !!jump, fast: boost() > 1, clean: !orb.touched, toy: orb.toy }); orb.state = 'mouth'; orb.vel.set(0, 0, 0); set('carry'); snd.play('catch', { at: orb.pos }); want.mouth = 0.45; motes.puff(orb.pos, { n: 16, color: 0xffa050, speed: 0.5 }); if (jump) { joy = 1; snd.play('glint', { at: orb.pos }); motes.puff(orb.pos, { n: 34, color: 0xffd37a, speed: 1, size: 0.026, spread: 0.06, up: 0.3 }); } break; }
         if (!jump && floaty() && t > 0.25 && orb.pos.z < player.head.z - 0.5 && orb.pos.y > rig.mouth.y - 0.1 - (big() ? rig.size * 0.4 : 0)) { float(1.6); break; }
         if (jump) break; b.copy(orb.pos).addScaledVector(v, T).setY(0); a.copy(b).sub(rig.pos).setY(0); const ahead = rig.anatomy.mouth.z * rig.size, flat = Math.hypot(orb.pos.x - rig.pos.x, orb.pos.z - rig.pos.z); // run so that the mouth, not the feet, gets there
         const my = rig.pos.y + rig.anatomy.mouth.y * rig.size; if (!onDais() && t > 0.5 && v.y < 0.6 && orb.pos.y > my + 0.12 && orb.pos.y < my + 1.1 + rig.size * 0.5 && flat < ahead + 0.9 && flat > ahead * 0.4 && faceTo(orb.pos, 0) < 0.6 && nestD(c.copy(orb.pos).addScaledVector(v, 0.4)) > wide() + ahead && free(c, 0.8)) { c.sub(rig.pos).setY(0); const L = Math.max(0.1, c.length() - ahead); c.setLength(L).add(rig.pos).setY(0); leap(c, clamp((orb.pos.y - my) / (0.5 + rig.size * 0.7), 0.15, 1.6), 0.07); break; }
