@@ -11,7 +11,7 @@
 //   rig.onStep = (paw, speed) => {}
 //   rig.add                       small touches on top of the pose: { fins: 0.1 } (manners.js owns it)
 //   rig.press = true              crouch, ready to spring;  rig.bump(v) pushes the body down (v < 0) and lets it bounce back
-//   rig.place(bone, x, y, z, out) a spot fixed to a bone, for want.paw = { n: 'FL', p }: a paw held there instead of on the floor
+//   rig.place(bone, x, y, z, out) a spot fixed to a bone, for want.paw = { n: 'FL', p }: a paw held there instead of on the floor (and e, if set: which way its elbow points)
 import * as THREE from 'three';
 import { createSwim } from './swim.js';
 import { BONES } from './anatomy.js';
@@ -68,7 +68,7 @@ export function createRig({ scene, U }) {
     if (o.bent) { e.copy(o.bend).applyQuaternion(carry.setFromUnitVectors(o.dir, c)); e.addScaledVector(c, -e.dot(c)).normalize(); const w = Math.atan2(o1.crossVectors(e, d).dot(c), e.dot(d)); d.copy(e).applyAxisAngle(c, clamp(w, -most, most)); } o.bend.copy(d); o.dir.copy(c); o.bent = true; // a knee swings round with its leg, it never flips over
     p[j].copy(s).addScaledVector(c, h).addScaledVector(d, r); p[k].copy(s).addScaledVector(c, D);
     // turn each half by its direction and the plane the leg bends in: with the direction alone it can spin on the spot when it folds up high
-    const n1 = c.cross(d).normalize(); rn0.copy(rest[k]).sub(rest[i]).cross(f0.set(0, 0, Math.sign(pole.z))).normalize(); q[i].copy(aim(a.normalize(), rn0, e.copy(p[j]).sub(s).normalize(), n1)); q[j].copy(aim(b.normalize(), rn0, e.copy(p[k]).sub(p[j]).normalize(), n1));
+    const n1 = c.cross(d).normalize(); rn0.copy(rest[k]).sub(rest[i]).cross(f0.set(0, 0, o.f > 0 ? -1 : 1)).normalize(); q[i].copy(aim(a.normalize(), rn0, e.copy(p[j]).sub(s).normalize(), n1)); q[j].copy(aim(b.normalize(), rn0, e.copy(p[k]).sub(p[j]).normalize(), n1));
   }
 
   const swim = createSwim();
@@ -137,9 +137,9 @@ export function createRig({ scene, U }) {
         } else o.w.y += (hw.y - o.w.y) * Math.min(1, dt * 20);
       }
       const t = e.copy(o.w).applyMatrix4(inv).clone(); if (o.f < 0 && now.kick * o.x > 0.05 && go < 0.12) { const n = Math.abs(now.kick); t.y += n * (0.13 + 0.06 * Math.sin(time * 34)); t.z += n * 0.12; t.x += n * o.x * 0.03; } // a hind leg thumping along
-      { const P = want.paw?.n === o.n && !rig.air && go < 0.12 ? want.paw : null; if (P) o.hp.copy(P.p); spring(o.held, o.heldV, P ? 1 : 0, 13); [o.held, o.heldV] = out; if (!P && o.held < 0.002) o.held = o.heldV = 0; if (o.held > 0.002) t.lerp(o.hp, o.held).y += Math.sin(o.held * Math.PI) * 0.03; } // a paw lent to something else
+      { const P = want.paw?.n === o.n && !rig.air && go < 0.12 ? want.paw : null; if (P) { o.hp.copy(P.p); o.he = P.e; } spring(o.held, o.heldV, P ? 1 : 0, 13); [o.held, o.heldV] = out; if (!P && o.held < 0.002) o.held = o.heldV = 0; if (o.held > 0.002) t.lerp(o.hp, o.held).y += Math.sin(o.held * Math.PI) * 0.03; } // a paw lent to something else
       { if (!o.show || o.reset) o.show = t.clone(); o.reset = false; const gap = c.copy(t).sub(o.show), most = (3.6 + speed * 1.3) * dt; if (gap.length() > most) gap.setLength(most); t.copy(o.show.add(gap)); } // paws are quick, but never teleport
-      const pole = o.f > 0 ? V(o.x * (0.25 + now.lie * 0.6), 0, -1) : V(o.x * (0.35 + now.lie * 0.5 + now.sit * 0.4), 0.15 + now.sit * 0.5, 1); if (o.held > 0) pole.lerp(o.f > 0 ? c.set(o.x * 0.35, -1, -0.25) : c.set(o.x * 0.8, 0.6, 0.6), o.held); leg(o.n, t, swim.knee(o, pole, q[I[base]]), o, dt * 12);
+      const pole = o.f > 0 ? V(o.x * (0.25 + now.lie * 0.6), 0, -1) : V(o.x * (0.35 + now.lie * 0.5 + now.sit * 0.4), 0.15 + now.sit * 0.5, 1); if (o.held > 0) pole.lerp(o.f > 0 ? (o.he ? c.copy(o.he) : c.set(o.x * 0.35, -1, -0.25)) : c.set(o.x * 0.8, 0.6, 0.6), o.held); leg(o.n, t, swim.knee(o, pole, q[I[base]]), o, dt * 12);
       ry(q[i3], 0).slerp(q[I[o.n + 2]], clamp((o.lift || 0) * 5 + o.held, 0, 0.9)).multiply(rx(q1, (o.lift || 0) * 2.6 + (o.limp = (o.limp || 0) + ((rig.air ? 0.6 : 0) - (o.limp || 0)) * Math.min(1, dt * 14)))); // flat on the floor, loose from the wrist in the air
     });
     // ---- to the skeleton
