@@ -11,39 +11,66 @@ export const skinUniforms = () => ({
   uFlash: { value: 0 }, uScale: { value: 1 },
 });
 
+// Scales: a tiling patch of rounded plates. red, green = slope, blue = height, alpha = a shade for each plate
+function scales() {
+  const N = 256, G = 9, h = new Float32Array(N * N), id = new Float32Array(N * N); let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pts = Array.from({ length: G * G }, () => [rnd(), rnd(), rnd()]);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N * G, v = y / N * G, cx = Math.floor(u), cy = Math.floor(v); let d1 = 9, d2 = 9, k = 0;
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const q = pts[(cy + j + G) % G * G + (cx + i + G) % G], d = Math.hypot(cx + i + 0.15 + q[0] * 0.7 + ((cy + j) & 1 ? 0.25 : -0.25) * (G % 2 ? 0 : 1) - u, cy + j + 0.15 + q[1] * 0.7 - v); if (d < d1) { d2 = d1; d1 = d; k = q[2]; } else if (d < d2) d2 = d; }
+    const e = Math.min(1, (d2 - d1) / 0.75); h[y * N + x] = e * e * (3 - 2 * e) * 0.75 + 0.25 * Math.max(0, 1 - d1 * d1 * 1.6); id[y * N + x] = k;
+  }
+  for (let r = 0; r < 3; r++) { const o = h.slice(); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let t = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) t += o[(y + j + N) % N * N + (x + i + N) % N]; h[y * N + x] = t / 9; } } // round them off
+  const D = new Uint8Array(N * N * 4), at = (x, y) => h[(y + N) % N * N + (x + N) % N], b = (v) => Math.max(0, Math.min(255, (v / 40 + 0.5) * 255));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = (y * N + x) * 4; D[k] = b((at(x + 1, y) - at(x - 1, y)) * N / 2); D[k + 1] = b((at(x, y + 1) - at(x, y - 1)) * N / 2); D[k + 2] = at(x, y) * 255; D[k + 3] = id[y * N + x] * 255; }
+  const t = new THREE.DataTexture(D, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
+}
+
 export function skinMaterial(U) {
+  const own = { uScales: { value: scales() }, uHide: { value: 1 } };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 info; varying vec2 vInfo; varying vec3 vRest; varying vec3 vWorld;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo = info; vRest = position;')
+    Object.assign(s.uniforms, U, own);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 info; attribute vec3 spot; attribute vec2 mark; varying vec2 vInfo; varying vec3 vSpot; varying vec2 vMark; varying vec3 vRest; varying vec3 vRestN; varying vec3 vWorld;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo = info; vSpot = spot; vMark = mark; vRest = position; vRestN = normal;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vInfo; varying vec3 vRest; varying vec3 vWorld;
-      uniform vec3 uGlow, uWaveColor; uniform float uPower, uTime, uFlash, uScale; uniform vec4 uTouch[2]; uniform vec2 uWave;
-      float bumps(vec3 p){ p += 0.35 * sin(p.yzx * 0.37); vec3 s = sin(p); return s.x * s.y * s.z; }`)
+      varying vec2 vInfo; varying vec3 vSpot; varying vec2 vMark; varying vec3 vRest; varying vec3 vRestN; varying vec3 vWorld; uniform sampler2D uScales; uniform float uHide;
+      uniform vec3 uGlow, uWaveColor; uniform float uPower, uTime, uFlash, uScale; uniform vec4 uTouch[2]; uniform vec2 uWave;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float hard = step(0.5, vInfo.y) * step(vInfo.y, 2.5); roughnessFactor = mix(roughnessFactor, 0.16, hard); if (vInfo.y > 2.5 && vInfo.y < 3.5) roughnessFactor = 0.25;
-        float skinny = 1.0 - step(0.5, vInfo.y); float peb = bumps(vRest * 105.0) * skinny;
-        diffuseColor.rgb *= 1.0 + 0.07 * peb; roughnessFactor -= 0.12 * peb;`)
+        float skinny = 1.0 - step(0.5, vInfo.y);
+        // scales, laid on from the three sides and blended: big and raised on the back, fine and flat on the face and belly
+        vec3 sn = normalize(vRestN), sw = pow(abs(sn), vec3(4.0)); sw /= sw.x + sw.y + sw.z; vec3 sp = vRest * 4.2;
+        vec4 tx = texture2D(uScales, sp.zy), ty = texture2D(uScales, sp.xz), tz = texture2D(uScales, sp.xy);
+        vec3 slope = (vec3(0.0, tx.y - 0.5, tx.x - 0.5) * sw.x + vec3(ty.x - 0.5, 0.0, ty.y - 0.5) * sw.y + vec3(tz.x - 0.5, tz.y - 0.5, 0.0) * sw.z) * 40.0 * 4.2;
+        float plate = tx.b * sw.x + ty.b * sw.y + tz.b * sw.z, shade = tx.a * sw.x + ty.a * sw.y + tz.a * sw.z, rough = skinny * uHide * (0.35 + 0.65 * smoothstep(-0.3, 0.7, sn.y));
+        float away = length(vSpot), pa = max(fwidth(away), 0.04), px = max(fwidth(vMark.x), 0.02), spotK = skinny * max(1.0 - smoothstep(1.0 - pa, 1.0 + pa, away), smoothstep(-px, px, vMark.x));
+        float py = max(fwidth(vMark.y), 0.03), gum = skinny * smoothstep(0.5 - py, 0.5 + py, vMark.y), lip = skinny * smoothstep(0.0, 0.5, vMark.y) * (1.0 - gum);
+        rough *= (1.0 - gum) * (1.0 - spotK * 0.7) * (1.0 - lip * 0.8);
+        diffuseColor.rgb *= 1.0 + rough * ((shade - 0.5) * 0.3 + (plate - 0.75) * 0.34);
+        diffuseColor.rgb *= 1.0 - 0.35 * skinny * max(1.0 - smoothstep(1.0, 1.7, away), smoothstep(-0.5, 0.0, vMark.x)) * (1.0 - spotK) - 0.45 * lip * lip;
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.62, 0.09, 0.22), vec3(0.09, 0.008, 0.05), clamp(vMark.y - 0.9, 0.0, 1.0)), gum);
+        roughnessFactor = mix(roughnessFactor, 0.55 - 0.16 * plate, rough); roughnessFactor = mix(roughnessFactor, 0.6, gum);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec3 dx = dFdx(vViewPosition), dy = dFdy(vViewPosition); float hx = dFdx(peb) , hy = dFdy(peb); float fade = clamp(1.0 - length(fwidth(vRest)) * 100.0, 0.0, 1.0);
-          vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1); vec3 gr = sign(det) * (hx * r1 + hy * r2) * 0.0016 * uScale * fade; normal = normalize(abs(det) * normal - gr); }`)
+        { vec3 dx = dFdx(vViewPosition), dy = dFdy(vViewPosition); float hx = dot(slope, dFdx(vRest)), hy = dot(slope, dFdy(vRest));
+          vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1); vec3 gr = sign(det) * (hx * r1 + hy * r2) * 0.0035 * uScale * rough; normal = normalize(abs(det) * normal - gr); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { vec3 V = normalize(vViewPosition); float rim = pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 2.6);
           float breathe = 0.82 + 0.18 * sin(uTime * 1.7 + vRest.z * 5.0);
-          float g = vInfo.x * uPower * breathe; vec3 e = uGlow * g * 1.25 + mix(uGlow, vec3(1.0), 0.4) * g * g * 0.12;
-          e += (uGlow * 0.22 + vec3(0.05, 0.10, 0.2)) * rim * (0.6 + 0.4 * uPower);
-          for (int i = 0; i < 2; i++) { float d = length(vWorld - uTouch[i].xyz) / (0.2 * max(0.45, uScale)); float w = exp(-d * d * 1.6) + 0.45 * exp(-pow((d - fract(uTime * 0.9) * 2.4) * 4.0, 2.0)) * (1.0 - fract(uTime * 0.9)); e += uGlow * w * uTouch[i].w * (0.28 + vInfo.x); }
-          float wv = exp(-pow((vRest.z - uWave.x) * 5.0, 2.0)) * uWave.y; e += uWaveColor * wv * (0.55 + vInfo.x);
-          totalEmissiveRadiance += e; totalEmissiveRadiance = mix(totalEmissiveRadiance, uGlow * 0.6 + 0.9, uFlash); }`);
+          float lit = max(vInfo.x, spotK * 0.9); float g = lit * uPower * breathe; vec3 e = uGlow * g * 1.25 + mix(uGlow, vec3(1.0), 0.4) * g * g * 0.12;
+          e += (uGlow * 0.22 + vec3(0.05, 0.10, 0.2)) * rim * (0.6 + 0.4 * uPower) * (1.0 - gum) * step(vInfo.y, 3.5);
+          for (int i = 0; i < 2; i++) { float d = length(vWorld - uTouch[i].xyz) / (0.2 * max(0.45, uScale)); float w = exp(-d * d * 1.6) + 0.45 * exp(-pow((d - fract(uTime * 0.9) * 2.4) * 4.0, 2.0)) * (1.0 - fract(uTime * 0.9)); e += uGlow * w * uTouch[i].w * (0.28 + lit); }
+          float wv = exp(-pow((vRest.z - uWave.x) * 5.0, 2.0)) * uWave.y; e += uWaveColor * wv * (0.55 + lit);
+          e *= 1.0 - 0.85 * gum; totalEmissiveRadiance += e; totalEmissiveRadiance = mix(totalEmissiveRadiance, uGlow * 0.6 + 0.9, uFlash); }`);
   };
-  return m;
+  m.userData.hide = own.uHide; return m;
 }
 
-export function lidMaterial(U, color) {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.42, side: THREE.DoubleSide });
-  m.onBeforeCompile = (s) => { s.uniforms.uFlash = U.uFlash; s.uniforms.uGlow = U.uGlow; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFlash; uniform vec3 uGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(uGlow * 0.12 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5), uGlow * 0.6 + 0.9, uFlash);'); };
+export function lidMaterial(U, color, lash = 1) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.42, side: THREE.DoubleSide }); m.customProgramCacheKey = () => `xeno-lid${lash}`;
+  m.onBeforeCompile = (s) => { s.uniforms.uFlash = U.uFlash; s.uniforms.uGlow = U.uGlow; // a dark lash line along the edge that meets the other lid
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vEdge;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = position.y / length(position);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vEdge; uniform float uFlash; uniform vec3 uGlow;').replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb *= mix(${lash ? '0.12' : '0.7'}, 1.0, smoothstep(0.03, 0.16, vEdge)) * (0.86 + 0.14 * smoothstep(0.2, 0.7, vEdge));`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(uGlow * 0.12 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5), uGlow * 0.6 + 0.9, uFlash);'); };
   return m;
 }
 

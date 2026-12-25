@@ -3,7 +3,8 @@
 //   the last value is { position, normal, skinIndex, skinWeight, color, info, index } as typed arrays
 // groups: lists of shapes; shapes in one group melt together (k = how softly), separate groups stay separate (the jaw).
 //   cone { a, b, ra, rb, k, bone | bones: [from, to] }      ell { c, r: [x, y, z], q, k, bone }
-// cut: [{ c, r, k }] balls carved out of group 0 (eye sockets)
+// cut: [{ d(x, y, z), k }] hollows carved out of group 0 (d = distance, below zero inside)
+// weigh(x, y, z, W): last say in how much each bone moves a point (the lips)
 import * as THREE from 'three';
 
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
@@ -27,11 +28,11 @@ function prep(s) {
   return s;
 }
 
-export function* sculpt({ groups, cut = [], cell = 0.018, bones, paint, blend = 0.05 }) {
-  const out = { position: [], normal: [], skinIndex: [], skinWeight: [], color: [], info: [], index: [] };
+export function* sculpt({ groups, cut = [], cell = 0.018, bones, paint, weigh, blend = 0.05 }) {
+  const out = { position: [], normal: [], skinIndex: [], skinWeight: [], color: [], info: [], spot: [], mark: [], index: [] };
   for (let g = 0; g < groups.length; g++) {
     const shapes = groups[g].map(prep), cuts = g ? [] : cut;
-    const field = (list, x, y, z) => { let d = 9; for (const s of list) d = smin(d, s.d(x, y, z), s.k); for (const c of cuts) d = smax(d, c.r - Math.hypot(x - c.c[0], y - c.c[1], z - c.c[2]), c.k); return d; };
+    const field = (list, x, y, z) => { let d = 9; for (const s of list) d = smin(d, s.d(x, y, z), s.k); for (const c of cuts) d = smax(d, -c.d(x, y, z), c.k); return d; };
     const pad = cell * 4, lo = [0, 1, 2].map(i => Math.min(...shapes.map(s => s.lo[i])) - pad), hi = [0, 1, 2].map(i => Math.max(...shapes.map(s => s.hi[i])) + pad);
     const B = 6, nb = [0, 1, 2].map(i => Math.ceil((hi[i] - lo[i]) / cell / B)), n = nb.map(v => v * B + 1), F = new Float32Array(n[0] * n[1] * n[2]).fill(1), at = (i, j, k) => i + n[0] * (j + n[1] * k);
     const half = B * cell / 2, reach = half * 1.75 + cell * 2, live = [];
@@ -75,9 +76,10 @@ export function* sculpt({ groups, cut = [], cell = 0.018, bones, paint, blend = 
       }
       W.fill(0); let dm = 9; for (const s of near) dm = Math.min(dm, s.d(x, y, z));
       for (const s of near) { const w = Math.exp(-(s.d(x, y, z) - dm) / blend) * (s.w ?? 1); if (s.bones) { let t = s.t(x, y, z); t = t * t * (3 - 2 * t); W[s.bones[0]] += w * (1 - t); W[s.bones[1]] += w * t; } else W[s.bone] += w; }
+      weigh?.(x, y, z, W);
       const top = [...W.keys()].sort((a, b) => W[b] - W[a]).slice(0, 4), sum = top.reduce((t, b) => t + W[b], 0) || 1;
       out.position.push(x, y, z); out.normal.push(nx, ny, nz); out.skinIndex.push(...top); out.skinWeight.push(...top.map(b => W[b] / sum));
-      const c = paint(x, y, z, nx, ny, nz, g, top[0]); out.color.push(c[0], c[1], c[2]); out.info.push(c[3], c[4]);
+      const c = paint(x, y, z, nx, ny, nz, g, top[0]); out.color.push(c[0], c[1], c[2]); out.info.push(c[3], c[4]); out.spot.push(c[5], c[6], c[7]); out.mark.push(c[8], c[9]);
     }
   }
   return out;
