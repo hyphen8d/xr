@@ -15,7 +15,7 @@ export const CARDS = [
   { id: 'feed', title: 'Feed It Light', text: ['Hold a glowing fruit to its mouth. Each color does something different', 'Drag a glowing fruit to its mouth. Each color does something different'], when: (d) => d.born, now: (d) => !d.light },
   { id: 'play', title: 'Play Fetch', text: ['Grab the orb and throw it', 'Drag the orb, then flick up'], when: (d) => d.born, now: (d) => played(d) < FETCHES, done: (d) => played(d) >= FETCHES },
   { id: 'wish', title: 'Xeno Has A Wish', text: ['', ''], when: (d, own) => d.born && wishOf(own), now: () => true, say: (d, own) => { const w = wishOf(own); return w.text + (w.need > 1 ? ` (${w.n} of ${w.need})` : ''); } },
-  { id: 'crystal', title: 'Make Crystals', text: ['Feed it, then play. Three catches turn its light into a crystal'], when: (d) => d.born },
+  { id: 'crystal', title: 'Make Crystals', text: ['Feed it, then play. Three catches grow a crystal on its tail'], when: (d) => d.born },
   { id: 'maker', title: 'The Maker', text: ['Trade crystals for hats, collars and skins'], when: (d, own) => d.born && (own.awake() || own.left() > 0), now: (d, own) => (own.awake() ? CATALOG.some(it => !own.has(it.id) && own.left() + own.s.bank >= own.price(it)) : own.left() >= WAKE) },
   { id: 'wear', title: 'Dress It Up', text: ['Hold a hat near its head, or a collar near its neck. Pull it off to change', 'Drag a hat to its head, or a collar to its neck'], when: (d, own) => own.s.items.length > 0 },
   { id: 'days', title: 'Help It Grow', text: ['Stroke it and play fetch to make a day count. It grows with your days together'], when: (d) => d.born, done: counted },
