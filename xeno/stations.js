@@ -42,7 +42,7 @@ export function createStations({ scene, things, maker, wear, snd, buzz, busy }) 
   }
   const inUse = (s, hands) => busy(s.name) || hands.some(h => h.on && (h.holding || Math.hypot(h.tip.x - s.x, h.tip.z - s.z) < 0.32)), ray = new THREE.Ray();
   function go(name, now) {
-    if (now) { on = name; for (const s of S) s.k = s.name === name ? 1 : 0; S.forEach(place); return; } if (name === on) return; on = name; idle = 0; const s = by[name || 'feed']; if (name) snd.play('throw', { at: a.set(s.x, eye - 0.6, s.z).clone(), power: 0.25 }); api.onGo?.(name);
+    if (now) { on = name; for (const s of S) s.k = s.name === name ? 1 : 0; S.forEach(place); return; } idle = 0; if (name === on) return; on = name; const s = by[name || 'feed']; if (name) snd.play('throw', { at: a.set(s.x, eye - 0.6, s.z).clone(), power: 0.25 }); api.onGo?.(name);
   }
   function reach(dt, hands) { // headset: point and pinch, or touch
     for (const s of S) s.glow = Math.max(0, s.glow - dt * 5);

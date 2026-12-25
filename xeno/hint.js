@@ -25,7 +25,7 @@ export function createHint({ scene, save, snd, motes, things }) {
     // face: { p, r } the middle and size of its head (or the egg);  home: is it sitting in front of him?
     update(dt, cam, face, home, big) {
       t += dt; wait -= dt; if (flash > 0) { flash -= dt; if (flash <= 0) wait = 0.4; } else if (queue.length && wait <= 0 && k < 0.05) { draw(...queue.shift()); flash = 3.4; snd.play('scan', { vol: 0.35 }); } else if (next && !now && wait <= 0) { now = next; next = null; draw(HINTS[now][0], mode === 'vr' ? HINTS[now][1] : SCREEN[now] || HINTS[now][1], (side = POINT[now] === 'fruit' ? -1 : POINT[now] ? 1 : 0)); t = 0; if (POINT[now]) api.onShow?.(POINT[now]); }
-      const on = flash > 0 || (now && !queue.length && t < 25); if (now && t >= 25 && !flash) { now = null; } k += ((on ? 1 : 0) - k) * Math.min(1, dt * 7); m.visible = k > 0.02; m.material.opacity = k; place(dt, cam, face, home, big); m.position.copy(at); m.position.y += (1 - k) * -0.04 + Math.sin(t * 1.2) * 0.006; m.lookAt(cam.x, cam.y, cam.z);
+      const on = flash > 0 || (now && !queue.length && t < 25); if (now && t >= 25 && flash <= 0) { now = null; wait = 0.6; } k += ((on ? 1 : 0) - k) * Math.min(1, dt * 7); m.visible = k > 0.02; m.material.opacity = k; place(dt, cam, face, home, big); m.position.copy(at); m.position.y += (1 - k) * -0.04 + Math.sin(t * 1.2) * 0.006; m.lookAt(cam.x, cam.y, cam.z);
       const o = api.target; things.beckon = o ? o.kind : null; if (o) { dots += dt; if (dots > 0.09) { dots = 0; const q = (t * 0.6) % 1.5; if (q < 1) { a.lerpVectors(face.p, o.pos, q); a.y += Math.sin(q * Math.PI) * 0.12; motes.puff(a, { n: 3, color: o.color, speed: 0.05, size: 0.045, life: 0.9, spread: 0.012 }); } } }
     } };
   return api;

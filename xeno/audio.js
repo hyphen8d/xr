@@ -196,6 +196,7 @@ function createAudio() {
     throw(o) { const g = spot(o, 0.7); puff(g, 'bandpass', 500, mix(1100, 2200, o.power), 0.26, mix(0.4, 0.8, o.power), 0, 1.4, 0.06); note(g, 'sine', 300, 520, 0.25, 0.16, 0.02, 0.05); },
     bounce(o) { const g = spot(o, 0.6), v = mix(0.12, 0.75, o.power), k = rnd(0.96, 1.05); note(g, 'sine', 330 * k, 210 * k, 0.16, v); note(g, 'triangle', 660 * k, 590 * k, 0.1, v * 0.35); puff(g, 'lowpass', 1400, 400, 0.03, v * 0.6); },
     catch(o) { const g = spot(o, 0.7); puff(g, 'lowpass', 1200, 300, 0.06, 0.7); note(g, 'triangle', 440, 440, 0.1, 0.35); note(g, 'triangle', 659, 659, 0.22, 0.35, 0.07); },
+    fizzle(o) { const g = spot(o, 0.9); note(g, 'triangle', 620, 170, 0.45, 0.22); for (let i = 0; i < 4; i++) puff(g, 'bandpass', rnd(1800, 3200), 700, 0.05, 0.3, 0.05 + i * 0.09, 2); },
     drop(o) { const g = spot(o, 0.5); note(g, 'sine', 240, 150, 0.12, 0.5); puff(g, 'lowpass', 1000, 300, 0.05, 0.5); },
     hop(o) { const g = spot(o, 0.5); note(g, 'sine', deep(240, 90), deep(420, 150), 0.14, mix(0.25, 0.5, size), 0, 0.03); puff(g, 'bandpass', deep(1200, 500), deep(1800, 800), 0.12, 0.2, 0, 1, 0.03); },
     sniff(o) { const g = spot(o, 1), k = deep(1.3, 0.6), n = 2 + Math.floor(rnd(0, 2)); for (let i = 0; i < n; i++) puff(g, 'bandpass', 1300 * k, 2300 * k, 0.07, 0.8, i * rnd(0.13, 0.17), 1.6, 0.035); },
