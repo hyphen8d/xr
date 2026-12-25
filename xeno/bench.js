@@ -18,7 +18,7 @@ body[data-view="maker"] #hud { visibility: hidden; }
 #bench i { display: inline-block; width: 15px; height: 21px; background: #7fe8ff; clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%); vertical-align: -3px; } #bench .have i { margin-right: 8px; }
 #bench .card { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(520px, calc(100% - 24px)); max-width: none; margin: 0; padding: 14px; border-radius: 28px; background: var(--night, rgba(14,12,44,.88)); pointer-events: auto; }
 #bench .row { display: flex; align-items: center; gap: 10px; } #bench .mid { flex: 1; min-width: 0; text-align: center; } #bench .flip { width: 60px; height: 60px; font-size: 26px; padding: 0; margin: 0; flex: none; }
-#bench .name { font-size: 28px; line-height: 1.1; } #bench .info { margin-top: 6px; min-height: 24px; font-size: 18px; line-height: 24px; color: var(--gold, #ffcf87); } #bench .info i { margin: 0 3px; opacity: .25; } #bench .info i.full { opacity: 1; }
+#bench .name { font-size: 28px; line-height: 1.1; } #bench .info { margin-top: 6px; min-height: 24px; font-size: 18px; line-height: 24px; color: var(--gold, #ffcf87); } #bench .info i { margin: 0 3px; opacity: .25; } #bench .info i.full { opacity: 1; } #bench .info i.many { width: 10px; height: 14px; margin: 0 2px; vertical-align: -1px; }
 #bench .dots { display: flex; justify-content: center; gap: 8px; margin: 8px 0 10px; } #bench .dots b { width: 10px; height: 10px; border-radius: 5px; background: rgba(207,200,255,.3); } #bench .dots b.mine { background: var(--gold, #ffcf87); } #bench .dots b.now { width: 26px; }
 #bench .go { display: block; width: 100%; margin: 0; padding: 0 14px; height: 60px; font-size: 26px; background: var(--teal, #4dffd2); } #bench .go i { background: #0c0a24; margin: 0 2px 0 8px; } #bench .go:disabled { background: #39335f; color: #a79fe0; cursor: default; }
 #bench.asleep .flip, #bench.asleep .dots { visibility: hidden; }
@@ -31,14 +31,14 @@ export function createBench({ maker, own, wear, rig, mind, line }) {
   document.body.append(el); const $ = (s) => el.querySelector(s), [prev, next] = el.querySelectorAll('.flip'), go = $('.go'), box = $('.card'), dots = [...el.querySelectorAll('.dots b')];
   let on = false, k = 0, msg = null, msgT = 0, drawn = '', T = 0; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), head = V(0, 0.95, -0.7);
 
-  const item = () => wear.list.find(o => o.it === maker.pick), wearing = () => own.s.worn[maker.pick.slot] === maker.pick.id, gems = (n, of) => Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'full' : ''}"></i>`).join('');
+  const item = () => wear.list.find(o => o.it === maker.pick), wearing = () => own.s.worn[maker.pick.slot] === maker.pick.id, gems = (n, of) => Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'full' : ''}${of > 8 ? ' many' : ''}"></i>`).join('');
   function look() { // what the card says and what the button does
     const it = maker.pick, up = own.awake(), p = up ? own.price(it) : WAKE, bank = up ? own.s.bank : own.s.jobN, short = p - bank - own.left(), o = item();
     if (maker.busy) return { name: up ? it.name : 'Waking Up', info: gems(bank, p), go: up ? 'Making It' : 'Waking Up', off: true };
-    if (!up) return { name: 'The Maker Is Asleep', info: short > 0 ? 'Play Fetch To Grow Crystals' : gems(bank, p), go: short > 0 ? `${short} More ${short > 1 ? 'Crystals' : 'Crystal'} To Wake It` : `Wake It Up ${p - bank}<i></i>`, off: short > 0, act: maker.pay };
+    if (!up) return { name: 'The Maker Is Asleep', info: short > 0 ? 'Play, Stroke And Dig For Crystals' : gems(bank, p), go: short > 0 ? `${short} More ${short > 1 ? 'Crystals' : 'Crystal'} To Wake It` : `Wake It Up ${p - bank}<i></i>`, off: short > 0, act: maker.pay };
     if (o) return o.state === 'send' ? { name: it.name, info: '', go: 'Here It Comes', off: true } : wearing() ? { name: it.name, info: 'Xeno Is Wearing It', go: 'Take It Off', act: () => (it.slot === 'skin' ? wear.send(o) : wear.off(o)) } : { name: it.name, info: 'Yours! Drag It Onto Xeno', go: 'Put It On', act: () => wear.send(o) };
     if (!p) return { name: it.name, info: 'Your First Hat Is Free', go: 'Make It', act: maker.pay };
-    return { name: it.name, info: short > 0 ? 'Play Fetch To Grow Crystals' : gems(bank, p), go: short > 0 ? `${short} More ${short > 1 ? 'Crystals' : 'Crystal'} To Make It` : `Make It ${p - bank}<i></i>`, off: short > 0, act: maker.pay };
+    return { name: it.name, info: short > 0 ? 'Play, Stroke And Dig For Crystals' : gems(bank, p), go: short > 0 ? `${short} More ${short > 1 ? 'Crystals' : 'Crystal'} To Make It` : `Make It ${p - bank}<i></i>`, off: short > 0, act: maker.pay };
   }
   function draw() {
     const s = look(), info = msgT > 0 ? msg : s.info, key = [s.name, info, s.go, s.off, own.left(), own.s.items.length, maker.pick.id, own.awake()].join('|'); if (key === drawn) return; drawn = key;

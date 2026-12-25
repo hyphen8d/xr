@@ -3,8 +3,8 @@
 //   For fruit and the orb, an arrow on the card, drifting sparkles and the thing itself (things.beckon) show where to reach.
 import * as THREE from 'three';
 export const HINTS = { egg: ['Warm The Egg', 'Hold Your Hands Close To It'], pet: ['Stroke Xeno', 'Find Its Favorite Spot'], feed: ['Xeno Wants Light', 'Feed It A Glowing Fruit'], orb: ['Xeno Wants To Play', 'Grab The Orb And Throw It'],
-  crystal: ['A Crystal For You!', 'Reach Out And Take It'], blue: ['Xeno Can Float!', 'Throw The Orb High'], gold: ['Xeno Is Super Fast!', 'Throw The Orb Far'], come: ['Xeno Trusts You More', 'Hold Out Your Hand'], doze: ['Xeno Feels Safe With You', 'Rest Your Hand On It'], maker: ['Wake Up The Maker', 'It Is On Your Right, By The Crystals'] };
-const SCREEN = { egg: 'Press And Hold On It', pet: 'Press And Drag On It', feed: 'Drag A Glowing Fruit To Its Mouth', orb: 'Drag The Orb And Flick Up', come: 'Hold The Pointer Near It', doze: 'Press And Hold On It', crystal: 'Tap It', maker: 'Tap The Maker Button' };
+  crystal: ['A Crystal For You!', 'Reach Out And Take It'], moss: ['Xeno Dug Something Up!', 'Brush The Moss Off'], blue: ['Xeno Can Float!', 'Throw The Orb High'], gold: ['Xeno Is Super Fast!', 'Throw The Orb Far'], come: ['Xeno Trusts You More', 'Hold Out Your Hand'], doze: ['Xeno Feels Safe With You', 'Rest Your Hand On It'], maker: ['Wake Up The Maker', 'It Is On Your Right, By The Crystals'] };
+const SCREEN = { egg: 'Press And Hold On It', pet: 'Press And Drag On It', feed: 'Drag A Glowing Fruit To Its Mouth', orb: 'Drag The Orb And Flick Up', come: 'Hold The Pointer Near It', doze: 'Press And Hold On It', crystal: 'Tap It', moss: 'Rub The Moss Off', maker: 'Tap The Maker Button' };
 const POINT = { feed: 'fruit', orb: 'orb', blue: 'orb', gold: 'orb', maker: 'maker' };
 export function createHint({ scene, save, snd, motes, things }) {
   const seen = save.json('hints', {}) || {}, cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const g = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
