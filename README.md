@@ -285,7 +285,7 @@ The test links for Blossom Pond are listed under [Test links](#test-links) below
 
 ## Xeno (Alpha 1)
 
-An alien virtual pet. You wake on a quiet ship next to an egg that has chosen you. Warm it with your hands, meet what hatches, and look after it while it grows from a cat-sized Hatchling into a Titan that lowers its head to be stroked. It lives on light: fruit gives it a power to play with, and used-up light comes out as a crystal, so there is nothing to clean up. It never gets ill or hungry, never runs away, and is only ever happier to see you after a break.
+An alien virtual pet. You wake on a quiet ship next to an egg that has chosen you. Warm it with your hands, meet what hatches, and look after it while it grows from a cat-sized Hatchling into a big Prowler that lowers its head to be stroked. It lives on light: fruit gives it a power to play with, and used-up light comes out as a crystal, so there is nothing to clean up. It never gets ill or hungry, never runs away, and is only ever happier to see you after a break.
 
 ### What you can do
 
@@ -305,7 +305,7 @@ An alien virtual pet. You wake on a quiet ship next to an egg that has chosen yo
 - **On a screen, the Maker has its own close-up.** Tap it, or the Make button, and the view moves to where the Maker and Xeno both fit. Swipe or use the arrows to choose, then one button makes it, puts it on or takes it off. You can also drag it onto Xeno, or tap what Xeno is wearing to take it off. Done goes back.
 - **Grant its wish.** Xeno has one wish at a time and looks at what it wants. A wish waits until you do it, and the next comes on another day. Xeno thanks you with a little show and a crystal.
 - **Ship Jobs.** One at a time, and they give toys. Five floating catches earn the **Glide Disc**, which flies far and curves the way you swing it.
-- **Watch it grow.** Pet it and play two fetches, and today counts as a day together. Xeno gets a little bigger after each one. It becomes a Cub on the 4th day, a Prowler on the 10th and a Titan on the 21st. The day before, it turns restless. Days don't have to be in a row, and missed days cost nothing. The ring in the floor shows how close the next change is.
+- **Watch it grow.** Pet it and play two fetches, and today counts as a day together. Xeno gets a little bigger after each one. It becomes a Cub on the 4th day, and a Prowler, full grown, on the 10th. The day before, it turns restless. Days don't have to be in a row, and missed days cost nothing. The ring in the floor shows how close the next change is, and once it is full grown, what still makes today count. (A fourth size, Titan, is parked for now: `TOP` in `care.js`. Only `?stage=4` and dev mode show it.)
 - **Earn its trust.** After a few days together it comes to a hand held out and still, later it falls asleep under a resting hand, and then it brings you a crystal it found, once a day.
 
 ### How to play

@@ -1,5 +1,5 @@
 // Xeno: look after one alien creature on a quiet ship. Warm its egg, stroke it, feed it glowing fruit, throw the orb in low
-// gravity, and it grows from a cat-sized hatchling into a beast that towers over you.
+// gravity, and it grows from a cat-sized hatchling into a beast that lowers its head to be stroked.
 //
 // Who does what: anatomy.js the creature's shape at any age (sculpt.js melts it into one mesh), skin.js its glow and eyes, rig.js how it
 // moves, mind.js what it wants, touch.js how it answers a hand, manners.js its little habits, dig.js and moss.js what it digs up, rose.js the rose crystal, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, audio.js every sound,
@@ -14,7 +14,7 @@ import { anatomy, grow } from './anatomy.js';
 import { skinUniforms } from './skin.js';
 import { createRig } from './rig.js';
 import { createMind, fresh, sizeOf, STAGES } from './mind.js';
-import { DAYS, FETCHES, dayNumber, ring } from './care.js';
+import { DAYS, FETCHES, TOP, dayNumber, ring } from './care.js';
 import { createThings } from './things.js';
 import { createHands } from './hands.js';
 import { createEgg } from './egg.js';
@@ -25,7 +25,7 @@ import { createMenu } from './menu.js';
 import { cardsNow, petted, played } from './help.js';
 import { createShip } from './ship.js';
 import { XenoAudio as Snd } from './audio.js';
-import { Save } from './save.js';
+import { DEV, Save } from './save.js';
 import { createOwn, CATALOG } from './own.js';
 import { at, craft, craftMaterial, lathe } from './craft.js';
 import { createWear } from './wear.js';
@@ -52,6 +52,7 @@ if (Q.has('stage')) { const s = clamp(+Q.get('stage') || 1, 1, 4); Object.assign
 if (Q.has('away')) { data.born ||= 1; data.seen = Date.now() - (+Q.get('away') || 1) * 864e5; data.day = 'before'; }
 if (Q.has('days')) Object.assign(data, { born: data.born || 1, together: clamp(+Q.get('days') || 0, 0, 99), counted: '', day: 'before' });
 data.together = Math.max(data.together || 0, DAYS[data.stage - 1]); // test links read a save that was never converted
+if (!Q.has('stage') && !DEV) data.stage = Math.min(data.stage, TOP); // one that had already grown past it keeps its days, so it grows back when TOP goes up
 if (Q.has('maker')) Object.assign(data, { born: data.born || 1, crystals: 60 });
 const own = createOwn({ save: Save, crystals: () => things.count, use: Q.has('maker') ? 'demo' : Q.has('stage') || Q.has('egg') ? 'blank' : 'saved' });
 const save = () => { data.crystals = things.count + things.owed; Save.set('pet', data); };
@@ -66,7 +67,7 @@ const bodies = {}; let job = null;
 const begin1 = (stage) => { const A = anatomy(STAGES[stage - 1].age); return { stage, A, it: grow(A) }; };
 function finish(j, ms = Infinity) { const t0 = performance.now(); while (performance.now() - t0 < ms) { const r = j.it.next(); if (r.done) { bodies[j.stage] = { A: j.A, g: r.value }; return true; } } return false; }
 function bodyFor(stage) { if (!bodies[stage]) { finish(job?.stage === stage ? job : begin1(stage)); job = null; } return bodies[stage]; }
-function sculptAhead() { if (!job && data.stage < 4 && !bodies[data.stage + 1]) job = begin1(data.stage + 1); if (job && finish(job, 1.5)) job = null; }
+function sculptAhead() { if (!job && data.stage < TOP && !bodies[data.stage + 1]) job = begin1(data.stage + 1); if (job && finish(job, 1.5)) job = null; }
 
 // ---------------------------------------------------------------- the room and everything in it
 const dais = { z: ship.dais.z, r: ship.dais.r, height: 0.6, goal: 0.6 }, hands = createHands({ renderer, scene, dolly, camera }); hands.glow = U.uGlow.value;
@@ -147,7 +148,7 @@ const LEVELS = { voice: 1, sfx: 0.9, ship: 0.6 }; let muted = !!Save.json('sound
 addEventListener('visibilitychange', () => { paused = document.hidden && mode === 'screen'; if (mode !== 'menu') Snd.pause(document.hidden); if (document.hidden && data.born && mode !== 'menu') { data.seen = Date.now(); save(); } });
 addEventListener('keydown', (e) => { if (e.code !== 'Escape' || e.defaultPrevented) return; if (menu.page) menu.close(); else if (mode === 'screen') menu.open('home'); });
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').hidden = $('btnVR').disabled = false; $('xrnote').textContent = 'Bare hands work best. Put the controllers down!'; } }).catch(() => {});
-function card() { const s = STAGES[data.stage - 1]; $('sub').textContent = !data.born ? 'Something in this egg chose you. Wake it up.' : `Your ${s.name} is waiting for you.`; $('btnScreen').textContent = matchMedia('(pointer: coarse)').matches ? 'Play With Touch' : 'Play On Screen'; $('facts').innerHTML = data.born ? `<span><b>${s.name}</b>Size ${data.stage} Of 4</span><span><b>${own.left()}</b>Crystals</span><span><b>Day ${dayNumber(data)}</b>Together</span>` : ''; }
+function card() { const s = STAGES[data.stage - 1]; $('sub').textContent = !data.born ? 'Something in this egg chose you. Wake it up.' : `Your ${s.name} is waiting for you.`; $('btnScreen').textContent = matchMedia('(pointer: coarse)').matches ? 'Play With Touch' : 'Play On Screen'; $('facts').innerHTML = data.born ? `<span><b>${s.name}</b>Size ${data.stage} Of ${Math.max(TOP, data.stage)}</span><span><b>${own.left()}</b>Crystals</span><span><b>Day ${dayNumber(data)}</b>Together</span>` : ''; }
 function hud() { $('who').textContent = data.born ? STAGES[data.stage - 1].name : 'Egg'; $('gems').textContent = own.left(); $('day').textContent = data.born ? `Day ${dayNumber(data)}` : ''; $('wish').textContent = data.born ? quests.line() : ''; $('bar').style.setProperty('--p', data.born ? ring(data) : egg?.warm || 0);
   const n = played(data), info = data.born ? { name: STAGES[data.stage - 1].name, day: `Day ${dayNumber(data)} Together`, p: +ring(data).toFixed(2), crystals: own.left(), tasks: [['Stroke Xeno Today', petted(data)], [`Play Fetch Today${n < FETCHES ? ` (${n} Of ${FETCHES})` : ''}`, n >= FETCHES]], line: quests.line(), muted } : { name: 'Egg', day: 'Warm It To Hatch It', p: +(egg?.warm || 0).toFixed(1), tasks: [], line: '', muted }; panel.set(info); menu.set(info); }
 
