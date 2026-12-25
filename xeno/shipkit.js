@@ -157,15 +157,15 @@ export const LEVEL = ` // how bright a channel is right now
   }`;
 export const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
-// the lamp in his bunk (bunkfx.js), standing at uMoodAt. uMood.x: a pool of ember light around it, .y: blue ripples that it throws over the whole room
+// the lamp in his bunk (bunkfx.js). uMood: how strong the blue ripples are that it throws over the whole room
 export const MOOD = `
-  uniform vec2 uMood; uniform vec3 uMoodAt;
+  uniform float uMood;
   vec3 mood(vec3 p) {
-    vec3 d = p - uMoodAt; float r2 = dot(d, d); vec3 c = vec3(1., .4, .12) * uMood.x * 3.4 / (1. + .42 * r2);
-    if (uMood.y > .001) { vec2 o = p.xz - vec2(${f(CX)}, ${f(CZ)}), q = (p.y < .15 || p.y > ${f(prof(6)[1])} ? p.xz * 2.1 : vec2(atan(o.x, -o.y) * 13., p.y * 2.1)) - 250., i = q; float t = uTime * .45, w = 1.;
+    vec3 c = vec3(0.);
+    { vec2 o = p.xz - vec2(${f(CX)}, ${f(CZ)}), q = (p.y < .15 || p.y > ${f(prof(6)[1])} ? p.xz * 2.1 : vec2(atan(o.x, -o.y) * 13., p.y * 2.1)) - 250., i = q; float t = uTime * .45, w = 1.;
       for (int n = 1; n < 5; n++) { float a = t * (1. - 3.5 / float(n)); i = q + vec2(cos(a - i.x) + sin(a + i.y), sin(a - i.y) + cos(a + i.x)); w += 1. / length(vec2(q.x / (sin(i.x + a) * 200.), q.y / (cos(i.y + a) * 200.))); }
       w = pow(abs(1.17 - pow(w * .2, 1.4)), 8.);
-      c += (vec3(.03, .12, .2) + vec3(.3, 1.15, 1.6) * w) * uMood.y; }
+      c += (vec3(.03, .12, .2) + vec3(.3, 1.15, 1.6) * w) * uMood; }
     return c;
   }`;
 
@@ -173,7 +173,7 @@ export const MOOD = `
 export function roomMaterial(U, opts, { sun = 1.9, wrap = 0, key = '' } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, ...opts });
   m.onBeforeCompile = (sh) => {
-    for (const k of ['uTime', 'uAct', 'uLeaves', 'uSunK', 'uBake', 'uMood', 'uMoodAt']) sh.uniforms[k] = U[k];
+    for (const k of ['uTime', 'uAct', 'uLeaves', 'uSunK', 'uBake', 'uMood']) sh.uniforms[k] = U[k];
     sh.vertexShader = `attribute vec3 aGlow; attribute vec2 aSway; varying vec3 vGlow, vAt; uniform float uTime; uniform vec4 uAct[${ACTORS}];\n` + sh.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow = aGlow;' + SWAY.replaceAll('SWAYPOS', 'transformed') + ' vGlow *= 1. + 1.6 * near; vAt = (modelMatrix * vec4(transformed, 1.)).xyz;');
     const lights = THREE.ShaderChunk.lights_fragment_begin
@@ -181,7 +181,7 @@ export function roomMaterial(U, opts, { sun = 1.9, wrap = 0, key = '' } = {}) {
         directLight.color *= UNROLLED_LOOP_INDEX == 0 ? ${wrap ? 'sunHere' : '(dot(geometryNormal, directLight.direction) > 0. ? sunHole(vAt) : 0.)'} * ${f(sun)} : .4; // surfaces facing away skip the work`)
       .replace('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )', 'getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ) * .8');
     sh.fragmentShader = 'varying vec3 vGlow, vAt; uniform float uTime, uBake;' + MOOD + SUNHOLE + '\n' + sh.fragmentShader
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vGlow * mix(vec3(1.), vec3(1.15, .62, .38), min(1., uMood.x)) * uBake * diffuseColor.rgb;\n if (uMood.x + uMood.y > .001) totalEmissiveRadiance += mood(vAt) * diffuseColor.rgb;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vGlow * uBake * diffuseColor.rgb;\n if (uMood > .001) totalEmissiveRadiance += mood(vAt) * diffuseColor.rgb;')
       .replace('#include <lights_fragment_begin>', `${wrap ? 'float sunHere = sunHole(vAt);' : ''}\n${lights}\n${wrap ? `reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .72, .42) * sunHere * ${f(wrap)};` : ''}`);
   };
   m.customProgramCacheKey = () => `xeno-room-${sun}-${wrap}-${key}`;

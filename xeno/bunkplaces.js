@@ -1,4 +1,4 @@
-// Xeno: where Colson's own bunk stands in the room, and its six places. Only numbers, so the room (ship.js), the things (bunkitems.js)
+// Xeno: where Colson's own bunk stands in the room, and its five places. Only numbers, so the room (ship.js), the things (bunkitems.js)
 // and everything that works with them agree.
 //   BUNK        the middle of it on the floor, how it is turned (local +z looks into the room, +x is right as he sees it), how big it is
 //   SPOTS[slot] { name, p: where a thing's own origin goes, r: how big it is to point at, size: [w, h, d] a thing may take up, empty }
@@ -11,8 +11,7 @@ export const SPOTS = {
   lamp: { name: 'Lamp', p: [0.84, 1.16, -0.26], r: 0.17, size: [0.2, 0.3, 0.2], empty: 'An Empty Socket.' },     // stands in the cup of a horn arm
   shelf: { name: 'Shelf', p: [-0.6, 0.98, -0.32], r: 0.19, size: [0.24, 0.24, 0.17], empty: 'A Dusty Shelf.' },  // stands on the board
   hook: { name: 'Hook', p: [-0.98, 1.66, -0.12], r: 0.2, size: [0.24, 0.42, 0.24], empty: 'A Hook With Nothing On It.' }, // hangs down from here
-  frame: { name: 'Frame', p: [-0.08, 1.2, -0.39], r: 0.22, size: [0.42, 0.34, 0.06], empty: 'An Empty Frame.' },  // its middle, facing +z. The picture is 0.32 x 0.24
-  dial: { name: 'Window', p: [0.42, 1.2, -0.39], r: 0.17, size: [0.3, 0.3, 0.1], empty: 'A Dial With Empty Slots.' }, // its middle, facing +z
+  frame: { name: 'Frame', p: [0.12, 1.2, -0.39], r: 0.22, size: [0.42, 0.34, 0.06], empty: 'An Empty Frame.' },  // its middle, facing +z. The picture is 0.32 x 0.24
 };
 const M = new THREE.Matrix4().makeRotationY(BUNK.turn).setPosition(BUNK.x, 0, BUNK.z);
 export const bunkMatrix = () => M.clone(), toRoom = (v) => v.applyMatrix4(M), spotAt = (slot, out = new THREE.Vector3()) => toRoom(out.fromArray(SPOTS[slot].p));

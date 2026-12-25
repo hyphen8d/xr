@@ -15,18 +15,15 @@ export const CATALOG = [
 export const GOODS = [ // one place in the bunk each (bunkplaces.js); does: what it says in the shop
   { id: 'quilt', name: 'Star Quilt', slot: 'bed', price: 0, does: 'Soft Enough For Two.' },
   { id: 'moss', name: 'Moss Blanket', slot: 'bed', price: 8, does: 'Tiny Flowers Open On It.' },
-  { id: 'emberlamp', name: 'Ember Lamp', slot: 'lamp', price: 8, does: 'Makes The Whole Room Cozy.' },
   { id: 'tidelamp', name: 'Tide Lamp', slot: 'lamp', price: 10, does: 'Blue Waves Drift Over The Walls.' },
   { id: 'musicbox', name: 'Music Box', slot: 'shelf', price: 12, does: 'Plays Three Little Tunes.' },
   { id: 'chime', name: 'Wind Chime', slot: 'hook', price: 6, does: 'Rings When You Touch It.' },
   { id: 'jar', name: 'Firefly Jar', slot: 'hook', price: 8, does: 'Open It And Lights Drift Out.' },
   { id: 'lens', name: 'Picture Lens', slot: 'frame', price: 8, does: 'Takes A Picture Of Xeno.' },
-  { id: 'comets', name: 'Comet Shower', slot: 'dial', price: 12, does: 'Comets Fly Past The Window.' },
-  { id: 'icemoon', name: 'Ice Moon', slot: 'dial', price: 15, does: 'A New World Outside.' },
 ];
 export const SHELVES = [ // how the Maker's things are sorted: who it is for, then where it goes (the slot). icon: icons.js
   { id: 'hat', who: 'xeno', name: 'Hats', icon: 'wear' }, { id: 'neck', who: 'xeno', name: 'Neck', icon: 'neck' }, { id: 'skin', who: 'xeno', name: 'Skins', icon: 'skin' },
-  { id: 'bed', who: 'you', name: 'Bed', icon: 'bed' }, { id: 'lamp', who: 'you', name: 'Lamps', icon: 'lamp' }, { id: 'shelf', who: 'you', name: 'Shelf', icon: 'shelf' }, { id: 'hook', who: 'you', name: 'Hook', icon: 'hook' }, { id: 'frame', who: 'you', name: 'Frame', icon: 'frame' }, { id: 'dial', who: 'you', name: 'Window', icon: 'dial' },
+  { id: 'bed', who: 'you', name: 'Bed', icon: 'bed' }, { id: 'lamp', who: 'you', name: 'Lamp', icon: 'lamp' }, { id: 'shelf', who: 'you', name: 'Shelf', icon: 'shelf' }, { id: 'hook', who: 'you', name: 'Hook', icon: 'hook' }, { id: 'frame', who: 'you', name: 'Frame', icon: 'frame' },
 ];
 export const WHO = [{ id: 'xeno', name: 'For Xeno', icon: 'xeno' }, { id: 'you', name: 'For You', icon: 'bunk' }];
 export const forYou = (it) => GOODS.includes(it), onShelf = (id) => [...CATALOG, ...GOODS].filter(it => it.slot === id);

@@ -1,4 +1,4 @@
-// Xeno: Colson's own bunk. It is there from the first day with six empty places, and what the Maker makes for him goes into them. Each
+// Xeno: Colson's own bunk. It is there from the first day with five empty places, and what the Maker makes for him goes into them. Each
 // thing does something when he taps or touches it. One thing per place: the other ones wait in the drawer underneath.
 //   const bunk = createBunk({ scene, U, own, save, things, motes, snd, buzz, fx, renderer, rig })
 //   bunk.deliver(item, from)   it flies over from the Maker;  bunk.put(id)  up from the drawer;  bunk.away(slot)  back into the drawer
@@ -18,11 +18,11 @@ import { BUNK, SPOTS, bunkMatrix, spotAt, toRoom } from './bunkplaces.js';
 import { TUNES } from './bunkfx.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), SLOTS = Object.keys(SPOTS), clamp = THREE.MathUtils.clamp, smooth = (k) => k * k * (3 - 2 * k);
-const MID = { bed: 0.06, lamp: 0.13, shelf: 0.1, hook: -0.2, frame: 0, dial: 0 }, PIC = [320, 240]; // how far the middle of a thing is above its place; the picture's size in pixels
+const MID = { bed: 0.06, lamp: 0.13, shelf: 0.1, hook: -0.2, frame: 0 }, PIC = [320, 240]; // how far the middle of a thing is above its place; the picture's size in pixels
 export function createBunk({ scene, U, own, save, blank, motes, snd, buzz, fx, renderer, rig }) {
   const old = blank ? {} : save.json('bunk', null) || {}, s = { in: { ...old.in }, lit: old.lit !== false, pic: old.pic || null }, keep = () => save.set('bunk', s), it = (id) => GOODS.find(g => g.id === id), M = bunkMatrix(), a = V(), b = V(), sphere = new THREE.Sphere();
   const group = new THREE.Group(); group.matrixAutoUpdate = false; group.matrix.copy(M); scene.add(group); const mat = craftMaterial(U, { value: 1 }, 7), still = new THREE.Mesh(new THREE.BufferGeometry(), mat), swing = new THREE.Mesh(new THREE.BufferGeometry(), mat); swing.position.fromArray(SPOTS.hook.p); group.add(still, swing);
-  const flights = []; let drawn = '', swingA = 0, swingV = 0, T = 0, spark = 6, api = null; const mids = Object.fromEntries(SLOTS.map(k => { const p = spotAt(k); p.y += MID[k]; return [k, p]; })), touch = [{}, {}]; fx.lampAt?.copy(mids.lamp);
+  const flights = []; let drawn = '', swingA = 0, swingV = 0, T = 0, spark = 6, api = null; const mids = Object.fromEntries(SLOTS.map(k => { const p = spotAt(k); p.y += MID[k]; return [k, p]; })), touch = [{}, {}];
   const at = (slot) => (s.in[slot] && own.has(s.in[slot]) ? it(s.in[slot]) : null), flying = (slot) => flights.some(f => f.it.slot === slot);
   // ---- everything that stands still is one mesh, put together again when something changes
   const moved = (parts, p) => { for (const q of parts) q[0].translate(...p); return parts; };
@@ -33,8 +33,9 @@ export function createBunk({ scene, U, own, save, blank, motes, snd, buzz, fx, r
     still.geometry.dispose(); still.geometry = craft(parts); const h = !flying('hook') && at('hook'); swing.visible = !!h; if (h) { swing.geometry.dispose(); swing.geometry = craft(partsOf(h.id)); }
     effects();
   }
+  const under = new THREE.Matrix4().makeTranslation(-0.65, BUNK.top + 0.004, -0.02).scale(V(0.74, 1, 1.12)).premultiply(M); // the pillow's soft shadow
   const flowers = FLOWERS.map(p => toRoom(V(...p).add(V(...SPOTS.bed.p))));
-  function effects() { const on = (k) => !flying(k) && at(k); fx.lamp(s.lit && on('lamp') ? at('lamp').id : null); fx.sky(on('dial') ? at('dial').id : null); if (!on('shelf')) fx.tunes.stop(); if (on('hook')?.id !== 'jar' && fx.flies.out) fx.flies(false, mids.hook); picture(); }
+  function effects() { const on = (k) => !flying(k) && at(k); fx.lamp(s.lit && on('lamp') ? at('lamp').id : null); if (!on('shelf')) fx.tunes.stop(); if (on('hook')?.id !== 'jar' && fx.flies.out) fx.flies(false, mids.hook); picture(); }
   // ---- the picture of Xeno in the frame
   let shot = null, plane = null; const cv = document.createElement('canvas'); [cv.width, cv.height] = PIC;
   function picture() {
@@ -58,13 +59,12 @@ export function createBunk({ scene, U, own, save, blank, motes, snd, buzz, fx, r
   function landed(f) { scene.remove(f.m); f.m.geometry.dispose(); draw(); const p = mids[f.it.slot]; snd.play('land', { at: p, power: 0.3 }); snd.play('crystalGet', { at: p }); motes.puff(p, { n: 34, color: 0xffd37a, speed: 0.5, size: 0.022, spread: 0.12 }); if (f.it.slot === 'hook') swingV = 2.2; if (f.it.id === 'chime') fx.chime(p, 0.8); if (f.it.id === 'musicbox') fx.tunes.play(0, p); api.onPut?.(f.it); }
   // ---- what each of them does
   const ACT = {
-    quilt: { text: 'Nap Time', icon: 'bed', go() {} }, moss: { text: 'Call Xeno Over', icon: 'bed', go() {} }, lens: { text: 'Take A Picture', icon: 'frame', go() {} }, icemoon: { text: 'Show Xeno', icon: 'dial', go() {} }, // Xeno does the rest
-    emberlamp: { get text() { return s.lit ? 'Put It Out' : 'Light It'; }, icon: 'lamp', go() { s.lit = !s.lit; keep(); effects(); snd.play('button', { at: mids.lamp }); return s.lit; } },
+    quilt: { text: 'Nap Time', icon: 'bed', go() {} }, moss: { text: 'Call Xeno Over', icon: 'bed', go() {} }, lens: { text: 'Take A Picture', icon: 'frame', go() {} }, // Xeno does the rest
+    tidelamp: { get text() { return s.lit ? 'Put It Out' : 'Light It'; }, icon: 'lamp', go() { s.lit = !s.lit; keep(); effects(); snd.play('button', { at: mids.lamp }); return s.lit; } },
     musicbox: { get text() { return fx.tunes.playing < 0 ? 'Play A Tune' : fx.tunes.playing < TUNES.length - 1 ? 'Next Tune' : 'Stop'; }, icon: 'use', go() { const n = fx.tunes.playing + 1; if (n < TUNES.length) fx.tunes.play(n, mids.shelf); else fx.tunes.stop(); snd.play('button', { at: mids.shelf }); return n < TUNES.length; } },
     chime: { text: 'Ring It', icon: 'use', go(k = 0.7) { swingV += 2 + 3 * k; fx.chime(mids.hook, k); } },
     jar: { get text() { return fx.flies.out ? 'Call Them Back' : 'Open It'; }, icon: 'use', go() { const on = !fx.flies.out; fx.flies(on, mids.hook); swingV += 1.5; snd.play('foodPop', { at: mids.hook }); return on; } },
-    comets: { text: 'More Comets', icon: 'dial', go() { fx.comet(); snd.play('scan', { at: mids.dial, vol: 0.5 }); } },
-  }; ACT.tidelamp = ACT.emberlamp;
+  };
   function use(slot, power) { const g = at(slot); if (!g || flying(slot)) return false; const on = ACT[g.id].go(power); api.onUse?.(g, on !== false); return true; }
 
   function update(dt, hands) {
@@ -83,7 +83,7 @@ export function createBunk({ scene, U, own, save, blank, motes, snd, buzz, fx, r
     const l = ray.clone().applyMatrix4(M.clone().invert()), hit = l.intersectBox(new THREE.Box3(V(-1.03, 0.05, -0.5), V(1.03, 0.62, 0.55)), a) || l.intersectBox(new THREE.Box3(V(-1.03, 0.4, -0.5), V(1.03, 1.75, -0.38)), a); if (!hit) return null; const slot = hit.y < 0.63 && hit.y > 0.34 ? 'bed' : null; a.copy(hit).applyMatrix4(M); return { kind: 'bunk', slot, p: a.clone(), d: a.distanceTo(ray.origin) };
   }
   api = {
-    s, mids, group, bloom: 0, nudge(v) { swingV += v; }, onPut: null, onUse: null, at, isIn: (id) => at(it(id)?.slot)?.id === id, slotOf: (id) => it(id).slot, owned: (slot) => GOODS.filter(g => g.slot === slot && own.has(g.id)), label: (slot) => (at(slot) ? ACT[at(slot).id] : null), busy: () => flights.length > 0,
+    s, mids, group, bloom: 0, nudge(v) { swingV += v; }, onPut: null, onUse: null, at, isIn: (id) => at(it(id)?.slot)?.id === id, slotOf: (id) => it(id).slot, shade: (mesh, i) => mesh.setMatrixAt(i, under), owned: (slot) => GOODS.filter(g => g.slot === slot && own.has(g.id)), label: (slot) => (at(slot) ? ACT[at(slot).id] : null), busy: () => flights.length > 0,
     deliver(g, from) { fly(g, from, 2.6); }, put(id) { const g = it(id); if (!own.has(id) || api.isIn(id)) return; snd.play('drop', { at: drawer() }); fly(g, drawer(), 1.1); }, away(slot) { if (!at(slot)) return; delete s.in[slot]; keep(); snd.play('drop', { at: drawer() }); motes.puff(mids[slot], { n: 12, color: 0xcfc8ff, speed: 0.3, size: 0.016 }); draw(); },
     refresh() { if (!blank) { const o = save.json('bunk', null) || {}; Object.assign(s, { in: { ...o.in }, lit: o.lit !== false, pic: o.pic || null }); } for (const k of SLOTS) if (!at(k)) { const g = GOODS.find(g => g.slot === k && own.has(g.id)); if (g) s.in[k] = g.id; else delete s.in[k]; } keep(); drawn = ''; draw(); }, use, snap, update, point,
   }; draw(); return api;
