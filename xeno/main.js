@@ -65,7 +65,7 @@ function sculptAhead() { if (!job && data.stage < 4 && !bodies[data.stage + 1]) 
 const dais = { z: ship.dais.z, r: ship.dais.r, height: 0.6, goal: 0.6 }, hands = createHands({ renderer, scene, dolly, camera }); hands.glow = U.uGlow.value;
 const ground = (x, z) => Math.hypot(x - ship.dais.x, z - dais.z) < dais.r ? dais.height : 0;
 const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }); things.setCount(data.crystals); things.spent = () => things.count - own.left(); things.fling = (h, o) => fling(h, o); things.onCrystal = () => { save(); quests.nudge(); };
-const hint = createHint({ scene, save: Save, snd: Snd }), player = { eye: EYE.y, head: V().copy(EYE), hands: hands.list };
+const hint = createHint({ scene, save: Save, snd: Snd, motes, things }), player = { eye: EYE.y, head: V().copy(EYE), hands: hands.list };
 const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, quick: Q.has('fast'), tell: (what, e) => quests.tell(what, e), wish: () => quests.wish(), onStage: (s) => { ship.stage(s); Snd.setGrowth((s - 1) / 3); setHeights(); hud(); } });
 // what he owns: the Maker, its pegs, the glide disc, wishes and jobs
 const wake = { value: 0 }, mat = craftMaterial(U), makerMat = craftMaterial(U, wake), pegs = makerPegs(() => maker.y), peg = (id) => pegs[id].p(); peg.turn = -Math.PI / 2 - 0.35;
@@ -75,7 +75,7 @@ const disc = (from) => things.addDisc(new THREE.Mesh(craft([[lathe([[0, 0.16], [
 const quests = createQuests({ own, data, things, hint, snd: Snd, motes, rig, today: () => mind.day(), cheer: (k) => mind.cheer(k), color: () => mind.tint(), onToy: () => disc(V(0.15, player.eye - 0.4, -0.45)) });
 for (const it of CATALOG) if (own.has(it.id)) wear.add(it); if (own.hasToy('disc')) disc();
 rig.onStep = (k, speed) => { if (rig.size > 0.4 || speed > 2) Snd.play('step', { at: rig.pos, power: clamp(rig.size * 0.5 + speed * 0.05, 0.05, 1) }); };
-let egg = null, hatching = 0; const blob = shadows();
+let egg = null, hatching = 0; const face = { p: V(), r: 0.2 }; const blob = shadows();
 
 function setHeights() { // everything sits at a good height for whoever is playing, sitting or standing
   things.setEye(player.eye); maker.setEye(player.eye); dais.goal = data.stage >= 3 ? 0 : clamp(player.eye - (data.born ? 0.42 + 1.12 * sizeOf(data) : 0.72), 0.12, 0.75);
@@ -142,9 +142,9 @@ function step(dt) {
   if (egg) { egg.at(0, dais.height, dais.z); egg.update(dt, time, mode === 'menu' ? [] : hands.list, hands.buzz); if (egg.done) { egg.remove(); egg = null; } }
   if (hatching > 0 && (hatching -= dt) <= 0) { rig.group.visible = true; setHeights(); mind.arrive('hatch'); }
   if (mode !== 'menu') { if (rig.group.visible && data.born) { mind.update(dt, time, hands.list); } things.update(dt, hands.list, mode); maker.update(dt, hands.list, mode); quests.update(dt); } else { rig.want.look = player.head; things.update(dt, [], mode); maker.update(dt, [], 'screen'); }
-  if (rig.group.visible) rig.update(dt, time); wear.update(dt); if (things.orb.state === 'mouth') { const o = things.orb, disc = o.toy === 'disc'; o.fit = disc ? 1 : Math.min(1, rig.gripR / o.r); rig.want.hold = disc ? Math.min(0.012, rig.gripR) : o.r * o.fit; o.pos.copy(rig.grip); rig.headBone.getWorldQuaternion(o.mesh.quaternion); if (disc) o.pos.add(tmp.set(0, 0, o.r * 0.7).applyQuaternion(o.mesh.quaternion)); } else rig.want.hold = 0;
+  if (rig.group.visible) rig.update(dt, time); wear.update(dt); if (things.orb.state === 'mouth') { const o = things.orb, disc = o.toy === 'disc'; o.fit = disc ? 1 : Math.min(1, rig.gripR / o.r); rig.want.hold = disc ? Math.min(0.012, rig.gripR) : o.r * o.fit; o.pos.copy(rig.grip); rig.headBone.getWorldQuaternion(o.mesh.quaternion); if (disc) o.pos.add(tmp.set(0, 0, Math.max(o.r * 0.7, rig.gripR)).applyQuaternion(o.mesh.quaternion)); } else rig.want.hold = 0;
   Snd.update(dt); if (rig.group.visible) rig.want.jaw = Snd.mouth; blob(); motes.update(dt, renderer.getDrawingBufferSize(sz).y * 0.6);
-  hint.update(dt, player.head, player.eye + (data.stage >= 3 ? 0.12 : 0.3), data.stage >= 3 ? -1.0 : -1.5, data.stage >= 3 ? -0.52 : 0); hint.mesh.scale.setScalar(data.stage >= 3 ? 0.62 : 1); ship.growth(data.born ? ring(data) : egg?.warm || 0); ship.react({ rig, joy: mind.joy, state: mind.state, glow: U.uGlow.value, hands: hands.list, head: player.head }); ship.update(dt, time); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); ship.shade(rig.group); for (const o of things.items) if (o.kind !== 'wear' && o.kind !== 'coin') ship.shade(o.mesh); else o.mesh.castShadow = o.state === 'worn' && o.slot === 'hat'; } if (mode !== 'menu') sculptAhead();
+  face.p.copy(rig.group.visible ? rig.head : egg?.mid || EYE); face.r = rig.group.visible ? rig.size * 0.42 : 0.2; hint.update(dt, player.head, face, !rig.group.visible || rig.pos.distanceTo(mind.home(tmp)) < 0.3, data.stage >= 3); ship.growth(data.born ? ring(data) : egg?.warm || 0); ship.react({ rig, joy: mind.joy, state: mind.state, glow: U.uGlow.value, hands: hands.list, head: player.head }); ship.update(dt, time); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); ship.shade(rig.group); for (const o of things.items) if (o.kind !== 'wear' && o.kind !== 'coin') ship.shade(o.mesh); else o.mesh.castShadow = o.state === 'worn' && o.slot === 'hat'; } if (mode !== 'menu') sculptAhead();
 }
 const sz = new THREE.Vector2();
 function loop(now) { const dt = Math.min(Math.max(0, now - last) / 1000, 0.05); last = now; if (!paused) step(dt); renderer.render(scene, camera); }
