@@ -24,7 +24,7 @@ export function grow(c, g, x, y, w) {
 }
 export function live(c, l, x, y, w, near) {
   c.beginPath(); c.roundRect(x, y, w, 124, 28); c.fillStyle = 'rgba(255,207,135,.13)'; c.fill(); c.strokeStyle = near ? COLORS.gold : 'rgba(255,207,135,.5)'; c.lineWidth = near ? 8 : 4; c.stroke();
-  if (l.icon) glyph(c, l.icon, x + 46, y + 36, 38, COLORS.gold); text(c, l.label, x + (l.icon ? 74 : 28), y + 48, 34, COLORS.gold); pips(c, l.n, l.of, x + w - 40, y + 36);
+  if (l.icon) glyph(c, l.icon, x + 46, y + 36, 38, COLORS.gold); text(c, l.label, x + (l.icon ? 74 : 28), y + 48, 34, COLORS.gold); pips(c, l.n, l.of, x + w - 40, y + 36); if (l.count) text(c, `${l.n} Of ${l.of} ${l.count}`, x + w - 40 - l.of * 38, y + 48, 34, COLORS.gold, 'right', 290);
   text(c, l.text, x + 28, y + 100, 44, COLORS.white, 'left', w - 56);
 }
 export function button(c, b, near) {

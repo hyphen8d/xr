@@ -8,7 +8,7 @@ import './icons.js';
 export const growHTML = (g) => (g ? `<span class="segs" role="img" aria-label="${g.done} of ${g.of} days">${Array.from({ length: g.of }, (_, i) => `<i style="--p:${i < g.done ? 1 : i === g.done ? +g.part.toFixed(2) : 0}"></i>`).join('')}</span>${g.next ? `<i class="next" data-icon="${g.next}"></i>` : ''}` : '<em>Full Grown</em>');
 // what he is doing right now, as a small block of its own: { label, text, n, of } from help.js, or null
 const pips = (n, of) => (of > 1 ? `<span class="pips" role="img" aria-label="${n} of ${of}">${Array.from({ length: of }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>` : '');
-export const liveHTML = (l) => (l ? `<span class="tag"${l.icon ? ` data-icon="${l.icon}"` : ''}>${l.label}</span>${pips(l.n, l.of)}<b>${l.text}</b>` : '');
+export const liveHTML = (l) => (l ? `<span class="tag"${l.icon ? ` data-icon="${l.icon}"` : ''}>${l.label}</span>${l.count ? `<span class="count">${l.n} Of ${l.of} ${l.count}${pips(l.n, l.of)}</span>` : pips(l.n, l.of)}<b>${l.text}</b>` : '');
 
 export function createMenu({ cards, onSound, onLeave, snd }) {
   const el = document.createElement('div'), $ = (s) => el.querySelector(s); el.id = 'menu'; el.hidden = true;

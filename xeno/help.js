@@ -1,7 +1,7 @@
 // Xeno: the Help cards. Each is one picture, a few words, and only shows once it is something he can really do.
 //   const cards = cardsNow({ data, own, screen })   what to try next comes first: [{ id, title, text, live, tag, look }]
-// text is what a thing is and never changes. What he is doing right now goes in live: { icon, label, text, n, of }, a small gold block
-// under it, with n of the pips lit. (menu.js draws it on a screen, live() in ui.js in the headset.)
+// text is what a thing is and never changes. What he is doing right now goes in live: { icon, label, text, n, of, count }, a small gold block
+// under it, with n of the pips lit and what they count in words. (menu.js draws it on a screen, live() in ui.js in the headset.)
 //   wishLive(own), missionLive(own)   the same blocks for the menu and the bar, or null
 // Pictures are xeno/help/<id>.webp, taken in the game itself by tools/xenohelp.cjs. Run that again when the look of things changes.
 // Nothing here gives away sizes or powers he hasn't met yet.
@@ -10,7 +10,7 @@ import { WISHES } from './quests.js';
 import { WAKE, CATALOG } from './own.js';
 
 export const wishLive = (own) => { const w = own.s.wish, k = w && !w.done && WISHES[w.id]; return k ? { card: 'wish', label: 'Its Wish', text: k.text, n: w.n, of: k.need } : null; };
-export const missionLive = (own) => { const j = own.awake() && own.job(); return j ? { card: 'jobs', icon: 'mission', label: 'Your Mission', text: j.how, n: own.s.jobN, of: j.need } : null; };
+export const missionLive = (own) => { const j = own.awake() && own.job(); return j ? { card: 'jobs', icon: 'mission', label: 'Your Mission', text: j.how, n: own.s.jobN, of: j.need, count: j.count } : null; };
 export const petted = (d) => counted(d) || d.dayPet > 0, played = (d) => (counted(d) ? FETCHES : Math.min(FETCHES, d.dayFetch));
 // text: [in the headset, on a screen];  live: what he is doing right now;  when: is it possible at all;  now: is it a good next step;  done: finished for today
 export const CARDS = [
@@ -21,7 +21,7 @@ export const CARDS = [
   { id: 'wish', title: 'Xeno Has A Wish', text: ['Grant it, and Xeno makes you a crystal'], when: (d, own) => d.born && wishLive(own), now: () => true, live: wishLive },
   { id: 'crystal', title: 'Make Crystals', text: ['Feed it, then play. Three catches turn its light into a crystal'], when: (d) => d.born },
   { id: 'dig', title: 'Buried Crystals', text: ['Now and then Xeno digs something up. Brush the moss off to see what it found', 'Now and then Xeno digs something up. Rub the moss off to see what it found'], when: (d) => d.born && d.fetches > 0 },
-  { id: 'maker', title: 'The Maker', text: ['It turns crystals into gear for Xeno. Point at Make and pinch, then choose', 'It turns crystals into gear for Xeno. Tap Make, then choose'], asleep: 'It turns crystals into gear for Xeno', when: (d, own) => d.born && (own.awake() || own.left() > 0), now: (d, own) => (own.awake() ? CATALOG.some(it => !own.has(it.id) && own.left() + own.s.bank >= own.price(it)) : own.left() >= WAKE), live: (own) => (own.awake() ? null : { label: 'It Is Asleep', text: `${WAKE} Crystals Wake It Up`, n: Math.min(WAKE, own.left() + own.s.jobN), of: WAKE }) },
+  { id: 'maker', title: 'The Maker', text: ['It turns crystals into gear for Xeno. Point at Make and pinch, then choose', 'It turns crystals into gear for Xeno. Tap Make, then choose'], asleep: 'It turns crystals into gear for Xeno', when: (d, own) => d.born && (own.awake() || own.left() > 0), now: (d, own) => (own.awake() ? CATALOG.some(it => !own.has(it.id) && own.left() + own.s.bank >= own.price(it)) : own.left() >= WAKE), live: (own) => (own.awake() ? null : { label: 'It Is Asleep', text: `${WAKE} Crystals Wake It Up`, n: Math.min(WAKE, own.left() + own.s.jobN), of: WAKE, count: 'Crystals' }) },
   { id: 'jobs', title: 'Missions', text: ['Every mission earns you something'], when: (d, own) => d.born && own.awake(), live: (own) => missionLive(own) || { label: 'All Missions Done', text: 'You Earned Every Toy', n: 0, of: 0 } },
   { id: 'wear', title: 'Dress It Up', text: ['Hold a hat near its head, or a collar near its neck. Pull it off to change', 'Choose what it wears at the Maker. Tap what it has on to take it off'], when: (d, own) => own.s.items.length > 0 },
   { id: 'days', title: 'Help It Grow', text: ['Pet it and play fetch to make a day count. It grows with your days together'], when: (d) => d.born, done: counted },
