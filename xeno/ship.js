@@ -7,7 +7,9 @@
 //   ship.react({ rig, joy, state, glow, hands, head }) // every frame: who is where, so the room can answer
 //   ship.shade(object)                                 // this object (and all inside it) throws a shadow
 //   ship.growth(0..1)                                  // lights the ring in the floor around the pad
-//   ship.stage(1..4)                                   // lights that many lamps over the sealed door
+//   ship.stage(0..4, lit)                              // lights that many lamps over the sealed door, one per size; lit: one was lit just now. ship.lamps: where they are
+//   ship.flare()                                       // the newest piece of the ring flashes (signs.js)
+//   ship.door.wake() .hover(on)                        // its signs answer;  .at .plane .spot(x, y, out)   where it is
 //   ship.dais.setHeight(0..0.75)                       // top of the round pad, in metres
 //   ship.dais.{x,z,r} · ship.nest.{x,z,r,y,gate} · ship.door.{x,y,z} · ship.lights · ship.env (reflections)
 //
@@ -19,6 +21,7 @@ import { Build, CX, CZ, R, H, D2R, TAU, CH, ACTORS, WIN, SUN, SUNHOLE, SWAY, LEV
 import { growTree, growVines, growMoss, growPlants, C, NESTX, NESTZ } from './shiptree.js';
 import { LEAF, leafTexture, moonTexture, QUILT, quiltTextures } from './shippaint.js';
 import { HATCH, PLACES } from './stations.js';
+import { TOP } from './care.js';
 import { createDrifters, createBlooms, createPetals, createGiant } from './shiplife.js';
 
 const { sin, cos, abs, min, max, pow, sqrt, PI } = Math;
@@ -35,7 +38,7 @@ export function createShip({ scene, renderer }) {
   reseed(7);
   const group = new THREE.Group(); group.name = 'xeno-ship';
   const aniso = min(4, renderer.capabilities.getMaxAnisotropy());
-  const U = { uTime: { value: 0 }, uGrow: { value: 0 }, uGlyph: { value: 0.55 }, uLamp: { value: [0.14, 0.14, 0.14, 0.14] }, uCalm: { value: 0 }, uJoy: { value: 0 }, uSunK: { value: 1 }, uBake: { value: 1 },
+  const U = { uTime: { value: 0 }, uGrow: { value: 0 }, uFlare: { value: 0 }, uTouch: { value: 0 }, uGlyph: { value: 0.25 }, uLamp: { value: [0.14, 0.14, 0.14, 0.14] }, uCalm: { value: 0 }, uJoy: { value: 0 }, uSunK: { value: 1 }, uBake: { value: 1 },
     uLeaves: { value: leafShade() }, uAct: { value: Array.from({ length: ACTORS }, () => new THREE.Vector4(0, -9, 0, 0)) } };
   const W = new Build(), H1 = new Build(), K = new Build(), P = new Build(), G = new Build(), F = new Build(), D = new Build(), DK = new Build(), DG = new Build(), T = new Build(), Q = new Build(); P.plain = LEAF.plain;
   const halos = [], baked = [], L = {
@@ -84,9 +87,9 @@ export function createShip({ scene, renderer }) {
   const ring = (r, z, rad, o, n = 40) => H1.surf(7, n, (u, v) => { const a = v * TAU, b = u * TAU, q = r + cos(b) * rad[0]; return V(cos(a) * q, sin(a) * q, z + sin(b) * rad[1]); }, { flip: true, ...o });
   ring(1.36, 0, [0.21, 0.24], { c: (u, v) => lerpC(HORN[1], HORN[0], 0.55 + 0.3 * sin(v * TAU * 12)), uvs: [2, 9] });
   ring(1.13, 0.05, [0.05, 0.06], { c: col(0xf0c078) }, 36);
-  for (let i = 0; i < 8; i++) H1.surf(4, 6, (u, v) => { // eye-shaped blades, each riding over the next
+  for (let i = 0; i < 8; i++) H1.surf(4, 6, (u, v) => { // eye-shaped blades, each riding over the next; blue, so it is never mistaken for the Maker's red hatch
     const r = mix(0.3, 1.12, u), a = (i + v) / 8 * TAU + (1 - u) * 0.95; return V(cos(a) * r, sin(a) * r, -0.02 + 0.075 * (v < 0.9 ? v / 0.9 : (1 - v) * 10) + 0.07 * (1 - u));
-  }, { c: (u, v) => lerpC(col(0x3a1830), col(0x8a3f4c), v * 0.9), uvs: [2, 1] });
+  }, { c: (u, v) => lerpC(col(0x121640), col(0x4c62b8), v * 0.9), uvs: [2, 1] });
   H1.surf(16, 5, (u, v) => { const a = u * TAU, r = 0.36 * cos(v * PI / 2); return V(cos(a) * r, sin(a) * r, 0.06 + 0.13 * sin(v * PI / 2)); }, { c: col(0x2c1428), uvs: [3, 1] });
   const arc = (x, y, r, w, a0, a1, z, o) => G.surf(1, max(2, Math.ceil(abs(a1 - a0) * 4)), (u, v) => { const a = mix(a0, a1, v), q = r + (u - 0.5) * w; return V(x + cos(a) * q, y + sin(a) * q, z); }, o);
   const gl = (p) => ({ c: AMBER.clone().multiplyScalar(2.2), ch: CH.glyph, p });
@@ -98,11 +101,11 @@ export function createShip({ scene, renderer }) {
     if (i % 2) arc(x, y, 0.04, 0.016, t + 3, t + 4.6, 0.262, gl(i));
   }
   const lampP = [];
-  for (let i = 0; i < 4; i++) { // the four lamps
-    const a = (132 - i * 28) * D2R, x = cos(a) * 1.83, y = sin(a) * 1.83, z = 0.12 + 0.05 * sin(a);
-    H1.ball(V(x, y, z - 0.06), 0.19, 0.19, 0.15, 10, 6, { c: HORN[1], uvs: [2, 1] });
-    G.ball(V(x, y, z + 0.06), 0.12, 0.12, 0.1, 12, 8, { c: AMBER.clone().multiplyScalar(1.7), ch: CH.lamp + i });
-    const w = V(x, y, z + 0.18).applyMatrix4(DM); lampP.push(w); L.halo(w, 0.75, AMBER, 0.55, CH.lamp + i);
+  for (let i = 0; i < TOP; i++) { // the lamps, one for each size there is now (care.js), each bigger than the last
+    const big = 0.6 + i * 0.42, a = (90 + (TOP - 1) * 15 - i * 30) * D2R, x = cos(a) * (1.72 + big * 0.12), y = sin(a) * (1.72 + big * 0.12), z = 0.12 + 0.05 * sin(a);
+    H1.ball(V(x, y, z - 0.06), 0.19 * big, 0.19 * big, 0.15, 10, 6, { c: HORN[1], uvs: [2, 1] });
+    G.ball(V(x, y, z + 0.06), 0.12 * big, 0.12 * big, 0.1, 12, 8, { c: AMBER.clone().multiplyScalar(1.7), ch: CH.lamp + i });
+    const w = V(x, y, z + 0.18).applyMatrix4(DM); lampP.push(w); L.halo(w, 0.75 * big, AMBER, 0.55, CH.lamp + i);
   }
   H1.m = G.m = null;
   L.light(dp.clone().addScaledVector(dn, 0.6), HONEY, 0.35);
@@ -255,15 +258,16 @@ export function createShip({ scene, renderer }) {
   scene.add(group);
 
   /* controls */
-  let growT = 0, stageN = 0, flash = 0, calm = 0, joy = 0, hush = 0; const lampLv = U.uLamp.value, sun0 = rimL.intensity, lastHand = [V(), V()];
+  let growT = 0, stageN = 0, flash = 0, flare = 0, touch = 0, hover = 0, over = 0, calm = 0, joy = 0, hush = 0; const lampLv = U.uLamp.value, sun0 = rimL.intensity, lastHand = [V(), V()];
   const now = { pos: V(0, -9, 0), size: 0.3, speed: 0, joy: 0, asleep: false, hand: null, fast: [], head: V(0, 1.4, 0), glow: null }, act = U.uAct.value;
   return {
     group, env, giant, drifters,
     lights: { hemi, key, rim: rimL },
     dais: { ...DAIS, setHeight(y) { pad.position.y = clamp(y, 0.012, 0.75); } },
-    nest: NEST, door: { x: dp.x, y: dp.y, z: dp.z },
+    nest: NEST, door: { x: dp.x, y: dp.y, z: dp.z, at: dp.clone(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(dn, dp), wake() { touch = 1; }, hover(on) { over = on ? 1 : 0; }, spot: (x, y, out) => out.set(x, y, 0.3).applyMatrix4(DM) }, lamps: lampP,
+    flare() { flare = 1; },
     growth(v) { growT = clamp(+v || 0); },
-    stage(n) { n = clamp(Math.round(n) || 0, 0, 4); if (n > stageN && stageN) flash = 1; stageN = n; },
+    stage(n, lit) { n = clamp(Math.round(n) || 0, 0, 4); if (lit && n > stageN) flash = 1; stageN = n; },
     shade(o) { o.traverse((m) => { if (m.isMesh && !m.material.transparent) m.castShadow = true; }); },
     react({ rig, joy = 0, state = '', glow = null, hands = [], head, lit = 0 }) { // plants lean from Xeno and from hands; the light follows its mood
       const here = rig.group.visible; now.pos.copy(rig.pos); if (!here) now.pos.y = -9; now.size = rig.size; now.speed = here ? Math.hypot(rig.vel.x, rig.vel.z) : 0; now.joy = here ? joy : 0; now.asleep = here && (state === 'sleep' || state === 'nap'); now.glow = glow; now.lit = lit; if (head) now.head.copy(head);
@@ -274,7 +278,7 @@ export function createShip({ scene, renderer }) {
     update(dt, time) {
       U.uTime.value = time; dt = min(dt || 0, 0.1); const ease = (k) => 1 - Math.exp(-dt * k);
       U.uGrow.value += (growT - U.uGrow.value) * ease(3); for (let i = 0; i < 4; i++) lampLv[i] += ((i < stageN ? 1 : 0.14) - lampLv[i]) * ease(2.5);
-      flash = max(0, flash - dt / 4); U.uGlyph.value = 0.55 + 1.1 * flash * flash; // a new lamp also wakes the door's glyphs for a moment
+      flash = max(0, flash - dt / 4); flare = max(0, flare - dt / 1.6); U.uFlare.value = 2.5 * flare * flare; touch = max(0, touch - dt / 3); U.uTouch.value = smooth(0, 0.45, touch); hover += (over - hover) * ease(8); U.uGlyph.value = 0.25 + 1.4 * flash * flash + 0.5 * hover; // a new lamp also wakes the door's glyphs for a moment
       calm += ((now.asleep ? 1 : 0) - calm) * ease(0.6); joy += (now.joy - joy) * ease(1.5); U.uCalm.value = calm; U.uJoy.value = joy * (1 - calm); // when Xeno sleeps, the window dims itself
       hush += ((now.lit || 0) - hush) * ease(1.1); const low = (1 - 0.55 * calm) * (1 - 0.42 * hush); U.uSunK.value = (1 - 0.5 * calm) * (1 - 0.6 * hush); U.uBake.value = low; rimL.intensity = sun0 * (1 - 0.7 * calm) * (1 - 0.55 * hush); hemi.intensity = 1.1 * low; key.intensity = 1.25 * low; sky.material.color.setScalar((1.05 - 0.55 * calm) * (1 - 0.25 * hush)); // and when it is full of light, the room makes way for it
       mobile.rotation.y = time * 0.16; mobile.rotation.z = 0.03 * sin(time * 0.7);

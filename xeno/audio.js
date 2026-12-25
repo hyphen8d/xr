@@ -219,6 +219,9 @@ function createAudio() {
     gift(o) { const g = spot(o, 2); puff(g, 'bandpass', 600, 2400, 0.3, 0.3, 0, 1, 0.1); note(g, 'sine', 180, 520, 0.12, 0.35, 0.36); BELLS.forEach((f, i) => bell(g, f, 0.7, 0.11, 0.45 + i * 0.055)); },
     button(o) { const g = spot(o, 0.4); note(g, 'triangle', 440, 440, 0.05, 0.25); note(g, 'sine', 659.3, 659.3, 0.12, 0.25, 0.04); },
     door(o) { const g = spot(o, 1.6); puff(g, 'bandpass', 2200, 700, 0.5, 0.35, 0, 0.8, 0.05); note(g, 'triangle', 90, 140, 0.6, 0.18, 0.05, 0.15); note(g, 'sine', 130, 65, 0.18, 0.35, 0.75); },
+    ring(o) { const g = spot(o, 1.4), f = 392 * 2 ** (Math.round((o.power || 0) * 7) / 7); bell(g, f, 0.7, 0.16); bell(g, f * 1.5, 0.9, 0.1, 0.09); }, // a piece of the floor ring lights up, higher as it fills
+    ringup(o) { const g = spot(o, 2.8); note(g, 'sine', 196, 784, 2.4, 0.14, 0, 0.5); note(g, 'triangle', 294, 1176, 2.4, 0.05, 0.2, 0.6); }, // the light of the whole ring lifts off
+    sealed(o) { const g = spot(o, 3); [98, 146.8, 196, 293.7].forEach((f, i) => note(g, i ? 'sine' : 'triangle', f, f * 1.006, 2.8, 0.2 - i * 0.035, i * 0.22, 0.7)); }, // the door hums, and stays shut
     scan(o) { const g = spot(o, 1.6); note(g, 'sine', 330, 880, 0.5, 0.15, 0, 0.1); note(g, 'sine', 880, 330, 0.5, 0.15, 0.5, 0.1); for (let i = 0; i < 5; i++) note(g, 'triangle', 660, 660, 0.03, 0.12, 0.1 + i * 0.18); },
     grow(o) { // 3 seconds of rising, then it blooms
       const g = spot({ ...o, vol: o.vol * 0.45 }, 6.5), t = ctx.currentTime, f = filter('lowpass', 300, 0.8, g);
