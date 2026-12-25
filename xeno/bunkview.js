@@ -31,7 +31,7 @@ export function createBunkView({ scene, camera, dolly, bunk, own, snd, buzz }) {
   const choose = (s) => { slot = s; sel = bunk.at(s)?.id || null; };
   function flip(d) { const l = things(); if (l.length < 2) return; sel = l[(l.indexOf(pick()) + d + l.length) % l.length].id; snd.play('scan', { vol: 0.35 }); }
   function look() {
-    if (!slot) return { name: 'Your Bunk', info: 'Six Places, And They Are All Yours', go: 'See The Maker', icon: 'make', act: () => api.onMore?.('bed'), n: 0 };
+    if (!slot) return { name: 'Your Bunk', info: 'Five Places, And They Are All Yours', go: 'See The Maker', icon: 'make', act: () => api.onMore?.('bed'), n: 0 };
     const g = pick(), l = things(); if (!g) return { name: SPOTS[slot].name, info: SPOTS[slot].empty, go: 'See What Fits Here', icon: 'make', act: () => api.onMore?.(slot), n: 0 };
     if (!bunk.isIn(g.id)) return { name: g.name, info: 'In The Drawer', go: 'Put It In', icon: 'bunk', act: () => bunk.put(g.id), n: l.length, more: true }; const b = bunk.label(slot); return { name: g.name, info: g.does, go: b.text, icon: b.icon, act: () => bunk.use(slot), n: l.length, more: true, away: true };
   }
@@ -64,7 +64,7 @@ export function createBunkView({ scene, camera, dolly, bunk, own, snd, buzz }) {
   const board = createBoard({ scene, snd, buzz, spot: toRoom(BOARD.sit.clone()), w: 0.34, h: 0.34, drop: 0.5 });
   function paint(g, W, H) {
     const s = look(), p = 24, w = W - 2 * p; g.fillStyle = 'rgba(14,12,44,.92)'; g.beginPath(); g.roundRect(4, 4, W - 8, H - 8, 60); g.fill(); text(g, s.name, W / 2, 252, 80, COLORS.teal, 'center', w - 40); text(g, s.info, W / 2, 318, 46, COLORS.gold, 'center', w - 40);
-    const cw = (w - 5 * 12) / 6, B = SLOTS.map((id, i) => ({ id, x: p + i * (cw + 12), y: p, w: cw, h: 140, label: '', icon: ICON[id], look: id === slot ? 'teal' : 'off', press() { choose(id); } }));
+    const cw = (w + 12) / SLOTS.length - 12, B = SLOTS.map((id, i) => ({ id, x: p + i * (cw + 12), y: p, w: cw, h: 140, label: '', icon: ICON[id], look: id === slot ? 'teal' : 'off', press() { choose(id); } }));
     const y = 352, h = 196, m = s.n > 1 ? 118 : 0; if (m) B.push({ id: 'prev', x: p, y, w: m - 12, h, label: '', icon: 'prev', look: 'lilac', press: () => flip(-1) }, { id: 'next', x: W - p - m + 12, y, w: m - 12, h, label: '', icon: 'next', look: 'lilac', press: () => flip(1) });
     const make = s.icon === 'make'; B.push({ id: 'go', x: p + m, y, w: w - 2 * m, h, label: make ? 'Ask The Maker' : s.go, icon: s.icon, look: 'teal', press: s.act }); const y2 = y + h + 18; if (s.away) B.push({ id: 'away', x: p, y: y2, w: w / 2 - 9, h, label: 'Put Away', icon: 'away', look: 'lilac', press: () => bunk.away(slot) }); if (s.more) B.push({ id: 'more', x: s.away ? p + w / 2 + 9 : p, y: y2, w: s.away ? w / 2 - 9 : w, h, label: 'See More', icon: 'more', look: 'lilac', press: () => api.onMore?.(slot) });
     B.push({ id: 'up', x: p, y: y2 + (s.more ? h + 18 : 0), w, h, label: tall ? 'Go Back' : 'Get Up', icon: 'back', look: 'lilac', press: rise });
