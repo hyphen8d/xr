@@ -36,7 +36,7 @@ if (Q.has('egg')) Object.assign(data, fresh());
 if (Q.has('stage')) { const s = clamp(+Q.get('stage') || 1, 1, 4); Object.assign(data, { ...fresh(), born: 1, stage: s, points: STAGES[s - 1].at + 1, meals: s > 1 ? ['gold', 'blue', 'pink', 'blue'].slice(0, s) : [], day: 'test' }); }
 if (Q.has('away')) { data.born ||= 1; data.seen = Date.now() - (+Q.get('away') || 1) * 864e5; data.day = 'before'; }
 const save = () => { data.crystals = things.count; Save.set('pet', data); };
-const U = skinUniforms(), rig = createRig({ scene, U }), ship = createShip({ scene, renderer }), motes = createMotes(scene); ship.lights.hemi.intensity *= 0.72; // a dimmer room lets the glow show
+const U = skinUniforms(), rig = createRig({ scene, U }), ship = createShip({ scene, renderer }), motes = createMotes(scene);
 { // soft reflections of a violet room with a bright window, for wet skin, glass and crystals
   const p = new THREE.PMREMGenerator(renderer), s = new THREE.Scene(), box = (c, k, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); };
   box(0x2a2358, 1, 0, 0, 0, 20, 12, 20); box(0x7fc4ff, 5, 0, 2, -9, 9, 5, 0.2); box(0xffb070, 5, 0, 5.6, 0, 5, 0.2, 5); box(0x6a55d8, 2.5, 9, 1, 2, 0.2, 5, 5); box(0x35d9c0, 1.6, -9, 0, 2, 0.2, 3, 5); scene.environment = p.fromScene(s, 0.03).texture; scene.environmentIntensity = 0.55; p.dispose();
@@ -123,7 +123,7 @@ function step(dt) {
   if (mode !== 'menu') { if (rig.group.visible && data.born) { mind.update(dt, time, hands.list); } things.update(dt, hands.list, mode); } else { rig.want.look = player.head; things.update(dt, [], mode); }
   if (rig.group.visible) rig.update(dt, time); if (things.orb.state === 'mouth') things.orb.pos.copy(rig.mouth).addScaledVector(tmp.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw)), 0.05 * rig.size);
   Snd.update(dt); if (rig.group.visible) rig.want.jaw = Snd.mouth; blob(); motes.update(dt, renderer.getDrawingBufferSize(sz).y * 0.6);
-  hint.update(dt, player.head, player.eye + (data.stage >= 3 ? 0.12 : 0.3), data.stage >= 3 ? -1.0 : -1.5, data.stage >= 3 ? -0.52 : 0); hint.mesh.scale.setScalar(data.stage >= 3 ? 0.62 : 1); ship.growth(data.born ? progress(data) : egg?.warm || 0); ship.update(dt, time); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); } if (mode !== 'menu') sculptAhead();
+  hint.update(dt, player.head, player.eye + (data.stage >= 3 ? 0.12 : 0.3), data.stage >= 3 ? -1.0 : -1.5, data.stage >= 3 ? -0.52 : 0); hint.mesh.scale.setScalar(data.stage >= 3 ? 0.62 : 1); ship.growth(data.born ? progress(data) : egg?.warm || 0); ship.react({ rig, joy: mind.joy, state: mind.state, glow: U.uGlow.value, hands: hands.list, head: player.head }); ship.update(dt, time); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); ship.shade(rig.group); for (const o of things.items) ship.shade(o.mesh); } if (mode !== 'menu') sculptAhead();
 }
 const sz = new THREE.Vector2();
 function loop(now) { const dt = Math.min(Math.max(0, now - last) / 1000, 0.05); last = now; if (!paused) step(dt); renderer.render(scene, camera); }
