@@ -2,7 +2,7 @@
 // eat, enjoy being stroked, and otherwise be itself: look at you, sit, sniff around, ask to play, nap.
 // It never gets ill, hungry, angry or sad for long: it asks for light when it wants to play, and time away only makes it happier to see you.
 //   const mind = createMind({ rig, things, motes, snd, U, data, player, dais, ... })
-//   mind.games = [ribbon, wand]   toys with a game of their own: { ready(), begin(), run(dt, kit), drop(), prey, item }
+//   mind.games = [ribbon, wand]   toys with a game of their own: { ready(), begin(), run(dt, kit), drop(), prey, item, soon }   soon: don't walk home first
 //   mind.update(dt, time, hands)   mind.state   mind.arrive('hatch' | 'wake')   mind.home()
 import * as THREE from 'three';
 import { FOOD } from './things.js';
@@ -45,7 +45,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   function leap(to, up = 0.35, wait = 0.15) { jump = { to: to.clone(), up, wait, run: wait < 0.1, t: 0 }; } // first a crouch, then off it goes
   function launch() { const to = jump.to, g = 5.5, dy = to.y - rig.pos.y, h = Math.max(0.06, jump.up * (0.5 + rig.size * 0.7) + Math.max(0, dy)), vy = Math.sqrt(2 * g * h), T = vy / g + Math.sqrt(Math.max(0.01, 2 * (h - dy) / g)); Object.assign(jump, { g, T, wait: 0 }); rig.vel.set((to.x - rig.pos.x) / T, 0, (to.z - rig.pos.z) / T); rig.vy = vy; rig.air = true; snd.play('hop', { at: rig.pos, power: clamp(rig.size, 0.2, 1) }); }
   const thud = (v) => rig.bump(-clamp(v / rig.size * 0.4, 1, 2.8)); // knees give, then push back up
-  const land = () => { jump = null; rig.air = false; rig.vy = 0; rig.vel.set(0, 0, 0); }; // forget a leap that was cut short
+  const land = () => { jump = null; rig.perch = null; rig.air = false; rig.vy = 0; rig.vel.set(0, 0, 0); }; // forget a leap that was cut short
   const free = (p, m) => !things.solids.list().some(s => Math.hypot(p.x - s.x, p.z - s.z) < s.r + rig.size * m); // room to land?
   const onDais = () => rig.pos.y > 0.05 && Math.hypot(rig.pos.x, rig.pos.z - dais.z) < dais.r + 0.1;
   function around(to, ox, oz, r) { // if the straight way passes too close to (ox, oz), turn 'to' into a spot beside it
@@ -83,7 +83,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
     else { rig.pos.x += rig.vel.x * dt; rig.pos.z += rig.vel.z * dt; } const x = rig.pos.x, z = rig.pos.z + 2.5, d = Math.hypot(x, z), lim = 6.4 - rig.size; if (d > lim) { rig.pos.x = x / d * lim; rig.pos.z = z / d * lim - 2.5; } if (jump) return;
     if (!big() && !onDais()) { const n = nestD(rig.pos), k = n < 1.1 ? Math.min(n, 0.8) : Math.max(n, 1.5); if (k !== n && n > 0.01) { rig.pos.x = NEST.x + (rig.pos.x - NEST.x) * k / n; rig.pos.z = NEST.z + (rig.pos.z - NEST.z) * k / n; } } // the rim is solid
     if (big()) { const n = nestD(rig.pos), k = wide(); if (n < k && n > 0.01) { const m = Math.min(1, dt * 14) * (k - n) / n; rig.pos.x += (rig.pos.x - NEST.x) * m; rig.pos.z += (rig.pos.z - NEST.z) * m; } } // and a big one keeps its paws off it
-    if (!onDais() || big()) rig.pos.y += ((inNest() ? NEST_Y : 0) - rig.pos.y) * Math.min(1, dt * 8); else rig.pos.y = dais.height;
+    if (!onDais() || big()) rig.pos.y += ((rig.perch ? rig.perch.y : inNest() ? NEST_Y : 0) - rig.pos.y) * Math.min(1, dt * 8); else rig.pos.y = dais.height;
     if (!onDais() && rig.vel.lengthSq() > 0.01) things.solids.body(rig, dt, player.head, !big() && !inNest());
   }
 
@@ -177,7 +177,7 @@ shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at:
     give: { d: [2.2, 2.2], on() { rig.pose({ pitch: 0.4, fins: 0.9, pupil: 1, wag: 1, wagSpeed: 12, neck: -0.2 }); snd.say('call'); }, run(k, act) { const o = things.waiting; act.at = k < 0.55 && o ? o.pos : player.head; if (k > 0.35 && !act.done) { act.done = true; things.nudge(); want.pitch = 0.1; want.headRoll = 0.25; } } }, // here, take it! It pushes the crystal closer
     beg: { d: [2.4, 3.4], on() { rig.pose({ sit: data.stage < 4 ? 1 : 0, fins: 0.1, pupil: 1, headRoll: 0.2, wag: 0.5 }); snd.say('call'); act.at = things.items.filter(o => o.kind === 'fruit')[Math.random() * 2 | 0].pos; act.back = true; hint.want('feed'); } },
     wish: { d: [3.6, 4.6], on() { rig.pose({ sit: data.stage < 4 ? 1 : 0, fins: 0.7, pupil: 1, headRoll: -0.2, wag: 0.6 }); snd.say('call'); act.looks = wish() || []; tell('asks'); }, run(k) { act.at = act.looks[Math.floor(k * 1.35 * act.looks.length)] || null; } }, // looks at what it wants, one thing after another, then at him
-    wander: { d: [9, 9], on() { rig.pose({ fins: 0.4 }); const q = R(-1, 1); act.to = V(q * 3.4, 0, R(-5, -2.4)); act.sniff = 0; } },
+    wander: { d: [9, 9], on() { rig.pose({ fins: 0.4 }); act.to = V(); let n = 0; do act.to.set(R(-3.4, 3.4), 0, R(-5, -2.4)); while (!free(act.to, 0.5) && n++ < 20); act.sniff = 0; } },
     fidget: { d: [1.8, 2.6], on() { rig.pose({ fins: 0.9, pupil: 0.9, wag: 0.9, wagSpeed: 16 }); if (Math.random() < 0.5) snd.say('murmur'); }, run(k) { want.roll = Math.sin(k * 60) * 0.05; want.headRoll = Math.sin(k * 23) * 0.2; } }, // the day before it changes
   };
   const atPaw = () => player.hands.some(h => h.on && h.palm.distanceTo(manners.five.p) < manners.five.r + 0.12); // a hand on its way to the paw, not to its face
@@ -220,7 +220,7 @@ shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at:
       else if (state === 'home' && touch && !act?.cheer && (!act?.hold || (brush += atPaw() ? dt * 0.3 : dt) > 0.6)) { if (act?.hold) manners.five.owed = true; brush = 0; set('petted'); rig.pose({}); if (joy < 0.1) snd.say('greet'); }
     }
     if (asks && state === 'home') { asks = false; if (!data.light && !food) { rig.pose({}); act = null; plea.start(); lead = 1.6; set('ready'); hint.want('feed'); } } else if (state !== 'ready') lead = 0; // a game without light: it shows what is missing, like after a fetch
-    if ((calm || (state === 'ready' && !(lead && plea.on))) && state !== 'grow' && !jump && !food && (game = games.find(g => g.ready()) || null)) { set('game'); rig.pose({}); act = null; game.begin(); }
+    if ((calm || (state === 'ready' && !(lead && plea.on)) || (state === 'return' && games.some(g => g.soon && g.ready()))) && state !== 'grow' && !jump && !food && (game = games.find(g => g.ready()) || null)) { set('game'); rig.pose({}); act = null; game.begin(); }
     if (showNext && !jump && (calm || state === 'ready')) { show = showNext; showNext = null; shown = 0; act = null; rig.pose({}); set('cheer'); }
     switch (state) {
       case 'sleep': { slow(dt); want.smile = 0; want.lids = 0; want.lie = 1; want.curl = 0.9; want.breath = 0.55; want.fins = -0.5; want.wag = 0; want.neck = 0.35; want.look = null; if (t > 1.8 || touch) { set('waking'); rig.pose({ lie: 1, lids: 0.35, fins: 0.2 }); snd.say('yawn'); } break; }
