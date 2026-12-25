@@ -303,7 +303,9 @@ An alien virtual pet. You wake on a quiet ship next to an egg that has chosen yo
 
 ### How it is made
 
-`sculpt.js` melts soft shapes into one smooth mesh, `anatomy.js` says which shapes at each age, `skin.js` is the glow and the eyes, `rig.js` the movement, `mind.js` what it wants. `things.js` is the fruit, orb and crystals, `egg.js` the egg, `hands.js` the gloves, `ship.js` the room, `audio.js` every sound, `hint.js` the tips, and `save.js` the saved progress (`xeno:pet`). The next body is sculpted in small bites while you play, so growing never freezes the headset. The hand shape in `lib/hand.js` is from the WebXR Input Profiles project (MIT).
+`sculpt.js` melts soft shapes into one smooth mesh, `anatomy.js` says which shapes at each age, `skin.js` is the glow and the eyes, `rig.js` the movement, `mind.js` what it wants. `things.js` is the fruit, orb and crystals, `egg.js` the egg, `hands.js` the gloves, `ship.js` the room (`shipkit.js` its geometry builder, painted textures and light, `shiptree.js` the lantern tree and plants, `shiplife.js` the sky jellies and what swims past the window), `audio.js` every sound, `hint.js` the tips, and `save.js` the saved progress (`xeno:pet`). The next body is sculpted in small bites while you play, so growing never freezes the headset. The hand shape in `lib/hand.js` is from the WebXR Input Profiles project (MIT).
+
+The room is lit by low sun through the window. Xeno, its toys, the nest and the pad cast real shadows (one 1024 shadow map). The room's own materials work out where sunlight gets past the window frame and the swaying vines, and lantern light is stored per vertex when the room is built. `ship.react()` tells the room where Xeno and the player's hands are and how Xeno feels: plants lean away, lanterns pulse when it is happy, the window dims when it naps, and one sky jelly drifts to a raised hand.
 
 ---
 
