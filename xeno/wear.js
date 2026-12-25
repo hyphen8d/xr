@@ -84,7 +84,7 @@ export function createWear({ scene, things, rig, U, own, snd, motes, buzz, mat, 
         o.t = Math.min(1, o.t + dt * 1.25); const e = o.t * o.t * (3 - 2 * o.t), k = o.slot === 'skin' ? mini : seat(o.slot); if (o.slot === 'skin') seatP.copy(rig.mouth); else o.mesh.quaternion.slerp(seatQ, e * 0.3);
         b.copy(seatP); if (o.slot === 'hat') b.y += k * 0.5; o.pos.lerpVectors(o.from, b, e); o.pos.y += Math.sin(e * Math.PI) * 0.1; o.k += (THREE.MathUtils.lerp(mini * peg.big, k, e * e) - o.k) * Math.min(1, dt * 12); o.mesh.scale.setScalar(o.k); if (o.t >= 1) dress(o); continue;
       }
-      const shownOff = peg.shown(o.it.id); o.r = shownOff ? 0.075 : 0.055; let want = shownOff ? mini * peg.big : mini, near = 0; if (o.state === 'held' && o.hand?.holding !== o) { o.state = 'home'; o.t = 0; }
+      const shownOff = peg.shown(o.it.id); o.r = shownOff ? 0.075 : 0.055; const stowed = o.state === 'rest'; if (o.state === 'hover' && !peg.out) { o.state = 'home'; o.t = 0; } /* the Maker went down: follow it */ if (stowed) o.mesh.visible = peg.out; let want = (shownOff ? mini * peg.big : mini) * (stowed ? 0.4 + 0.6 * peg.arms : 1), near = 0; if (o.state === 'held' && o.hand?.holding !== o) { o.state = 'home'; o.t = 0; }
       if (o.state === 'held' && o.slot !== 'skin' && own.s.worn[o.slot] === o.it.id) own.wear(o.slot, null); // he took it off
       if (o.state === 'held') {
         if (o.slot === 'skin') { let d = 9; for (const B of rig.balls) d = Math.min(d, o.pos.distanceTo(B.p) - B.r); if (d > 0.16) o.free = true; if (shown && o.free && d < 0.045) { o.free = false; dress(o); } }

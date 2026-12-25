@@ -12,11 +12,11 @@ export const CATALOG = [
   { id: 'ember', name: 'Ember Skin', slot: 'skin', price: 12 },
 ];
 export const WAKE = 3; // crystals that start the Maker
-export const JOBS = [  // one at a time; own.job is the one he is on
+export const JOBS = [  // one at a time; own.job is the one he is on. text: the short line beside the count; how: what to do, when it starts (words.js)
   { id: 'maker', name: 'Start The Maker', need: WAKE },
-  { id: 'air', name: 'Clear The Air', need: 5, text: 'Floating Catches', toy: 'disc' },
-  { id: 'loom', name: 'Pet Xeno', need: 4, text: 'Pet Xeno Until It Shines', did: 'Times It Shone', toy: 'ribbon' },
-  { id: 'corners', name: 'Light The Dark Corners', need: 2, text: 'Crystals Grown', toy: 'wand' },
+  { id: 'air', name: 'Clear The Air', need: 5, text: 'Catches While Floating', how: 'Let Xeno Float And Catch 5 Times', toy: 'disc' },
+  { id: 'loom', name: 'Pet Xeno', need: 4, text: 'Pet Xeno Until It Shines', did: 'Times It Shone', how: 'Pet Xeno Until It Shines All Over, 4 Times', toy: 'ribbon' },
+  { id: 'corners', name: 'Light The Dark Corners', need: 2, text: 'Crystals Grown', how: 'Grow 2 Crystals On Its Tail', toy: 'wand' },
 ];
 export const TOYS = { disc: 'Glide Disc', ribbon: 'Tug Ribbon', wand: 'Light Wand' };
 const blank = () => ({ spent: 0, bank: 0, items: [], worn: { hat: null, neck: null, skin: null }, free: 0, job: 0, jobN: 0, toys: [], wish: null, wishes: 0 });
