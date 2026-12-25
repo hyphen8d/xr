@@ -8,6 +8,7 @@ import { FOOD } from './things.js';
 import { DAYS, PER_CRYSTAL, SPEED, careFor, power, progress, ready, restless, trusts, useLight } from './care.js';
 import { createBud } from './bud.js';
 import { createTouch } from './touch.js';
+import { createManners } from './manners.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, R = (a, b) => a + Math.random() * (b - a);
 export const STAGES = [ // counted days to reach it (care.js), body age, size at the start and at the end of the stage (metres per body unit)
@@ -18,10 +19,10 @@ const ZONES = ['top', 'chin', 'cheek', 'neck', 'back', 'tail', 'fin'];
 export const sizeOf = (d) => { const s = STAGES[d.stage - 1].size; return s[0] + (s[1] - s[0]) * progress(d); };
 
 export function createMind({ rig, things, motes, snd, U, data, save, player, ground, dais, hint, buzz, bodyFor, onStage, quick = false }) {
-  const touches = createTouch({ rig, snd, motes, buzz }), want = rig.want, a = V(), b = V(), c = V(), look = V(0, 1, 0), reach = V(), dest = V(); let state = 'off', t = 0, joy = 0, still = 0, act = null, actT = 2, jump = null, target = null, touch = 0, stroke = 0, zone = null, zoneT = 0, chew = null, wave = -1, growT = 0, sizeNow = sizeOf(data), hat = null, sinceTouch = 99, petted = 0, warmTo = null, tapT = 0, callT = 20, outT = 0, outRest = 0, restT = 0, lap = 0, trail = 0, find = false, hiT = 0, flow = null, loose = 0, lit = data.light?.left || 0, litOf = data.light?.food; const col = new THREE.Color(0x4dffd2), base = new THREE.Color(0x35f5cc);
+  const touches = createTouch({ rig, snd, motes, buzz }), want = rig.want, a = V(), b = V(), c = V(), look = V(0, 1, 0), reach = V(), dest = V(); let state = 'off', t = 0, joy = 0, still = 0, act = null, actT = 2, jump = null, target = null, touch = 0, stroke = 0, zone = null, zoneT = 0, chew = null, wave = -1, growT = 0, sizeNow = sizeOf(data), hat = null, sinceTouch = 99, petted = 0, warmTo = null, tapT = 0, callT = 20, outT = 0, outRest = 0, restT = 0, lap = 0, trail = 0, find = false, hiT = 0, flow = null, loose = 0, lit = data.light?.left || 0, litOf = data.light?.food, turnV = 0, turned = false, turnTo = false, lost = 0, recent = []; const col = new THREE.Color(0x4dffd2), base = new THREE.Color(0x35f5cc);
   const big = () => data.stage >= 3, set = (s) => { state = s; t = 0; }, eye = () => player.eye;
   const home = (o = V()) => big() ? o.set(0, 0, -(0.5 + (rig.anatomy.mouth.z + 0.1) * rig.size)) : o.set(0, dais.height, dais.z + 0.02);
-  const faceTo = (p, dt, rate = 4) => { const y = Math.atan2(p.x - rig.pos.x, p.z - rig.pos.z), d = THREE.MathUtils.euclideanModulo(y - rig.yaw + Math.PI, 2 * Math.PI) - Math.PI; rig.yaw += clamp(d * 5, -rate, rate) * dt; return Math.abs(d); };
+  const faceTo = (p, dt, rate = 4) => { const y = Math.atan2(p.x - rig.pos.x, p.z - rig.pos.z), d = THREE.MathUtils.euclideanModulo(y - rig.yaw + Math.PI, 2 * Math.PI) - Math.PI; if (dt) { turnV += (clamp(d * 5.5, -rate, rate) - turnV) * (1 - Math.exp(-dt * 13)); turned = true; rig.yaw += turnV * dt; } return Math.abs(d); };
   const slow = (dt) => rig.vel.multiplyScalar(Math.exp(-dt * 10));
   const care = () => { // he petted it or played with it: does today count now?
     const done = careFor(data, quick); save(); if (!done) return; snd.play('unlock', { at: rig.head }); motes.puff(rig.head, { n: 40, color: col, speed: 0.7, size: 0.024, spread: 0.12 });
@@ -35,7 +36,9 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   tint(); col.copy(base); const bud = createBud({ rig, gem: things.gem }), glow = new THREE.Color(), tone = new THREE.Color(); if (data.bud) bud.set(data.bud / PER_CRYSTAL, FOOD[data.budOf]);
 
   // ---- getting around: walk or run to a spot; hop on and off the dais
-  function leap(to, up = 0.35) { const g = 5.5, dy = to.y - rig.pos.y, h = Math.max(0.06, up * (0.5 + rig.size * 0.7) + Math.max(0, dy)), vy = Math.sqrt(2 * g * h), T = vy / g + Math.sqrt(Math.max(0.01, 2 * (h - dy) / g)); jump = { g, T, t: 0, to: to.clone() }; rig.vel.set((to.x - rig.pos.x) / T, 0, (to.z - rig.pos.z) / T); rig.vy = vy; rig.air = true; snd.play('hop', { at: rig.pos, power: clamp(rig.size, 0.2, 1) }); }
+  function leap(to, up = 0.35, wait = 0.15) { jump = { to: to.clone(), up, wait, run: wait < 0.1, t: 0 }; } // first a crouch, then off it goes
+  function launch() { const to = jump.to, g = 5.5, dy = to.y - rig.pos.y, h = Math.max(0.06, jump.up * (0.5 + rig.size * 0.7) + Math.max(0, dy)), vy = Math.sqrt(2 * g * h), T = vy / g + Math.sqrt(Math.max(0.01, 2 * (h - dy) / g)); Object.assign(jump, { g, T, wait: 0 }); rig.vel.set((to.x - rig.pos.x) / T, 0, (to.z - rig.pos.z) / T); rig.vy = vy; rig.air = true; snd.play('hop', { at: rig.pos, power: clamp(rig.size, 0.2, 1) }); }
+  const thud = (v) => rig.bump(-clamp(v / rig.size * 0.4, 1, 2.8)); // knees give, then push back up
   const land = () => { jump = null; rig.air = false; rig.vy = 0; rig.vel.set(0, 0, 0); }; // forget a leap that was cut short
   const onDais = () => rig.pos.y > 0.05 && Math.hypot(rig.pos.x, rig.pos.z - dais.z) < dais.r + 0.1;
   function around(to, ox, oz, r) { // if the straight way passes too close to (ox, oz), turn 'to' into a spot beside it
@@ -43,28 +46,29 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
     const s = off >= 0 ? 1 : -1; to.set(ox + z / l * s * r * 1.3, 0, oz - x / l * s * r * 1.3); return true;
   }
   // the nest has a raised rim: small ones hop over its low side, facing the dais, and everyone walks round it
-  const RIM = 1.62, gate = V(0 - NEST.x, 0, dais.z - NEST.z).normalize(), nestD = (p) => Math.hypot(p.x - NEST.x, p.z - NEST.z), inNest = () => !big() && nestD(rig.pos) < 1.1, lip = V();
+  const RIM = 1.62, wide = () => big() ? Math.min(2.4, RIM + rig.size * 0.58) : RIM + rig.size * 0.35, gate = V(0 - NEST.x, 0, dais.z - NEST.z).normalize(), nestD = (p) => Math.hypot(p.x - NEST.x, p.z - NEST.z), inNest = () => !big() && nestD(rig.pos) < 1.1, lip = V();
   function pastRim(to, speed, dt) { // true while it is busy getting in or out
     const into = nestD(to) < 1.1, inside = inNest(); if (big() || into === inside || onDais()) return false;
     lip.copy(NEST).addScaledVector(gate, inside ? 0.35 : RIM + 0.2); const d = Math.hypot(lip.x - rig.pos.x, lip.z - rig.pos.z); if (d > 0.3 && !(inside && gate.dot(lip.copy(rig.pos).sub(NEST)) > 0.1)) { if (!inside) return false; }
     lip.copy(NEST).addScaledVector(gate, inside ? RIM + 0.15 : 0.2); lip.y = inside ? 0 : NEST_Y; if (faceTo(lip, dt, 7) < 0.4) leap(lip, 0.62); slow(dt); return true;
   }
   function go(to, speed, dt, stop = 0.06) { // returns true once there
-    if (jump) return false; const nd = nestD(to), deep = !big() && nd < 1.1; if (deep !== inNest()) { if (pastRim(to, speed, dt)) return false; if (deep) to = lip.copy(NEST).addScaledVector(gate, RIM + 0.2); } else if (!deep && nd < RIM + rig.size * 0.3) to = lip.copy(to).sub(NEST).setY(0).setLength(RIM + rig.size * 0.35).add(NEST).setY(to.y);
+    if (jump) return false; const nd = nestD(to), deep = !big() && nd < 1.1; if (deep !== inNest()) { if (pastRim(to, speed, dt)) return false; if (deep) to = lip.copy(NEST).addScaledVector(gate, RIM + 0.2); } else if (!deep && nd < wide()) to = lip.copy(to).sub(NEST).setY(0).setLength(wide() + 0.03).add(NEST).setY(to.y);
     a.copy(to).sub(rig.pos).setY(0); const d = a.length();
     if (Math.abs(to.y - rig.pos.y) > 0.05 || (onDais() && Math.hypot(to.x, to.z - dais.z) > dais.r)) { // up or down a level
       if (onDais()) { a.normalize(); if (a.z > -0.2) a.set(Math.sign(a.x || 1), 0, -0.4).normalize(); b.copy(a).multiplyScalar(dais.r + 0.35 + rig.size * 0.7).add(rig.pos).setY(0); b.z = Math.min(b.z, -1.1); if (faceTo(b, dt, 7) < 0.6) leap(b, 0.2); slow(dt); return false; }
-      if (rig.pos.z > dais.z + 0.35) { const side = Math.sign(rig.pos.x) || 1; b.set(side * 1.3, 0, rig.pos.z > 0.1 && Math.abs(rig.pos.x) < 0.95 ? rig.pos.z : dais.z - 0.2); const v = speed; if (faceTo(b, dt, 7) < 1) { rig.vel.x += (Math.sin(rig.yaw) * v - rig.vel.x) * Math.min(1, dt * 9); rig.vel.z += (Math.cos(rig.yaw) * v - rig.vel.z) * Math.min(1, dt * 9); } else slow(dt); return false; } // hop up from the side, not through the player
+      if (rig.pos.z > dais.z + 0.35) { const side = Math.sign(rig.pos.x) || 1; b.set(side * 1.3, 0, rig.pos.z > 0.1 && Math.abs(rig.pos.x) < 0.95 ? rig.pos.z : dais.z - 0.2); const v = speed; if (faceTo(b, dt, 7) < 1) { rig.vel.x += (Math.sin(rig.yaw) * v - rig.vel.x) * Math.min(1, dt * 6); rig.vel.z += (Math.cos(rig.yaw) * v - rig.vel.z) * Math.min(1, dt * 6); } else slow(dt); return false; } // hop up from the side, not through the player
       if (d < dais.r + 0.55 + rig.size * 0.7) { slow(dt); if (faceTo(to, dt, 7) < 0.5) leap(to, 0.3); return false; }
     } else if (d < stop) { slow(dt); return true; }
     // go around the player and the dais, never through them
-    const way = around(a.copy(to), player.head.x, player.head.z, rig.size * (big() ? 0.9 : 0.6) + 0.62) || (dais.height > 0.05 && !onDais() && Math.hypot(to.x, to.z - dais.z) > dais.r && around(a.copy(to), 0, dais.z, dais.r + 0.12 + rig.size * 0.45)) || (!inNest() && around(a.copy(to), NEST.x, NEST.z, RIM * 0.8 + rig.size * 0.3)); if (!way) a.copy(to); a.sub(rig.pos).setY(0).normalize();
-    b.copy(rig.pos).add(a); const err = faceTo(b, dt, 6.5), v = speed * clamp(1.25 - err, 0.12, 1) * clamp(d / (0.25 + rig.size * 0.35), 0.25, 1); c.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw)).multiplyScalar(v); rig.vel.x += (c.x - rig.vel.x) * Math.min(1, dt * 9); rig.vel.z += (c.z - rig.vel.z) * Math.min(1, dt * 9); return false;
+    const way = around(a.copy(to), player.head.x, player.head.z, rig.size * (big() ? 0.9 : 0.6) + 0.62) || (dais.height > 0.05 && !onDais() && Math.hypot(to.x, to.z - dais.z) > dais.r && around(a.copy(to), 0, dais.z, dais.r + 0.12 + rig.size * 0.45)) || (!inNest() && around(a.copy(to), NEST.x, NEST.z, big() ? wide() * 0.97 : RIM * 0.8 + rig.size * 0.3)); if (!way) a.copy(to); a.sub(rig.pos).setY(0).normalize();
+    b.copy(rig.pos).add(a); const err = faceTo(b, dt, 6.5), v = speed * clamp(1.25 - err, 0.12, 1) * clamp(d / (0.25 + rig.size * 0.35), 0.25, 1); c.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw)).multiplyScalar(v); rig.vel.x += (c.x - rig.vel.x) * Math.min(1, dt * 6); rig.vel.z += (c.z - rig.vel.z) * Math.min(1, dt * 6); return false;
   }
   function move(dt) {
-    if (jump?.float) drift(dt); else if (jump) { jump.t += dt; rig.vy -= jump.g * dt; rig.pos.addScaledVector(rig.vel, dt); rig.pos.y += rig.vy * dt; if (jump.t >= jump.T || (rig.vy < 0 && rig.pos.y <= jump.to.y)) { rig.pos.y = jump.to.y; rig.air = false; rig.vy = 0; jump = null; snd.play('land', { at: rig.pos, power: clamp(rig.size, 0.15, 1) }); rig.vel.multiplyScalar(0.3); want.drop = 0.12; setTimeout(() => { want.drop = 0; }, 130); } return; }
+    if (jump?.float) drift(dt); else if (jump?.wait > 0) { rig.press = true; if (!jump.run) slow(dt); else { rig.pos.x += rig.vel.x * dt; rig.pos.z += rig.vel.z * dt; } if ((jump.wait -= dt) <= 0) launch(); return; } else if (jump) { jump.t += dt; rig.vy -= jump.g * dt; rig.pos.addScaledVector(rig.vel, dt); rig.pos.y += rig.vy * dt; if (jump.t >= jump.T || (rig.vy < 0 && rig.pos.y <= jump.to.y)) { rig.pos.y = jump.to.y; thud(-rig.vy); rig.air = false; rig.vy = 0; jump = null; snd.play('land', { at: rig.pos, power: clamp(rig.size, 0.15, 1) }); rig.vel.multiplyScalar(0.3); } return; }
     else { rig.pos.x += rig.vel.x * dt; rig.pos.z += rig.vel.z * dt; } const x = rig.pos.x, z = rig.pos.z + 2.5, d = Math.hypot(x, z), lim = 6.4 - rig.size; if (d > lim) { rig.pos.x = x / d * lim; rig.pos.z = z / d * lim - 2.5; } if (jump) return;
     if (!big() && !onDais()) { const n = nestD(rig.pos), k = n < 1.1 ? Math.min(n, 0.8) : Math.max(n, 1.5); if (k !== n && n > 0.01) { rig.pos.x = NEST.x + (rig.pos.x - NEST.x) * k / n; rig.pos.z = NEST.z + (rig.pos.z - NEST.z) * k / n; } } // the rim is solid
+    if (big()) { const n = nestD(rig.pos), k = wide(); if (n < k && n > 0.01) { const m = Math.min(1, dt * 14) * (k - n) / n; rig.pos.x += (rig.pos.x - NEST.x) * m; rig.pos.z += (rig.pos.z - NEST.z) * m; } } // and a big one keeps its paws off it
     if (!onDais() || big()) rig.pos.y += ((inNest() ? NEST_Y : 0) - rig.pos.y) * Math.min(1, dt * 8); else rig.pos.y = dais.height;
   }
 
@@ -122,7 +126,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
     const px = rig.pos.x - player.head.x, pz = rig.pos.z - player.head.z, gap = Math.hypot(px, pz) || 1, near = rig.size * (big() ? 0.9 : 0.6) + 0.5; if (gap < near) { const k = (v.x * px + v.z * pz) / gap; if (k < 0) { v.x -= k * px / gap; v.z -= k * pz / gap; } } // never into the player
     rig.vy += (vy - rig.vy) * Math.min(1, dt * 4); rig.pos.addScaledVector(v, dt); rig.pos.y += rig.vy * dt; const high = 3.1 - rig.size * 1.2, f = big() ? 0 : ground(rig.pos.x, rig.pos.z); if (rig.pos.y > high) { rig.pos.y = high; rig.vy = Math.min(0, rig.vy); }
     if ((trail += dt) > 0.07) { trail = 0; motes.puff(rig.pos, { n: 2, color: FOOD.blue, speed: 0.15, size: 0.02, spread: 0.12 * rig.size }); }
-    if (rig.pos.y < f - 0.1) rig.pos.y += (f - rig.pos.y) * Math.min(1, dt * 7); else if (jump.t > 0.3 && rig.vy < 0 && rig.pos.y <= f) { rig.pos.y = f; rig.air = false; rig.vy = 0; jump = null; v.multiplyScalar(0.3); snd.play('land', { at: rig.pos, power: clamp(rig.size, 0.15, 1) * 0.6 }); }
+    if (rig.pos.y < f - 0.1) rig.pos.y += (f - rig.pos.y) * Math.min(1, dt * 7); else if (jump.t > 0.3 && rig.vy < 0 && rig.pos.y <= f) { rig.pos.y = f; thud(-rig.vy); rig.air = false; rig.vy = 0; jump = null; v.multiplyScalar(0.3); snd.play('land', { at: rig.pos, power: clamp(rig.size, 0.15, 1) * 0.6 }); }
   }
 
   // ---- trust: it comes to an open hand held out and still
@@ -140,14 +144,15 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   }
 
   // ---- the little things it does by itself
-  const ACTS = {
+  const manners = createManners({ rig, snd, motes, buzz, player, data, home, leap });
+  const ACTS = { ...manners.acts,
     gaze: { d: [2.5, 5], on() { rig.pose({ fins: 0.3, sit: Math.random() < 0.5 && data.stage < 4 ? 1 : 0 }); } },
-    around: { d: [2, 4], on() { rig.pose({ fins: 0.5, pupil: 0.35 }); act.at = V(R(-4, 4), R(0.8, 3), R(-6, -2)); if (Math.random() < 0.4) snd.say('curious'); } },
+    around: { d: [2, 4], on() { rig.pose({ fins: 0.5, pupil: 0.35 }); act.at = V(R(-4, 4), R(0.8, 3), R(-6, -2)); act.next = R(0.8, 1.4); if (Math.random() < 0.4) snd.say('curious'); }, run(k) { if (k * act.len > act.next) { act.next += R(0.7, 1.4); act.at.set(R(-4, 4), R(0.5, 3), R(-6, -2)); want.headRoll = R(-0.15, 0.15); } } }, // a glance here, a glance there
     tilt: { d: [1.6, 2.6], on() { rig.pose({ headRoll: R(0, 1) < 0.5 ? 0.4 : -0.4, fins: 0.6, sit: data.stage < 4 ? 1 : 0, pupil: 0.8 }); snd.say('curious'); } },
     bow: { d: [1.8, 2.8], on() { rig.pose({ pitch: 0.42, wag: 1.1, wagSpeed: 13, fins: 0.9, pupil: 0.95, neck: -0.5 }); snd.say('excited'); act.at = things.orb.state === 'rest' ? things.orb.pos : null; act.back = true; hint.want('orb'); } },
     rest: { d: [5, 9], on() { rig.pose({ lie: 1, fins: 0, lids: 0.5, wag: 0.15, wagSpeed: 2 }); } },
     yawn: { d: [2.2, 2.6], on() { rig.pose({ neck: -0.3, lids: 0.1, fins: -0.4 }); snd.say('yawn'); }, run(k) { want.mouth = Math.sin(clamp(k * 1.3, 0, 1) * Math.PI); } },
-    shake: { d: [1.1, 1.1], on() { rig.pose({ lids: 0.2 }); snd.play('shake', { at: rig.head }); }, run(k) { const w = Math.sin(k * 42) * Math.sin(k * Math.PI); want.headRoll = w * 0.7; want.roll = w * 0.12; want.fins = w; } },
+shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at: rig.head }); }, run(k) { want.wring = k < 0.75 ? Math.sin(k / 0.75 * Math.PI) ** 0.6 : 0; want.lids = k > 0.7 ? 1 : 0.15; want.fins = k > 0.8 ? 0.7 : 0; } },
     beg: { d: [2.4, 3.4], on() { rig.pose({ sit: data.stage < 4 ? 1 : 0, fins: 0.1, pupil: 1, headRoll: 0.2, wag: 0.5 }); snd.say('call'); act.at = things.items.filter(o => o.kind === 'fruit')[Math.random() * 2 | 0].pos; act.back = true; hint.want('feed'); } },
     wander: { d: [9, 9], on() { rig.pose({ fins: 0.4 }); const q = R(-1, 1); act.to = V(q * 3.4, 0, R(-5, -2.4)); act.sniff = 0; } },
     fidget: { d: [1.8, 2.6], on() { rig.pose({ fins: 0.9, pupil: 0.9, wag: 0.9, wagSpeed: 16 }); if (Math.random() < 0.5) snd.say('murmur'); }, run(k) { want.roll = Math.sin(k * 60) * 0.05; want.headRoll = Math.sin(k * 23) * 0.2; } }, // the day before it changes
@@ -155,21 +160,22 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   function idle(dt) {
     actT -= dt; still += dt; joy = Math.max(0, joy - dt * 0.05);
     if (!act || actT <= 0) {
-      const dim = !data.light, bored = things.orb.state === 'rest', pool = ['gaze', 'gaze', 'tilt', 'around', 'shake', 'wander', ...(dim ? ['beg'] : []), 'rest', ...(restless(data) ? ['fidget', 'fidget', 'fidget', 'fidget'] : []), ...(bored ? ['bow', 'bow'] : []), ...(still > 60 ? ['yawn', 'rest'] : [])].filter(n => n !== act?.name); const name = pool[Math.random() * pool.length | 0];
-      act = { name, ...ACTS[name] }; actT = act.len = R(...act.d); act.on(); if (still > 200) { set('nap'); rig.pose({}); snd.say('yawn'); return; }
+      const dim = !data.light, bored = things.orb.state === 'rest', pool = ['gaze', 'gaze', 'tilt', 'around', 'shake', 'wander', ...(dim ? ['beg'] : []), 'rest', ...(restless(data) ? ['fidget', 'fidget', 'fidget', 'fidget', 'fidget', 'fidget'] : []), ...(bored ? ['bow', 'bow'] : []), ...(still > 60 ? ['yawn', 'rest'] : []), ...manners.pool({ joy, still })].filter(n => !recent.includes(n)); const name = pool[Math.random() * pool.length | 0];
+      recent.push(name); if (recent.length > 4) recent.shift(); act = { name, ...ACTS[name] }; actT = act.len = R(...act.d); act.on(act); if (still > 200) { set('nap'); rig.pose({}); snd.say('yawn'); return; }
     }
-    const k = 1 - actT / act.len; act.run?.(k);
+    const k = 1 - actT / act.len; act.run?.(k, act, dt); if (jump) return;
     if (act.to) { // off to sniff at something, then back
-      if (!act.sniff) { look.lerp(a.copy(act.to).setY(0.2), dt * 5); want.look = look; if (go(act.to, 0.9 + rig.size * 0.6, dt, 0.2)) act.sniff = 0.01; } else { act.sniff += dt; slow(dt); want.neck = 1.1; want.look = look.set(rig.pos.x + Math.sin(rig.yaw) * rig.size * 2 + Math.sin(t * 5) * 0.2, 0, rig.pos.z + Math.cos(rig.yaw) * rig.size * 2).clone(); if (act.sniff > 0.3 && !act.s2) { act.s2 = 1; snd.play('sniff', { at: rig.mouth }); } if (act.sniff > 2) { actT = 0; if (trusts(data, 'find') && data.foundOn !== day()) { data.foundOn = day(); save(); find = true; snd.say('excited'); } } }
+      if (!act.sniff) { look.lerp(a.copy(act.to).setY(0.2), dt * 5); want.look = look; if (!act.half && Math.hypot(act.to.x - rig.pos.x, act.to.z - rig.pos.z) < 1.3 && !onDais()) act.half = 0.01; if (act.half && act.half < 1) { act.half += dt; slow(dt); want.look = look.copy(player.head); want.headRoll = 0.15; } else { want.headRoll = 0; if (go(act.to, 0.9 + rig.size * 0.6, dt, 0.2)) act.sniff = 0.01; } } // halfway it stops to check you're still there
+      else { act.sniff += dt; slow(dt); want.neck = 1.1; want.look = look.set(rig.pos.x + Math.sin(rig.yaw) * rig.size * 2 + Math.sin(t * 5) * 0.2, 0, rig.pos.z + Math.cos(rig.yaw) * rig.size * 2).clone(); if (act.sniff > 0.3 && !act.s2) { act.s2 = 1; snd.play('sniff', { at: rig.mouth }); } if (act.sniff > 2) { actT = 0; if (trusts(data, 'find') && data.foundOn !== day()) { data.foundOn = day(); save(); find = true; snd.say('excited'); } } }
       if (actT <= 0) { act = null; actT = 0; set('return'); } return;
     }
-    slow(dt); faceTo(player.head, dt, 2.2); const at = act.at && !(act.back && k > 0.5) ? act.at : hint.target && t % 5 < 1.6 ? hint.target.pos : player.head; look.lerp(at, Math.min(1, dt * 7)); want.look = look; attend(); if (touches.notice(dt, player.hands)) still = 0;
+    slow(dt); { const off = faceTo(player.head, 0); if (off > 0.38) turnTo = true; if (off < 0.06) turnTo = false; if (turnTo && !act.spin) faceTo(player.head, dt, 2.4); } const at = act.at && !(act.back && k > 0.5) ? act.at : hint.target && t % 5 < 1.6 ? hint.target.pos : player.head; look.lerp(at, Math.min(1, dt * 7)); want.look = look; if (act.free) want.reach = null; else attend(); if (touches.notice(dt, player.hands)) still = 0;
   }
   // big ones bring their head down to you
   function attend() { if (!big()) { want.reach = null; return; } const y = clamp(eye() - 0.22, 0.6, 1.5); want.reach = reach.set(rig.mouth.x, y, rig.mouth.z); want.drop = data.stage === 4 ? 0.16 : 0.05; }
 
   function update(dt, time, hands) {
-    t += dt; flowing(dt); glow.copy(base); if (litOf) glow.lerp(tone.set(FOOD[litOf]), Math.min(1, lit * 1.6)); U.uGlow.value.copy(col.lerp(glow, Math.min(1, dt * 4))); U.uPower.value += ((state === 'sleep' || state === 'nap' ? 0.35 : 0.55 + joy * 0.3 + 1.1 * lit + (restless(data) ? 0.45 * Math.sin(time * 3.2) : 0)) - U.uPower.value) * Math.min(1, dt * 3); sizeNow += (sizeOf(data) - sizeNow) * Math.min(1, dt * (growT ? 5 : 1.5)); rig.size = sizeNow; if (state === 'off') return; hiT += dt;
+    t += dt; rig.press = false; if (!turned) turnV *= Math.exp(-dt * 12); turned = false; flowing(dt); glow.copy(base); if (litOf) glow.lerp(tone.set(FOOD[litOf]), Math.min(1, lit * 1.6)); U.uGlow.value.copy(col.lerp(glow, Math.min(1, dt * 4))); U.uPower.value += ((state === 'sleep' || state === 'nap' ? 0.35 : 0.55 + joy * 0.3 + 1.1 * lit + (restless(data) ? 0.45 * Math.sin(time * 3.2) : 0)) - U.uPower.value) * Math.min(1, dt * 3); sizeNow += (sizeOf(data) - sizeNow) * Math.min(1, dt * (growT ? 5 : 1.5)); rig.size = sizeNow; if (state === 'off') return; hiT += dt;
     feel(dt, hands); const out = offered(dt, hands), calm = state === 'home' || state === 'petted', food = nearestFood(), orb = things.orb;
     if (food || sinceTouch < 1 || orb.state === 'held') still = 0;
     if (calm && !jump) {
@@ -202,30 +208,35 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
       case 'eat': eating(dt); break;
       case 'grow': growing(dt); break;
       case 'chase': {
+        if (t < 0.17 && !jump) { rig.press = true; slow(dt); want.look = look.lerp(orb.pos, Math.min(1, dt * 14)); want.pupil = 1; want.fins = 0.9; faceTo(orb.pos, dt, 7); break; } // eyes first, then a crouch, then go
         want.look = look.lerp(orb.pos, Math.min(1, dt * 14)); want.sit = want.lie = want.pitch = want.curl = want.headRoll = 0; want.fins = 0.5; want.pupil = 1; want.lids = 1.1; want.wag = 0.5; want.neck = 0.2; if (orb.state !== 'free' && orb.state !== 'hover') { set('return'); break; }
         if (big() && orb.pos.z > player.head.z - 0.9 && Math.hypot(orb.pos.x - rig.pos.x, orb.pos.z - rig.pos.z) > 0.8) { slow(dt); faceTo(orb.pos, dt, 2); want.reach = null; want.headRoll = 0.3; if (t > 3) { orb.state = 'home'; orb.t = 0; set('return'); } break; } // a big one never charges past you: it waits for the orb to float back
         const v = orb.vel, r = 0.14 + rig.size * 0.2, d = orb.pos.distanceTo(rig.mouth), T = clamp(a.copy(orb.pos).sub(rig.pos).setY(0).length() / (2.4 + rig.size), 0, 1.4) / boost(); want.mouth = d < 0.5 + rig.size * 0.4 ? 1 : 0.15; want.reach = d < 0.5 + rig.size * 0.6 && !jump ? reach.copy(orb.pos) : null;
         if (d < r) { orb.state = 'mouth'; orb.vel.set(0, 0, 0); set('carry'); snd.play('catch', { at: orb.pos }); want.mouth = 0.45; motes.puff(orb.pos, { n: 16, color: 0xffa050, speed: 0.5 }); if (jump) { joy = 1; hint.flash('Air Catch!'); } break; }
         if (!jump && floaty() && t > 0.25 && orb.pos.z < player.head.z - 0.5 && orb.pos.y > rig.mouth.y - 0.1 - (big() ? rig.size * 0.4 : 0)) { float(1.6); break; }
         if (jump) break; b.copy(orb.pos).addScaledVector(v, T).setY(0); a.copy(b).sub(rig.pos).setY(0); const ahead = rig.anatomy.mouth.z * rig.size, flat = Math.hypot(orb.pos.x - rig.pos.x, orb.pos.z - rig.pos.z); // run so that the mouth, not the feet, gets there
-        const my = rig.pos.y + rig.anatomy.mouth.y * rig.size; if (!onDais() && t > 0.5 && v.y < 0.6 && orb.pos.y > my + 0.12 && orb.pos.y < my + 1.1 + rig.size * 0.5 && flat < ahead + 0.9 && flat > ahead * 0.4 && faceTo(orb.pos, 0) < 0.6) { c.copy(orb.pos).addScaledVector(v, 0.4).sub(rig.pos).setY(0); const L = Math.max(0.1, c.length() - ahead); c.setLength(L).add(rig.pos).setY(0); leap(c, clamp((orb.pos.y - my) / (0.5 + rig.size * 0.7), 0.15, 1.6)); break; }
-        const L = a.length(); if (L > ahead) a.setLength(L - ahead * 0.92); else a.setLength(0.02); b.copy(rig.pos).add(a).setY(0); const th = Math.hypot(b.x, b.z + 2.5); if (th > 6) { b.x *= 6 / th; b.z = (b.z + 2.5) * 6 / th - 2.5; } if (go(b, (2.6 + rig.size * 1.8) * boost(), dt, 0.05)) faceTo(orb.pos, dt, 6); break;
+        const my = rig.pos.y + rig.anatomy.mouth.y * rig.size; if (!onDais() && t > 0.5 && v.y < 0.6 && orb.pos.y > my + 0.12 && orb.pos.y < my + 1.1 + rig.size * 0.5 && flat < ahead + 0.9 && flat > ahead * 0.4 && faceTo(orb.pos, 0) < 0.6) { c.copy(orb.pos).addScaledVector(v, 0.4).sub(rig.pos).setY(0); const L = Math.max(0.1, c.length() - ahead); c.setLength(L).add(rig.pos).setY(0); leap(c, clamp((orb.pos.y - my) / (0.5 + rig.size * 0.7), 0.15, 1.6), 0.07); break; }
+        const bowl = nestD(c.copy(orb.pos).addScaledVector(v, big() ? 0 : T)) < (inNest() ? 1.5 : 1.25), low = clamp((my - orb.pos.y) / rig.size * 1.4, 0, 1) * (d < 0.4 + rig.size * 0.7 ? 1 : 0); want.pitch = 0.4 * low; want.drop = 0.2 * low; // bows down to a ball on the floor
+        if (bowl && big() && v.lengthSq() < 0.3 && nestD(rig.pos) < wide() + 0.5) { slow(dt); faceTo(orb.pos, dt, 3); want.reach = null; want.pitch = 0.25; want.headRoll = Math.sin(t * 2.2) * 0.35; if ((lost += dt) > 2.2) { lost = 0; snd.say('call'); orb.state = 'home'; orb.t = 0; set('return'); } break; } // too big for the nest: it looks at the orb this way and that, and the orb floats back
+        lost = d < 0.3 + rig.size && rig.vel.lengthSq() < 0.02 && v.lengthSq() < 0.05 ? lost + dt : 0; if (lost > 0.7) { lost = 0; rig.bump(-1.2); v.set(Math.sin(rig.yaw) * 0.45, 1.35, Math.cos(rig.yaw) * 0.45); snd.play('bounce', { at: orb.pos, power: 0.5 }); break; } // standing on it: bat it up and try again
+        const L = a.length(); if (L > ahead) a.setLength(L - ahead * 0.92); else a.setLength(0.02); b.copy(rig.pos).add(a).setY(0); const th = Math.hypot(b.x, b.z + 2.5); if (th > 6) { b.x *= 6 / th; b.z = (b.z + 2.5) * 6 / th - 2.5; } if (!big() && bowl) { a.copy(inNest() ? b : c).sub(NEST).setY(0).clampLength(0, 0.72); b.copy(NEST).add(a); } b.y = !big() && nestD(b) < 1.1 ? NEST_Y : 0; if (go(b, (2.3 + rig.size * 1.9) * boost(), dt, 0.05)) faceTo(orb.pos, dt, 6); break;
       }
       case 'carry': { // bring it back and offer it
-        want.mouth = 0.45; want.fins = 0.9; want.wag = 1; want.wagSpeed = 13; want.reach = null; want.look = look.lerp(player.head, Math.min(1, dt * 5)); if (orb.state !== 'mouth') { set('home'); act = null; break; } if (go(home(dest), (1.8 + rig.size * 1.6) * boost(), dt, big() ? 0.15 : 0.08) && faceTo(player.head, dt, 5) < 0.3) { set('offer'); snd.say('proud'); data.fetches++; data.dayFetch++; if (data.light) hint.done(data.light.food); burn(); care(); hint.done('orb'); joy = Math.min(1, joy + 0.3); } break; }
+        want.mouth = 0.45; want.fins = 0.9; want.wag = 1; want.wagSpeed = 13; want.neck = -0.3; want.tail = 0.9; want.reach = null; want.look = look.lerp(player.head, Math.min(1, dt * 5)); if (orb.state !== 'mouth') { set('home'); act = null; break; } if (go(home(dest), (1.8 + rig.size * 1.6) * boost(), dt, big() ? 0.15 : 0.08) && faceTo(player.head, dt, 5) < 0.3) { set('offer'); snd.say('proud'); data.fetches++; data.dayFetch++; if (data.light) hint.done(data.light.food); burn(); care(); hint.done('orb'); joy = Math.min(1, joy + 0.3); } break; }
       case 'offer': { slow(dt); attend(); want.mouth = 0.45; want.look = look.lerp(player.head, dt * 5); want.sit = data.stage < 4 ? 1 : 0; if (orb.state !== 'mouth') { want.mouth = 0; rig.pose({ pitch: 0.35, wag: 1.2, wagSpeed: 14, fins: 1, pupil: 1, neck: -0.4 }); set('ready'); break; } if (t > 1.3) { orb.state = 'hover'; orb.t = 0; orb.at = V(clamp(rig.mouth.x, -0.2, 0.2), eye() - 0.42, -0.42); snd.play('drop', { at: orb.pos }); want.mouth = 0; rig.pose({ pitch: 0.35, wag: 1.2, wagSpeed: 14, fins: 1, pupil: 1, neck: -0.4 }); set('ready'); } break; }
       case 'ready': { slow(dt); want.look = look.lerp(orb.pos, dt * 12); faceTo(player.head, dt, 3); if (touch) { set('petted'); rig.pose({}); } else if (food) { set('food'); rig.pose({}); } else if (t > 9 || orb.state === 'rest') { rig.pose({}); set('home'); act = null; } break; }
     }
     if (orb.state === 'held' && calm && state === 'home') { want.look = look.lerp(orb.pos, Math.min(1, dt * 10)); want.pupil = 1; want.fins = 0.9; want.wag = 1; want.wagSpeed = 12; if (!act || !act.watch) { rig.pose({ pitch: 0.3, neck: -0.4, wag: 1, wagSpeed: 13, fins: 0.9, pupil: 1 }); act = { name: 'watch', watch: true, d: [30, 30], len: 30, on() {}, at: orb.pos }; actT = 30; } } else if (act?.watch && orb.state !== 'held') { act = null; if (state === 'home') rig.pose({}); }
     if (state !== 'food') tapT = 0;
     if (boost() > 1 && rig.vel.lengthSq() > 2 && (trail += dt) > 0.05) { trail = 0; motes.puff(a.copy(rig.pos).setY(rig.pos.y + 0.3 * rig.size), { n: 2, color: FOOD.gold, speed: 0.2, size: 0.022, spread: 0.1 * rig.size }); }
-    move(dt);
+    manners.layer(dt, { calm, joy }); move(dt);
   }
-  function greet() { hiT = 0; snd.say('happy'); rig.pose({ wag: 1.3, wagSpeed: 15, fins: 1, pupil: 1, smile: 0.4 }); joy = 0.8; act = { name: 'hi', d: [2, 2], len: 2.2, on() {} }; actT = 2.2; const n = Date.now() - data.seen; data.seen = Date.now();
+  function greet() { hiT = 0; snd.say('happy'); rig.pose({ wag: 1.3, wagSpeed: 15, fins: 1, pupil: 1, smile: 0.4 }); joy = 0.8; act = { name: 'hi', d: [2, 2], len: 2.2, on() {}, run(k) { want.tap = k < 0.6 ? 1 : 0; want.headRoll = Math.sin(k * 14) * 0.14; } }; actT = 2.2; const n = Date.now() - data.seen; data.seen = Date.now();
     if (data.day !== day()) { const gone = Math.floor(n / 864e5); data.day = day(); data.days++; data.dayPet = data.dayFetch = 0; save(); snd.play('gift', { at: rig.head }); const gifts = gone >= 3 ? 3 : 1; for (let i = 0; i < gifts; i++) setTimeout(() => things.shed(rig.head.clone().add(V(0, 0.1, 0)), [FOOD.gold, FOOD.blue, FOOD.pink][Math.random() * 3 | 0]), 700 + i * 450); hint.flash(gone >= 3 ? 'Xeno Saved You Some Gifts!' : 'Xeno Brought You A Gift!'); } save(); }
-  things.onThrow = (o, sp) => { if (o.kind !== 'orb' || !['home', 'ready', 'petted', 'offer', 'return', 'nap', 'doze', 'come', 'zoom'].includes(state)) return; if (sp > 0.9) { rig.pose({}); set('chase'); still = 0; snd.say('excited'); act = null; } else { o.state = 'hover'; o.t = 0; o.at = o.pos.clone().clampLength(0, 1.2); } };
+  things.onThrow = (o, sp) => { if (o.kind !== 'orb' || !['home', 'ready', 'petted', 'offer', 'return', 'nap', 'doze', 'come', 'zoom'].includes(state)) return; if (sp > 0.9) { rig.pose({}); set('chase'); lost = 0; still = 0; snd.say('excited'); act = null; } else { o.state = 'hover'; o.t = 0; o.at = o.pos.clone().clampLength(0, 1.2); } };
   things.onTake = () => {};
-  return { update, home, get state() { return state; }, get joy() { return joy; }, set, day, snapSize() { land(); sizeNow = sizeOf(data); rig.size = sizeNow; },
+  function show(name) { set('home'); act = { name, ...ACTS[name] }; actT = act.len = act.d[1]; act.on(act); } // for tests: __xeno.mind.show('scratch')
+  return { update, home, show, manners: Object.keys(manners.acts), get state() { return state; }, get joy() { return joy; }, set, day, snapSize() { land(); sizeNow = sizeOf(data); rig.size = sizeNow; },
     arrive(how) { land(); if (how === 'hatch') { rig.pos.set(0, dais.height, dais.z); rig.yaw = 0; rig.pose({ lids: 0, sit: 1 }); rig.snap(); act = null; look.set(0, dais.height, 0.5); set('hatch'); } else { rig.pos.copy(NEST).setY(NEST_Y); if (data.stage >= 3) rig.pos.set(-0.7, 0, -4.8); rig.yaw = 0.7; rig.pose({ lie: 1, curl: 0.9, lids: 0 }); rig.snap(); act = null; set('sleep'); } } };
 }
 export const fresh = () => ({ born: 0, stage: 1, together: 0, counted: '', light: null, bud: 0, foundOn: '', crystals: 0, meals: [], budOf: '', fav: ZONES[Math.random() * ZONES.length | 0], favFound: false, fetches: 0, day: '', days: 0, dayPet: 0, dayFetch: 0, seen: Date.now() });
