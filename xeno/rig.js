@@ -30,7 +30,7 @@ export function createRig({ scene, U }) {
   const tongueMat = new THREE.MeshStandardMaterial({ color: 0xff6fae, roughness: 0.3, emissive: 0x5a1238 });
   let mesh = null, face = [], A = null, lids = [], eyes = [], tongue = null;
   const want = { ...WANT }, now = { ...WANT }, vel = V(), mouth = V(), grip = V(), head = V(), balls = [];
-  const feet = LEGS.map(([n, x, f]) => ({ n, x, f, w: V(), from: V(), t: 1, swing: false, held: 0, heldV: 0, hp: V() })), OFF = [...TROT], speedOf = {}, add = {};
+  const feet = LEGS.map(([n, x, f]) => ({ n, x, f, w: V(), from: V(), t: 1, swing: false, held: 0, heldV: 0, hp: V(), bend: V(0, 0, 1) })), OFF = [...TROT], speedOf = {}, add = {};
   let hy = 0, hp = 0, vy = 0, vp = 0, np = 0, phase = 0, blink = 2, shut = 0, finV = 0, finA = 0, finSway = 0, swayV = 0, tailA = 0, tailV = 0, lastYaw = 0, wagT = 0, bob = 0, moving = 0, turning = 0, leapP = 0, sink = 0, sinkV = 0, crouch = 0, crouchV = 0, surge = 0, pace = 0, bank = 0, dash = 0; const gaze = V(0, 0, 1), dart = V(); let dartT = 0;
   const out = [0, 0], a = V(), b = V(), c = V(), d = V(), e = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), inv = new THREE.Matrix4();
   const rx = (o, t) => o.setFromAxisAngle(X, t), ry = (o, t) => o.setFromAxisAngle(Y, t), rz = (o, t) => o.setFromAxisAngle(Z, t);
@@ -59,10 +59,12 @@ export function createRig({ scene, U }) {
   const off = (n, m) => a.copy(rest[I[n]]).sub(rest[I[m]]);
   function joint(n, parent, turn) { const i = I[n], j = I[parent]; p[i].copy(off(n, parent)).applyQuaternion(q[j]).add(p[j]); q[i].copy(turn); }
   // a two-part leg from joint s to a foot at t, its middle pushed toward pole
-  function leg(n, t, pole) {
+  function leg(n, t, pole, o, most) {
     const [i, j, k] = [1, 2, 3].map(z => I[n + z]), l1 = a.copy(rest[j]).sub(rest[i]).length(), l2 = b.copy(rest[k]).sub(rest[j]).length(), s = p[i];
     c.copy(t).sub(s); const D = clamp(c.length(), (l1 + l2) * 0.4, (l1 + l2) * 0.998); c.normalize(); const h = (l1 * l1 - l2 * l2 + D * D) / (2 * D), r = Math.sqrt(Math.max(0, l1 * l1 - h * h));
-    d.copy(pole).addScaledVector(c, -pole.dot(c)).normalize(); p[j].copy(s).addScaledVector(c, h).addScaledVector(d, r); p[k].copy(s).addScaledVector(c, D);
+    d.copy(pole).addScaledVector(c, -pole.dot(c)).normalize();
+    if (o.bent) { e.copy(o.bend).addScaledVector(c, -o.bend.dot(c)).normalize(); const w = Math.atan2(o1.crossVectors(e, d).dot(c), e.dot(d)); d.copy(e).applyAxisAngle(c, clamp(w, -most, most)); } o.bend.copy(d); o.bent = true; // a knee swings round, it never flips over
+    p[j].copy(s).addScaledVector(c, h).addScaledVector(d, r); p[k].copy(s).addScaledVector(c, D);
     // turn each half by its direction and the plane the leg bends in: with the direction alone it can spin on the spot when it folds up high
     const n1 = c.cross(d).normalize(); rn0.copy(rest[k]).sub(rest[i]).cross(f0.set(0, 0, Math.sign(pole.z))).normalize(); q[i].copy(aim(a.normalize(), rn0, e.copy(p[j]).sub(s).normalize(), n1)); q[j].copy(aim(b.normalize(), rn0, e.copy(p[k]).sub(p[j]).normalize(), n1));
   }
@@ -115,7 +117,7 @@ export function createRig({ scene, U }) {
       const home = a.copy(rest[i3]); home.x += o.x * (now.lie * 0.07 + now.sit * (o.f < 0 ? 0.07 : 0)); home.z += o.f > 0 ? now.lie * 0.2 - now.sit * 0.14 + Math.max(0, now.pitch) * 0.25 : now.lie * 0.16 + now.sit * 0.2; home.x += Math.sin(-now.curl * 0.5) * 0 ;
       if (rig.air) { home.y += 0.14 + (o.f > 0 ? 0.1 : 0.02) * (rig.vy > 0 ? 1.6 : 0.3); home.z += o.f * (rig.vy > 0 ? 0.14 : 0.05); }
       const hw = b.copy(home).applyMatrix4(group.matrixWorld);
-      if (o.fresh || rig.air) { if (o.fresh) o.w.copy(hw); else { if (!o.air) o.tuck = o.w.clone().applyMatrix4(inv); o.w.copy(o.tuck.lerp(home, Math.min(1, dt * 14))).applyMatrix4(group.matrixWorld); } o.reset ||= o.fresh; o.fresh = false; o.swing = false; o.lift = 0; o.air = rig.air; }
+      if (o.fresh || rig.air) { if (o.fresh) o.w.copy(hw); else { if (!o.air) o.tuck = o.w.clone().applyMatrix4(inv); o.w.copy(o.tuck.lerp(home, Math.min(1, dt * 14))).applyMatrix4(group.matrixWorld); } o.reset ||= o.fresh; if (o.fresh) o.bent = false; o.fresh = false; o.swing = false; o.lift = 0; o.air = rig.air; }
       else {
         if (o.air) { o.air = false; o.w.y = hw.y; }
         const ph = THREE.MathUtils.euclideanModulo(phase + OFF[k], 1), u = (ph - duty) / (1 - duty), inSwing = go > 0.12 ? ph > duty : o.swing;
@@ -129,7 +131,7 @@ export function createRig({ scene, U }) {
       const t = e.copy(o.w).applyMatrix4(inv).clone(); if (o.f < 0 && now.kick * o.x > 0.05 && go < 0.12) { const n = Math.abs(now.kick); t.y += n * (0.13 + 0.06 * Math.sin(time * 34)); t.z += n * 0.12; t.x += n * o.x * 0.03; } // a hind leg thumping along
       { const P = want.paw?.n === o.n && !rig.air && go < 0.12 ? want.paw : null; if (P) o.hp.copy(P.p); spring(o.held, o.heldV, P ? 1 : 0, 13); [o.held, o.heldV] = out; if (o.held > 0.002) t.lerp(o.hp, o.held).y += Math.sin(o.held * Math.PI) * 0.03; } // a paw lent to something else
       { if (!o.show || o.reset) o.show = t.clone(); o.reset = false; const gap = c.copy(t).sub(o.show), most = (3.6 + speed * 1.3) * dt; if (gap.length() > most) gap.setLength(most); t.copy(o.show.add(gap)); } // paws are quick, but never teleport
-      const pole = o.f > 0 ? V(o.x * (0.25 + now.lie * 0.6), 0, -1) : V(o.x * (0.35 + now.lie * 0.5 + now.sit * 0.4), 0.15 + now.sit * 0.5, 1); if (o.held > 0) pole.lerp(o.f > 0 ? c.set(o.x * 0.35, -1, -0.25) : c.set(o.x * 0.8, 0.6, 0.6), o.held); leg(o.n, t, pole);
+      const pole = o.f > 0 ? V(o.x * (0.25 + now.lie * 0.6), 0, -1) : V(o.x * (0.35 + now.lie * 0.5 + now.sit * 0.4), 0.15 + now.sit * 0.5, 1); if (o.held > 0) pole.lerp(o.f > 0 ? c.set(o.x * 0.35, -1, -0.25) : c.set(o.x * 0.8, 0.6, 0.6), o.held); leg(o.n, t, pole, o, dt * 12);
       ry(q[i3], 0).slerp(q[I[o.n + 2]], clamp((o.lift || 0) * 5 + o.held, 0, 0.9)).multiply(rx(q1, (o.lift || 0) * 2.6 + (o.limp = (o.limp || 0) + ((rig.air ? 0.6 : 0) - (o.limp || 0)) * Math.min(1, dt * 14)))); // flat on the floor, loose from the wrist in the air
     });
     // ---- to the skeleton
