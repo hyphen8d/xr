@@ -9,6 +9,7 @@
 //   stations.onGo = (name) => {}   stations.mover   the one on its way: { x, y, z, name, r }, or null   stations.onThump = () => {}   the Maker landed
 // In the headset each has its name over it while it rests: point at it and pinch or squeeze, or just touch it.
 import * as THREE from 'three';
+import { glyph } from './icons.js';
 import { createMoves } from './moves.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
@@ -26,7 +27,7 @@ export function createStations({ scene, things, maker, wear, snd, motes, buzz, b
   things.stands = S.map(s => ({ x: 0, z: 0, r: s.name === 'make' ? 0.24 : 0.17 })).concat({ x: 0, z: 0, r: 0.15 }); // Xeno walks round these and toys bounce off them (solids.js); the last is the jar
   // ---- the names, all in one mesh
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 576; const g = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const paint = () => { g.clearRect(0, 0, 512, 576); S.forEach((s, i) => { g.fillStyle = 'rgba(14,12,44,.82)'; g.beginPath(); g.roundRect(8, i * 192 + 8, 496, 176, 80); g.fill(); g.fillStyle = '#4dffd2'; g.font = '112px "Lilita One", system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(s.label, 256, i * 192 + 134); }); tex.needsUpdate = true; }; paint(); document.fonts?.load('112px "Lilita One"').then(paint);
+  const paint = () => { g.clearRect(0, 0, 512, 576); S.forEach((s, i) => { g.fillStyle = 'rgba(14,12,44,.82)'; g.beginPath(); g.roundRect(8, i * 192 + 8, 496, 176, 80); g.fill(); g.fillStyle = '#4dffd2'; g.font = '112px "Lilita One", system-ui, sans-serif'; g.textAlign = 'left'; const w = g.measureText(s.label).width, x = 256 - (w + 146) / 2; glyph(g, s.name, x + 60, i * 192 + 96, 120, '#4dffd2'); g.fillText(s.label, x + 146, i * 192 + 134); }); tex.needsUpdate = true; }; paint(); document.fonts?.load('112px "Lilita One"').then(paint);
   const geo = new THREE.BufferGeometry(), P = new THREE.BufferAttribute(new Float32Array(36), 3), C = new THREE.BufferAttribute(new Float32Array(48).fill(1), 4), uv = [], ix = []; S.forEach((s, i) => { const t = 1 - i / 3, u = t - 1 / 3, n = i * 4; uv.push(0, u, 1, u, 1, t, 0, t); ix.push(n, n + 1, n + 2, n, n + 2, n + 3); });
   geo.setAttribute('position', P); geo.setAttribute('color', C); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix); const names = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, vertexColors: true })); names.frustumCulled = false; names.renderOrder = 5; scene.add(names);
 
