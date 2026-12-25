@@ -1,4 +1,4 @@
-// Xeno: what the things in his bunk do to the room: lamp light, music, chimes, fireflies and flowers. Anything that is off
+// Xeno: what the things in his bunk do to the room: lamp light, music, fireflies and flowers. Anything that is off
 // draws nothing.
 //   const fx = createBunkFx({ scene, ship, motes, snd })
 //   fx.lamp('tidelamp' | null)                  the whole room follows within two seconds
@@ -38,7 +38,6 @@ export function createBunkFx({ scene, ship, motes, snd }) {
   function lamps(dt) { mood.tide = ease(mood.tide, lampOn === 'tidelamp' ? 1 : 0, dt); }
 
   // ---------------- sound
-  const PENTA = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2]; // A B C# E F#: always fits the ship's chords
   let song = null; const clock = () => snd.ctx?.currentTime ?? T, tunes = { // timed by the sound card's own clock, which also stands still while the game is paused
     get playing() { return song ? song.i : -1; }, get beat() { if (!song) return 0; const t = clock() - song.t0; if (t < 0) return 0; const l = song.s.step * song.s.beat / 2; return (1 - (t % l) / l) ** 2; }, stop() { song = null; },
     play(i, at) { i = ((i % TUNES.length) + TUNES.length) % TUNES.length; song = { i, at, s: score(TUNES[i]), n: 0, t0: clock() + 0.25 }; },
