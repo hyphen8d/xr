@@ -6,7 +6,7 @@
 //   rig.vel                       world velocity, set by mind.js; rig.air = true while jumping
 //   rig.want                      the pose to ease into (see WANT)
 //   rig.update(dt, time)
-//   rig.grip   rig.gripR          where a ball held in the jaws sits, and how big it can be there (metres). want.hold = its radius opens the jaws just enough
+//   rig.grip                      where a ball held in the jaws sits. want.hold = its radius (metres) opens the jaws just enough, want.out = how far past the lower lip its middle is (in radii)
 //   rig.mouth  rig.head           world positions; rig.balls: round places a hand can touch, in the world
 //   rig.onStep = (paw, speed) => {}
 //   rig.add                       small touches on top of the pose: { fins: 0.1 } (manners.js owns it)
@@ -18,7 +18,7 @@ import { eyeMaterial, lidMaterial, skinMaterial } from './skin.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, X = V(1), Y = V(0, 1), Z = V(0, 0, 1);
 const LEGS = [['FL', 1, 1], ['FR', -1, 1], ['HL', 1, -1], ['HR', -1, -1]];
-export const WANT = { drop: 0, pitch: 0, roll: 0, sit: 0, lie: 0, neck: 0, headRoll: 0, look: null, reach: null, mouth: 0, lids: 0.75, smile: 0, pupil: 0.55, fins: 0.2, wag: 0.25, wagSpeed: 5, tail: 0.15, breath: 1, curl: 0, grin: 0, arch: 0, kick: 0, wink: 0, flickL: 0, flickR: 0, hold: 0, tap: 0, wring: 0, show: 0, whip: 0, paw: null };
+export const WANT = { drop: 0, pitch: 0, roll: 0, sit: 0, lie: 0, neck: 0, headRoll: 0, look: null, reach: null, mouth: 0, lids: 0.75, smile: 0, pupil: 0.55, fins: 0.2, wag: 0.25, wagSpeed: 5, tail: 0.15, breath: 1, curl: 0, grin: 0, arch: 0, kick: 0, wink: 0, flickL: 0, flickR: 0, hold: 0, out: 0, tap: 0, wring: 0, show: 0, whip: 0, paw: null };
 const EASE = { drop: 12, pitch: 11, roll: 12, sit: 9, lie: 7, curl: 8, tail: 9, neck: 11, arch: 12, kick: 14, headRoll: 12, fins: 16, pupil: 12, wag: 9, wagSpeed: 9, smile: 14, grin: 14, wink: 18, lids: 18, breath: 8, tap: 12, wring: 16, mouth: 28, show: 6, whip: 24 }; // how briskly each wish is met
 const SHOW = { round: [[1.15, 0.8], [1.55, 1.5], [1.6, 2.1], [1.7, 2.5], [1.8, 2.6]], up: [[0.05, -0.5], [0.05, -0.2], [0.15, 0], [0.35, 0.2], [0.75, 0.75]] }; // the tail when it shows its crystal: how far each part swings round to the front, and how far it turns up (as a baby, full grown)
 const TROT = [0, 0.5, 0.52, 0.02], GALLOP = [0, 0.14, 0.5, 0.64];
@@ -32,7 +32,7 @@ export function createRig({ scene, U }) {
   let mesh = null, face = [], A = null, lids = [], eyes = [], tongue = null;
   const want = { ...WANT }, now = { ...WANT }, vel = V(), mouth = V(), grip = V(), head = V(), balls = [];
   const feet = LEGS.map(([n, x, f]) => ({ n, x, f, w: V(), from: V(), t: 1, swing: false, held: 0, heldV: 0, hp: V(), bend: V(0, 0, 1) })), OFF = [...TROT], speedOf = {}, add = {};
-  let hy = 0, hp = 0, vy = 0, vp = 0, np = 0, phase = 0, blink = 2, shut = 0, finV = 0, finA = 0, finSway = 0, swayV = 0, tailA = 0, tailV = 0, lastYaw = 0, wagT = 0, bob = 0, moving = 0, turning = 0, leapP = 0, sink = 0, sinkV = 0, crouch = 0, crouchV = 0, surge = 0, pace = 0, bank = 0, dash = 0; const gaze = V(0, 0, 1), dart = V(); let dartT = 0;
+  let gripY = 0, gripZ = 0, hy = 0, hp = 0, vy = 0, vp = 0, np = 0, phase = 0, blink = 2, shut = 0, finV = 0, finA = 0, finSway = 0, swayV = 0, tailA = 0, tailV = 0, lastYaw = 0, wagT = 0, bob = 0, moving = 0, turning = 0, leapP = 0, sink = 0, sinkV = 0, crouch = 0, crouchV = 0, surge = 0, pace = 0, bank = 0, dash = 0; const gaze = V(0, 0, 1), dart = V(); let dartT = 0;
   const out = [0, 0], a = V(), b = V(), c = V(), d = V(), e = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), inv = new THREE.Matrix4();
   const rx = (o, t) => o.setFromAxisAngle(X, t), ry = (o, t) => o.setFromAxisAngle(Y, t), rz = (o, t) => o.setFromAxisAngle(Z, t);
 
@@ -73,7 +73,7 @@ export function createRig({ scene, U }) {
   function update(dt, time) {
     if (!A) return; const s = rig.size, ease = (k, r) => { now[k] += (want[k] + (add[k] || 0) - now[k]) * (1 - Math.exp(-dt * r)); };
     const spring = (x, v, to, w) => { const o = x - to, m = (v + w * o) * dt, e = Math.exp(-w * dt); out[0] = to + (o + m) * e; out[1] = (v - w * m) * e; return out; }; // sets off gently, arrives gently, never overshoots
-    for (const k in EASE) { spring(now[k], speedOf[k] || 0, want[k] + (add[k] || 0), EASE[k]); now[k] = out[0]; speedOf[k] = out[1]; } ease('hold', 14); ease('flickL', 30); ease('flickR', 30);
+    for (const k in EASE) { spring(now[k], speedOf[k] || 0, want[k] + (add[k] || 0), EASE[k]); now[k] = out[0]; speedOf[k] = out[1]; } ease('hold', 22); ease('out', 22); ease('flickL', 30); ease('flickR', 30);
     spring(crouch, crouchV, rig.press ? 0.17 : 0, 24); [crouch, crouchV] = out; sinkV += (-sink * 230 - sinkV * 17) * dt; sink = clamp(sink + sinkV * dt, -0.2, 0.08);
     group.position.copy(rig.pos); group.quaternion.copy(ry(q1, rig.yaw)); group.scale.setScalar(s); group.updateMatrixWorld(); inv.copy(group.matrixWorld).invert();
     U.uScale.value = s; U.uTime.value = time;
@@ -101,7 +101,9 @@ export function createRig({ scene, U }) {
     const nod = moving * wave2 * 0.03 * (1 - run) + br * 0.012, Q = (yaw, pit) => ry(q1, yaw).multiply(rx(q2, pit));
     joint('neck1', 'chest', q1.copy(q[I.chest]).slerp(Q(hy * 0.25, np * 0.4 + nod).clone(), 0.75).clone()); joint('neck2', 'neck1', Q(hy * 0.6, np + nod).clone());
     joint('head', 'neck2', Q(hy, hp + np * 0.12).clone().multiply(rz(new THREE.Quaternion(), now.headRoll + W(0) * 0.55)));
-    const deep = A.muz.z + A.R * 0.02 - A.lips.hinge - A.R * 0.12, held = Math.min(1, now.hold * 40), bite = 1.45 * Math.asin(Math.min(now.hold / s, A.R * 0.34) / deep); // a ball between the lips: how far from the hinge, and the angle that just holds it
+    // a ball between the front teeth: its middle sits out past the lower lip. Under the upper lip (over and under: how far the lips are from the hinge), and the jaw opens until the lower one touches it
+    const r = now.hold / s, held = Math.min(1, now.hold * 40), over = A.muz.z + A.R * 0.41 - A.lips.hinge, under = A.muz.z + A.R * 0.21 - A.lips.hinge, half = A.lips.gape / 2; gripZ = under + r * now.out;
+    const lip = Math.min(gripZ, over); gripY = lip * half - Math.sqrt(Math.max(0, r * r - (gripZ - lip) ** 2)); const bite = half + Math.atan2(Math.sqrt(Math.max(0, r * r - (gripZ - under) ** 2)) - gripY, under);
     const gape = THREE.MathUtils.lerp(Math.min(1, now.mouth + (want.jaw || 0) * 0.55) * 0.62 - 0.05, bite, held) - A.lips.gape; joint('jaw', 'head', q1.copy(q[I.head]).multiply(rx(q2, gape)));
     // the corners of the mouth sit halfway between skull and jaw, and a smile pulls them up and out
     for (const [n, x] of [['lipL', 1], ['lipR', -1]]) { const i = I[n]; q[i].copy(q[I.head]).multiply(rx(q2, gape / 2)); p[i].copy(rest[i]).sub(rest[I.jaw]).applyQuaternion(q[i]).add(p[I.jaw]).add(a.set(x * 0.05, 0.2, -0.08).multiplyScalar(A.R * clamp(Math.max(now.smile, now.grin), -0.6, 1)).applyQuaternion(q[I.head])); }
@@ -144,12 +146,12 @@ export function createRig({ scene, U }) {
     const open = clamp(now.lids * (1 - sh), 0, 1.2), lo = clamp(now.lids * (1 - sh * 0.7), 0, 1), sm = clamp(now.smile, 0, 1); for (const l of lids) { const w = clamp(now.wink * l.x, 0, 1), m = Math.max(sm, w); l.g.rotation.x = l.up > 0 ? THREE.MathUtils.lerp(-open * 0.86, -0.3, m) : THREE.MathUtils.lerp(lo * 0.9, -0.3, m); } // smiling pushes the lower lids up, so the eyes curve like ^ ^
     dartT -= dt; if (dartT < 0) { dartT = 0.6 + Math.random() * 2; dart.set((Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.07, 0); }
     for (const E of eyes) { if (want.look) a.copy(want.look); else a.copy(head).addScaledVector(b.set(0, 0, 1).applyQuaternion(q[I.head]).applyQuaternion(group.quaternion), 3); E.o.worldToLocal(a).normalize(); a.add(dart); if (a.z < 0.8) { a.z = 0; a.normalize().multiplyScalar(0.6); a.z = 0.8; } E.m.uniforms.uLook.value.lerp(a, Math.min(1, dt * 22)).normalize(); E.m.uniforms.uPupil.value = now.pupil; }
-    grip.set(0, A.lips.mid(0) + Math.sin(A.lips.gape / 2 - bite * 0.46) * deep, A.lips.hinge + Math.cos(A.lips.gape / 2 - bite * 0.46) * deep).sub(rest[I.head]).applyMatrix4(bones[I.head].matrixWorld);
+    grip.set(0, A.lips.mid(0) + gripY, A.lips.hinge + gripZ).sub(rest[I.head]).applyMatrix4(bones[I.head].matrixWorld);
     mouth.copy(A.mouth).sub(rest[I.head]).applyMatrix4(bones[I.head].matrixWorld); head.copy(A.H).sub(rest[I.head]).applyMatrix4(bones[I.head].matrixWorld);
     for (const t of balls) { t.p.copy(t.o).applyMatrix4(bones[t.i].matrixWorld); t.r = t.r0 * s; }
   }
   const lids0 = new THREE.Color();
-  const rig = { group, tintLids(c) { lids0.set(0x2297a3).lerp(new THREE.Color(0x1a4d80), A.a); lidMat.color.copy(c || lids0); underMat.color.copy(lidMat.color); }, pos: V(), yaw: 0, size: 0.3, vel, vy: 0, air: false, want, now, mouth, grip, get gripR() { return A.R * 0.34 * rig.size; }, head, balls, bones, I, wear, update, onStep: null, short: 0, get anatomy() { return A; }, get headBone() { return bones[I.head]; },
+  const rig = { group, tintLids(c) { lids0.set(0x2297a3).lerp(new THREE.Color(0x1a4d80), A.a); lidMat.color.copy(c || lids0); underMat.color.copy(lidMat.color); }, pos: V(), yaw: 0, size: 0.3, vel, vy: 0, air: false, want, now, mouth, grip, head, balls, bones, I, wear, update, onStep: null, short: 0, get anatomy() { return A; }, get headBone() { return bones[I.head]; },
     pose(o) { Object.assign(want, { ...WANT, look: want.look, reach: null }, o); }, snap() { for (const f of feet) { f.fresh = true; f.held = f.heldV = 0; } lastYaw = rig.yaw; Object.assign(now, want); for (const k in speedOf) speedOf[k] = 0; sink = sinkV = crouch = crouchV = surge = pace = bank = 0; },
     add, press: false, bump(v) { sinkV += v; }, place(n, x, y, z, o) { return o.set(x, y, z).applyQuaternion(q[I[n]]).add(p[I[n]]); } };
   return rig;
