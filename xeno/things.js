@@ -10,6 +10,7 @@
 //   things.coin(hand)     a crystal out of the jar, on its way to the Maker (maker.js);  things.spent = () => how many he has used
 //   things.owed   crystals still on their way to the jar;  things.gem   their shape and material
 //   things.tidy()         fruit and orb go straight back to their places
+//   things.recall()       orb and disc fly back to the stand, wherever they are;  things.pointStand(ray) is the stand under the pointer
 //   things.onThrow(item, speed)  things.onTake(item) taken from the creature's mouth
 import * as THREE from 'three';
 export const FOOD = { gold: 0xffb52e, blue: 0x3f8cff, pink: 0xff4fa8 }, RIPE = ['gold', 'blue']; // pink has no power yet: a closed bud
@@ -28,7 +29,7 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
   for (let i = 0; i < 9; i++) { const q = i * 2.4, g = new THREE.SphereGeometry(1, 10, 6); g.scale(0.035, 0.006, 0.1); g.translate(0, 0, 0.1); const p = g.attributes.position; for (let k = 0; k < p.count; k++) p.setY(k, p.getY(k) - p.getZ(k) ** 2 * 2.2 + p.getZ(k) * (0.5 + (i % 3) * 0.35)); g.rotateY(q); g.translate(0, (i % 3) * 0.03, 0); g.computeVertexNormals(); parts.push(g); }
   for (const g of parts) stems.add(new THREE.Mesh(g, green)); mergeInto(stems, green);
   // ---- the toy stand and the crystal jar
-  const stand = new THREE.Group(); stand.position.copy(P.stand); scene.add(stand); const post = lathe([[0, 0], [0.15, 0], [0.13, 0.04], [0.045, 0.1], [0.04, 0.55], [0.09, 0.64], [0.1, 0.67], [0.08, 0.675], [0, 0.63]], dark); stand.add(post); const cup = new THREE.Mesh(new THREE.TorusGeometry(0.096, 0.006, 6, 36), glowBand(0x8f7bff)); cup.rotation.x = Math.PI / 2; stand.add(cup);
+  const stand = new THREE.Group(); stand.position.copy(P.stand); scene.add(stand); const post = lathe([[0, 0], [0.15, 0], [0.13, 0.04], [0.045, 0.1], [0.04, 0.55], [0.09, 0.64], [0.1, 0.67], [0.08, 0.675], [0, 0.63]], dark); stand.add(post); const cup = new THREE.Mesh(join([new THREE.TorusGeometry(0.096, 0.006, 6, 36).rotateX(Math.PI / 2), new THREE.SphereGeometry(0.042, 18, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 1).translate(0, -0.038, 0)].map(g => g.toNonIndexed())), glowBand(0x8f7bff)); { const n = cup.geometry.attributes.normal, l = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) l.fill(0.3 + 0.75 * Math.max(0, n.getX(i) * -0.45 + n.getY(i) * 0.7 + n.getZ(i) * 0.55) ** 1.5, i * 3, i * 3 + 3); cup.geometry.setAttribute('color', new THREE.BufferAttribute(l, 3)); cup.material.vertexColors = true; } stand.add(cup); // lit from his side, so it looks round. The ring, and in the empty bowl a button that calls the toys back
   const jar = new THREE.Group(); jar.position.copy(P.jar); scene.add(jar); const foot = lathe([[0, 0], [0.13, 0], [0.11, 0.04], [0.05, 0.1], [0.05, 0.45], [0.1, 0.52], [0.105, 0.55], [0, 0.55]], dark); jar.add(foot);
   const glass = lathe([[0.085, 0], [0.1, 0.05], [0.1, 0.19], [0.085, 0.23]], new THREE.MeshStandardMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.2, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false })); jar.add(glass);
   const gem = new THREE.CylinderGeometry(0.4, 0.75, 1.1, 6).toNonIndexed(); gem.translate(0, 0.35, 0); const tipG = new THREE.ConeGeometry(0.4, 0.5, 6).toNonIndexed(); tipG.translate(0, 1.15, 0); const gemG = join([gem, tipG]); gemG.computeVertexNormals();
@@ -49,7 +50,7 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
   const orb = add({ kind: 'orb', color: 0xff7a2e, r: 0.062, time: { value: 0 }, mesh: new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), orbM), state: 'rest', toy: 'orb' }); let active = orb;
   const addDisc = (mesh, from) => { const o = add({ kind: 'orb', color: 0x7dffe0, r: 0.085, mesh, state: 'rest', toy: 'disc', curve: 0, bend: 0, was: V() }); if (from) { o.pos.copy(from); o.state = 'hover'; o.at = from.clone(); } else seat(o, o.pos); return o; };
   function coin(h) { const o = add({ kind: 'coin', color: 0x7fe8ff, r: 0.03, mesh: new THREE.Mesh(gemG, gemMat), state: 'held', hand: h }); o.mesh.material = gemMat.clone(); o.mesh.material.onBeforeCompile = gemMat.onBeforeCompile; o.mesh.material.color.set(o.color); jarAt(o.pos); return o; }
-  const jarAt = (out) => out.copy(P.jar).setY(foot.scale.y * 0.55 + 0.12), remove = (o) => { o.state = 'gone'; scene.remove(o.mesh); o.mesh.material.dispose(); items.splice(items.indexOf(o), 1); };
+  const jarAt = (out) => out.copy(P.jar).setY(foot.scale.y * 0.55 + 0.12), remove = (o) => { if (o === active) active = orb; o.state = 'gone'; scene.remove(o.mesh); o.mesh.material.dispose(); items.splice(items.indexOf(o), 1); };
   function shed(from, color, size = 0) { // size: how big it already is, when it comes off the tail
     const mesh = new THREE.Mesh(gemG, gemMat.clone()); mesh.material.onBeforeCompile = gemMat.onBeforeCompile; mesh.material.color.set(color); const c = add({ kind: 'crystal', color, r: 0.03, mesh, state: 'pop' }); c.size0 = size; c.pos.copy(from); c.from = from.clone(); c.to = V((Math.random() - 0.5) * 0.5, eye - 0.38, -0.48 - Math.random() * 0.08); snd.play('crystal', { at: from }); motes.puff(from, { n: 14, color, speed: 0.4, size: 0.02 }); return c; }
 
@@ -58,6 +59,15 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
   function collect(o) { o.state = 'gone'; scene.remove(o.mesh); o.mesh.material.dispose(); items.splice(items.indexOf(o), 1); setCount(count + 1, o.color); api.onCrystal?.(o); }
   function eat(o) { o.state = 'rest'; o.scale = 0; o.t = 0; o.hand && (o.hand.holding = null); o.hand = null; o.vel.set(0, 0, 0); seat(o, o.pos); }
   function tidy() { for (const o of items) { if ((o.kind !== 'fruit' && o.kind !== 'orb') || o.state === 'rest') continue; if (o.hand) o.hand.holding = null; o.hand = null; o.state = 'rest'; o.vel.set(0, 0, 0); seat(o, o.pos); } }
+  // ---- the stand calls its toys back: a tap on a screen, a fingertip in the headset
+  const CUP = new THREE.Color(0x8f7bff), CALL = new THREE.Color(0xffb02e), ball = new THREE.Sphere(); let called = 0, wasIn = [];
+  const isOut = (o) => o.kind === 'orb' && (o.state === 'free' || o.state === 'hover' || o.state === 'mouth');
+  function recall() { const list = items.filter(isOut); called = 1; snd.play('button', { at: cup.getWorldPosition(a) }); for (const o of list) { motes.puff(o.pos, { n: 14, color: o.color, speed: 0.4, size: 0.018 }); o.state = 'home'; o.t = o.still = 0; o.vel.set(0, 1, 0); } return list.length; }
+  function pointStand(ray) { let d = 9; for (const [y, r] of [[-0.03, 0.105], [-0.16, 0.075], [-0.28, 0.065], [-0.4, 0.065]]) { ball.set(a.copy(P.stand).setY(cup.position.y + y), r); if (ray.intersectSphere(ball, b)) d = Math.min(d, b.distanceTo(ray.origin)); } return d < 2 ? { kind: 'stand', p: a.copy(P.stand).setY(cup.position.y - 0.02).clone(), d } : null; }
+  function calling(dt, hands, mode) {
+    const far = items.some(o => isOut(o) && o.t > 1.2); called = Math.max(0, called - dt * 2.5); cup.material.color.copy(CUP).lerp(CALL, far ? 0.65 + 0.35 * Math.sin(clock * 4) : 0).multiplyScalar(1 + called * 1.5); // it glows gold while a toy is out
+    if (mode === 'vr') for (const h of hands) { const inside = h.on && !h.holding && [h.tip, ...h.points].some(p => Math.hypot(p.x - P.stand.x, p.z - P.stand.z) < 0.095 && p.y > cup.position.y - 0.3 && p.y < cup.position.y + 0.01); if (inside && !wasIn[h.i] && far && h.vel.length() < 1.5) { recall(); buzz(h, 0.6, 40); } wasIn[h.i] = inside; }
+  }
   const drop = (o) => { const h = o.hand; o.hand = null; h.holding = null; };
 
   function glide(o, dt) { // the disc: flies flat and far, and bends the way he swung it
@@ -67,7 +77,7 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
   const flat = (o) => { if (o.toy !== 'disc') return; if (o.state === 'free') { const v = o.vel, l = Math.hypot(v.x, v.z) || 1, k = (o.curve || 0) * 0.4; o.mesh.rotation.set(v.z / l * 0.1 - v.x / l * k, o.turn, -v.x / l * 0.1 - v.z / l * k, 'ZXY'); } else if (o.state === 'rest' || o.state === 'home') o.mesh.rotation.set(1.25, 0, 0, 'YXZ'); else if (o.state === 'hover') o.mesh.rotation.set(0.7, clock, 0, 'YXZ'); else if (o.state === 'mouth') o.mesh.rotation.set(0.1, 0, 0); };
 
   function update(dt, hands, mode) {
-    clock += dt; orb.time.value = clock;
+    clock += dt; orb.time.value = clock; calling(dt, hands, mode);
     for (const h of hands) {
       let near = null, nd = 9; if (h.on && !h.holding) for (const o of items) { if (o.state === 'held' || o.state === 'fly' || o.scale < 0.7) continue; const d = Math.min(h.tip.distanceTo(o.pos), h.palm.distanceTo(o.pos)) - o.r; if (d < nd) { nd = d; near = o; } }
       if (near?.kind === 'crystal' && nd < 0.05 && near.state !== 'pop') { near.state = 'home'; near.t = 0; near.vel.set(0, 0.6, 0); snd.play('crystalGet', { at: near.pos }); buzz(h, 0.6, 50); motes.puff(near.pos, { n: 10, color: near.color }); near = null; }
@@ -92,5 +102,5 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
       flat(o); if (!o.size) o.mesh.scale.setScalar(Math.max(0.0001, o.kind === 'coin' ? 0.036 : o.kind === 'crystal' ? (o.size0 && o.state === 'pop' ? THREE.MathUtils.lerp(o.size0, 0.036, Math.min(1, o.t)) : 0.036 * Math.min(1, o.t * 4 + (o.state === 'pop' ? 0 : 1))) : o.r * o.scale * o.squash * (api.beckon === o.kind && o.state === 'rest' ? 1.08 + 0.12 * Math.sin(clock * 5) : 1)));
     }
   }
-  const api = { gem: { geometry: gemG, material: gemMat }, coming: 0, get owed() { return api.coming + items.filter(o => o.kind === 'crystal').length; }, items, add, addDisc, coin, remove, jarAt, set spent(f) { spent = f; setCount(count); }, get orb() { return active; }, plant, P, setEye, setCount, shed, eat, tidy, update, seat, fling: () => {}, onCrystal: null, onThrow: null, onTake: null, get count() { return count; } }; setEye(eye); setCount(0); return api;
+  const api = { gem: { geometry: gemG, material: gemMat }, coming: 0, get owed() { return api.coming + items.filter(o => o.kind === 'crystal').length; }, items, add, addDisc, coin, remove, jarAt, set spent(f) { spent = f; setCount(count); }, get orb() { return active; }, plant, P, setEye, setCount, shed, eat, tidy, recall, pointStand, update, seat, fling: () => {}, onCrystal: null, onThrow: null, onTake: null, get count() { return count; } }; setEye(eye); setCount(0); return api;
 }
