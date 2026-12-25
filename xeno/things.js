@@ -1,9 +1,10 @@
-// Xeno: the things you can pick up: glowing fruit on a little plant (left), the zero-g toy orb on its stand (right),
+// Xeno: the things you can pick up: glowing fruit on a little plant, the zero-g toy orb on its stand (stations.js moves both),
 // and the crystals the creature sheds, which fly into a jar. Things fall slowly in here, and nothing gets lost: whatever is left
 // lying around floats back to its place.
 //   const things = createThings({ scene, motes, snd, buzz })
 //   things.beckon = 'fruit' | 'orb' | null   that kind swells and sparkles, to say 'pick me up'
 //   things.setEye(y)      sets every height to suit whoever is playing
+//   things.place('plant' | 'stand' | 'jar', x, z, lift)   where each one stands (lift: its foot is up on the pad's ring);  things.stands   [{ x, z, r }] what Xeno walks round
 //   things.items          { kind: 'fruit' | 'orb' | 'crystal', color, pos, vel, r, state: 'rest' | 'held' | 'free' | 'hover' | 'mouth' | 'home' | 'gone', hand }
 //   things.shed(from, color)   a crystal pops out, and present.js brings it to him;  things.onCrystal = () => {} when it is collected
 //   things.orb            the toy in play: the orb, or the glide disc once he has thrown that (things.addDisc())
@@ -45,8 +46,10 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
     const mesh = new THREE.Mesh(gemG, gemMat.clone()); mesh.material.onBeforeCompile = gemMat.onBeforeCompile; mesh.material.color.set(color); const c = add({ kind: 'crystal', color, r: 0.03, mesh, state: 'pop' }); c.size0 = size; mesh.scale.setScalar(Math.max(0.0001, size)); c.pos.copy(from); c.from = from.clone(); snd.play('crystal', { at: from }); motes.puff(from, { n: 14, color, speed: 0.4, size: 0.02 }); return c; }
 
   const seat = (o, out) => o.seat ? o.seat(out) : o.toy === 'disc' ? out.set(P.stand.x - 0.03, cup.position.y - 0.13, P.stand.z + 0.13) : o.kind === 'fruit' ? out.copy(slots[o.slot]).add(plant.position).setY(slots[o.slot].y + stems.position.y) : o.kind === 'orb' ? out.set(P.stand.x, cup.position.y + 0.06 + Math.sin(clock * 1.7) * 0.008, P.stand.z) : out.copy(P.jar).setY(foot.scale.y * 0.55 + 0.2);
-  function setEye(y) { eye = y; const p = Math.max(0.35, y - 0.74), k = p / 0.52; pot.scale.y = k; stems.position.y = p; const s = Math.max(0.4, y - 0.58); post.scale.y = s / 0.67; cup.position.y = s; const f = Math.max(0.3, y - 0.86); foot.scale.y = f / 0.55; glass.position.y = f; pile.position.y = f; tag.position.set(0, f + 0.29, 0); tag.lookAt(0, y, 0); }
+  function setEye(y) { eye = y; stems.position.y = Math.max(0.35, y - 0.74); cup.position.y = Math.max(0.4, y - 0.58); feet(); const f = Math.max(0.3, y - 0.86); foot.scale.y = f / 0.55; glass.position.y = f; pile.position.y = f; tag.position.set(0, f + 0.29, 0); tag.lookAt(0, y, 0); }
   function collect(o) { o.state = 'gone'; scene.remove(o.mesh); o.mesh.material.dispose(); items.splice(items.indexOf(o), 1); setCount(count + 1, o.color); api.onCrystal?.(o); }
+  const up = { plant: 0, stand: 0 }; const feet = () => { for (const [m, k, h] of [[pot, 'plant', 0.52], [post, 'stand', 0.67]]) { m.position.y = up[k]; m.scale.y = ((m === pot ? stems : cup).position.y - up[k]) / h; } };
+  function place(what, x, z, lift = 0) { if (what in up && up[what] !== lift) { up[what] = lift; feet(); } P[what].x = x; P[what].z = z; ({ plant, stand, jar })[what].position.set(x, 0, z); if (what === 'jar') tag.lookAt(0, eye, 0); }
   function eat(o) { o.state = 'rest'; o.scale = 0; o.t = 0; o.hand && (o.hand.holding = null); o.hand = null; o.vel.set(0, 0, 0); seat(o, o.pos); }
   function tidy() { for (const o of items) { if ((o.kind !== 'fruit' && o.kind !== 'orb') || o.state === 'rest') continue; if (o.hand) o.hand.holding = null; o.hand = null; o.state = 'rest'; o.vel.set(0, 0, 0); seat(o, o.pos); } }
   // ---- the stand calls its toys back: a tap on a screen, a fingertip in the headset
@@ -92,5 +95,5 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
       flat(o); if (!o.size) o.mesh.scale.setScalar(Math.max(0.0001, o.kind === 'coin' ? 0.036 : o.r * o.scale * o.squash * (api.beckon === o.kind && o.state === 'rest' ? 1.08 + 0.12 * Math.sin(clock * 5) : 1)));
     }
   }
-  const api = { gem: { geometry: gemG, material: gemMat }, coming: 0, get owed() { return api.coming + items.filter(o => o.kind === 'crystal').length; }, items, add, addDisc, coin, remove, jarAt, set spent(f) { spent = f; setCount(count); }, get orb() { return active; }, collect, get waiting() { return items.find(o => o.kind === 'crystal' && o.state === 'hover') || null; }, plant, P, setEye, setCount, shed, eat, tidy, recall, pointStand, update, seat, fling: () => {}, onCrystal: null, onThrow: null, onTake: null, get count() { return count; } }; setEye(eye); setCount(0); return api;
+  const api = { gem: { geometry: gemG, material: gemMat }, coming: 0, get owed() { return api.coming + items.filter(o => o.kind === 'crystal').length; }, items, add, addDisc, coin, remove, jarAt, set spent(f) { spent = f; setCount(count); }, get orb() { return active; }, collect, get waiting() { return items.find(o => o.kind === 'crystal' && o.state === 'hover') || null; }, plant, P, place, stands: [], setEye, setCount, shed, eat, tidy, recall, pointStand, update, seat, fling: () => {}, onCrystal: null, onThrow: null, onTake: null, get count() { return count; } }; setEye(eye); setCount(0); return api;
 }

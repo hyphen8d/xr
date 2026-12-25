@@ -1,7 +1,7 @@
 // Xeno's room: everything that grows. The great lantern tree over the nest, vines on the window, moss tufts, plants at the walls.
 // Each function adds to shared builders: B.bark (wood), B.leaf (leaves, swaying), B.glow (what shines), and L (halos and baked light).
 import * as THREE from 'three';
-import { CX, CZ, D2R, TAU, CH, WIN, V, col, lerpC, mix, clamp, smooth, rnd, rr, wall, mossAt } from './shipkit.js';
+import { CX, CZ, R, H, D2R, TAU, CH, WIN, V, col, lerpC, mix, clamp, smooth, rnd, rr, wall, mossAt } from './shipkit.js';
 import { LEAF } from './shippaint.js';
 
 const { sin, cos, abs, max, min, pow, sqrt, PI } = Math;
@@ -40,10 +40,11 @@ export function growTree(B, L, open) { // behind the nest, reaching out over it
   const b3 = bough(T(0.92), [V(-5.0, 3.9, -3.2), V(-5.3, 4.1, -1.8), V(-5.0, 3.8, -0.6)], 0.14, 8);         // along the left wall
   const b4 = bough(b1(0.35), [V(-2.6, 4.7, -2.4), V(-2.7, 4.6, -1.2)], 0.09, 5);
   bough(b2(0.3), [V(-2.6, 4.1, -5.4), V(-1.8, 3.9, -4.9)], 0.08, 5);
+  const inside = (p) => pow(Math.hypot(p.x - CX, p.z - CZ) / (R - 0.4), 4) + pow(max(0, p.y) / (H - 0.35), 4) < 1; // clear of the walls, the roof and their ribs
   for (const [p, r] of clusters) { // leaves: coral outside, gold where the light comes through
     const ph = rnd() * TAU, warm = rnd(); for (let i = 0; i < 32; i++) {
-      const a = rnd() * TAU, u = rr(-0.75, 1), q = sqrt(1 - u * u), d = V(cos(a) * q, u * 0.7, sin(a) * q), at = p.clone().addScaledVector(d, r * rr(0.55, 1)); d.y -= 0.55; d.normalize();
-      leaf(B.leaf, at, d, rr(0.16, 0.27), rr(0.05, 0.075), lerpC(lerpC(col(0xd64a7a), col(0xff8f7a), warm), col(0xffcf8a), rnd() * 0.6 + (u < -0.2 ? 0.15 : 0)), 0.8 + rr(0, 0.35), ph + rnd(), 0.05); } }
+      const a = rnd() * TAU, u = rr(-0.75, 1), q = sqrt(1 - u * u), d = V(cos(a) * q, u * 0.7, sin(a) * q), at = p.clone().addScaledVector(d, r * rr(0.55, 1)); d.y -= 0.55; d.normalize(); const len = rr(0.16, 0.27), wide = rr(0.05, 0.075), c = lerpC(lerpC(col(0xd64a7a), col(0xff8f7a), warm), col(0xffcf8a), rnd() * 0.6 + (u < -0.2 ? 0.15 : 0)), sway = 0.8 + rr(0, 0.35), f = ph + rnd();
+      if (inside(at) && inside(at.clone().addScaledVector(d, len * 1.1))) leaf(B.leaf, at, d, len, wide, c, sway, f, 0.05); } }
   // lanterns: the biggest one right over the nest
   const hang = (P, v, drop, r, t = C.honey) => { const at = lantern(B, L, P(v), drop, r, t, rnd() * TAU, 0.35); L.light(at, t, r * 4.6); return at; };
   hang(b1, 0.52, 1.35, 0.17); hang(b1, 0.7, 0.75, 0.1); hang(b1, 0.86, 1.05, 0.12, C.amber); hang(b1, 0.98, 0.6, 0.085); hang(b1, 0.3, 0.9, 0.11, C.amber);
@@ -99,10 +100,10 @@ function caps(B, L, x, z, s, n, tint) { // mushrooms with lit gills
   }
   L.light(V(x, 0.35 * s, z), tint, 0.25 * s);
 }
-export function growPlants(B, L) { // [degrees from the window, metres in from the wall, kind, size]; the wall at 95..116 stays free
+export function growPlants(B, L) { // [degrees from the window, metres in from the wall, kind, size]; the wall at 95..116 stays free. Keep leaves off walls, ribs and each other: node tools/xenoplants.cjs
   for (const [d, inn, k, s] of [
-    [-33, 0.75, 'cap', 0.8], [-24, 0.65, 'frond', 0.55], [-12, 0.6, 'cap', 0.5], [14, 0.6, 'frond', 0.5], [26, 0.6, 'cap', 0.7], [37, 0.65, 'frond', 0.8], [48, 0.8, 'bell', 1.3],
-    [90, 0.75, 'bell', 1.05], [122, 0.75, 'frond', 1.2], [133, 0.8, 'bell', 1.5], [-76, 0.8, 'frond', 1.0], [-84, 0.75, 'cap', 1.0], [-103, 0.8, 'bell', 1.45], [-113, 0.75, 'frond', 1.1], [-131, 0.75, 'cap', 1.1], [-144, 0.8, 'frond', 1.2], [150, 0.8, 'frond', 1.0], [-169, 0.8, 'bell', 1.35],
+    [-33, 0.75, 'cap', 0.8], [-24, 0.65, 'frond', 0.55], [-12, 0.85, 'cap', 0.5], [14, 0.6, 'frond', 0.5], [26, 0.9, 'cap', 0.7], [37, 1.0, 'frond', 0.8], [48, 0.8, 'bell', 1.3],
+    [90, 1.15, 'bell', 1.05], [122, 1.15, 'frond', 1.2], [133, 0.8, 'bell', 1.5], [-76, 1.05, 'frond', 1.0], [-84, 1.05, 'cap', 1.0], [-103, 0.8, 'bell', 1.45], [-113, 1.1, 'frond', 1.1], [-131, 0.75, 'cap', 1.1], [-144, 1.1, 'frond', 1.2], [150, 0.8, 'frond', 1.0], [-169, 1.1, 'bell', 1.35],
   ]) {
     const p = wall(d * D2R, 0, inn);
     if (k === 'bell') { bells(B, L, p.x, p.z, s, 5, d % 2 ? col(0xffc48e) : C.lilac); fronds(B, p.x, p.z, s * 0.4, 6, C.deep, C.moss); }
