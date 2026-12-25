@@ -198,6 +198,7 @@ function createAudio() {
     land(o) { const g = spot(o, 0.8), v = mix(0.35, 1, size); note(g, 'sine', deep(190, 90), deep(90, 36), mix(0.12, 0.4, size), v); puff(g, 'lowpass', deep(1300, 600), 160, mix(0.08, 0.3, size), v * 0.7); },
     dig(o) { const g = spot(o, 0.6), k = deep(1.2, 0.6); for (let i = 0; i < 3; i++) puff(g, 'bandpass', rnd(700, 1100) * k, 420 * k, 0.09, 0.55 * o.power, i * 0.05, 0.9, 0.02); },
     brush(o) { const g = spot(o, 0.4); puff(g, 'bandpass', rnd(1500, 2400), 900, 0.08, 0.35, 0, 0.8, 0.02); },
+    clap(o) { const g = spot(o, 1.3), k = deep(1.1, 0.8); for (const w of [0, 0.011, 0.02]) puff(g, 'bandpass', 1500 * k, 1000 * k, 0.03, 1.8, w, 0.9); puff(g, 'highpass', 2600, 2000, 0.05, 0.5, 0.02); note(g, 'sine', 230 * k, 110 * k, 0.08, 0.7); bell(g, 1318.5, 0.8, 0.12, 0.05); bell(g, 1760, 0.9, 0.1, 0.12); }, // a high five that lands
     grab(o) { const g = spot(o, 0.4); puff(g, 'bandpass', 900, 1500, 0.05, 0.4, 0, 1.2); note(g, 'triangle', 330, 440, 0.09, 0.35); },
     throw(o) { const g = spot(o, 0.7); puff(g, 'bandpass', 500, mix(1100, 2200, o.power), 0.26, mix(0.4, 0.8, o.power), 0, 1.4, 0.06); note(g, 'sine', 300, 520, 0.25, 0.16, 0.02, 0.05); },
     bounce(o) { const g = spot(o, 0.6), v = mix(0.12, 0.75, o.power), k = rnd(0.96, 1.05); note(g, 'sine', 330 * k, 210 * k, 0.16, v); note(g, 'triangle', 660 * k, 590 * k, 0.1, v * 0.35); puff(g, 'lowpass', 1400, 400, 0.03, v * 0.6); },

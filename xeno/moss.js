@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), N = 15, LAST = 3, GAP = 0.055; // GAP: seconds between two tufts, so one swipe isn't all of it
-export const MOSS = 0x9fc04a;
+export const MOSS = 0x8cc65a;
 
 function tuft() { // a cushion of short, soft leaves around a dark middle
-  const pos = [], nor = [], col = [], n = V(), side = V(), out = V(), p = V(), c = new THREE.Color(), dark = new THREE.Color(0x4a6322), mid = new THREE.Color(0x9db53c), light = new THREE.Color(0xf0ee8e), put = (q, m, k) => { pos.push(q.x, q.y, q.z); nor.push(m.x, m.y, m.z); c.copy(dark).lerp(mid, Math.min(1, k * 2)).lerp(light, Math.max(0, k * 2 - 1)); col.push(c.r, c.g, c.b); };
+  const pos = [], nor = [], col = [], n = V(), side = V(), out = V(), p = V(), c = new THREE.Color(), dark = new THREE.Color(0x1d5a4c), mid = new THREE.Color(0x4fc05c), light = new THREE.Color(0xc8f58c), put = (q, m, k) => { pos.push(q.x, q.y, q.z); nor.push(m.x, m.y, m.z); c.copy(dark).lerp(mid, Math.min(1, k * 2)).lerp(light, Math.max(0, k * 2 - 1)); col.push(c.r, c.g, c.b); };
   const P = new THREE.IcosahedronGeometry(0.8, 0).attributes.position; for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); put(p, n.copy(p).normalize(), 0.12); }
-  for (let i = 0; i < 64; i++) { const y = 1 - (i + 0.5) / 64 * 2, q = i * 2.4, r = Math.sqrt(1 - y * y), w = 0.17 + (i % 4) * 0.03, l = 0.95 + (i * 5 % 7) * 0.05; n.set(Math.cos(q) * r, y, Math.sin(q) * r); side.set(Math.sin(i * 1.7), Math.cos(i * 2.3), Math.sin(i * 3.1)).cross(n).normalize(); out.copy(n).cross(side).multiplyScalar(0.32); // each leaf leans over its neighbour
+  for (let i = 0; i < 88; i++) { const y = 1 - (i + 0.5) / 88 * 2, q = i * 2.4, r = Math.sqrt(1 - y * y), w = 0.12 + (i % 4) * 0.025, l = 0.95 + (i * 5 % 7) * 0.05; n.set(Math.cos(q) * r, y, Math.sin(q) * r); side.set(Math.sin(i * 1.7), Math.cos(i * 2.3), Math.sin(i * 3.1)).cross(n).normalize(); out.copy(n).cross(side).multiplyScalar(0.32); // each leaf leans over its neighbour
     put(p.copy(n).multiplyScalar(0.68).addScaledVector(side, -w), n, 0.3); put(p.copy(n).multiplyScalar(0.68).addScaledVector(side, w), n, 0.36); put(p.copy(n).multiplyScalar(l).add(out), n, 0.75 + (i % 3) * 0.12); }
   const g = new THREE.BufferGeometry(); for (const [k, l] of [['position', pos], ['normal', nor], ['color', col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(l, 3)); return g;
 }
@@ -22,7 +22,7 @@ export function createMoss({ motes, snd, buzz }) {
   mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); }; // leaves are lit the same from both sides
   function wrap(o) {
     const m = new THREE.InstancedMesh(geo, mat, N), list = []; m.frustumCulled = false; o.mesh.add(m); o.r = 0.05; o.bare = 0;
-    for (let i = 0; i < N; i++) { const y = 1 - (i + 0.5) / N * 2, q = i * 2.4, r = Math.sqrt(1 - y * y); list.push({ p: V(Math.cos(q) * r * 0.6, 0.32 + y * 0.72, Math.sin(q) * r * 0.6), v: V(), s: 0.36 + (i * 7 % 5) * 0.035, turn: i * 1.7, off: 0 }); m.setColorAt(i, new THREE.Color().setHSL(0.2 + (i * 3 % 7) * 0.008, 0.25, 0.72 + (i % 4) * 0.08)); }
+    for (let i = 0; i < N; i++) { const y = 1 - (i + 0.5) / N * 2, q = i * 2.4, r = Math.sqrt(1 - y * y); list.push({ p: V(Math.cos(q) * r * 0.6, 0.32 + y * 0.72, Math.sin(q) * r * 0.6), v: V(), s: 0.36 + (i * 7 % 5) * 0.035, turn: i * 1.7, off: 0 }); m.setColorAt(i, new THREE.Color().setHSL(i % 5 === 3 ? 0.78 : 0.22 + (i * 3 % 7) * 0.03, 0.4, 0.8 + (i % 4) * 0.06)); }
     o.moss = { m, list, wait: 0, left: N }; draw(o); return o;
   }
   function draw(o) { o.moss.list.forEach((t, i) => { d.position.copy(t.p); d.rotation.set(t.turn, t.turn * 2 + t.off * 3, t.off * 4); d.scale.setScalar(Math.max(0.0001, t.s * (1 - t.off))); d.updateMatrix(); o.moss.m.setMatrixAt(i, d.matrix); }); o.moss.m.instanceMatrix.needsUpdate = true; }

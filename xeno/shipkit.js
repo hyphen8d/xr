@@ -233,7 +233,7 @@ export function leafShade() { // blurry leaves, for the shadow of the vines on t
   for (let i = 0; i < 90; i++) { const x = rnd() * N, y = rnd() * N, a = rnd() * TAU, r = rr(9, 20), v = floor(rr(110, 255)); for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.ellipse(x + ox, y + oy, r, r * 0.42, a, 0, TAU); g.fill(); } }
   return tex(c, 1, false);
 }
-export function floorTexture(aniso, soft) { // curved planks with gold inlay, a patch of moss, and soft contact shadows
+export function floorTexture(aniso, soft) { // curved planks with gold inlay, the bed of the moss, and soft contact shadows
   const N = 2048, c = canvas(N, N), g = c.getContext('2d'), K = N / 15, ox = (CX + 7.5) * K, oz = (CZ + 10) * K, spin = 0.5;
   g.fillStyle = '#3a2430'; g.fillRect(0, 0, N, N);
   const pt = (r, a) => [ox + cos(a + spin * Math.log(r + 0.4)) * r * K, oz + sin(a + spin * Math.log(r + 0.4)) * r * K];
@@ -246,8 +246,8 @@ export function floorTexture(aniso, soft) { // curved planks with gold inlay, a 
     for (const r of [edges[k] + 0.13, edges[k + 1] - 0.13]) if (r > 0.5) for (const f of [0.18, 0.82]) { const [px, py] = pt(r, mix(a0, a1, f)); g.fillStyle = 'rgba(24,8,18,.8)'; g.beginPath(); g.arc(px, py + 1, 4.6, 0, TAU); g.fill(); g.fillStyle = '#d9a558'; g.beginPath(); g.arc(px, py, 3.2, 0, TAU); g.fill(); g.fillStyle = '#ffe2a8'; g.beginPath(); g.arc(px - 1, py - 1, 1.1, 0, TAU); g.fill(); } // brass pegs
   }
   for (const r of [4.7, 6.25]) { g.beginPath(); g.arc(ox, oz, r * K, 0, TAU); g.lineWidth = 15; g.strokeStyle = '#24101c'; g.stroke(); g.lineWidth = 7; g.strokeStyle = '#c98d42'; g.stroke(); g.lineWidth = 2; g.strokeStyle = '#ffdc9a'; g.stroke(); }
-  const mx = floor(4.8 * K), my = floor(6.4 * K), mw = floor(5.4 * K), mh = floor(5.4 * K), im = g.getImageData(mx, my, mw, mh); // moss with a ragged edge
-  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const X = (x + mx) / K - 7.5, Z = (y + my) / K - 10, m = mossAt(X, Z); if (m <= 0) continue; const q = noise(x / 2.2, y / 2.2) * 0.4 + noise(x / 6, y / 6) * 0.25 + noise(x / 18, y / 18) * 0.35, s = smooth(0, 0.12, m + (q - 0.5) * 0.14), k = (y * mw + x) * 4, v = 0.2 + q * 1.3, t = noise(x / 100, y / 100); im.data[k] = mix(im.data[k], mix(84, 122, t) * v, s); im.data[k + 1] = mix(im.data[k + 1], mix(104, 122, t) * v, s); im.data[k + 2] = mix(im.data[k + 2], mix(58, 54, t) * v, s); }
+  const mx = floor(4.8 * K), my = floor(6.4 * K), mw = floor(5.4 * K), mh = floor(5.4 * K), im = g.getImageData(mx, my, mw, mh); // dark earth under the moss (shipmoss.js), and its shade on the planks around it
+  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const X = (x + mx) / K - 7.5, Z = (y + my) / K - 10, m = mossAt(X, Z); if (m <= -0.12) continue; const q = noise(x / 2.2, y / 2.2) * 0.5 + noise(x / 9, y / 9) * 0.5, s = 0.55 * smooth(-0.12, 0.02, m) + 0.45 * smooth(0, 0.05, m + (q - 0.5) * 0.06), k = (y * mw + x) * 4, v = 0.6 + q * 0.8; im.data[k] = mix(im.data[k], 34 * v, s); im.data[k + 1] = mix(im.data[k + 1], 38 * v, s); im.data[k + 2] = mix(im.data[k + 2], 38 * v, s); }
   g.putImageData(im, mx, my);
   for (const [x, z, r0, r1, a] of soft) { const X = (x + 7.5) * K, Z = (z + 10) * K, q = g.createRadialGradient(X, Z, r0 * K, X, Z, r1 * K); q.addColorStop(0, `rgba(10,3,16,${a})`); q.addColorStop(0.4, `rgba(10,3,16,${a * 0.5})`); q.addColorStop(1, 'rgba(10,3,16,0)'); g.fillStyle = q; g.fillRect(0, 0, N, N); }
   return tex(c, aniso, true, false);

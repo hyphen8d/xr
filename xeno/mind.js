@@ -194,7 +194,7 @@ shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at:
       else { act.sniff += dt; slow(dt); want.neck = 1.1; want.look = look.set(rig.pos.x + Math.sin(rig.yaw) * rig.size * 2 + Math.sin(t * 5) * 0.2, 0, rig.pos.z + Math.cos(rig.yaw) * rig.size * 2).clone(); if (act.sniff > 0.3 && !act.s2) { act.s2 = 1; snd.play('sniff', { at: rig.mouth }); } if (act.sniff > 2) { actT = 0; if (trusts(data, 'find') && data.foundOn !== day()) { data.foundOn = day(); save(); find = true; snd.say('excited'); } } }
       if (actT <= 0) { act = null; actT = 0; set('return'); } return;
     }
-    slow(dt); { const off = faceTo(player.head, 0); if (off > 0.38) turnTo = true; if (off < 0.06) turnTo = false; if (turnTo && !act.spin) faceTo(player.head, dt, 2.4); } const at = mover ? mover : act.at && !(act.back && k > 0.5) ? act.at : gift ? (t % 3.4 < 1.8 ? gift.pos : player.head) : hint.target && t % 5 < 1.6 ? hint.target.pos : player.head; look.lerp(at, Math.min(1, dt * 7)); want.look = look; if (act.free) want.reach = null; else attend(); if (!held && touches.notice(dt, player.hands)) still = 0;
+    slow(dt); { const off = faceTo(player.head, 0); if (off > 0.38) turnTo = true; if (off < 0.06) turnTo = false; if (turnTo && !act.spin) faceTo(player.head, dt, 2.4); } const at = mover ? mover : act.at && !(act.back && k > 0.5) ? act.at : gift ? (t % 3.4 < 1.8 ? gift.pos : player.head) : hint.target && t % 5 < 1.6 ? hint.target.pos : player.head; look.lerp(at, Math.min(1, dt * 7)); want.look = look; if (act.free) want.reach = null; else attend(); if (!held && !act.cheer && touches.notice(dt, player.hands)) still = 0;
   }
   // big ones bring their head down to you
   function attend() { if (!big()) { want.reach = null; return; } const y = clamp(eye() - 0.22, 0.6, 1.68); want.reach = reach.set(rig.mouth.x, y, rig.mouth.z); want.drop = data.stage === 4 ? 0.16 : 0.05; }
@@ -216,8 +216,8 @@ shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at:
     if (calm && !jump) {
       if (ready(data) && hiT > 3.5 && data.day === day() && !things.items.some(o => o.kind === 'crystal' && o.state === 'pop')) { set('grow'); rig.pose({}); growT = 0; hat = null; snd.play('grow', { at: rig.pos }); }
       else if (food && food.pos.distanceTo(rig.mouth) < 1.3 + rig.size) { set('food'); rig.pose({}); }
-      else if (state === 'home' && out && !act?.hold && outT > 0.7 && outRest < 0) { set('come'); rig.pose({}); act = null; snd.say('curious'); }
-      else if (state === 'home' && touch && (!act?.hold || (brush += atPaw() ? dt * 0.3 : dt) > 0.6)) { if (act?.hold) manners.five.owed = true; brush = 0; set('petted'); rig.pose({}); if (joy < 0.1) snd.say('greet'); }
+      else if (state === 'home' && out && !act?.hold && !act?.cheer && outT > 0.7 && outRest < 0) { set('come'); rig.pose({}); act = null; snd.say('curious'); }
+      else if (state === 'home' && touch && !act?.cheer && (!act?.hold || (brush += atPaw() ? dt * 0.3 : dt) > 0.6)) { if (act?.hold) manners.five.owed = true; brush = 0; set('petted'); rig.pose({}); if (joy < 0.1) snd.say('greet'); }
     }
     if (asks && state === 'home') { asks = false; if (!data.light && !food) { rig.pose({}); act = null; plea.start(); lead = 1.6; set('ready'); hint.want('feed'); } } else if (state !== 'ready') lead = 0; // a game without light: it shows what is missing, like after a fetch
     if ((calm || (state === 'ready' && !(lead && plea.on)) || (state === 'return' && games.some(g => g.soon && g.ready()))) && state !== 'grow' && !jump && !food && (game = games.find(g => g.ready()) || null)) { set('game'); rig.pose({}); act = null; game.begin(); }
