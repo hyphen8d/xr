@@ -24,7 +24,7 @@ export const HATCH = PLACES.make.here; // clear of the growth ring (0.8 round th
 export const LIFT = 0.036; // up close, their feet rest on the ring around the pad
 const NAMES = Object.keys(PLACES), W = 0.26, H = 0.1;
 
-export function createStations({ scene, things, maker, wear, snd, motes, buzz, busy, asleep }) {
+export function createStations({ scene, things, maker, wear, snd, motes, buzz, busy, asleep, past = () => false }) { // past(ray): it points right at something small behind them
   const S = NAMES.map((name) => ({ name, ...PLACES[name], k: 0, x: 0, z: 0, glow: 0 })), by = Object.fromEntries(S.map(s => [s.name, s])), a = V(), b = V(), c = V(), hov = [null, null], taken = [false, false], tilt = new THREE.Quaternion(), bend = new THREE.Quaternion(), moves = createMoves({ scene, things, snd, motes }), hatch = createHatch({ scene, snd, motes, x: HATCH[0], z: HATCH[1] }), mover = { x: 0, y: 0, z: 0, name: '', r: 0 }; S.forEach(s => moves.set(s, 0)); let on = null, idle = 0, eye = 1.32, api = null;
   things.stands = S.map(s => ({ x: 0, z: 0, r: 0.17 })); // Xeno walks round these and toys bounce off them (solids.js)
   // ---- the names, all in one mesh
@@ -52,8 +52,8 @@ export function createStations({ scene, things, maker, wear, snd, motes, buzz, b
   function reach(dt, hands) { // headset: point and pinch, or touch
     for (const s of S) s.glow = Math.max(0, s.glow - dt * 5);
     for (const h of hands) {
-      taken[h.i] = false; if (!h.on || h.holding || h.near) { hov[h.i] = null; continue; } let best = null, bd = 0.16; ray.origin.copy(h.palm); ray.direction.copy(h.dir);
-      for (const s of S) { if (s.k > 0.05 || s.name === on) continue; if (!shut(s) && h.points.some(p => Math.hypot(p.x - s.x, p.z - s.z) < s.wide * 0.7 && p.y < eye - s.high && p.y > eye - s.low)) { best = s; bd = -1; break; } const d = hit(ray, s, 0.16); if (d === null || d > 3.5) continue; const q = a.distanceTo(b.set(s.x, a.y, s.z)) / Math.max(d, 0.5); if (q < bd) { bd = q; best = s; } }
+      taken[h.i] = false; if (!h.on || h.holding || h.near) { hov[h.i] = null; continue; } let best = null, bd = 0.16; ray.origin.copy(h.palm); ray.direction.copy(h.dir); const near = past(ray) ? 0 : 0.16;
+      for (const s of S) { if (s.k > 0.05 || s.name === on) continue; if (!shut(s) && h.points.some(p => Math.hypot(p.x - s.x, p.z - s.z) < s.wide * 0.7 && p.y < eye - s.high && p.y > eye - s.low)) { best = s; bd = -1; break; } const d = hit(ray, s, near); if (d === null || d > 3.5) continue; const q = a.distanceTo(b.set(s.x, a.y, s.z)) / Math.max(d, 0.5); if (q < bd) { bd = q; best = s; } }
       taken[h.i] = !!best; if (best) { best.glow = Math.min(1, best.glow + dt * 13); if (hov[h.i] !== best) buzz(h, 0.2, 15); } hov[h.i] = best; if (best && (bd < 0 || h.pressed)) { buzz(h, 0.6, 40); go(best.name); hov[h.i] = null; }
     }
   }

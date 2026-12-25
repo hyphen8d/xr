@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { craft, craftMaterial } from './craft.js';
 import { GOODS, JOBS } from './own.js';
-import { FLOWERS, emptyOf, keepsake, partsOf } from './bunkitems.js';
+import { FLOWERS, SEA_AT, emptyOf, keepsake, partsOf, seaOf } from './bunkitems.js';
 import { RAIL } from './bunkframe.js';
 import { BUNK, SPOTS, bunkMatrix, spotAt, toRoom } from './bunkplaces.js';
 import { TUNES } from './bunkfx.js';
@@ -21,16 +21,16 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), SLOTS = Object.ke
 const MID = { bed: 0.06, lamp: 0.13, shelf: 0.1, hook: -0.2, frame: 0 }, PIC = [320, 240]; // how far the middle of a thing is above its place; the picture's size in pixels
 export function createBunk({ scene, U, own, save, blank, motes, snd, buzz, fx, renderer, rig }) {
   const old = blank ? {} : save.json('bunk', null) || {}, s = { in: { ...old.in }, lit: old.lit !== false, pic: old.pic || null }, keep = () => save.set('bunk', s), it = (id) => GOODS.find(g => g.id === id), M = bunkMatrix(), a = V(), b = V(), sphere = new THREE.Sphere();
-  const group = new THREE.Group(); group.matrixAutoUpdate = false; group.matrix.copy(M); scene.add(group); const mat = craftMaterial(U, { value: 1 }, 7), still = new THREE.Mesh(new THREE.BufferGeometry(), mat), swing = new THREE.Mesh(new THREE.BufferGeometry(), mat); swing.position.fromArray(SPOTS.hook.p); group.add(still, swing);
+  const group = new THREE.Group(); group.matrixAutoUpdate = false; group.matrix.copy(M); scene.add(group); const mat = craftMaterial(U, { value: 1 }, 7), still = new THREE.Mesh(new THREE.BufferGeometry(), mat), swing = new THREE.Mesh(new THREE.BufferGeometry(), mat), sea = new THREE.Mesh(craft(seaOf()), mat); swing.position.fromArray(SPOTS.hook.p); sea.position.fromArray(SPOTS.lamp.p); sea.position.y += SEA_AT; group.add(still, swing, sea);
   const flights = []; let drawn = '', swingA = 0, swingV = 0, T = 0, spark = 6, api = null; const mids = Object.fromEntries(SLOTS.map(k => { const p = spotAt(k); p.y += MID[k]; return [k, p]; })), touch = [{}, {}];
   const at = (slot) => (s.in[slot] && own.has(s.in[slot]) ? it(s.in[slot]) : null), flying = (slot) => flights.some(f => f.it.slot === slot);
   // ---- everything that stands still is one mesh, put together again when something changes
   const moved = (parts, p) => { for (const q of parts) q[0].translate(...p); return parts; };
   function draw() {
-    const key = SLOTS.map(k => (flying(k) ? '-' : at(k)?.id || '')).join() + own.s.job; if (key === drawn) return; drawn = key; const parts = [];
-    for (const k of SLOTS) { const g = flying(k) ? null : at(k); if (k !== 'hook' || !g) parts.push(...moved(g ? partsOf(g.id) : emptyOf(k), SPOTS[k].p)); }
+    const key = SLOTS.map(k => (flying(k) ? '-' : at(k)?.id || '')).join() + own.s.job + s.lit; if (key === drawn) return; drawn = key; const parts = [];
+    for (const k of SLOTS) { const g = flying(k) ? null : at(k); if (k !== 'hook' || !g) parts.push(...moved(g ? partsOf(g.id, s.lit, !s.lit) : emptyOf(k), SPOTS[k].p)); }
     JOBS.forEach((j, i) => { if (own.s.job > i) { const x = -0.66 + i * 0.44; parts.push(...moved(keepsake(j.id), [x, RAIL(x) + 0.03, -0.475])); } }); // finished Missions: a keepsake each on the rail
-    still.geometry.dispose(); still.geometry = craft(parts); const h = !flying('hook') && at('hook'); swing.visible = !!h; if (h) { swing.geometry.dispose(); swing.geometry = craft(partsOf(h.id)); }
+    still.geometry.dispose(); still.geometry = craft(parts); const h = !flying('hook') && at('hook'); swing.visible = !!h; if (h) { swing.geometry.dispose(); swing.geometry = craft(partsOf(h.id)); } sea.visible = s.lit && !flying('lamp') && !!at('lamp');
     effects();
   }
   const under = new THREE.Matrix4().makeTranslation(-0.65, BUNK.top + 0.004, -0.02).scale(V(0.74, 1, 1.12)).premultiply(M); // the pillow's soft shadow
@@ -60,7 +60,7 @@ export function createBunk({ scene, U, own, save, blank, motes, snd, buzz, fx, r
   // ---- what each of them does
   const ACT = {
     quilt: { text: 'Nap Time', icon: 'bed', go() {} }, moss: { text: 'Call Xeno Over', icon: 'bed', go() {} }, lens: { text: 'Take A Picture', icon: 'frame', go() {} }, // Xeno does the rest
-    tidelamp: { get text() { return s.lit ? 'Put It Out' : 'Light It'; }, icon: 'lamp', go() { s.lit = !s.lit; keep(); effects(); snd.play('button', { at: mids.lamp }); return s.lit; } },
+    tidelamp: { get text() { return s.lit ? 'Turn Off' : 'Turn On'; }, icon: 'lamp', go() { s.lit = !s.lit; keep(); effects(); snd.play('button', { at: mids.lamp }); return s.lit; } },
     musicbox: { get text() { return fx.tunes.playing < 0 ? 'Play A Tune' : fx.tunes.playing < TUNES.length - 1 ? 'Next Tune' : 'Stop'; }, icon: 'use', go() { const n = fx.tunes.playing + 1; if (n < TUNES.length) fx.tunes.play(n, mids.shelf); else fx.tunes.stop(); snd.play('button', { at: mids.shelf }); return n < TUNES.length; } },
     chime: { text: 'Ring It', icon: 'use', go(k = 0.7) { swingV += 2 + 3 * k; fx.chime(mids.hook, k); } },
     jar: { get text() { return fx.flies.out ? 'Call Them Back' : 'Open It'; }, icon: 'use', go() { const on = !fx.flies.out; fx.flies(on, mids.hook); swingV += 1.5; snd.play('foodPop', { at: mids.hook }); return on; } },
@@ -72,7 +72,7 @@ export function createBunk({ scene, U, own, save, blank, motes, snd, buzz, fx, r
       const f = flights[i]; f.t = Math.min(1, f.t + dt / f.time); const e = smooth(f.t), k = 0.3 + 0.7 * smooth(clamp((f.t - 0.35) / 0.6, 0, 1)); b.copy(spotAt(f.it.slot, a)); f.m.position.lerpVectors(f.from, b, e); f.m.position.y += Math.sin(e * Math.PI) * (f.time > 2 ? 0.9 : 0.25); f.m.rotation.y = BUNK.turn - f.turn * (1 - e); f.m.scale.setScalar(k); if (Math.random() < dt * 30) motes.puff(f.m.position, { n: 1, color: 0xffd37a, speed: 0.08, size: 0.018, spread: 0.05, life: 0.9 });
       if (f.t >= 1) { flights.splice(i, 1); landed(f); }
     }
-    swingV += (-14 * swingA - 0.9 * swingV) * dt; swingA += swingV * dt; swing.rotation.set(swingA * 0.06, 0, swingA * 0.12 + Math.sin(T * 0.9) * 0.012); // on its hook, like a pendulum
+    swingV += (-14 * swingA - 0.9 * swingV) * dt; swingA += swingV * dt; sea.rotation.set(0.1 * Math.sin(T * 1.3), 0.7 * Math.sin(T * 0.6), 0.2 * Math.sin(T * 1.9)); swing.rotation.set(swingA * 0.06, 0, swingA * 0.12 + Math.sin(T * 0.9) * 0.012); // on its hook, like a pendulum
     fx.flower(at('bed')?.id === 'moss' && !flying('bed') ? api.bloom : 0, flowers); if (at('lamp') || (spark -= dt) > 0) { if (at('lamp')) spark = 4; } else { spark = 9 + Math.random() * 12; motes.puff(spotAt('lamp', a), { n: 5, color: 0x9fd8ff, speed: 0.35, size: 0.012, life: 0.45, spread: 0.012 }); snd.play('glint', { at: a, vol: 0.12 }); } // the empty socket still has a little life in it
     for (const h of hands) for (const k of SLOTS) { // a fingertip on a thing: again only after it has let go
       if (k === 'bed' || !h.on || h.holding) { touch[h.i][k] = false; continue; } const d = Math.min(...[h.tip, ...h.points].map(p => p.distanceTo(mids[k]))), r = SPOTS[k].r * 0.62; if (d < r && !touch[h.i][k]) { touch[h.i][k] = true; if (use(k, clamp(h.vel.length() / 1.2, 0.25, 1))) buzz(h, 0.5, 40); } else if (d > r + 0.06) touch[h.i][k] = false;

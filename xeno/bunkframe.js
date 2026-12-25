@@ -1,6 +1,7 @@
 // Xeno: the bunk itself, carved from the same horn as the ribs: a hull with a drawer, a mattress, a padded back between two posts, a shelf,
 // a picture frame, an arm with a socket for a lamp and an arm with a hook. It is built into the room's own meshes, so it costs no extra draw.
 // What goes on it is in bunkitems.js, and where in bunkplaces.js.
+//   bunkBlock()     its rough shape in the room, a box and a board, only for the shadows (shade.js)
 //   buildBunk({ horn, quilt, light })   (ship.js, before the light is baked)     horn, quilt: Build;  light(p, color, k)
 import * as THREE from 'three';
 import { V, col, lerpC, mix, TAU } from './shipkit.js';
@@ -9,6 +10,10 @@ import { BUNK, SPOTS, bunkMatrix, toRoom } from './bunkplaces.js';
 
 const { sin, cos, abs, sign, pow, PI } = Math, PALE = col(0xf0d6b6), MID = col(0xb58a78), DEEP = col(0x5c3a4c), GOLD = col(0xf0c078), PLUM = col(0x7a4a86);
 export const RAIL = (x) => 1.6 + 0.12 * cos(x * PI / 2); // the arched rail along the top: how high it is at x
+export function bunkBlock() { // closed all round: what is behind it throws no shadow in front of it
+  const s = new THREE.Shape(); s.moveTo(-1, 0); s.lineTo(1, 0); for (let i = 0; i <= 6; i++) { const x = 1 - i / 3; s.lineTo(x, RAIL(x)); }
+  const board = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false }).translate(0, 0, -0.5), hull = new THREE.BoxGeometry(1.86, 0.43, 0.8).translate(0, 0.215, -0.05).toNonIndexed(), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...board.attributes.position.array, ...hull.attributes.position.array], 3)); return g.applyMatrix4(bunkMatrix());
+}
 export function buildBunk({ horn: H, quilt: Q, light }) {
   H.m = Q.m = bunkMatrix(); const box = (a, x, z, n) => { const c = cos(a), s = sin(a); return [sign(c) * pow(abs(c), 2 / n) * x, sign(s) * pow(abs(s), 2 / n) * z]; }; // round-cornered outline
   const line = (pts) => { const c = new THREE.CatmullRomCurve3(pts.map(p => V(...p))); return (v) => c.getPoint(Math.min(1, Math.max(0, v))).addScaledVector(c.getTangent(Math.min(1, Math.max(0, v))), v < 0 ? v : v > 1 ? v - 1 : 0); };
