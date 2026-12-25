@@ -26,9 +26,9 @@ const MODELS = {
     parts.push([at(new THREE.TorusGeometry(0.1, 0.035, 6, 12, Math.PI), [0, 0.86, 0.9], [-0.5, 0, 0]), BRASS]); return parts;
   },
   cap() { // worn a little to one side
-    const T = [0.06, 0.62, 0.08], tilt = [0.02, 0, -0.1], put = (g) => at(g, T, tilt), peak = new THREE.CircleGeometry(0.62, 26, 0, Math.PI); peak.rotateX(Math.PI / 2 + 0.3); { const p = peak.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - p.getX(i) ** 2 * 0.35); peak.computeVertexNormals(); }
+    const T = [0.06, 0.62, 0.08], tilt = [0.02, 0, -0.1], put = (g) => at(g, T, tilt), peak = new THREE.CircleGeometry(0.62, 26, 0, Math.PI); peak.rotateX(Math.PI / 2 + 0.1); { const p = peak.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - p.getX(i) ** 2 * 0.2); peak.computeVertexNormals(); }
     const parts = [[put(lathe([[0.6, 0], [0.62, 0.12], [0.6, 0.26]])), 0x141a3c], [put(lathe([[0.6, 0.26], [0.78, 0.44], [0.8, 0.52], [0.7, 0.58], [0.3, 0.6], [0, 0.6]])), NAVY], [put(new THREE.TorusGeometry(0.61, 0.03, 4, 28).rotateX(Math.PI / 2).translate(0, 0.25, 0)), BRASS, 0.25], [put(new THREE.TorusGeometry(0.795, 0.02, 4, 28).rotateX(Math.PI / 2).translate(0, 0.49, 0)), BRASS, 0.15]];
-    parts.push([put(at(peak, [0, 0.06, 0.4])), 0x141a3c], [put(at(star(0.15, 0.04), [0, 0.32, 0.66], [-0.3, 0, 0])), STAR, 0.7]); for (const x of [-1, 1]) parts.push([put(new THREE.SphereGeometry(0.045, 8, 6).translate(x * 0.55, 0.14, 0.32)), BRASS, 0.3]); return parts;
+    parts.push([put(at(peak, [0, 0.12, 0.42])), 0x141a3c], [put(at(star(0.15, 0.04), [0, 0.32, 0.66], [-0.3, 0, 0])), STAR, 0.7]); for (const x of [-1, 1]) parts.push([put(new THREE.SphereGeometry(0.045, 8, 6).translate(x * 0.55, 0.14, 0.32)), BRASS, 0.3]); return parts;
   },
   collar() { // its lights are the colour of Xeno's own
     const parts = [[new THREE.TorusGeometry(1.06, 0.13, 6, 32).rotateX(Math.PI / 2).scale(1, 1.5, 1), 0x2b2458]]; for (const y of [-0.17, 0.17]) parts.push([new THREE.TorusGeometry(1.1, 0.035, 5, 32).rotateX(Math.PI / 2).translate(0, y, 0), BRASS, 0.15]);

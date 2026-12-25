@@ -8,7 +8,7 @@
 //   - Test flags must not write saves: any flag in TEST_FLAGS turns every write off.
 // The hub page (../index.html) reads 'xeno:pet' directly to show his creature's stage on its tile.
 export const KEYS = {
-  pet: 'xeno:pet',     // { born: ms, stage: 1-4, together: days that counted (care.js), counted: 'YYYY-MM-DD' the last one, light: { food, left: 0-1 } | null, foundOn: 'YYYY-MM-DD', crystals, meals: ['gold' | 'blue' | 'pink', ...] last 10, fav: zone, favFound, fetches, day: 'YYYY-MM-DD', days, dayPet, dayFetch, seen: ms }. points, belly and bellyAt are left over from schema 1
+  pet: 'xeno:pet',     // { born: ms, stage: 1-4, together: days that counted (care.js), counted: 'YYYY-MM-DD' the last one, light: { food, left: 0-1 } | null, bud: 0-2 fetches of light in the crystal on its brow, budOf: its food, foundOn: 'YYYY-MM-DD', crystals, meals: ['gold' | 'blue' | 'pink', ...] last 10, fav: zone, favFound, fetches, day: 'YYYY-MM-DD', days, dayPet, dayFetch, seen: ms }. points, belly and bellyAt are left over from schema 1
   hints: 'xeno:hints', // { name: true } hints he has already followed, so they don't come back
   sound: 'xeno:sound', // { muted } settings
   own: 'xeno:own',     // { spent, bank, items: [ids in own.js CATALOG], worn: { hat, neck, skin }, free, job, jobN, toys: ['disc'], wish: { id, n, done: 'YYYY-MM-DD' } | null, wishes }. Crystals left = pet.crystals - spent

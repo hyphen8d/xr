@@ -2,7 +2,7 @@
 //   hint.want('feed')   ask to show a hint;  hint.done('feed')   he did it;  hint.flash('Text', 'more')   a message for a few seconds
 //   For fruit and the orb, an arrow on the card, drifting sparkles and the thing itself (things.beckon) show where to reach.
 import * as THREE from 'three';
-export const HINTS = { egg: ['Warm The Egg', 'Hold Your Hands Close To It'], pet: ['Stroke Xeno', 'Find Its Favorite Spot'], feed: ['Xeno Wants Light', 'Each Fruit Gives It A Power'], orb: ['Xeno Wants To Play', 'Grab The Orb And Throw It'],
+export const HINTS = { egg: ['Warm The Egg', 'Hold Your Hands Close To It'], pet: ['Stroke Xeno', 'Find Its Favorite Spot'], feed: ['Xeno Wants Light', 'Feed It A Glowing Fruit'], orb: ['Xeno Wants To Play', 'Grab The Orb And Throw It'],
   blue: ['Xeno Can Float!', 'Throw The Orb High'], gold: ['Xeno Is Super Fast!', 'Throw The Orb Far'], come: ['Xeno Trusts You More', 'Hold Out Your Hand'], doze: ['Xeno Feels Safe With You', 'Rest Your Hand On It'], maker: ['Wake Up The Maker', 'It Is On Your Right, By The Crystals'] };
 const SCREEN = { egg: 'Press And Hold On It', pet: 'Press And Drag On It', feed: 'Drag A Glowing Fruit To Its Mouth', orb: 'Drag The Orb And Flick Up', come: 'Hold The Pointer Near It', doze: 'Press And Hold On It', maker: 'Tap The Maker Button' };
 const POINT = { feed: 'fruit', orb: 'orb', blue: 'orb', gold: 'orb', maker: 'maker' };
