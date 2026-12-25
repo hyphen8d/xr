@@ -11,7 +11,7 @@ import { TOYS, WAKE } from './own.js';
 export const WISHES = {
   spots: { text: 'Stroke Three Different Spots', need: 3, look: [] },
   float: { text: 'Catch A Toy While Floating', need: 1, look: ['blue', 'toy'] },
-  fast: { text: 'Catch A Toy With Gold Light', need: 1, look: ['gold', 'toy'] },
+  fast: { text: 'Catch A Toy While Super Fast', need: 1, look: ['gold', 'toy'] },
   clean: { text: 'Three Catches, No Bounces', need: 3, look: ['toy'], when: (d) => d.stage >= 3 }, // small ones always let it bounce first
   nap: { text: 'Rest A Hand On It Until It Sleeps', need: 1, look: [], when: (d) => trusts(d, 'doze') },
   disc: { text: 'Catch The Glide Disc In The Air', need: 1, look: ['disc'], when: (d, own) => own.hasToy('disc') },
@@ -21,14 +21,14 @@ export const WISHES = {
 const WORK = { cuddle: 'loom', grown: 'corners' }; // what moves a Ship Job along
 const THANKS = ['spin', 'hop', 'howl'];
 
-export function createQuests({ own, data, things, hint, snd, motes, rig, today, cheer, color, onToy }) {
+export function createQuests({ own, data, things, hint, snd, motes, rig, today, cheer, color, onToy, word = () => {} }) {
   const s = own.s; let quiet = 0, zones = {}, clock = 0;
   const now = () => (s.wish && !s.wish.done && WISHES[s.wish.id]) || null;
   function day() {
     if (now() || (s.wish && s.wish.done === today())) return; zones = {};
     const pool = Object.keys(WISHES).filter(k => k !== s.wish?.id && (!WISHES[k].when || WISHES[k].when(data, own))); s.wish = { id: s.wishes ? pool[Math.random() * pool.length | 0] : 'spots', n: 0, done: '' }; quiet = 0; own.keep();
   }
-  const nudge = () => { if (!own.awake() && own.left() >= WAKE) hint.want('maker'); };
+  const nudge = () => { if (!own.awake() && own.left() >= WAKE) { word('maker'); hint.want('maker'); } };
   function step() {
     const w = now(); if (++s.wish.n < w.need) { own.keep(); snd.play('scan', { vol: 0.4 }); return; }
     s.wish.done = today(); const kind = THANKS[s.wishes++ % THANKS.length]; own.keep(); snd.play('unlock', { at: rig.head }); motes.puff(rig.head, { n: 40, color: 0xffd37a, speed: 0.7, size: 0.024, spread: 0.1 }); hint.flash('Wish Granted!', 'Xeno Made You A Crystal'); cheer(kind);
@@ -43,7 +43,7 @@ export function createQuests({ own, data, things, hint, snd, motes, rig, today, 
     if (what === 'catch') {
       if ((id === 'float' && e.float) || (id === 'fast' && e.fast) || (id === 'disc' && e.toy === 'disc' && e.air)) step();
       else if (id === 'clean') { if (e.clean) step(); else if (s.wish.n) { s.wish.n = 0; own.keep(); } }
-      if (e.float) work('air');
+      if (e.toy === 'disc') hint.done('disc'); if (e.float) work('air');
     } else if (WORK[what]) work(WORK[what]); else if (what === id && (what === 'tug' || what === 'light')) step(); else if (what === 'stroke' && id === 'spots' && e.zone && !zones[e.zone + '!']) { if ((zones[e.zone] = (zones[e.zone] || 0) + e.dt) > 0.7) { zones[e.zone + '!'] = true; step(); } }
     else if (what === 'doze' && id === 'nap') step();
   }
