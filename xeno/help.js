@@ -11,7 +11,7 @@ export const petted = (d) => counted(d) || d.dayPet > 0, played = (d) => (counte
 // text: [in the headset, on a screen];  say: the text, when it changes as he plays;  when: is it possible at all;  now: is it a good next step;  done: finished for today
 export const CARDS = [
   { id: 'egg', title: 'Warm The Egg', text: ['Hold your hands close until it hatches', 'Press and hold on it until it hatches'], when: (d) => !d.born, now: () => true },
-  { id: 'pet', title: 'Pet Xeno', text: ['Every day it loves another spot. Find it and keep petting: red sparks gather into a star crystal', 'Press and drag on it. Every day it loves another spot. Find it, and sparks make a star crystal'], when: (d) => d.born, now: (d) => !petted(d), done: petted },
+  { id: 'pet', title: 'Pet Xeno', text: ['Every day it loves another spot. Find it and keep petting: red sparks gather into a heart crystal', 'Press and drag on it. Every day it loves another spot. Find it, and sparks make a heart crystal'], when: (d) => d.born, now: (d) => !petted(d), done: petted },
   { id: 'feed', title: 'Feed It Light', text: ['Fruit fills it with light. Point at Feed and pinch, then hold one to its mouth', 'Fruit fills Xeno with light. Tap Feed, then drag one to its mouth'], when: (d) => d.born, now: (d) => !d.light },
   { id: 'play', title: 'Play Fetch', text: ['Point at Play and pinch, then grab the orb and throw it', 'Tap Play, then drag the orb and flick up'], when: (d) => d.born, now: (d) => played(d) < FETCHES, done: (d) => played(d) >= FETCHES },
   { id: 'wish', title: 'Xeno Has A Wish', text: ['', ''], when: (d, own) => d.born && wishOf(own), now: () => true, say: (d, own) => { const w = wishOf(own); return w.text + (w.need > 1 ? ` (${w.n} of ${w.need})` : ''); } },
