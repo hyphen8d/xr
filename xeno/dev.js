@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { DAYS, FETCHES, careFor, counted, dayNumber, least } from './care.js';
 import { FOOD } from './things.js';
+import { RED } from './heart.js';
 import { STAGES, fresh } from './mind.js';
 import { CATALOG, JOBS, TOYS as NAMES, createOwn } from './own.js';
 import { Real, Save } from './save.js'; // Save is dev mode's own here
@@ -37,7 +38,7 @@ export function createDev({ scene, hands, things, wear, own, data, rig, U, hint,
     things.setCount(data.crystals || 0); mind.clear(); show(); restage();
   }
   function size(n) { // 0 is the egg. Crystals and things stay
-    const keep = { crystals: things.count, fav: data.fav }; if (!n) refill(data, { ...fresh(), ...keep }); else Object.assign(data, { born: data.born || Date.now(), stage: n, together: DAYS[n - 1], from: null, counted: '', day: data.day || 'before' }); save(); restage();
+    const keep = { crystals: things.count, jar: data.jar, fav: data.fav }; if (!n) refill(data, { ...fresh(), ...keep }); else Object.assign(data, { born: data.born || Date.now(), stage: n, together: DAYS[n - 1], from: null, counted: '', day: data.day || 'before' }); save(); restage();
   }
   function visit(gone) { // he comes back after this many days
     Object.assign(data, { seen: Date.now() - gone * 864e5, day: 'before', counted: '', foundOn: '', roseOn: '', digOn: '' }); if (own.s.wish?.done) own.s.wish.done = 'before'; own.keep(); save(); restage();
@@ -45,7 +46,7 @@ export function createDev({ scene, hands, things, wear, own, data, rig, U, hint,
   const days = (n) => { data.together = Math.max(least(data), data.together + n); save(); };
   const finish = () => { data.dayPet = Math.max(1, data.dayPet); data.dayFetch = Math.max(FETCHES, data.dayFetch); careFor(data); save(); };
   const light = (food) => { data.light = food ? { food, left: 1 } : null; save(); };
-  const crystals = (n) => { if (n) things.setCount(things.count + n); else { own.s.spent = things.count; own.s.bank = 0; } show(); };
+  const crystals = (n) => { for (let i = 0; i < n; i++) things.setCount(things.count + 1, [...Object.values(FOOD), RED][Math.random() * 4 | 0]); if (!n) { own.s.spent = things.count; own.s.bank = 0; } show(); };
   function toggle(it) { const l = own.s.items, i = l.indexOf(it.id); if (i < 0) l.push(it.id); else { l.splice(i, 1); if (own.s.worn[it.slot] === it.id) own.s.worn[it.slot] = null; } show(); }
   function toy(id) { const l = own.s.toys, i = l.indexOf(id); if (i < 0) l.push(id); else l.splice(i, 1); show(); }
   function maker(on) { Object.assign(own.s, on ? { job: Math.max(1, own.s.job), jobN: 0 } : { job: 0, jobN: 0, free: 0, bank: 0 }); show(); }

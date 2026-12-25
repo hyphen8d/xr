@@ -6,7 +6,7 @@
 //   quests.line()    one line for the Maker's sign (the menu and the bar show wishLive / missionLive from help.js)
 // A wish waits until it is done, however many days that takes. The next one comes on the next day he plays.
 import { RANK } from './hint.js';
-import { trusts } from './care.js';
+import { ON, trusts } from './care.js';
 import { TOYS, WAKE } from './own.js';
 
 export const WISHES = {
@@ -24,9 +24,9 @@ const THANKS = ['spin', 'hop', 'howl'];
 
 export function createQuests({ own, data, things, hint, snd, motes, rig, today, cheer, color, onToy, word = () => {} }) {
   const s = own.s; let quiet = 0, zones = {}, clock = 0;
-  const now = () => (s.wish && !s.wish.done && WISHES[s.wish.id]) || null;
+  const now = () => (ON.wish && s.wish && !s.wish.done && WISHES[s.wish.id]) || null;
   function day() {
-    if (now() || (s.wish && s.wish.done === today())) return; zones = {};
+    if (!ON.wish || now() || (s.wish && s.wish.done === today())) return; zones = {};
     const pool = Object.keys(WISHES).filter(k => k !== s.wish?.id && (!WISHES[k].when || WISHES[k].when(data, own))); s.wish = { id: s.wishes ? pool[Math.random() * pool.length | 0] : 'spots', n: 0, done: '' }; quiet = 0; own.keep();
   }
   const nudge = () => { if (!own.awake() && own.left() >= WAKE) { word('maker'); hint.want('maker'); } };
