@@ -6,7 +6,9 @@
 import * as THREE from 'three';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0);
-const VOICE = { top: 'love', chin: 'love', cheek: 'murmur', neck: 'murmur', back: 'love', rump: 'happy', tail: 'surprised', fin: 'happy', nose: 'curious' };
+const VOICE = { top: 'love', chin: 'love', cheek: 'murmur', back: 'love', fin: 'happy', nose: 'curious' };
+
+export const PETS = ['top', 'chin', 'cheek', 'back', 'fin', 'nose']; // where it likes a hand. Neck, rump and tail are no petting places (Matthew): a hand there gets no answer and counts for nothing
 
 export function createTouch({ rig, snd, motes, buzz }) {
   const want = rig.want, look = V(), tmp = V(); let zone = null, t = 0, hush = 0, sneezed = 99, sneezing = 0, startled = 0, near = null, seen = 0, sniffed = 0, idle = 99;
@@ -22,10 +24,7 @@ export function createTouch({ rig, snd, motes, buzz }) {
     if (z === 'top') Object.assign(want, { smile: 0.9 * k * on, neck: -0.12 + Math.sin(t * 4.5) * 0.09, headRoll: -s * 0.12 * k, fins: -0.7 }); // pushes up into the palm
     else if (z === 'chin') { Object.assign(want, { smile: 0.8 * k * on, neck: -0.42, fins: 0.1, mouth: joy > 0.6 ? 0.12 : 0, kick: joy > 0.75 && stroke > 0.3 ? s * 0.7 : 0 }); look.y += dt * 2; } // lifts it to show you more
     else if (z === 'cheek') Object.assign(want, { headRoll: -s * 0.46 * k, wink: s, lids: 0.55, grin: 0.9, fins: 0.5, [s > 0 ? 'flickL' : 'flickR']: -0.6, roll: s * 0.07 }); // leans in, the near eye shut
-    else if (z === 'neck') Object.assign(want, { neck: -0.32, lids: 0.32, grin: 0.5, headRoll: Math.sin(t * 1.6) * 0.2, fins: 0.2 }); // stretches and sways
     else if (z === 'back') Object.assign(want, { arch: (0.75 + Math.sin(t * 3) * 0.25) * on, tail: 1, lids: 0.42, grin: 0.6, neck: 0.12, fins: 0, wag: 0.35, wagSpeed: 3.5 }); // arches like a cat
-    else if (z === 'rump') Object.assign(want, { pitch: 0.3, neck: -0.35, kick: stroke > 0.15 ? -s : 0, tail: 1, wag: 1.3, wagSpeed: 15, mouth: 0.4, grin: 1, lids: 0.9, fins: 0.8 }); // a hind leg thumps by itself
-    else if (z === 'tail') { if (t < 1.5) { Object.assign(want, { lids: 1.15, pupil: 0.3, fins: 1, wag: 0.1, tail: 1.2, grin: 0, headRoll: s * 0.2 }); want.look = rig.balls.findLast(b => b.zone === 'tail').p; } else Object.assign(want, { wag: 1.5, wagSpeed: 17, roll: s * 0.16, grin: 1, mouth: 0.25, headRoll: -s * 0.3, fins: 0.9 }); } // who's there? oh, you!
     else if (z === 'fin') { const flick = Math.sin(t * 34) * Math.max(0, Math.sin(t * 5)); Object.assign(want, { [s > 0 ? 'flickL' : 'flickR']: flick, headRoll: s * 0.22 + flick * 0.08, wink: s, grin: 1, mouth: 0.18, lids: 0.7, fins: 0.7 }); } // ticklish
     else if (z === 'nose') { // cross-eyed at the finger, and now and then a sneeze
       if (sneezed > 14 && t > 0.7) { sneezed = 0; sneezing = 1.5; }

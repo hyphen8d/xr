@@ -1,6 +1,5 @@
 // Xeno: the Mission "Pet Xeno". While that job is on, every stroke fills its marks with violet light, the ribbon's colour, from its paws up
 // to its ears, so it shows from every side. At the top that is one of the four: Xeno shines all over, and it starts again at the paws.
-// The rose blush (rose.js) colours the whole skin pink. This one only lights the marks, one after another.
 //   const warm = createWarm({ U, rig, snd, motes, on })     on(): is that job the one he is on?
 //   warm.update(dt, k, stroking)   every frame: k = how far this one has come, 0..1 (mind.warmth)
 //   warm.done()                    one is finished;  warm.k  how far the light has come, warm.shine  0..1 how bright
