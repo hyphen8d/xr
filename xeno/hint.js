@@ -1,21 +1,30 @@
-// Xeno: one short line of help at a time, floating above the creature. Each hint shows until he does the thing once, then never again.
+// Xeno: one short line of help at a time, floating beside the creature's face. Each hint shows until he does the thing once, then never again.
 //   hint.want('feed')   ask to show a hint;  hint.done('feed')   he did it;  hint.flash('Text')   a message for a few seconds
+//   For fruit and the orb, an arrow on the card, drifting sparkles and the thing itself (things.beckon) show where to reach.
 import * as THREE from 'three';
 export const HINTS = { egg: ['Warm The Egg', 'Hold Your Hands Close To It'], pet: ['Stroke Xeno', 'Find Its Favorite Spot'], feed: ['Xeno Wants Light', 'Each Fruit Gives It A Power'], orb: ['Xeno Wants To Play', 'Grab The Orb And Throw It'],
   blue: ['Xeno Can Float!', 'Throw The Orb High'], gold: ['Xeno Is Super Fast!', 'Throw The Orb Far'], come: ['Xeno Trusts You More', 'Hold Out Your Hand'], doze: ['Xeno Feels Safe With You', 'Rest Your Hand On It'] };
 const SCREEN = { egg: 'Press And Hold On It', pet: 'Press And Drag On It', feed: 'Drag A Glowing Fruit To Its Mouth', orb: 'Drag The Orb And Flick Up', come: 'Hold The Pointer Near It', doze: 'Press And Hold On It' };
-export function createHint({ scene, save, snd }) {
+const POINT = { feed: 'fruit', orb: 'orb', blue: 'orb', gold: 'orb' };
+export function createHint({ scene, save, snd, motes, things }) {
   const seen = save.json('hints', {}) || {}, cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const g = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.25), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 })); m.renderOrder = 8; m.visible = false; scene.add(m);
-  let now = null, next = null, t = 0, k = 0, flash = 0, mode = 'vr', wait = 0; const queue = [];
-  function draw(a, b) { g.clearRect(0, 0, 1024, 256); g.textAlign = 'center'; g.fillStyle = 'rgba(14,12,44,.8)'; g.strokeStyle = 'rgba(120,255,225,.75)'; g.lineWidth = 5; g.beginPath(); g.roundRect(8, 8, 1008, 240, 60); g.fill(); g.stroke(); let s = 84; do { g.font = `${s}px "Lilita One", system-ui, sans-serif`; s -= 4; } while (g.measureText(a).width > 940); g.fillStyle = '#eafffa'; g.fillText(a, 512, b ? 118 : 156); if (b) { g.font = '50px "Lilita One", system-ui, sans-serif'; g.fillStyle = '#7dffe0'; g.fillText(b, 512, 194); } tex.needsUpdate = true; }
+  let now = null, next = null, t = 0, k = 0, flash = 0, mode = 'vr', wait = 0, side = 0, dots = 0; const queue = [], at = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(); let placed = false;
+  function draw(a, b, arrow = 0) { g.clearRect(0, 0, 1024, 256); g.textAlign = 'center'; g.fillStyle = 'rgba(14,12,44,.8)'; g.strokeStyle = 'rgba(120,255,225,.75)'; g.lineWidth = 5; g.beginPath(); g.roundRect(8, 8, 1008, 240, 60); g.fill(); g.stroke(); if (arrow) { const x = arrow > 0 ? 948 : 76; g.fillStyle = '#7dffe0'; g.beginPath(); g.moveTo(x + arrow * 34, 128); g.lineTo(x - arrow * 22, 80); g.lineTo(x - arrow * 22, 176); g.fill(); } const wide = arrow ? 780 : 940; let s = 84; do { g.font = `${s}px "Lilita One", system-ui, sans-serif`; s -= 4; } while (g.measureText(a).width > wide); g.fillStyle = '#eafffa'; g.fillText(a, 512, b ? 118 : 156); if (b) { s = 50; do { g.font = `${s}px "Lilita One", system-ui, sans-serif`; s -= 3; } while (g.measureText(b).width > wide); g.fillStyle = '#7dffe0'; g.fillText(b, 512, 194); } tex.needsUpdate = true; }
+  function place(dt, cam, face, home, big) { // just over a small one's head; under a big one's chin, where its horns can't hide the card
+    if (placed && !home) return; a.copy(face.p).sub(cam); const far = a.length(); a.divideScalar(far); up.set(0, 1, 0).addScaledVector(a, -a.y).normalize(); // up, as he sees it
+    const d = big ? Math.max(0.55, far - face.r * 1.8) : far, w = Math.min(0.62, 0.5 * d); b.copy(cam).addScaledVector(a, d).addScaledVector(up, big ? -(face.r * 1.2 * d / far + w * 0.25) : face.r * 1.25 + w * 0.15);
+    if (!placed || k < 0.05) at.copy(b); else at.lerp(b, Math.min(1, dt * 1.6)); placed = true; m.scale.setScalar(w);
+  }
   const api = {
-    get busy() { return flash > 0; }, get showing() { return now; }, mesh: m, setMode(x) { mode = x; },
+    get busy() { return flash > 0; }, get showing() { return now; }, get target() { return now && k > 0.5 && flash <= 0 && POINT[now] ? things.items.find(o => o.kind === POINT[now] && o.state === 'rest' && o.scale > 0.7) || null : null; }, mesh: m, setMode(x) { mode = x; },
     want(n) { if (!seen[n] && now !== n) next = n; }, done(n) { if (!seen[n]) { seen[n] = true; save.set('hints', seen); } if (now === n) { now = null; } if (next === n) next = null; },
     flash(text) { queue.push(text); },
-    update(dt, cam, y, z, x = 0) {
-      t += dt; wait -= dt; if (flash > 0) { flash -= dt; if (flash <= 0) wait = 0.4; } else if (queue.length && wait <= 0 && k < 0.05) { draw(queue.shift()); flash = 3.4; snd.play('scan', { vol: 0.35 }); } else if (next && !now && wait <= 0) { now = next; next = null; draw(HINTS[now][0], mode === 'vr' ? HINTS[now][1] : SCREEN[now] || HINTS[now][1]); t = 0; }
-      const on = flash > 0 || (now && !queue.length && t < 25); if (now && t >= 25 && !flash) { now = null; } k += ((on ? 1 : 0) - k) * Math.min(1, dt * 7); m.visible = k > 0.02; m.material.opacity = k; m.position.set(x, y + (1 - k) * -0.05 + Math.sin(t * 1.2) * 0.008, z); m.lookAt(cam.x, cam.y, cam.z);
+    // face: { p, r } the middle and size of its head (or the egg);  home: is it sitting in front of him?
+    update(dt, cam, face, home, big) {
+      t += dt; wait -= dt; if (flash > 0) { flash -= dt; if (flash <= 0) wait = 0.4; } else if (queue.length && wait <= 0 && k < 0.05) { draw(queue.shift()); flash = 3.4; snd.play('scan', { vol: 0.35 }); } else if (next && !now && wait <= 0) { now = next; next = null; draw(HINTS[now][0], mode === 'vr' ? HINTS[now][1] : SCREEN[now] || HINTS[now][1], (side = POINT[now] === 'fruit' ? -1 : POINT[now] ? 1 : 0)); t = 0; }
+      const on = flash > 0 || (now && !queue.length && t < 25); if (now && t >= 25 && !flash) { now = null; } k += ((on ? 1 : 0) - k) * Math.min(1, dt * 7); m.visible = k > 0.02; m.material.opacity = k; place(dt, cam, face, home, big); m.position.copy(at); m.position.y += (1 - k) * -0.04 + Math.sin(t * 1.2) * 0.006; m.lookAt(cam.x, cam.y, cam.z);
+      const o = api.target; things.beckon = o ? o.kind : null; if (o) { dots += dt; if (dots > 0.09) { dots = 0; const q = (t * 0.6) % 1.5; if (q < 1) { a.lerpVectors(face.p, o.pos, q); a.y += Math.sin(q * Math.PI) * 0.12; motes.puff(a, { n: 3, color: o.color, speed: 0.05, size: 0.045, life: 0.9, spread: 0.012 }); } } }
     } };
   return api;
 }
