@@ -16,8 +16,8 @@ export function createBud({ rig, gem }) {
     update(dt) {
       const A = rig.anatomy; if (!A) return; if (on !== A) { on = A; rig.bones[rig.I.tail5].add(m); m.position.copy(A.bud).sub(A.P.tail5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0.25, -1).normalize()); }
       const fail = dud ? THREE.MathUtils.smoothstep(dud, 0.02, 0.2) * (1 - THREE.MathUtils.smoothstep(dud, 0.72, 0.84)) : 0, spark = dud > 0.25 && dud < 0.74 ? Math.max(0, Math.sin(dud * 47) * Math.sin(dud * 113)) : 0, goal = Math.max(k, fail * 0.85);
-      vel += ((goal - now) * 120 - vel * 11) * Math.min(dt, 0.04); now = Math.max(0, now + vel * Math.min(dt, 0.04)); flash = Math.max(0, flash - dt * 1.4); m.visible = now > 0.02; m.scale.setScalar(Math.max(0.0001, full() * now)); mat.color.copy(own).lerp(DULL, k ? fail : 1); mat.emissiveIntensity = (0.38 + flash * 2) * (1 - fail * 0.7) + spark * 1.6;
+      vel += ((goal - now) * 120 - vel * 11) * Math.min(dt, 0.04); now = Math.max(0, now + vel * Math.min(dt, 0.04)); flash = Math.max(0, flash - dt * 1.4); m.visible = now > 0.02; m.scale.setScalar(Math.max(0.0001, full() * now)); mat.color.copy(own).lerp(DULL, k ? fail : 1); mat.emissiveIntensity = (0.75 + flash * 2) * (1 - fail * 0.7) + spark * 1.6;
     },
   };
-  return api;
+  return rig.bud = api;
 }
