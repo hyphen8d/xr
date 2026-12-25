@@ -49,5 +49,5 @@ export function createManners({ rig, snd, motes, buzz, player, data, home, leap 
     const add = rig.add; twitch -= dt; flick = Math.max(0, flick - dt); if (twitch < 0) { twitch = R(1.8, 6); flick = 0.32; side = Math.random() < 0.5 ? 1 : -1; if (calm && Math.random() < 0.25) rig.bump(-0.45); }
     const f = flick > 0 ? Math.sin((0.32 - flick) / 0.32 * Math.PI * 3) * 0.5 : 0; add.flickL = side > 0 ? f : 0; add.flickR = side < 0 ? f : 0; add.tail = calm ? joy * 0.35 : 0; add.wag = calm ? joy * 0.3 : 0;
   }
-  return { acts, pool, layer };
+  return { acts, pool, layer, lend };
 }
