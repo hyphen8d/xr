@@ -17,7 +17,7 @@ import { RANK } from './hint.js';
 import { at, craft, lathe } from './craft.js';
 import { shopOf } from './bunkitems.js';
 import { glyph } from './icons.js';
-import { CATALOG, SHELVES, WAKE, WHO, forYou, onShelf } from './own.js';
+import { FREE, CATALOG, SHELVES, WAKE, WHO, forYou, onShelf } from './own.js';
 import { COLORS } from './ui.js';
 import { MINI, modelOf } from './wear.js';
 
@@ -68,11 +68,11 @@ export function createMaker({ scene, things, U, own, wear, snd, motes, hint, buz
   function select(it) { open(it.slot); while (list.includes(it) && pick() !== it) { sel = (sel + 1) % list.length; turn += STEP; } ghost.geometry = model(pick()); }
   function face(k, p, big = 0.5) { facing.big = k * big; const to = Math.atan2(p.x - SPOT.x, p.z - SPOT.z), base = TURN(), d = THREE.MathUtils.euclideanModulo(to - base + Math.PI, Math.PI * 2) - Math.PI, t = base + d * k; sign.visible = k < 0.5 && facing.near > 0.85; facing.k = k; if (t === facing.turn) return; facing.turn = t; still(); }
   function draw() {
-    const it = pick(), p = own.price(it), up = own.awake(), n = up ? own.s.bank : own.s.jobN, tap = mode === 'screen', L1 = up ? it.name : 'The Maker Is Asleep', L2 = up ? (mine() ? (forYou(it) ? (bunk?.isIn(it.id) ? 'In Your Bunk' : 'Touch It To Put It In Your Bunk') : tap ? 'Yours' : own.s.worn[it.slot] !== it.id ? 'Yours! Put It On Xeno' : it.slot === 'skin' ? 'Touch Xeno To Take It Off' : 'Touch It To Take It Off') : tap ? '' : !p ? 'Free! Touch It To Make It' : canPay() ? `Touch It To Make It: ${p}` : '') : '', need = up ? p : WAKE, L3 = up ? (forYou(it) ? it.does : line()) : tap ? 'Tap To Wake It' : 'Drop In Crystals From The Jar', key = [L1, L2, n, need, L3, shelf, up, tap, hov.map(h => h?.id)].join('|');
+    const it = pick(), p = own.price(it), up = own.awake(), n = up ? own.s.bank : own.s.jobN, tap = mode === 'screen', L1 = up ? it.name : 'The Maker Is Asleep', L2 = up ? (mine() ? (forYou(it) ? (bunk?.isIn(it.id) ? 'In Your Bunk' : 'Touch It To Put It In Your Bunk') : tap ? 'Yours' : own.s.worn[it.slot] !== it.id ? 'Yours! Put It On Xeno' : it.slot === 'skin' ? 'Touch Xeno To Take It Off' : 'Touch It To Take It Off') : tap ? '' : !p ? 'Free! Touch It To Make It' : canPay() ? `Touch It To Make It: ${p}` : '') : '', need = up ? p : WAKE, L3 = up ? (forYou(it) ? it.does : !p && !mine() ? FREE : line()) : tap ? 'Tap To Wake It' : 'Drop In Crystals From The Jar', key = [L1, L2, n, need, L3, shelf, up, tap, hov.map(h => h?.id)].join('|');
     if (key === drawn) return; drawn = key; cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, 768, cv.height); chips = up && !tap ? shelves() : []; cx.translate(0, OPENED); cx.fillStyle = 'rgba(14,12,44,.82)'; cx.beginPath(); cx.roundRect(6, 6, 756, 308, 48); cx.fill(); cx.textAlign = 'center'; const text = (s, py, size, color) => { do { cx.font = `${size}px "Lilita One", system-ui, sans-serif`; size -= 2; } while (cx.measureText(s).width > 700); cx.fillStyle = color; cx.fillText(s, 384, py); };
     text(L1, 88, 70, '#eafffa'); if (L2) text(L2, 170, 54, mine() ? '#7dffe0' : '#ffcf87');
     else { const w = Math.min(52, 700 / need), x0 = 384 - (need - 1) * w / 2; for (let i = 0; i < need; i++) { const x = x0 + i * w; cx.beginPath(); cx.moveTo(x, 116); cx.lineTo(x + 17, 138); cx.lineTo(x + 12, 176); cx.lineTo(x - 12, 176); cx.lineTo(x - 17, 138); cx.closePath(); cx.fillStyle = i < n ? '#7fe8ff' : 'rgba(127,232,255,.18)'; cx.fill(); cx.strokeStyle = '#7fe8ff'; cx.lineWidth = 3; cx.stroke(); } }
-    if (L3) text(L3, 262, 40, '#cfc8ff'); tex.needsUpdate = true;
+    if (L3) text(L3, 262, L3 === FREE ? 52 : 40, L3 === FREE ? '#ffcf87' : '#cfc8ff'); tex.needsUpdate = true;
   }
   function shelves() { // who it is for, and the shelves for that one: drawn over the words, returns the buttons
     const who = SHELVES.find(s => s.id === shelf).who, row = SHELVES.filter(s => s.who === who), wide = (768 - 12 * (row.length - 1)) / row.length, out = [];
@@ -95,7 +95,7 @@ export function createMaker({ scene, things, U, own, wear, snd, motes, hint, buz
   function coin(h) { if (!own.take()) { snd.play('button', { at: things.jarAt(a), vol: 0.5 }); hint.flash('No Crystals Left', 'Feed Xeno, Then Play Fetch'); return null; } const o = things.coin(h); coins.push(o); things.setCount(things.count); return o; }
   function drop(o) { // into the bowl
     things.remove(o); coins.splice(coins.indexOf(o), 1); own.pay(); things.setCount(things.count); snd.play('crystalGet', { at: bowl }); motes.puff(bowl, { n: 16, color: o.color, speed: 0.4, size: 0.018, up: 0.4 }); flash = 1;
-    if (!own.awake()) { if (own.step('maker')) { hint.done('maker'); snd.play('grow', { at: bowl }); motes.puff(bowl, { n: 80, color: 0xffd37a, speed: 1, size: 0.025, up: 0.5 }); hint.flash('The Maker Is Awake!', 'Your First Hat Is Free', { rank: RANK.mission }); } } else if (enough() && !due && !flying()) make();
+    if (!own.awake()) { if (own.step('maker')) { hint.done('maker'); snd.play('grow', { at: bowl }); motes.puff(bowl, { n: 80, color: 0xffd37a, speed: 1, size: 0.025, up: 0.5 }); hint.flash('The Maker Is Awake!', FREE, { rank: RANK.mission }); } } else if (enough() && !due && !flying()) make();
   }
   function update(dt, hands, m) {
     mode = m; T.value += dt; const up = own.awake(); wake.value += ((up ? 1 : own.s.jobN * 0.12 + 0.06) - wake.value) * Math.min(1, dt * 2);
