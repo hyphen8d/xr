@@ -1,7 +1,7 @@
 // Xeno: one short line of help at a time, floating above the creature. Each hint shows until he does the thing once, then never again.
 //   hint.want('feed')   ask to show a hint;  hint.done('feed')   he did it;  hint.flash('Text')   a message for a few seconds
 import * as THREE from 'three';
-export const HINTS = { egg: ['Warm The Egg', 'Hold Your Hands Close To It'], pet: ['Stroke Xeno', 'Find Its Favorite Spot'], feed: ['Xeno Wants Light', 'Each Fruit Gives It A Power'], orb: ['Xeno Wants To Play', 'Grab The Orb And Throw It'],
+export const HINTS = { egg: ['Warm The Egg', 'Hold Your Hands Close To It'], pet: ['Stroke Xeno', 'Find Its Favorite Spot'], feed: ['Xeno Wants Light', 'Feed It A Glowing Fruit'], orb: ['Xeno Wants To Play', 'Grab The Orb And Throw It'],
   blue: ['Xeno Can Float!', 'Throw The Orb High'], gold: ['Xeno Is Super Fast!', 'Throw The Orb Far'], come: ['Xeno Trusts You More', 'Hold Out Your Hand'], doze: ['Xeno Feels Safe With You', 'Rest Your Hand On It'] };
 const SCREEN = { egg: 'Press And Hold On It', pet: 'Press And Drag On It', feed: 'Drag A Glowing Fruit To Its Mouth', orb: 'Drag The Orb And Flick Up', come: 'Hold The Pointer Near It', doze: 'Press And Hold On It' };
 export function createHint({ scene, save, snd }) {

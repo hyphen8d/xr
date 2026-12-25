@@ -2,11 +2,12 @@
 //
 // Days: a day counts once he has petted Xeno and played with it. One per date, and missed days cost nothing. Xeno gets a little
 //   bigger after each counted day, turns restless on the day before a big change, and changes in front of him on the next one.
-// Light: a fruit is a charge of light. Its color is a power, playing uses it up, and when it runs out Xeno sheds a crystal.
+// Light: a fruit fills its body with light. The color is a power. Each fetch moves a third of the light into a crystal that grows
+//   on its brow (bud.js), and a full crystal comes loose. One fruit, three fetches, one crystal.
 // Trust: after enough days together Xeno starts doing new things by itself.
 export const DAYS = [0, 3, 9, 20];                     // counted days needed for each stage, so a Cub comes on the 4th day together
 export const TRUST = { come: 2, doze: 5, find: 8 };    // counted days before it comes to a held-out hand, naps under one, finds crystals
-export const FETCHES = 2, PER_FETCH = 1 / 4;           // fetches that make a day count; light each fetch uses
+export const FETCHES = 2, PER_CRYSTAL = 3;             // fetches that make a day count; fetches with light in it that grow a crystal
 export const POWERS = { blue: 'float', gold: 'fast' }; // the fruit without a power yet stays a closed bud (things.js)
 export const SPEED = 1.9;                              // how much faster gold light makes it run
 
@@ -26,7 +27,8 @@ export function careFor(d, quick = false) {
   if (counted(d) || d.dayPet < 1 || d.dayFetch < FETCHES) return false;
   d.together++; if (quick) d.dayPet = d.dayFetch = 0; else d.counted = d.day; return true;
 }
-// One fetch's worth of light. Returns the food whose light just ran out, or null.
+// One fetch's worth of light moves into the crystal. Returns { food, full } (full: the crystal is ready to come loose), or null without light.
 export function useLight(d) {
-  if (!d.light) return null; d.light.left -= PER_FETCH; if (d.light.left > 0.01) return null; const f = d.light.food; d.light = null; return f;
+  if (!d.light) return null; const food = d.light.food; d.light.left -= 1 / PER_CRYSTAL; if (d.light.left < 0.05) d.light = null;
+  d.bud = (d.bud || 0) + 1; const full = d.bud >= PER_CRYSTAL; if (full) d.bud = 0; return { food, full };
 }
