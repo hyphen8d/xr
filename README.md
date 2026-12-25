@@ -320,7 +320,7 @@ An alien virtual pet. You wake on a quiet ship next to an egg that has chosen yo
 
 `ui.js` holds the shared colors, text and buttons, and `createBoard()`, a headset panel pressed with a fingertip. `help.js` lists the Help cards and when each one shows, `menu.js` is the menu on a screen and `panel.js` the same in the headset. The card pictures in `xeno/help/` are taken in the game itself: run `node tools/xenohelp.cjs` (or `node tools/xenohelp.cjs maker,crystal`) when the look of things changes.
 
-`stations.js` moves the plant, the toy stand and the Maker with its jar between their resting places and the player; `PLACES` holds both spots for each. `node tools/xenoplants.cjs` checks that nothing growing in the room pokes through a wall, a rib, the nest or another plant, even while it sways: run it after moving a plant.
+`stations.js` moves the plant, the toy stand and the Maker with its jar between their resting places and the player; `PLACES` holds both spots for each. `moves.js` is how each one travels: the plant scuttles on its roots, the toy stand floats with its toys bobbing, the Maker lifts with a hum and lands with a thump (times, heights and leans are in `HOW`). `node tools/xenoplants.cjs` checks that nothing growing in the room pokes through a wall, a rib, the nest or another plant, even while it sways: run it after moving a plant.
 
 `solids.js` is what toys and Xeno bump into: the stands, the Maker, the lantern tree, the corner cushions and the nest. The nest is springy, so a toy that lands in it is tossed back out in front and Xeno never has to wade through the pillows. Add anything new that stands on the floor to its list.
 

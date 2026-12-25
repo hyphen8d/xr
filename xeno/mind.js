@@ -57,6 +57,13 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
     lip.copy(NEST).addScaledVector(gate, inside ? 0.35 : RIM + 0.2); const d = Math.hypot(lip.x - rig.pos.x, lip.z - rig.pos.z); if (d > 0.3 && !(inside && gate.dot(lip.copy(rig.pos).sub(NEST)) > 0.1)) { if (!inside) return false; }
     lip.copy(NEST).addScaledVector(gate, inside ? RIM + 0.15 : 0.2); lip.y = inside ? 0 : NEST_Y; if (faceTo(lip, dt, 7) < 0.4) leap(lip, 0.62); slow(dt); return true;
   }
+  let mover = null, asideT = 0;
+  function passing(m, dt) { // a station on its way (stations.js): it watches, and hops aside when one comes close
+    mover = m; asideT -= dt; if (!m || asideT > 0 || state !== 'home' || jump || touch || act?.to || rig.air) return; const x = rig.pos.x - m.x, z = rig.pos.z - m.z, d = Math.hypot(x, z) || 1, through = d < m.r + rig.size * 0.45; if (act?.hold && !through) return; if (d > m.r + (big() ? 0.3 : 0.55) + rig.size * 0.6) return;
+    const on = onDais(), side = 0.12 + rig.size * 0.12; b.set(rig.pos.x + x / d * side, rig.pos.y, rig.pos.z + z / d * side); if (on) { const q = Math.hypot(b.x, b.z - dais.z), k = 0.24; if (q > k) { b.x *= k / q; b.z = dais.z + (b.z - dais.z) * k / q; } } else if (!free(b, 0.5)) return;
+    if (act?.hold && manners.five) { manners.five.owed = true; act = null; } asideT = 3; leap(b, 0.12, 0.08); snd.say('curious');
+  }
+  const jolt = () => { if (state === 'home' && !jump && !rig.air) { rig.bump(-1.1); want.fins = 1; } }; // the Maker came down with a thump
   function go(to, speed, dt, stop = 0.06) { // returns true once there
     if (jump) return false; const nd = nestD(to), deep = !big() && nd < 1.1; if (deep !== inNest()) { if (pastRim(to, speed, dt)) return false; if (deep) to = lip.copy(NEST).addScaledVector(gate, RIM + 0.2); } else if (!deep && nd < wide()) to = lip.copy(to).sub(NEST).setY(0).setLength(wide() + 0.03).add(NEST).setY(to.y);
     a.copy(to).sub(rig.pos).setY(0); const d = a.length();
@@ -184,7 +191,7 @@ shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at:
       else { act.sniff += dt; slow(dt); want.neck = 1.1; want.look = look.set(rig.pos.x + Math.sin(rig.yaw) * rig.size * 2 + Math.sin(t * 5) * 0.2, 0, rig.pos.z + Math.cos(rig.yaw) * rig.size * 2).clone(); if (act.sniff > 0.3 && !act.s2) { act.s2 = 1; snd.play('sniff', { at: rig.mouth }); } if (act.sniff > 2) { actT = 0; if (trusts(data, 'find') && data.foundOn !== day()) { data.foundOn = day(); save(); find = true; snd.say('excited'); } } }
       if (actT <= 0) { act = null; actT = 0; set('return'); } return;
     }
-    slow(dt); { const off = faceTo(player.head, 0); if (off > 0.38) turnTo = true; if (off < 0.06) turnTo = false; if (turnTo && !act.spin) faceTo(player.head, dt, 2.4); } const at = act.at && !(act.back && k > 0.5) ? act.at : gift ? (t % 3.4 < 1.8 ? gift.pos : player.head) : hint.target && t % 5 < 1.6 ? hint.target.pos : player.head; look.lerp(at, Math.min(1, dt * 7)); want.look = look; if (act.free) want.reach = null; else attend(); if (touches.notice(dt, player.hands)) still = 0;
+    slow(dt); { const off = faceTo(player.head, 0); if (off > 0.38) turnTo = true; if (off < 0.06) turnTo = false; if (turnTo && !act.spin) faceTo(player.head, dt, 2.4); } const at = mover ? mover : act.at && !(act.back && k > 0.5) ? act.at : gift ? (t % 3.4 < 1.8 ? gift.pos : player.head) : hint.target && t % 5 < 1.6 ? hint.target.pos : player.head; look.lerp(at, Math.min(1, dt * 7)); want.look = look; if (act.free) want.reach = null; else attend(); if (touches.notice(dt, player.hands)) still = 0;
   }
   // big ones bring their head down to you
   function attend() { if (!big()) { want.reach = null; return; } const y = clamp(eye() - 0.22, 0.6, 1.5); want.reach = reach.set(rig.mouth.x, y, rig.mouth.z); want.drop = data.stage === 4 ? 0.16 : 0.05; }
@@ -275,7 +282,7 @@ shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at:
   things.onTake = () => {};
   function habit(name) { if (name === 'dig') { dig(); return; } set('home'); act = { name, ...ACTS[name] }; actT = act.len = act.d[1]; act.on(act); } // for tests: __xeno.mind.show('scratch')
   const clear = () => { gameOver(); lifted = 0; chew = flow = act = jump = show = showNext = null; wave = -1; loose = growT = things.coming = 0; U.uWave.value.set(9, 0); rose.drop(); digging.visit(); regrow(); lit = data.light?.left || 0; tint(); }; // dev.js swapped the creature: forget what the last one was doing
-  return { update, home, clear, set games(l) { games = l; }, get game() { return game; }, show: habit, manners: Object.keys(manners.acts), tint: () => col.getHex(), cheer(kind) { showNext = kind; }, stay(on) { posing = on; if (on && (state === 'nap' || state === 'zoom' || (state === 'home' && (act?.to || act?.name === 'rest')))) { rig.pose({ lids: 1 }); act = null; set('return'); } }, get state() { return state; }, get joy() { return joy; }, set, day, snapSize() { land(); sizeNow = sizeOf(data); rig.size = sizeNow; },
+  return { update, home, clear, passing, jolt, set games(l) { games = l; }, get game() { return game; }, show: habit, manners: Object.keys(manners.acts), tint: () => col.getHex(), cheer(kind) { showNext = kind; }, stay(on) { posing = on; if (on && (state === 'nap' || state === 'zoom' || (state === 'home' && (act?.to || act?.name === 'rest')))) { rig.pose({ lids: 1 }); act = null; set('return'); } }, get state() { return state; }, get joy() { return joy; }, set, day, snapSize() { land(); sizeNow = sizeOf(data); rig.size = sizeNow; },
     arrive(how) { land(); if (how === 'hatch') { rig.pos.set(0, dais.height, dais.z); rig.yaw = 0; rig.pose({ lids: 0, sit: 1 }); rig.snap(); act = null; look.set(0, dais.height, 0.5); set('hatch'); } else { rig.pos.copy(NEST).setY(NEST_Y); if (data.stage >= 3) rig.pos.set(-0.7, 0, -4.8); rig.yaw = 0.7; rig.pose({ lie: 1, curl: 0.9, lids: 0 }); rig.snap(); act = null; set('sleep'); } } };
 }
 export const fresh = () => ({ born: 0, stage: 1, together: 0, counted: '', light: null, bud: 0, foundOn: '', roseOn: '', digOn: '', digs: 0, crystals: 0, meals: [], budOf: '', fav: spots(1)[Math.random() * 4 | 0], favFound: false, fetches: 0, day: '', days: 0, dayPet: 0, dayFetch: 0, seen: Date.now() });
