@@ -290,7 +290,7 @@ An alien virtual pet. You wake on a quiet ship next to an egg that has chosen yo
 ### What you can do
 
 - **Hatch it.** Hold your hands close to the egg. The veins light up, it wobbles, cracks and opens.
-- **Stroke it.** Its skin glows under your hand, it leans in, closes its eyes and purrs (the controllers purr too). Every Xeno has one favorite spot to find.
+- **Stroke it.** Its skin glows under your hand, and every spot gets its own answer: it lifts its chin, leans into a cheek rub, thumps a hind leg, giggles when you tickle a fin, and sometimes sneezes when you touch its nose. It also notices a hand coming close. Every Xeno has one favorite spot to find.
 - **Feed it.** Pick a glowing fruit from the plant on your left and hold it near its mouth. Gold, blue and pink fruit slowly change the color of its glow. It has room for 4, and one place frees up every 40 minutes.
 - **Play fetch.** Throw the orb from the stand on your right. Things fall slowly here, so it chases, leaps and catches it in the air, then brings it back.
 - **Collect crystals.** Touch one, or leave it and it floats into the jar by itself. They will pay for outfits later.
@@ -303,7 +303,7 @@ An alien virtual pet. You wake on a quiet ship next to an egg that has chosen yo
 
 ### How it is made
 
-`sculpt.js` melts soft shapes into one smooth mesh, `anatomy.js` says which shapes at each age, `skin.js` is the glow and the eyes, `rig.js` the movement, `mind.js` what it wants. `things.js` is the fruit, orb and crystals, `egg.js` the egg, `hands.js` the gloves, `ship.js` the room, `audio.js` every sound, `hint.js` the tips, and `save.js` the saved progress (`xeno:pet`). The next body is sculpted in small bites while you play, so growing never freezes the headset. The hand shape in `lib/hand.js` is from the WebXR Input Profiles project (MIT).
+`sculpt.js` melts soft shapes into one smooth mesh, `anatomy.js` says which shapes at each age, `skin.js` is the glow and the eyes, `rig.js` the movement, `mind.js` what it wants, `touch.js` how it answers a hand. `things.js` is the fruit, orb and crystals, `egg.js` the egg, `hands.js` the gloves, `ship.js` the room, `audio.js` every sound, `hint.js` the tips, and `save.js` the saved progress (`xeno:pet`). The next body is sculpted in small bites while you play, so growing never freezes the headset. The hand shape in `lib/hand.js` is from the WebXR Input Profiles project (MIT).
 
 ---
 
