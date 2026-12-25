@@ -193,6 +193,8 @@ function createAudio() {
 
     step(o) { const g = spot(o, 0.5), v = mix(0.35, 0.9, size) * mix(0.5, 1, o.power); note(g, 'sine', deep(210, 85), deep(120, 42), mix(0.05, 0.2, size), v); puff(g, 'lowpass', deep(1600, 480), deep(700, 180), mix(0.03, 0.12, size), v * 0.7); if (size < 0.6) puff(g, 'highpass', 3200, 2600, 0.012, 0.05, 0.01); },
     land(o) { const g = spot(o, 0.8), v = mix(0.35, 1, size); note(g, 'sine', deep(190, 90), deep(90, 36), mix(0.12, 0.4, size), v); puff(g, 'lowpass', deep(1300, 600), 160, mix(0.08, 0.3, size), v * 0.7); },
+    dig(o) { const g = spot(o, 0.6), k = deep(1.2, 0.6); for (let i = 0; i < 3; i++) puff(g, 'bandpass', rnd(700, 1100) * k, 420 * k, 0.09, 0.55 * o.power, i * 0.05, 0.9, 0.02); },
+    brush(o) { const g = spot(o, 0.4); puff(g, 'bandpass', rnd(1500, 2400), 900, 0.08, 0.35, 0, 0.8, 0.02); },
     grab(o) { const g = spot(o, 0.4); puff(g, 'bandpass', 900, 1500, 0.05, 0.4, 0, 1.2); note(g, 'triangle', 330, 440, 0.09, 0.35); },
     throw(o) { const g = spot(o, 0.7); puff(g, 'bandpass', 500, mix(1100, 2200, o.power), 0.26, mix(0.4, 0.8, o.power), 0, 1.4, 0.06); note(g, 'sine', 300, 520, 0.25, 0.16, 0.02, 0.05); },
     bounce(o) { const g = spot(o, 0.6), v = mix(0.12, 0.75, o.power), k = rnd(0.96, 1.05); note(g, 'sine', 330 * k, 210 * k, 0.16, v); note(g, 'triangle', 660 * k, 590 * k, 0.1, v * 0.35); puff(g, 'lowpass', 1400, 400, 0.03, v * 0.6); },

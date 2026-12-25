@@ -11,11 +11,12 @@ export const petted = (d) => counted(d) || d.dayPet > 0, played = (d) => (counte
 // text: [in the headset, on a screen];  when: is it possible at all;  now: is it a good next step;  done: finished for today
 export const CARDS = [
   { id: 'egg', title: 'Warm The Egg', text: ['Hold your hands close until it hatches', 'Press and hold on it until it hatches'], when: (d) => !d.born, now: () => true },
-  { id: 'pet', title: 'Stroke Xeno', text: ['Rub its head, chin and back. One spot is its favorite', 'Press and drag on it. One spot is its favorite'], when: (d) => d.born, now: (d) => !petted(d), done: petted },
+  { id: 'pet', title: 'Stroke Xeno', text: ['Every day it loves another spot. Find it, keep stroking, and a rose crystal grows', 'Press and drag on it. Every day it loves another spot. Find it, and a rose crystal grows'], when: (d) => d.born, now: (d) => !petted(d), done: petted },
   { id: 'feed', title: 'Feed It Light', text: ['Point at Feed and pinch, then hold a fruit to its mouth', 'Tap Feed, then drag a glowing fruit to its mouth'], when: (d) => d.born, now: (d) => !d.light },
   { id: 'play', title: 'Play Fetch', text: ['Point at Play and pinch, then grab the orb and throw it', 'Tap Play, then drag the orb and flick up'], when: (d) => d.born, now: (d) => played(d) < FETCHES, done: (d) => played(d) >= FETCHES },
   { id: 'wish', title: 'Xeno Has A Wish', text: ['', ''], when: (d, own) => d.born && wishOf(own), now: () => true, say: (d, own) => { const w = wishOf(own); return w.text + (w.need > 1 ? ` (${w.n} of ${w.need})` : ''); } },
   { id: 'crystal', title: 'Make Crystals', text: ['Feed it, then play. Three catches grow a crystal on its tail'], when: (d) => d.born },
+  { id: 'dig', title: 'Buried Crystals', text: ['Now and then Xeno digs something up. Brush the moss off to see what it found', 'Now and then Xeno digs something up. Rub the moss off to see what it found'], when: (d) => d.born && d.fetches > 0 },
   { id: 'maker', title: 'The Maker', text: ['Point at Make and pinch, then trade crystals for hats, collars and skins', 'Tap Make, choose something and trade crystals for it'], when: (d, own) => d.born && (own.awake() || own.left() > 0), now: (d, own) => (own.awake() ? CATALOG.some(it => !own.has(it.id) && own.left() + own.s.bank >= own.price(it)) : own.left() >= WAKE) },
   { id: 'wear', title: 'Dress It Up', text: ['Hold a hat near its head, or a collar near its neck. Pull it off to change', 'Choose what it wears at the Maker. Tap what it has on to take it off'], when: (d, own) => own.s.items.length > 0 },
   { id: 'days', title: 'Help It Grow', text: ['Stroke it and play fetch to make a day count. It grows with your days together'], when: (d) => d.born, done: counted },

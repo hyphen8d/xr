@@ -4,12 +4,12 @@
 //   so what he has left is the difference. The Maker keeps what he dropped in (own.bank) until it makes something with it.
 // Fruit, hats, collars and plain skins are bought. Toys come from Ship Jobs. Nothing is random, sold out or taken away.
 export const CATALOG = [
-  { id: 'goggles', name: 'Pilot Goggles', slot: 'hat', price: 3 },
-  { id: 'cap', name: "Captain's Cap", slot: 'hat', price: 5 },
-  { id: 'collar', name: 'Glow Collar', slot: 'neck', price: 3 },
-  { id: 'scarf', name: 'Star Scarf', slot: 'neck', price: 5 },
-  { id: 'reef', name: 'Reef Skin', slot: 'skin', price: 5 },
-  { id: 'ember', name: 'Ember Skin', slot: 'skin', price: 7 },
+  { id: 'goggles', name: 'Pilot Goggles', slot: 'hat', price: 5 },
+  { id: 'cap', name: "Captain's Cap", slot: 'hat', price: 8 },
+  { id: 'collar', name: 'Glow Collar', slot: 'neck', price: 5 },
+  { id: 'scarf', name: 'Star Scarf', slot: 'neck', price: 8 },
+  { id: 'reef', name: 'Reef Skin', slot: 'skin', price: 8 },
+  { id: 'ember', name: 'Ember Skin', slot: 'skin', price: 12 },
 ];
 export const WAKE = 3; // crystals that start the Maker
 export const JOBS = [  // one at a time; own.job is the one he is on

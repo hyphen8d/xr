@@ -472,7 +472,7 @@
   // Xeno: how big his creature is (xeno/save.js owns this key; the hub only reads it)
   try {
     const x = JSON.parse(localStorage.getItem('xeno:pet') || 'null');
-    if (x && x.born) { const p = document.getElementById('xenoProg'); p.textContent = `👾 ${['Hatchling', 'Cub', 'Prowler', 'Titan'][x.stage - 1] || 'Hatchling'}`; p.hidden = false; document.querySelector('.xeno .play').textContent = 'VISIT ▶'; }
+    if (x && x.born) { const p = document.getElementById('xenoProg'); p.textContent = `👾 ${['Hatchling', 'Cub', 'Prowler'][Math.min(x.stage, 3) - 1] || 'Hatchling'}`; p.hidden = false; document.querySelector('.xeno .play').textContent = 'VISIT ▶'; }
   } catch (e) {}
 
   // Chess Quest: is today's puzzle still waiting, and the streak (daily.js in hyphen8d/chess counts it the same way; the hub only reads the key, which both sites share)
