@@ -171,6 +171,8 @@ function card() { const s = STAGES[data.stage - 1]; $('sub').textContent = !data
 function hud() { $('who').textContent = data.born ? STAGES[data.stage - 1].name : 'Egg'; $('gems').textContent = own.left(); $('day').textContent = data.born ? `Day ${dayNumber(data)}` : ''; $('wish').textContent = data.born ? quests.line() : ''; $('bar').style.setProperty('--p', data.born ? ring(data) : egg?.warm || 0);
   const n = played(data), info = data.born ? { name: STAGES[data.stage - 1].name, day: `Day ${dayNumber(data)} Together`, p: +ring(data).toFixed(2), crystals: own.left(), tasks: [['Pet Xeno Today', petted(data)], [`Play Together Today${n < FETCHES ? ` (${n} Of ${FETCHES})` : ''}`, n >= FETCHES]], line: quests.line(), muted } : { name: 'Egg', day: 'Warm It To Hatch It', p: +(egg?.warm || 0).toFixed(1), tasks: [], line: '', muted }; panel.set(info); menu.set(info); }
 
+// 5 quick taps on the version label open dev mode, like the hub's label. It has its own save, so his is written down first
+{ let taps = 0, t0 = 0; $('ver').onclick = () => { const now = Date.now(); if (now - t0 > 2500) taps = 0; t0 = now; if (++taps < 5) return; taps = 0; if (dev) { dev.flip(true); return; } if (mode !== 'menu') stop(); else if (data.born) save(); location.href = './?dev=1#panel'; }; }
 // dev mode (?dev=1): the panel changes data and own.s, then calls this to show the result, like a fresh visit
 let dev = null; function restage() {
   if (egg) { egg.remove(); egg = null; } hatching = 0; U.uFlash.value = 0; things.tidy(); const B = bodyFor(data.stage); rig.wear(B.A, B.g); mind.clear(); hint.forget(); words.clear(); mind.snapSize(); signs.snap(); Snd.setGrowth((data.stage - 1) / 3);

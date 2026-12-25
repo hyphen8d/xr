@@ -283,7 +283,7 @@ Open [`/xr/pond/?dev=1`](https://hyphen8d.github.io/xr/pond/?dev=1) once and a *
 
 The test links for Blossom Pond are listed under [Test links](#test-links) below.
 
-## Xeno (Alpha 1)
+## Xeno (Early Access - Alpha 1)
 
 An alien virtual pet. You wake on a quiet ship next to an egg that has chosen you. Warm it with your hands, meet what hatches, and look after it while it grows from a cat-sized Hatchling into a big Prowler that lowers its head to be petted. It lives on light: fruit gives it a power to play with, and used-up light comes out as a crystal, so there is nothing to clean up. It never gets ill or hungry, never runs away, and is only ever happier to see you after a break.
 
@@ -334,7 +334,7 @@ An alien virtual pet. You wake on a quiet ship next to an egg that has chosen yo
 
 ### Xeno dev mode (for grown-ups testing)
 
-Open [`/xr/xeno/?dev=1`](https://hyphen8d.github.io/xr/xeno/?dev=1) (or **Xeno Dev Mode** in the hub's Test Mode panel). It plays on its own save (`xeno-dev:...`), so the real creature is never touched.
+Open [`/xr/xeno/?dev=1`](https://hyphen8d.github.io/xr/xeno/?dev=1) (or tap **Early Access - Alpha 1** at the bottom right of the game 5 times quickly, or **Xeno Dev Mode** in the hub's Test Mode panel). **Leave Dev Mode** in the panel goes back to the real Xeno. It plays on its own save (`xeno-dev:...`), so the real creature is never touched.
 
 - **On a screen:** the yellow **Dev** button, or the **`** key. **In the headset:** touch the **Dev** tag in front of you on the right, or press **B** or **Y**, then press the board with a fingertip.
 - **Size** jumps to the egg or any size, and **Start Over** clears everything. **Days** adds or removes days, finishes today, or skips to the next visit. **Crystals** adds or spends crystals, fills Xeno with light, makes it dig, and lets it make another star crystal. **Things** makes or takes away hats, collars, skins and toys, and wakes the Maker.
