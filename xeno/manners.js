@@ -11,14 +11,17 @@ import * as THREE from 'three';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, R = (a, b) => a + Math.random() * (b - a), ss = THREE.MathUtils.smoothstep;
 
+// where the paw waits for a high five, from the middle of the body and the shoulder: out beside the face, clear of a collar, a scarf and the cheek. Short legs and thick necks need it further out
+const five0 = (A, out) => out.set(THREE.MathUtils.lerp(0.48, 0.37, clamp(A.a / 0.68, 0, 1)), THREE.MathUtils.lerp(0.1, 0.15, clamp(A.a / 0.68, 0, 1)), (A.P.FL1.y - 0.1) * 0.72);
+
 export function createManners({ rig, snd, motes, buzz, player, data, home, leap }) {
-  const want = rig.want, spot = V(), tmp = V(), paw = { n: 'FL', p: V() }, five = { p: V(), r: 0.1, tap: null, owed: false }, small = () => data.stage < 3; let twitch = 2, flick = 0, side = 1;
+  const want = rig.want, spot = V(), tmp = V(), hold = V(), elbow = V(), paw = { n: 'FL', p: V(), e: null }, five = { p: V(), r: 0.1, tap: null, owed: false }, small = () => data.stage < 3; let twitch = 2, flick = 0, side = 1;
   const ball = (zone, last) => (last ? rig.balls.findLast(b => b.zone === zone) : rig.balls.find(b => b.zone === zone)).p;
-  const lend = (leg, s) => { paw.n = leg + (s > 0 ? 'L' : 'R'); want.paw = paw; return paw.p; }; // borrow a paw; the rig lets go when the pose changes
+  const lend = (leg, s) => { paw.n = leg + (s > 0 ? 'L' : 'R'); want.paw = paw; paw.e = null; return paw.p; }; // borrow a paw; the rig lets go when the pose changes
   const ahead = (d, y = 0) => spot.set(rig.pos.x + Math.sin(rig.yaw) * d * rig.size, rig.pos.y + y * rig.size, rig.pos.z + Math.cos(rig.yaw) * d * rig.size);
 
   function stepTo(near) { // a big one comes close enough for his arm to reach its paw, also from a chair, and afterwards backs up again
-    home(tmp); const far = Math.hypot(rig.pos.x - player.head.x, rig.pos.z - player.head.z), rest = Math.hypot(tmp.x - player.head.x, tmp.z - player.head.z), to = near ? clamp(0.8 + (rig.anatomy.P.FL1.z + 0.4) * rig.size, rest - 1, rest) : rest, d = far - to; if (near ? d < 0.03 : d > -0.03) return true;
+    home(tmp); const far = Math.hypot(rig.pos.x - player.head.x, rig.pos.z - player.head.z), rest = Math.hypot(tmp.x - player.head.x, tmp.z - player.head.z), to = near ? clamp(0.74 + (rig.anatomy.P.FL1.z + five0(rig.anatomy, hold).z) * rig.size, rest - 1, rest) : rest, d = far - to; if (near ? d < 0.03 : d > -0.03) return true;
     const v = clamp(d * 3 + Math.sign(d) * 0.12, -0.8, 0.8); rig.vel.set(Math.sin(rig.yaw) * v, 0, Math.cos(rig.yaw) * v); return false; // mind.js eases this with slow()
   }
 
@@ -28,13 +31,13 @@ export function createManners({ rig, snd, motes, buzz, player, data, home, leap 
       if (!on) { want.paw = null; return; } const q = Math.sin(k * act.len * 40) * ss(k, 0.24, 0.32) * (1 - ss(k, 0.76, 0.84)); rig.place('neck1', s * 0.27, 0.02 + q * 0.05, 0.02 + q * 0.045, lend('H', s)); } },
     wash: { d: [4.2, 5], on(act) { act.s = Math.random() < 0.5 ? 1 : -1; act.at = spot; rig.pose({ sit: 1, fins: 0, wag: 0.12, wagSpeed: 2 }); }, run(k, act) { // licks a front paw, then wipes its face with it
       const s = act.s, t = k * act.len, o = rig.anatomy; ahead(1.7, 0.62); if (k > 0.86) { act.at = player.head; want.paw = null; want.neck = 0; want.headRoll = 0; want.lids = 1; want.mouth = 0; return; }
-      if (k < 0.46) { const l = Math.sin(t * 9); want.neck = 0.42 + l * 0.05; want.headRoll = s * 0.12; want.lids = 0.45; want.mouth = 0.22 + l * 0.16; rig.place('head', s * o.R * 0.12, o.lips.mid(0) - o.P.head.y - o.R * 0.55, o.muz.z - o.P.head.z + o.R * 0.2, lend('F', s)); }
-      else { const l = Math.cos((k - 0.46) / 0.4 * Math.PI * 4); want.neck = 0.45 - l * 0.12; want.headRoll = s * (0.28 + l * 0.12); want.lids = 0.12; want.mouth = 0; want.smile = 0.3; rig.place('head', s * o.R * 0.62, o.R * (0.1 + l * 0.42), o.muz.z - o.P.head.z - o.R * 0.1, lend('F', s)); } } },
-    paw: { d: [3.4, 3.4], on(act) { Object.assign(act, { s: Math.random() < 0.5 ? 1 : -1, hit: false, wave: 1.14, gap: 8, wait: 8, free: true, walk: small() || !player.hands.some(h => h.src) ? 0 : 1, near: !small(), t: 0 }); five.owed = false; five.tap = null; rig.pose({ sit: small() ? 1 : 0, fins: 0.7, pupil: 1, wag: 0.7, wagSpeed: 9, neck: small() ? 0 : -0.2 }); snd.say('call'); }, run(k, act, dt) { // holds up a paw for a high five, and keeps it there until it gets one
+      if (k < 0.46) { const l = Math.sin(t * 9); want.neck = 0.42 + l * 0.05; want.headRoll = s * 0.12; want.lids = 0.45; want.mouth = 0.22 + l * 0.16; rig.place('head', s * o.R * 0.12, o.lips.mid(0) - o.P.head.y - o.R * 0.55, o.muz.z - o.P.head.z + o.R * 0.2, lend('F', s)); paw.e = elbow.set(s * 0.7, -0.5, 1); } // the elbow swings out in front, so the arm goes round a collar, not through it
+      else { const l = Math.cos((k - 0.46) / 0.4 * Math.PI * 4); want.neck = 0.45 - l * 0.12; want.headRoll = s * (0.28 + l * 0.12); want.lids = 0.12; want.mouth = 0; want.smile = 0.3; rig.place('head', s * o.R * 0.62, o.R * (0.1 + l * 0.42), o.muz.z - o.P.head.z - o.R * 0.1, lend('F', s)); paw.e = elbow.set(s * 0.7, -0.5, 1); } } },
+    paw: { d: [3.4, 3.4], on(act) { Object.assign(act, { s: Math.random() < 0.5 ? 1 : -1, hit: false, wave: 1.14, gap: 8, wait: 8, free: true, walk: small() || !player.hands.some(h => h.src) ? 0 : 1, near: !small(), t: 0, at: player.head }); five.owed = false; five.tap = null; rig.pose({ sit: small() ? 1 : 0, fins: 0.7, pupil: 1, wag: 0.7, wagSpeed: 9, neck: small() ? 0 : -0.2 }); snd.say('call'); }, run(k, act, dt) { // holds up a paw for a high five, and keeps it there until it gets one
       if (act.walk) { act.t += dt; if (!stepTo(act.walk > 0) && act.t < 3) return; act.walk = 0; if (!act.hit) want.sit = data.stage < 4 ? 1 : 0; }
       act.hold = !act.hit && k > 0.3; if (k > 0.84) { want.paw = null; want.headRoll = 0; if (!small() && !act.done) { act.done = true; act.walk = -1; act.t = 0; want.sit = 0; } return; } const o = rig.anatomy, p = lend('F', act.s); act.wave = Math.max(0, act.wave - dt); act.push = Math.max(0, (act.push || 0) - dt * 4);
-      if (act.hold && (act.wait -= dt) < 0) { act.gap = Math.min(30, act.gap * 1.5); act.wait = act.gap; act.wave = 1.14; act.asked = true; snd.say('call'); } // still waiting: a little wave, less and less often
-      const pat = act.hit ? 0 : Math.max(0, Math.sin((1.14 - act.wave) * 5.5)); act.at = act.hold && act.asked && act.wave > 0.4 ? five.p : player.head; want.headRoll = -act.s * 0.2; p.set(act.s * 0.2, o.P.FL1.y + 0.1 + pat * 0.1, o.P.FL1.z + 0.4 + pat * 0.05 - act.push * 0.12);
+      if (act.hold && (act.wait -= dt) < 0) { act.gap = Math.min(30, act.gap * 1.5); act.wait = act.gap; act.wave = 1.14; snd.say('call'); } // still waiting: a little wave, less and less often
+      const pat = act.hit ? 0 : Math.max(0, Math.sin((1.14 - act.wave) * 5.5)); want.headRoll = -act.s * 0.2; five0(o, hold); p.set(act.s * hold.x, o.P.FL1.y + hold.y + pat * 0.1, o.P.FL1.z + hold.z + pat * 0.05 - act.push * 0.12);
       rig.bones[rig.I[paw.n + '3']].getWorldPosition(five.p); five.r = 0.06 + rig.size * 0.16; const h = five.tap || (k > 0.12 && player.hands.find(h => h.src && h.on && !h.holding && Math.min(h.palm.distanceTo(five.p), h.tip.distanceTo(five.p)) < five.r)); // on a screen only a tap counts, not the pointer passing by
       if (h && !act.hit) { act.hit = true; act.hold = false; act.push = 1; five.tap = null; buzz(h, 0.9, 80); snd.say('happy'); motes.puff(five.p, { n: 26, color: 0xffd37a, speed: 0.5, size: 0.02, spread: 0.05 }); want.grin = 1; want.fins = 1; want.wag = 1.4; want.wagSpeed = 15; rig.bump(-1.2); } } },
     stretch: { d: [4, 4.6], on(act) { act.free = true; rig.pose({ wag: 0, tail: 1 }); snd.say('yawn'); }, run(k) { // front end first with a yawn, then each hind leg out behind
