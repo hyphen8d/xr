@@ -20,7 +20,7 @@
   .facts span { font: 600 13px system-ui, sans-serif; color: #a79fe0; } .facts b { display: block; font: 24px "Lilita One", system-ui, sans-serif; color: #ffcf87; }
   button { font: 24px "Lilita One", system-ui, sans-serif; letter-spacing: .5px; cursor: pointer; border: 0; color: #0c0a24; }
   .card button { display: block; width: 100%; margin: 10px 0; padding: 16px; border-radius: 18px; background: #cfc8ff; }
-  #btnVR { background: #4dffd2; font-size: 32px; } .card button:disabled { background: #39335f; color: #8d86b8; cursor: default; }
+  #btnVR { background: #4dffd2; font-size: 32px; } .card button[hidden] { display: none; } .card button:disabled { background: #39335f; color: #8d86b8; cursor: default; }
   .card button:focus-visible, #hud button:focus-visible, a:focus-visible { outline: 4px solid #ffcf87; outline-offset: 3px; }
   .note { font: 600 14px/1.4 system-ui, sans-serif; color: #a79fe0; min-height: 20px; }
   a.home { display: inline-block; margin-top: 8px; padding: 10px 0; color: #ffcf87; font-size: 20px; text-decoration: none; }
@@ -31,8 +31,8 @@
   #wish { margin-top: 8px; max-width: 230px; font-size: 16px; line-height: 1.2; color: #ffcf87; text-shadow: 0 2px 8px #0c0a24; }
   .right { display: flex; gap: 10px; } #hud button { pointer-events: auto; height: 46px; padding: 0 18px; border-radius: 14px; font-size: 19px; background: rgba(207,200,255,.92); }
   .ver { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); z-index: 6; font: 600 13px system-ui, sans-serif; color: rgba(216,210,255,.65); pointer-events: none; }
-  @media (max-aspect-ratio: 1/1) { #start { align-items: flex-end; background: linear-gradient(0deg, rgba(8,6,30,.94) 40%, rgba(8,6,30,.5) 62%, transparent); } .card { margin: auto auto 0; } h1 { font-size: 92px; } }
-  @media (max-height: 480px) { h1 { font-size: 64px; } .sub { margin: 6px 0; font-size: 18px; } .facts { margin-bottom: 6px; } .card button { padding: 9px; margin: 6px 0; } #btnVR { font-size: 24px; } .note { font-size: 12px; } a.home { padding: 2px 0; margin: 0; } }
+  @media (max-aspect-ratio: 1/1) { #start { align-items: flex-end; background: linear-gradient(0deg, rgba(8,6,30,.94) 26%, rgba(8,6,30,.55) 44%, transparent 58%); } .card { margin: auto auto 0; } h1 { font-size: 92px; } }
+  @media (max-height: 480px) { .card { max-width: 300px; } h1 { font-size: 64px; } .sub { margin: 6px 0; font-size: 18px; } .facts { margin-bottom: 6px; } .card button { padding: 9px; margin: 6px 0; } #btnVR { font-size: 24px; } .note { font-size: 12px; } a.home { padding: 2px 0; margin: 0; } }
 </style>
 <script type="importmap">{ "imports": { "three": "../stomp/lib/three.module.js" } }</script>
 </head>
@@ -42,7 +42,7 @@
     <h1>Xeno</h1>
     <div class="sub" id="sub">Something in this egg chose you. Wake it up.</div>
     <div class="facts" id="facts"></div>
-    <button id="btnVR" disabled>Enter VR</button>
+    <button id="btnVR" disabled hidden>Enter VR</button>
     <div class="note" id="xrnote">No headset here. Open this page on the Quest to play in VR.</div>
     <button id="btnScreen" disabled>Play On Screen</button>
     <a class="home" href="../">◀ All Games</a>
