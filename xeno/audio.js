@@ -185,6 +185,9 @@ function createAudio() {
     },
 
     foodPop(o) { const g = spot(o, 0.5); note(g, 'sine', 260, 620, 0.07, 0.6); puff(g, 'bandpass', 1500, 2600, 0.04, 0.5, 0.05, 1.5); note(g, 'triangle', 620, 540, 0.12, 0.3, 0.06); },
+    stretch(o) { const g = spot(o, 0.7); note(g, 'triangle', 170, 330, 0.3, 0.2, 0, 0.05); for (let i = 0; i < 5; i++) puff(g, 'bandpass', 700 + i * 130, 900 + i * 130, 0.02, 0.22, i * 0.055, 5); }, // a stem that doesn't want to let go
+    crunch(o) { const g = spot(o, 0.6), k = deep(1.2, 0.65), v = mix(0.6, 1.3, o.power); puff(g, 'bandpass', 2600 * k, 900 * k, 0.05, v * 1.2, 0, 1); note(g, 'sine', 300 * k, 95 * k, 0.1, v * 0.5); for (let i = 0; i < 8; i++) puff(g, 'bandpass', rnd(1700, 4200) * k, 1500 * k, 0.014, v * rnd(0.4, 0.9), rnd(0.01, 0.15), 4); for (let i = 0; i < 4; i++) bell(g, BELLS[2 + i] * 2, 0.25, 0.035 * v, 0.06 + i * 0.045); }, // the shell of a fruit, and drops of light
+    lick(o) { const g = spot(o, 0.7), k = deep(1.2, 0.6); puff(g, 'bandpass', 600 * k, 1500 * k, 0.24, 0.4, 0, 2.2, 0.06); note(g, 'sine', 240 * k, 480 * k, 0.07, 0.2, 0.26); puff(g, 'bandpass', 1800 * k, 1100 * k, 0.02, 0.4, 0.3, 2); },
     munch(o) { munch(spot(o, 1.2)); },
     gulp(o) { const g = spot(o, 0.7), k = deep(1.2, 0.55); note(g, 'sine', 330 * k, 130 * k, 0.12, 0.4); note(g, 'sine', 150 * k, 420 * k, 0.13, 0.35, 0.13); puff(g, 'lowpass', 500 * k, 250 * k, 0.1, 0.2, 0.1); },
     glow(o) { const g = spot(o, 2.6); [220, 277.2, 329.6, 440].forEach((f, i) => note(g, 'triangle', f, f, 1.1, 0.1, i * 0.12, 0.45)); bell(g, 880, 1, 0.05, 0.7); }, // its dinner turns into light

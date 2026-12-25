@@ -62,7 +62,7 @@ export function createStations({ scene, things, maker, wear, snd, motes, buzz, b
     if (mode === 'menu') on = null; if (mode === 'vr') reach(dt, hands);
     api.mover = null; S.forEach((s, i) => { const was = s.going, live = moves.drive(s, dt, s.name === on && !blocked(s) ? 1 : 0); if (live || was) place(s, i); if (s.f > 0.05 && (s.name === on || !api.mover)) api.mover = Object.assign(mover, { x: s.x, y: s.name === 'make' ? Math.max(0.1, eye - 0.5 + s.y) : eye - s.high - 0.15 + s.y, z: s.z, name: s.name, r: things.stands[i].r }); });
     if (on) { const s = by[on]; idle = inUse(s, hands) ? 0 : idle + dt; if (idle > s.idle * (mode === 'vr' ? 1 : 1.6)) go(null); }
-    let any = 0; S.forEach((s, i) => { any = Math.max(any, sign(s, i, head, mode)); }); if (mode !== 'menu') moves.hover(by.play, dt, LIFT * moves.way(by.play)); hatch.update(dt, { calling: asleep(), live: mode !== 'menu' }); names.visible = any > 0; if (any) P.needsUpdate = C.needsUpdate = true;
+    let any = 0; S.forEach((s, i) => { any = Math.max(any, sign(s, i, head, mode)); }); moves.hover(by.play, dt, LIFT * moves.way(by.play)); hatch.update(dt, { calling: asleep(), live: mode !== 'menu' }); names.visible = any > 0; if (any) P.needsUpdate = C.needsUpdate = true;
   }
   S.forEach(place);
   return api = { names, taken, hatch, go, update, get on() { return on; }, k: (n) => by[n].k, at: (n) => by[n], setEye(y) { eye = y; S.forEach(place); }, moves, mover: null, set onThump(f) { moves.onThump = f; }, point(r) { let best = null; for (const s of S) { if (s.k > 0.05 || s.name === on) continue; const d = hit(r, s); if (d !== null && d < (best?.d ?? 5)) best = { kind: 'station', name: s.name, p: a.clone(), d }; } return best; }, onGo: null };

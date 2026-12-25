@@ -25,7 +25,7 @@ export function createAura({ scene, U, rig, things, ground, pad }) {
   const c = new THREE.Color(), b = new THREE.Vector3(); let n = 0;
   const put = (kind, x, y, z, size, k, e0 = 0, e1 = 0, e2 = 0) => { if (n >= N || k < 0.01) return; at.setXYZW(n, x, y, z, size); tint.setXYZW(n, c.r * k, c.g * k, c.b * k, kind); edge.setXYZW(n, e0, e1, e2, 0); n++; };
   const api = { mesh: m, lit: 0, update(time, on) {
-    n = 0; const L = U.uLit.value; api.lit = on ? Math.min(1, Math.max(L.x, L.y)) : 0;
+    n = 0; const L = U.uLit.value, S = U.uSpread.value; api.lit = on ? Math.min(1, Math.max(L.x, L.y, S.z * Math.min(1, S.y / 1.6))) : 0;
     if (on) {
       const s = rig.size, p = rig.pos, y = ground(p.x, p.z), up = Math.max(0, p.y - y), beat = 0.92 + 0.08 * Math.sin(time * 2.2), k = (0.1 + 0.9 * api.lit) * beat, P = pad(), onPad = y > 0.02; c.copy(U.uGlow.value).lerp(U.uLitColor.value, api.lit > 0.02 ? 0.5 : 0);
       const far = 1 / (1 + up * 1.5); if (onPad) put(POOL, p.x, y + 0.02, p.z, s * 1.5 * (1 + up), 0.5 * k * far, P.x, P.z, P.r);
