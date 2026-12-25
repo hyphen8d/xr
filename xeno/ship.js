@@ -158,7 +158,7 @@ export function createShip({ scene, renderer }) {
   const mWall = roomMaterial(U, { map: wallTexture(aniso), roughness: 0.85 }), mHorn = roomMaterial(U, { map: tx.horn.map, normalMap: tx.horn.normal, normalScale: v2(0.35), roughness: 0.34 }, { key: 'n' });
   const mCloth = roomMaterial(U, { map: tx.weave.map, normalMap: tx.weave.normal, normalScale: v2(0.8), roughness: 0.9 }, { key: 'n' });
   const quilt = quiltTextures(aniso), mQuilt = roomMaterial(U, { map: quilt.map, normalMap: quilt.normal, normalScale: v2(0.9), roughness: 0.95 }, { key: 'n' });
-  const mLeaf = roomMaterial(U, { map: leafTexture(aniso), alphaTest: 0.45, alphaToCoverage: true, roughness: 0.62, side: THREE.DoubleSide }, { sun: 1.5, wrap: 1.3 }), mFloor = roomMaterial(U, { map: floorTexture(aniso, [[DAIS.x, DAIS.z, 0.5, 1.0, 0.7], [NEST.x, NEST.z, 1.2, 1.9, 0.8], [tree.root.x, tree.root.z, 0.4, 1.7, 0.7]]), roughness: 0.42 }, { sun: 2.3 });
+  const mLeaf = roomMaterial(U, { map: leafTexture(aniso), alphaTest: 0.45, alphaToCoverage: true, roughness: 0.62, side: THREE.DoubleSide }, { sun: 1.5, wrap: 1.3 }), mFloor = roomMaterial(U, { map: floorTexture(aniso, [[DAIS.x, DAIS.z, 0.5, 1.0, 0.7], [NEST.x, NEST.z, 1.2, 1.9, 0.8], [tree.root.x, tree.root.z, 0.4, 1.7, 0.7]]), roughness: 0.6 }, { sun: 1.0 });
   const mGlow = glowMaterial(U);
   const mesh = { wall: add(W.geometry(), mWall, 'ship-wall', 3), horn: add(H1.geometry(), mHorn, 'ship-horn', 1), nest: add(K.geometry(), mCloth, 'ship-cloth', 0), quilt: add(Q.geometry(), mQuilt, 'ship-quilt', 0), floor: add(F.geometry(), mFloor, 'ship-floor', 4), leaf: add(P.geometry(), mLeaf, 'ship-leaves', 2), glow: add(G.geometry(), mGlow, 'ship-glow', 1) };
   const pad = new THREE.Group(); pad.position.set(DAIS.x, 0.012, DAIS.z); group.add(pad);
@@ -255,7 +255,7 @@ export function createShip({ scene, renderer }) {
   scene.add(group);
 
   /* controls */
-  let growT = 0, stageN = 0, flash = 0, calm = 0, joy = 0; const lampLv = U.uLamp.value, sun0 = rimL.intensity, lastHand = [V(), V()];
+  let growT = 0, stageN = 0, flash = 0, calm = 0, joy = 0, hush = 0; const lampLv = U.uLamp.value, sun0 = rimL.intensity, lastHand = [V(), V()];
   const now = { pos: V(0, -9, 0), size: 0.3, speed: 0, joy: 0, asleep: false, hand: null, fast: [], head: V(0, 1.4, 0), glow: null }, act = U.uAct.value;
   return {
     group, env, giant, drifters,
@@ -265,8 +265,8 @@ export function createShip({ scene, renderer }) {
     growth(v) { growT = clamp(+v || 0); },
     stage(n) { n = clamp(Math.round(n) || 0, 0, 4); if (n > stageN && stageN) flash = 1; stageN = n; },
     shade(o) { o.traverse((m) => { if (m.isMesh && !m.material.transparent) m.castShadow = true; }); },
-    react({ rig, joy = 0, state = '', glow = null, hands = [], head }) { // plants lean from Xeno and from hands; the light follows its mood
-      const here = rig.group.visible; now.pos.copy(rig.pos); if (!here) now.pos.y = -9; now.size = rig.size; now.speed = here ? Math.hypot(rig.vel.x, rig.vel.z) : 0; now.joy = here ? joy : 0; now.asleep = here && (state === 'sleep' || state === 'nap'); now.glow = glow; if (head) now.head.copy(head);
+    react({ rig, joy = 0, state = '', glow = null, hands = [], head, lit = 0 }) { // plants lean from Xeno and from hands; the light follows its mood
+      const here = rig.group.visible; now.pos.copy(rig.pos); if (!here) now.pos.y = -9; now.size = rig.size; now.speed = here ? Math.hypot(rig.vel.x, rig.vel.z) : 0; now.joy = here ? joy : 0; now.asleep = here && (state === 'sleep' || state === 'nap'); now.glow = glow; now.lit = lit; if (head) now.head.copy(head);
       act[0].set(rig.pos.x, rig.pos.y + rig.size * 0.4, rig.pos.z, here ? 0.25 + rig.size * 0.75 : 0); now.hand = null; now.fast.length = 0;
       for (let i = 0; i < 2; i++) { const h = hands[i], a = act[i + 1]; if (!h?.on) { a.w = 0; continue; } a.set(h.palm.x, h.palm.y, h.palm.z, 0.26); const v = h.vel ? h.vel.length() : 0; if (v > 1.2) now.fast.push(h.palm); if (!h.holding && v < 0.35 && head && h.palm.y > head.y - 0.3) now.hand = h.palm; }
       const q = drifters.list[0].p; act[3].set(q.x, q.y, q.z, 0.3);
@@ -276,7 +276,7 @@ export function createShip({ scene, renderer }) {
       U.uGrow.value += (growT - U.uGrow.value) * ease(3); for (let i = 0; i < 4; i++) lampLv[i] += ((i < stageN ? 1 : 0.14) - lampLv[i]) * ease(2.5);
       flash = max(0, flash - dt / 4); U.uGlyph.value = 0.55 + 1.1 * flash * flash; // a new lamp also wakes the door's glyphs for a moment
       calm += ((now.asleep ? 1 : 0) - calm) * ease(0.6); joy += (now.joy - joy) * ease(1.5); U.uCalm.value = calm; U.uJoy.value = joy * (1 - calm); // when Xeno sleeps, the window dims itself
-      const low = 1 - 0.55 * calm; U.uSunK.value = 1 - 0.5 * calm; U.uBake.value = low; rimL.intensity = sun0 * (1 - 0.7 * calm); hemi.intensity = 1.1 * low; key.intensity = 1.25 * low; sky.material.color.setScalar(1.05 - 0.55 * calm);
+      hush += ((now.lit || 0) - hush) * ease(1.1); const low = (1 - 0.55 * calm) * (1 - 0.42 * hush); U.uSunK.value = (1 - 0.5 * calm) * (1 - 0.6 * hush); U.uBake.value = low; rimL.intensity = sun0 * (1 - 0.7 * calm) * (1 - 0.55 * hush); hemi.intensity = 1.1 * low; key.intensity = 1.25 * low; sky.material.color.setScalar((1.05 - 0.55 * calm) * (1 - 0.25 * hush)); // and when it is full of light, the room makes way for it
       mobile.rotation.y = time * 0.16; mobile.rotation.z = 0.03 * sin(time * 0.7);
       drifters.update(dt, time, now); blooms.update(dt, now); giant.update(dt);
     },
