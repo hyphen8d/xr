@@ -5,13 +5,14 @@
 // moves, mind.js what it wants, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, audio.js every sound,
 // hint.js the floating tips, motes.js sparkles, save.js saved progress.
 //
-// Test flags (nothing is saved): ?egg=1 start from the egg, ?stage=1..4 a creature of that size, ?fast=1 grows ten times faster,
-// ?away=3 as if you were gone that many days.
+// Test flags (nothing is saved): ?egg=1 start from the egg, ?stage=1..4 a creature of that size, ?fast=1 every pet and two fetches is a day,
+// ?away=3 as if you were gone that many days, ?days=N as if N days together had counted (add ?stage to pick its size).
 import * as THREE from 'three';
 import { anatomy, grow } from './anatomy.js';
 import { skinUniforms } from './skin.js';
 import { createRig } from './rig.js';
-import { createMind, fresh, progress, sizeOf, STAGES } from './mind.js';
+import { createMind, fresh, sizeOf, STAGES } from './mind.js';
+import { DAYS, dayNumber, ring } from './care.js';
 import { createThings } from './things.js';
 import { createHands } from './hands.js';
 import { createEgg } from './egg.js';
@@ -33,8 +34,10 @@ const EYE = V(0, 1.32, 0.5); let yaw = 0, pitch = -0.28; // where you stand on a
 // ---------------------------------------------------------------- his creature
 const data = { ...fresh(), ...(Save.json('pet', null) || {}) };
 if (Q.has('egg')) Object.assign(data, fresh());
-if (Q.has('stage')) { const s = clamp(+Q.get('stage') || 1, 1, 4); Object.assign(data, { ...fresh(), born: 1, stage: s, points: STAGES[s - 1].at + 1, meals: s > 1 ? ['gold', 'blue', 'pink', 'blue'].slice(0, s) : [], day: 'test' }); }
+if (Q.has('stage')) { const s = clamp(+Q.get('stage') || 1, 1, 4); Object.assign(data, { ...fresh(), born: 1, stage: s, together: DAYS[s - 1], meals: s > 1 ? ['gold', 'blue', 'pink', 'blue'].slice(0, s) : [], day: 'test' }); }
 if (Q.has('away')) { data.born ||= 1; data.seen = Date.now() - (+Q.get('away') || 1) * 864e5; data.day = 'before'; }
+if (Q.has('days')) Object.assign(data, { born: data.born || 1, together: clamp(+Q.get('days') || 0, 0, 99), counted: '', day: 'before' });
+data.together = Math.max(data.together || 0, DAYS[data.stage - 1]); // test links read a save that was never converted
 const save = () => { data.crystals = things.count; Save.set('pet', data); };
 const U = skinUniforms(), rig = createRig({ scene, U }), ship = createShip({ scene, renderer }), motes = createMotes(scene); ship.lights.hemi.intensity *= 0.72; // a dimmer room lets the glow show
 { // soft reflections of a violet room with a bright window, for wet skin, glass and crystals
@@ -54,7 +57,7 @@ const dais = { z: ship.dais.z, r: ship.dais.r, height: 0.6, goal: 0.6 }, hands =
 const ground = (x, z) => Math.hypot(x - ship.dais.x, z - dais.z) < dais.r ? dais.height : 0;
 const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }); things.setCount(data.crystals); things.fling = (h, o) => fling(h, o); things.onCrystal = () => save();
 const hint = createHint({ scene, save: Save, snd: Snd }), player = { eye: EYE.y, head: V().copy(EYE), hands: hands.list };
-const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, gain: Q.has('fast') ? 10 : 1, onStage: (s) => { ship.stage(s); Snd.setGrowth((s - 1) / 3); setHeights(); hud(); } });
+const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, quick: Q.has('fast'), onStage: (s) => { ship.stage(s); Snd.setGrowth((s - 1) / 3); setHeights(); hud(); } });
 rig.onStep = (k, speed) => { if (rig.size > 0.4 || speed > 2) Snd.play('step', { at: rig.pos, power: clamp(rig.size * 0.5 + speed * 0.05, 0.05, 1) }); };
 let egg = null, hatching = 0; const blob = shadows();
 
@@ -106,8 +109,8 @@ const LEVELS = { voice: 1, sfx: 0.9, ship: 0.6 }; let muted = !!Save.json('sound
 addEventListener('visibilitychange', () => { paused = document.hidden && mode === 'screen'; if (mode !== 'menu') Snd.pause(document.hidden); if (document.hidden && data.born && mode !== 'menu') { data.seen = Date.now(); save(); } });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && mode === 'screen') stop(); });
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').disabled = false; $('xrnote').textContent = 'Bare hands work best. Put the controllers down!'; } }).catch(() => {});
-function card() { const s = STAGES[data.stage - 1]; $('sub').textContent = !data.born ? 'Something in this egg chose you. Wake it up.' : `Your ${s.name} is waiting for you.`; $('btnScreen').textContent = matchMedia('(pointer: coarse)').matches ? 'Play With Touch' : 'Play On Screen'; $('facts').innerHTML = data.born ? `<span><b>${s.name}</b>Size ${data.stage} Of 4</span><span><b>${data.crystals}</b>Crystals</span><span><b>${Math.max(1, data.days)}</b>${data.days > 1 ? 'Days' : 'Day'} Together</span>` : ''; }
-function hud() { $('name').textContent = data.born ? STAGES[data.stage - 1].name : 'Egg'; $('gems').textContent = things.count; $('bar').style.setProperty('--p', data.born ? progress(data) : egg?.warm || 0); }
+function card() { const s = STAGES[data.stage - 1]; $('sub').textContent = !data.born ? 'Something in this egg chose you. Wake it up.' : `Your ${s.name} is waiting for you.`; $('btnScreen').textContent = matchMedia('(pointer: coarse)').matches ? 'Play With Touch' : 'Play On Screen'; $('facts').innerHTML = data.born ? `<span><b>${s.name}</b>Size ${data.stage} Of 4</span><span><b>${data.crystals}</b>Crystals</span><span><b>Day ${dayNumber(data)}</b>Together</span>` : ''; }
+function hud() { $('name').textContent = data.born ? STAGES[data.stage - 1].name : 'Egg'; $('gems').textContent = things.count; $('bar').style.setProperty('--p', data.born ? ring(data) : egg?.warm || 0); }
 
 // ---------------------------------------------------------------- loop
 let time = 0, hudT = 0, last = 0;
@@ -123,7 +126,7 @@ function step(dt) {
   if (mode !== 'menu') { if (rig.group.visible && data.born) { mind.update(dt, time, hands.list); } things.update(dt, hands.list, mode); } else { rig.want.look = player.head; things.update(dt, [], mode); }
   if (rig.group.visible) rig.update(dt, time); if (things.orb.state === 'mouth') things.orb.pos.copy(rig.mouth).addScaledVector(tmp.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw)), 0.05 * rig.size);
   Snd.update(dt); if (rig.group.visible) rig.want.jaw = Snd.mouth; blob(); motes.update(dt, renderer.getDrawingBufferSize(sz).y * 0.6);
-  hint.update(dt, player.head, player.eye + (data.stage >= 3 ? 0.12 : 0.3), data.stage >= 3 ? -1.0 : -1.5, data.stage >= 3 ? -0.52 : 0); hint.mesh.scale.setScalar(data.stage >= 3 ? 0.62 : 1); ship.growth(data.born ? progress(data) : egg?.warm || 0); ship.update(dt, time); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); } if (mode !== 'menu') sculptAhead();
+  hint.update(dt, player.head, player.eye + (data.stage >= 3 ? 0.12 : 0.3), data.stage >= 3 ? -1.0 : -1.5, data.stage >= 3 ? -0.52 : 0); hint.mesh.scale.setScalar(data.stage >= 3 ? 0.62 : 1); ship.growth(data.born ? ring(data) : egg?.warm || 0); ship.update(dt, time); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); } if (mode !== 'menu') sculptAhead();
 }
 const sz = new THREE.Vector2();
 function loop(now) { const dt = Math.min(Math.max(0, now - last) / 1000, 0.05); last = now; if (!paused) step(dt); renderer.render(scene, camera); }
