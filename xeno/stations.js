@@ -5,7 +5,7 @@
 //   stations.go('feed' | 'play' | 'make' | null, now)   bring one forward;  stations.on  which one that is;  stations.k(name)  0 resting .. 1 here
 //   stations.point(ray)            on a screen: the resting station under the pointer { kind: 'station', name, p, d }
 //   stations.setEye(y)             stations.update(dt, hands, mode)
-//   stations.names   the mesh with their names
+//   stations.names   the mesh with their names;  stations.taken[i]   hand i is pointing at a station
 //   stations.onGo = (name) => {}   stations.mover   the one on its way: { x, y, z, name, r }, or null   stations.onThump = () => {}   the Maker landed
 // In the headset each has its name over it while it rests: point at it and pinch or squeeze, or just touch it.
 import * as THREE from 'three';
@@ -25,7 +25,7 @@ export const LIFT = 0.036; // up close, their feet rest on the ring around the p
 const NAMES = Object.keys(PLACES), W = 0.26, H = 0.1;
 
 export function createStations({ scene, things, maker, wear, snd, motes, buzz, busy, asleep }) {
-  const S = NAMES.map((name) => ({ name, ...PLACES[name], k: 0, x: 0, z: 0, glow: 0 })), by = Object.fromEntries(S.map(s => [s.name, s])), a = V(), b = V(), c = V(), hov = [null, null], tilt = new THREE.Quaternion(), bend = new THREE.Quaternion(), moves = createMoves({ scene, things, snd, motes }), hatch = createHatch({ scene, snd, motes, x: HATCH[0], z: HATCH[1] }), mover = { x: 0, y: 0, z: 0, name: '', r: 0 }; S.forEach(s => moves.set(s, 0)); let on = null, idle = 0, eye = 1.32, api = null;
+  const S = NAMES.map((name) => ({ name, ...PLACES[name], k: 0, x: 0, z: 0, glow: 0 })), by = Object.fromEntries(S.map(s => [s.name, s])), a = V(), b = V(), c = V(), hov = [null, null], taken = [false, false], tilt = new THREE.Quaternion(), bend = new THREE.Quaternion(), moves = createMoves({ scene, things, snd, motes }), hatch = createHatch({ scene, snd, motes, x: HATCH[0], z: HATCH[1] }), mover = { x: 0, y: 0, z: 0, name: '', r: 0 }; S.forEach(s => moves.set(s, 0)); let on = null, idle = 0, eye = 1.32, api = null;
   things.stands = S.map(s => ({ x: 0, z: 0, r: 0.17 })); // Xeno walks round these and toys bounce off them (solids.js)
   // ---- the names, all in one mesh
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 576; const g = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -52,9 +52,9 @@ export function createStations({ scene, things, maker, wear, snd, motes, buzz, b
   function reach(dt, hands) { // headset: point and pinch, or touch
     for (const s of S) s.glow = Math.max(0, s.glow - dt * 5);
     for (const h of hands) {
-      if (!h.on || h.holding || h.near) { hov[h.i] = null; continue; } let best = null, bd = 0.16; ray.origin.copy(h.palm); ray.direction.copy(h.dir);
+      taken[h.i] = false; if (!h.on || h.holding || h.near) { hov[h.i] = null; continue; } let best = null, bd = 0.16; ray.origin.copy(h.palm); ray.direction.copy(h.dir);
       for (const s of S) { if (s.k > 0.05 || s.name === on) continue; if (!shut(s) && h.points.some(p => Math.hypot(p.x - s.x, p.z - s.z) < s.wide * 0.7 && p.y < eye - s.high && p.y > eye - s.low)) { best = s; bd = -1; break; } const d = hit(ray, s, 0.16); if (d === null || d > 3.5) continue; const q = a.distanceTo(b.set(s.x, a.y, s.z)) / Math.max(d, 0.5); if (q < bd) { bd = q; best = s; } }
-      if (best) { best.glow = Math.min(1, best.glow + dt * 13); if (hov[h.i] !== best) buzz(h, 0.2, 15); } hov[h.i] = best; if (best && (bd < 0 || h.pressed)) { buzz(h, 0.6, 40); go(best.name); hov[h.i] = null; }
+      taken[h.i] = !!best; if (best) { best.glow = Math.min(1, best.glow + dt * 13); if (hov[h.i] !== best) buzz(h, 0.2, 15); } hov[h.i] = best; if (best && (bd < 0 || h.pressed)) { buzz(h, 0.6, 40); go(best.name); hov[h.i] = null; }
     }
   }
   const blocked = (s) => s.name === 'make' ? moves.way(by.play) > 0.45 : s.name === 'play' && by.make.k > 0.2; // the toy stand's near spot is on the hatch: one has to be gone before the other comes
@@ -65,5 +65,5 @@ export function createStations({ scene, things, maker, wear, snd, motes, buzz, b
     let any = 0; S.forEach((s, i) => { any = Math.max(any, sign(s, i, head, mode)); }); if (mode !== 'menu') moves.hover(by.play, dt, LIFT * moves.way(by.play)); hatch.update(dt, { calling: asleep(), live: mode !== 'menu' }); names.visible = any > 0; if (any) P.needsUpdate = C.needsUpdate = true;
   }
   S.forEach(place);
-  return api = { names, hatch, go, update, get on() { return on; }, k: (n) => by[n].k, at: (n) => by[n], setEye(y) { eye = y; S.forEach(place); }, moves, mover: null, set onThump(f) { moves.onThump = f; }, point(r) { let best = null; for (const s of S) { if (s.k > 0.05 || s.name === on) continue; const d = hit(r, s); if (d !== null && d < (best?.d ?? 5)) best = { kind: 'station', name: s.name, p: a.clone(), d }; } return best; }, onGo: null };
+  return api = { names, taken, hatch, go, update, get on() { return on; }, k: (n) => by[n].k, at: (n) => by[n], setEye(y) { eye = y; S.forEach(place); }, moves, mover: null, set onThump(f) { moves.onThump = f; }, point(r) { let best = null; for (const s of S) { if (s.k > 0.05 || s.name === on) continue; const d = hit(r, s); if (d !== null && d < (best?.d ?? 5)) best = { kind: 'station', name: s.name, p: a.clone(), d }; } return best; }, onGo: null };
 }
