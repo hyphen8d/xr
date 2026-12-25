@@ -4,7 +4,7 @@
 //   const stations = createStations({ scene, things, maker, wear, snd, motes, buzz, busy })
 //   stations.go('feed' | 'play' | 'make' | null, now)   bring one forward;  stations.on  which one that is;  stations.k(name)  0 resting .. 1 here
 //   stations.point(ray)            on a screen: the resting station under the pointer { kind: 'station', name, p, d }
-//   stations.setEye(y)             stations.update(dt, hands, mode)
+//   stations.setEye(y, vr)           stations.update(dt, hands, mode)
 //   stations.names   the mesh with their names;  stations.taken[i]   hand i is pointing at a station
 //   stations.onGo = (name) => {}   stations.mover   the one on its way: { x, y, z, name, r }, or null   stations.onThump = () => {}   the Maker landed
 // In the headset each has its name over it while it rests: point at it and pinch or squeeze, or just touch it.
@@ -14,10 +14,10 @@ import { glyph } from './icons.js';
 import { createMoves } from './moves.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
-// rest and here: [x, z];  low, high: how far under his eyes it starts and ends;  wide: how thick it is to point at;  idle: seconds
+// rest and here: [x, z], near: here in the headset, by his side where a child's arm gets to all of it;  low, high: how far under his eyes it starts and ends;  wide: how thick it is to point at;  idle: seconds
 export const PLACES = {
-  feed: { label: 'Feed', rest: [-1.4, -1.45], here: [-0.5, -0.3], low: 1.1, high: 0.38, wide: 0.24, idle: 16 },
-  play: { label: 'Play', rest: [1.25, -1.6], here: [0.5, -0.3], low: 1.0, high: 0.46, wide: 0.2, idle: 22 },
+  feed: { label: 'Feed', rest: [-1.4, -1.45], here: [-0.5, -0.3], near: [-0.42, -0.22], low: 1.1, high: 0.38, wide: 0.24, idle: 16 },
+  play: { label: 'Play', rest: [1.25, -1.6], here: [0.5, -0.3], near: [0.38, -0.22], low: 1.0, high: 0.46, wide: 0.2, idle: 22 },
   make: { label: 'Make', rest: [0.75, -0.05], here: [0.75, -0.05], low: 1.0, high: 0.15, wide: 0.3, idle: 45 }, // straight up out of its hatch
 };
 export const HATCH = PLACES.make.here; // clear of the growth ring (0.8 round the pad), and no further from his shoulder than the other two
@@ -65,5 +65,5 @@ export function createStations({ scene, things, maker, wear, snd, motes, buzz, b
     let any = 0; S.forEach((s, i) => { any = Math.max(any, sign(s, i, head, mode)); }); moves.hover(by.play, dt, LIFT * moves.way(by.play)); hatch.update(dt, { calling: asleep(), live: mode !== 'menu' }); names.visible = any > 0; if (any) P.needsUpdate = C.needsUpdate = true;
   }
   S.forEach(place);
-  return api = { names, taken, hatch, go, update, get on() { return on; }, k: (n) => by[n].k, at: (n) => by[n], setEye(y) { eye = y; S.forEach(place); }, moves, mover: null, set onThump(f) { moves.onThump = f; }, point(r) { let best = null; for (const s of S) { if (s.k > 0.05 || s.name === on) continue; const d = hit(r, s); if (d !== null && d < (best?.d ?? 5)) best = { kind: 'station', name: s.name, p: a.clone(), d }; } return best; }, onGo: null };
+  return api = { names, taken, hatch, go, update, get on() { return on; }, k: (n) => by[n].k, at: (n) => by[n], setEye(y, vr) { eye = y; for (const s of S) s.here = (vr && s.near) || PLACES[s.name].here; S.forEach(place); }, moves, mover: null, set onThump(f) { moves.onThump = f; }, point(r) { let best = null; for (const s of S) { if (s.k > 0.05 || s.name === on) continue; const d = hit(r, s); if (d !== null && d < (best?.d ?? 5)) best = { kind: 'station', name: s.name, p: a.clone(), d }; } return best; }, onGo: null };
 }

@@ -129,7 +129,7 @@ let egg = null, hatching = 0; const face = { p: V(), r: 0.2 }; const blob = shad
 
 const stature = createStature({ player, apply: () => setHeights() });
 function setHeights() { // everything sits at a good height for whoever is playing, sitting or standing
-  { const bowl = player.eye + (player.vr ? 0.08 : 0); things.setEye(player.eye, bowl); maker.setEye(bowl); } /* in the headset the Maker stands a little higher, so he needn't stoop to the jar */ stations.setEye(player.eye); panel.setEye(player.eye); dais.goal = data.stage >= 3 ? 0 : clamp(player.eye - (data.born ? 0.42 + 1.12 * sizeOf(data) : 0.72), 0.12, 0.92);
+  const up = player.vr ? clamp((1.64 - player.eye) / 3, 0, 0.12) : 0; /* the shorter he is, the higher fruit and toys: a short arm has less left over for reaching down */ { const bowl = player.eye + (player.vr ? 0.08 : 0); things.setEye(player.eye + up, bowl); maker.setEye(bowl); } /* in the headset the Maker stands a little higher, so he needn't stoop to the jar */ stations.setEye(player.eye + up, player.vr); panel.setEye(player.eye); dais.goal = data.stage >= 3 ? 0 : clamp(player.eye - (data.born ? 0.42 + 1.12 * sizeOf(data) : 0.72), 0.12, 0.92);
 }
 function shadows() { // soft dark patches under the creature, its paws and loose things
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.85)'); r.addColorStop(0.5, 'rgba(0,0,0,.4)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
