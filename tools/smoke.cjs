@@ -21,7 +21,7 @@ const BUDGET = {            // per view, desktop camera at the start of a level.
 const BUSY = { tris: 450000, calls: 175 }; // city 3 in the thick of it: blasts, meteors and running citizens. Measured 2026-12-21 over 3 random cities: peaks 377k to 439k, up to 155 draws
 const POND_BUDGET = { tris: 240000, calls: 70 }; // Blossom Pond, per view. 2026-12-16: 174k/46 at v1; raised to 230k for 8 more cherry trees + fuller bushes (~200k), 2026-12-16 later: 240k/70 for the island, double grass and garden props (~215k/58); Kaiju Stomp allows 270k/160
 const ROBOT_BUDGET = { tris: 150000, calls: 100 }; // Runaway Robot, per view. 2026-12-20 first alley: ~60k/18 (the plan targets 150k/100 with drones and obstacles)
-const XENO_BUDGET = { tris: 130000, calls: 60 }; // Xeno, per view. 2026-12-25 alpha: ~100k/38 (creature ~45k, ship ~41k, gloves 4k)
+const XENO_BUDGET = { tris: 180000, calls: 70 }; // Xeno, per view, with the shadow pass (drawn once a frame, not per eye) counted in. 2026-12-25 room rebuild: ~171k/59 as a Titan (creature 46k drawn twice because it casts a real shadow, room ~52k); the alpha was ~100k/38
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' };
 // Who tests what when the check is split over several machines. Sized to finish together: software drawing makes each page
