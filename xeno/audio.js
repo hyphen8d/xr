@@ -35,6 +35,7 @@ const SAY = {
   sleepy:    { d: 0.95, p: [[0, 0.95], [0.4, 1.05], [1, 0.7]], o: [[0, 0.02], [0.4, 0.15], [1, 0.02]], a: [[0, 0], [0.3, 1], [1, 0]], air: 0.5, vol: 0.75 },
   murmur:    { d: 0.3,  times: 2, p: [[0, 1], [0.5, 1.15], [1, 0.95]], o: [[0, 0.03], [0.5, 0.15], [1, 0.03]], a: [[0, 0], [0.3, 1], [1, 0]], air: 0.2, vol: 0.55 },
   yawn:      { d: 1.5,  p: [[0, 0.9], [0.35, 1.5], [0.6, 1.3], [1, 0.65]], o: [[0, 0.1], [0.35, 1], [0.65, 0.9], [1, 0.05]], a: [[0, 0], [0.3, 0.8], [0.6, 0.9], [1, 0]], air: 0.9, vol: 1.1 },
+  growl:     { d: 0.75, p: [[0, 0.7], [0.3, 0.85], [0.7, 0.78], [1, 0.95]], o: [[0, 0.1], [0.5, 0.3], [1, 0.15]], a: [[0, 0], [0.15, 0.9], [0.8, 0.8], [1, 0]], vib: [11, 0.03], rough: 0.9, air: 0.35, twin: 0.2, vol: 1.1 },
   roar:      { d: 1.25, p: [[0, 0.85], [0.2, 1.35], [0.6, 1.2], [0.85, 1.05], [1, 1.3]], o: [[0, 0.2], [0.2, 0.9], [0.6, 1], [1, 0.4]], a: [[0, 0], [0.12, 0.9], [0.6, 1], [1, 0]], vib: [6, 0.02], rough: 0.5, air: 0.6, twin: 0.4, vol: 1.7 },
 };
 
@@ -198,6 +199,9 @@ function createAudio() {
     throw(o) { const g = spot(o, 0.7); puff(g, 'bandpass', 500, mix(1100, 2200, o.power), 0.26, mix(0.4, 0.8, o.power), 0, 1.4, 0.06); note(g, 'sine', 300, 520, 0.25, 0.16, 0.02, 0.05); },
     bounce(o) { const g = spot(o, 0.6), v = mix(0.12, 0.75, o.power), k = rnd(0.96, 1.05); note(g, 'sine', 330 * k, 210 * k, 0.16, v); note(g, 'triangle', 660 * k, 590 * k, 0.1, v * 0.35); puff(g, 'lowpass', 1400, 400, 0.03, v * 0.6); },
     catch(o) { const g = spot(o, 0.7); puff(g, 'lowpass', 1200, 300, 0.06, 0.7); note(g, 'triangle', 440, 440, 0.1, 0.35); note(g, 'triangle', 659, 659, 0.22, 0.35, 0.07); },
+    tug(o) { const g = spot(o, 0.4), v = mix(0.05, 0.28, o.power); note(g, 'sine', 147, 150, 0.24, v, 0, 0.06); note(g, 'triangle', 220, 224, 0.24, v * 0.5, 0, 0.06); note(g, 'sine', 441, 446, 0.2, v * 0.25 * o.power, 0, 0.05); }, // the ribbon hums
+    tugEnd(o) { const g = spot(o, 1.6); note(g, 'triangle', 220, 880, 0.12, 0.45); puff(g, 'bandpass', 900, 3200, 0.16, 0.6, 0, 1); BELLS.slice(0, 3 + Math.round(o.power * 3)).forEach((f, i) => bell(g, f, 0.7, 0.14, 0.08 + i * 0.05)); }, // and one of them loses hold
+    glint(o) { const g = spot(o, 1.3); puff(g, 'bandpass', 3000, 1800, 0.05, 0.35, 0, 2); bell(g, 554.4, 0.9, 0.26); bell(g, 831.6, 0.6, 0.1, 0.05); }, // light under a paw
     fizzle(o) { const g = spot(o, 0.9); note(g, 'triangle', 620, 170, 0.45, 0.22); for (let i = 0; i < 4; i++) puff(g, 'bandpass', rnd(1800, 3200), 700, 0.05, 0.3, 0.05 + i * 0.09, 2); },
     drop(o) { const g = spot(o, 0.5); note(g, 'sine', 240, 150, 0.12, 0.5); puff(g, 'lowpass', 1000, 300, 0.05, 0.5); },
     hop(o) { const g = spot(o, 0.5); note(g, 'sine', deep(240, 90), deep(420, 150), 0.14, mix(0.25, 0.5, size), 0, 0.03); puff(g, 'bandpass', deep(1200, 500), deep(1800, 800), 0.12, 0.2, 0, 1, 0.03); },

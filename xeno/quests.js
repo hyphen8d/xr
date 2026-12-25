@@ -1,11 +1,12 @@
 // Xeno: one wish a day and the Ship Jobs. mind.js tells what happens; this counts it and hands out the thanks.
 //   const quests = createQuests({ own, data, things, hint, snd, rig, ... })
 //   quests.tell('catch', { float, fast, clean, air, toy })   also 'stroke' (zone), 'doze', 'asks' (Xeno is showing its wish), 'visit' (a new day?)
+//                    'cuddle' (a good long stroke), 'grown' (a crystal came off its tail), 'tug' and 'light' (a round with that toy)
 //   quests.wish()    things it looks at to show its wish, or null
 //   quests.line()    one line for the Maker's sign and the screen
 // A wish waits until it is done, however many days that takes. The next one comes on the next day he plays.
 import { trusts } from './care.js';
-import { WAKE } from './own.js';
+import { TOYS, WAKE } from './own.js';
 
 export const WISHES = {
   spots: { text: 'Stroke Three Different Spots', need: 3, look: [] },
@@ -14,7 +15,10 @@ export const WISHES = {
   clean: { text: 'Three Catches, No Bounces', need: 3, look: ['toy'], when: (d) => d.stage >= 3 }, // small ones always let it bounce first
   nap: { text: 'Rest A Hand On It Until It Sleeps', need: 1, look: [], when: (d) => trusts(d, 'doze') },
   disc: { text: 'Catch The Glide Disc In The Air', need: 1, look: ['disc'], when: (d, own) => own.hasToy('disc') },
+  tug: { text: 'Play Tug With The Ribbon', need: 1, look: ['ribbon'], when: (d, own) => own.hasToy('ribbon') },
+  light: { text: 'Let Xeno Catch The Light Five Times', need: 1, look: ['wand'], when: (d, own) => own.hasToy('wand') },
 };
+const WORK = { cuddle: 'loom', grown: 'corners' }; // what moves a Ship Job along
 const THANKS = ['spin', 'hop', 'howl'];
 
 export function createQuests({ own, data, things, hint, snd, motes, rig, today, cheer, color, onToy }) {
@@ -30,14 +34,17 @@ export function createQuests({ own, data, things, hint, snd, motes, rig, today, 
     s.wish.done = today(); const kind = THANKS[s.wishes++ % THANKS.length]; own.keep(); snd.play('unlock', { at: rig.head }); motes.puff(rig.head, { n: 40, color: 0xffd37a, speed: 0.7, size: 0.024, spread: 0.1 }); hint.flash('Wish Granted!', 'Xeno Made You A Crystal'); cheer(kind);
     setTimeout(() => things.shed(rig.head.clone(), color()), 900);
   }
+  function work(id) { // one step of the Ship Job he is on, if this is it
+    const j = own.job(), done = own.step(id); if (done) { snd.play('gift'); hint.flash('Ship Job Done!', `You Got The ${TOYS[done.toy]}`); onToy(done.toy); } else if (j?.id === id) hint.flash(j.name, `${s.jobN} Of ${j.need} ${j.text}`);
+  }
   function tell(what, e) {
     if (what === 'visit') { day(); nudge(); return; } const w = now(), id = w && s.wish.id;
     if (what === 'asks') { if (w && clock > quiet) { quiet = clock + 75; hint.flash('Xeno Has A Wish', w.text); } return; }
     if (what === 'catch') {
       if ((id === 'float' && e.float) || (id === 'fast' && e.fast) || (id === 'disc' && e.toy === 'disc' && e.air)) step();
       else if (id === 'clean') { if (e.clean) step(); else if (s.wish.n) { s.wish.n = 0; own.keep(); } }
-      if (e.float) { const j = own.job(), done = own.step('air'); if (done) { snd.play('gift'); hint.flash('Ship Job Done!', 'You Got The Glide Disc'); onToy(done.toy); } else if (j?.id === 'air') hint.flash('Clear The Air', `${s.jobN} Of ${j.need} ${j.text}`); }
-    } else if (what === 'stroke' && id === 'spots' && e.zone && !zones[e.zone + '!']) { if ((zones[e.zone] = (zones[e.zone] || 0) + e.dt) > 0.7) { zones[e.zone + '!'] = true; step(); } }
+      if (e.float) work('air');
+    } else if (WORK[what]) work(WORK[what]); else if (what === id && (what === 'tug' || what === 'light')) step(); else if (what === 'stroke' && id === 'spots' && e.zone && !zones[e.zone + '!']) { if ((zones[e.zone] = (zones[e.zone] || 0) + e.dt) > 0.7) { zones[e.zone + '!'] = true; step(); } }
     else if (what === 'doze' && id === 'nap') step();
   }
   return {
