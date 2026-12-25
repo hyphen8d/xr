@@ -1,19 +1,21 @@
 // Xeno: close to the bunk. On a screen the view glides in and one card does the rest, the same card the Maker has. In the headset he points at the
-// bunk and pinches: a quick fade, and he sits on it looking into the room, with everything in reach and a small panel to change things.
+// bunk and pinches: a quick fade, and he is there, with a small panel to change things. On his feet he stands in front of it, at his own height; in a chair he sits on it, looking into the room.
 //   const view = createBunkView({ scene, camera, dolly, bunk, own, snd, buzz, motes, rig })
 //   view.open(slot | null)  view.close(now)  view.on      on a screen; slot: the place to start with
 //   view.view(camera, dt)                       after bench.view: glides from there to the bunk and back;  view.k  how far
 //   view.point(ray)  view.tap(slot)             the places under the pointer while it is open: the first tap picks one, the next one uses it
-//   view.sit()  view.rise()  view.sat           in the headset;  view.over[i]  hand i points at the bunk
+//   view.sit()  view.rise()  view.sat           in the headset;  view.tall  he is there on his feet;  view.over[i]  hand i points at the bunk
 //   view.reach(dt, hands)                       in the headset, every frame
 //   view.onMore = (slot) => {}                  See More: the Maker, open at that shelf;  view.onSit = () => {}
 import * as THREE from 'three';
 import { SHELVES } from './own.js';
 import { BUNK, SPOTS, spotAt, toRoom } from './bunkplaces.js';
+import { STANDING } from './stature.js';
 import { COLORS, button, createBoard, text } from './ui.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, ICON = Object.fromEntries(SHELVES.map(s => [s.id, s.icon])), SLOTS = Object.keys(SPOTS);
 const SEAT = V(0.62, 0, 0.02), AHEAD = V(-0.9, 0, 0.44), EYE = 1.24; // where he sits: at the lamp's end, looking along the bunk and out into the room, so that everything is in front of him; and how high his eyes are there if he was standing
+const FEET = V(0.36, 0, 1.05), TO = V(0.12, 0, -0.39), BOARD = { sit: V(0.4, 0, 0.62), stand: V(0.76, 0, 0.62) }; // on his feet: in front of it, a little to the lamp's side, so there is room for Xeno beside him; and the panel, by his left hand in the chair, by his right one on his feet
 const CSS = `body[data-view="bunk"] #hud { visibility: hidden; } #bunkcard .have { visibility: hidden; } #bunkcard .pair { display: flex; gap: 8px; margin-top: 8px; } #bunkcard .pair button { flex: 1; min-width: 0; height: 46px; padding: 0 8px; font-size: 19px; } #bunkcard .flip.off { visibility: hidden; }
 @media (max-height: 480px) { #bunkcard .pair button { height: 40px; font-size: 16px; } }`;
 
@@ -49,23 +51,23 @@ export function createBunkView({ scene, camera, dolly, bunk, own, snd, buzz }) {
     let far = front - 7, near = front - 0.3; for (let i = 0; i < 20; i++) { const z = (far + near) / 2; if (need(z)) far = z; else near = z; } const o = need(far) || [0, 0]; goal.set(0, 0, 0).addScaledVector(R, o[0]).addScaledVector(UP, o[1]).addScaledVector(F, far); goalQ.setFromRotationMatrix(m4.makeBasis(R, UP, c.copy(F).negate()));
   }
 
-  // ---- in the headset: a fade, and he sits there. The world moves, he doesn't
+  // ---- in the headset: a fade, and he is there. The world moves, he doesn't
   const veil = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 8), new THREE.MeshBasicMaterial({ color: 0x05031a, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false })); veil.renderOrder = 99; veil.frustumCulled = false; veil.visible = false; scene.add(veil);
-  let dark = 0, swap = null, sat = false; const back = { p: V(), r: 0 }, head = V(), dir = V(), over = [false, false], hov = [null, null], ray = new THREE.Ray();
+  let dark = 0, swap = null, sat = false, tall = false; const back = { p: V(), r: 0 }, head = V(), dir = V(), over = [false, false], hov = [null, null], ray = new THREE.Ray();
   const fade = (f) => { if (!swap) swap = f; };
   function stand(x, z, yaw, y) { // his head comes to x, z, looking along yaw
     camera.getWorldDirection(dir); dolly.rotation.y += yaw - Math.atan2(-dir.x, -dir.z); dolly.updateMatrixWorld(true); camera.getWorldPosition(head); dolly.position.x += x - head.x; dolly.position.z += z - head.z; dolly.position.y = y; dolly.updateMatrixWorld(true);
   }
-  function sit() { if (sat || swap) return; fade(() => { back.p.copy(dolly.position); back.r = dolly.rotation.y; camera.getWorldPosition(head); const lower = Math.min(0, EYE - head.y), s = toRoom(c.copy(SEAT)); toRoom(dir.copy(SEAT).add(AHEAD)).sub(s); stand(s.x, s.z, Math.atan2(-dir.x, -dir.z), lower); sat = true; choose(slot || 'bed'); camera.getWorldPosition(head); board.setEye(head.y, head); board.show(true); drawn = ''; api.onSit?.(); }); }
+  function sit() { if (sat || swap) return; fade(() => { back.p.copy(dolly.position); back.r = dolly.rotation.y; camera.getWorldPosition(head); tall = head.y > STANDING; const lower = tall ? 0 : Math.min(0, EYE - head.y), at = tall ? FEET : SEAT, s = toRoom(c.copy(at)); toRoom(tall ? dir.copy(TO) : dir.copy(SEAT).add(AHEAD)).sub(s); stand(s.x, s.z, Math.atan2(-dir.x, -dir.z), lower); sat = true; choose(slot || 'bed'); camera.getWorldPosition(head); toRoom(board.group.position.copy(tall ? BOARD.stand : BOARD.sit)); board.setEye(head.y, head); board.show(true); drawn = ''; api.onSit?.(); }); }
   function rise() { if (!sat || swap) return; fade(() => { dolly.position.copy(back.p); dolly.rotation.y = back.r; dolly.updateMatrixWorld(true); sat = false; board.show(false); }); }
-  // the panel stands beside the bunk, by his left hand, turned to him
-  const spot = toRoom(V(0.4, 0, 0.62)), board = createBoard({ scene, snd, buzz, spot, w: 0.34, h: 0.34, drop: 0.5 });
+  // the panel stands beside the bunk, turned to him
+  const board = createBoard({ scene, snd, buzz, spot: toRoom(BOARD.sit.clone()), w: 0.34, h: 0.34, drop: 0.5 });
   function paint(g, W, H) {
     const s = look(), p = 24, w = W - 2 * p; g.fillStyle = 'rgba(14,12,44,.92)'; g.beginPath(); g.roundRect(4, 4, W - 8, H - 8, 60); g.fill(); text(g, s.name, W / 2, 252, 80, COLORS.teal, 'center', w - 40); text(g, s.info, W / 2, 318, 46, COLORS.gold, 'center', w - 40);
     const cw = (w - 5 * 12) / 6, B = SLOTS.map((id, i) => ({ id, x: p + i * (cw + 12), y: p, w: cw, h: 140, label: '', icon: ICON[id], look: id === slot ? 'teal' : 'off', press() { choose(id); } }));
     const y = 352, h = 196, m = s.n > 1 ? 118 : 0; if (m) B.push({ id: 'prev', x: p, y, w: m - 12, h, label: '', icon: 'prev', look: 'lilac', press: () => flip(-1) }, { id: 'next', x: W - p - m + 12, y, w: m - 12, h, label: '', icon: 'next', look: 'lilac', press: () => flip(1) });
     const make = s.icon === 'make'; B.push({ id: 'go', x: p + m, y, w: w - 2 * m, h, label: make ? 'Ask The Maker' : s.go, icon: s.icon, look: 'teal', press: s.act }); const y2 = y + h + 18; if (s.away) B.push({ id: 'away', x: p, y: y2, w: w / 2 - 9, h, label: 'Put Away', icon: 'away', look: 'lilac', press: () => bunk.away(slot) }); if (s.more) B.push({ id: 'more', x: s.away ? p + w / 2 + 9 : p, y: y2, w: s.away ? w / 2 - 9 : w, h, label: 'See More', icon: 'more', look: 'lilac', press: () => api.onMore?.(slot) });
-    B.push({ id: 'up', x: p, y: y2 + (s.more ? h + 18 : 0), w, h, label: 'Get Up', icon: 'back', look: 'lilac', press: rise });
+    B.push({ id: 'up', x: p, y: y2 + (s.more ? h + 18 : 0), w, h, label: tall ? 'Go Back' : 'Get Up', icon: 'back', look: 'lilac', press: rise });
     return B;
   }
   function reach(dt, hands) {
@@ -76,7 +78,7 @@ export function createBunkView({ scene, camera, dolly, bunk, own, snd, buzz }) {
     }
   }
   api = {
-    get on() { return on; }, get k() { return k; }, get slot() { return slot; }, get sat() { return sat; }, get moving() { return !!swap || dark > 0; }, over, board, onMore: null, onSit: null, sit, rise, reach, look,
+    get on() { return on; }, get k() { return k; }, get slot() { return slot; }, get sat() { return sat; }, get tall() { return sat && tall; }, get moving() { return !!swap || dark > 0; }, over, board, onMore: null, onSit: null, sit, rise, reach, look,
     open(s = null) { choose(s); drawn = ''; if (on) { draw(); return; } on = true; el.classList.add('on'); document.body.dataset.view = 'bunk'; draw(); fit(); at.copy(goal); q.copy(goalQ); fv = fovOf(); },
     close(now) { if (now) { k = 0; if (sat) { sat = false; board.show(false); } swap = null; dark = 0; veil.visible = false; over.fill(false); } if (!on) return; on = false; el.classList.remove('on'); if (document.body.dataset.view === 'bunk') delete document.body.dataset.view; },
     point: (r) => bunk.point(r), tap(s) { if (s && s === slot && bunk.at(s)) bunk.use(s); else { choose(s); snd.play('scan', { vol: 0.35 }); } draw(); },

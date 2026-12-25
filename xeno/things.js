@@ -4,7 +4,7 @@
 //   const things = createThings({ scene, motes, snd, buzz })
 //   things.beckon = 'fruit' | 'orb' | null   that kind swells and sparkles, to say 'pick me up'
 //   things.plea = true       Xeno is asking for light (plea.js): the fruit swells more, to be seen from further off
-//   things.setEye(y)      sets every height to suit whoever is playing
+//   things.setEye(y, bowl)   sets every height to suit whoever is playing;  bowl: the same for the jar, which is the Maker's body
 //   things.place('plant' | 'stand' | 'jar', x, z, lift, y, tilt)   where each one stands (lift: its foot is up on the pad's ring; y, tilt: in the air while it moves);  things.bend(q) sways the stems;  things.float 0..1 lets the toys drift round their stand;  things.stands   [{ x, z, r }] what Xeno walks round
 //   things.items          { kind: 'fruit' | 'orb' | 'crystal', color, pos, vel, r, state: 'rest' | 'held' | 'free' | 'hover' | 'mouth' | 'home' | 'gone', hand }
 //   things.shed(from, color)   a crystal pops out, and present.js brings it to him;  things.onCrystal = () => {} when it is collected
@@ -54,7 +54,7 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
   function seat(o, out) { // where it rests, also while what it rests on is on the move
     upright(o, out); const on = o.kind === 'fruit' ? plant : o.kind === 'orb' || o.kind === 'toy' ? stand : null; if (!on) return out; const p = o.kind === 'fruit' ? P.plant : P.stand; out.sub(p); if (on === plant) { out.y -= stems.position.y; out.applyQuaternion(stems.quaternion); out.y += stems.position.y; }
     out.applyQuaternion(on.quaternion).add(on.position); const f = on === stand ? api.float : 0; if (f) { const n = items.indexOf(o), q = clock * 3.2 + n * 2.1; out.x += Math.cos(q) * 0.035 * f; out.z += Math.sin(q) * 0.035 * f; out.y += (0.035 + 0.025 * Math.sin(clock * 5 + n * 1.7)) * f; } return out; }
-  function setEye(y) { eye = y; stems.position.y = Math.max(0.35, y - 0.74); cup.position.y = Math.max(0.4, y - 0.58); feet(); const f = Math.max(0.42, y - 0.6) - 0.4; foot.scale.y = f / 0.55; glass.position.y = f; heap.position.y = f; label(); }
+  function setEye(y, bowl = y) { eye = y; stems.position.y = Math.max(0.35, y - 0.74); cup.position.y = Math.max(0.4, y - 0.58); feet(); const f = Math.max(0.42, bowl - 0.6) - 0.4; foot.scale.y = f / 0.55; glass.position.y = f; heap.position.y = f; label(); }
   function collect(o) { o.state = 'gone'; scene.remove(o.mesh); o.mesh.material.dispose(); items.splice(items.indexOf(o), 1); setCount(count + 1, o.color); api.onCrystal?.(o); }
   const up = { plant: 0, stand: 0 }; const feet = () => { for (const [m, k, h] of [[pot, 'plant', 0.52], [post, 'stand', 0.67]]) { m.position.y = up[k]; m.scale.y = ((m === pot ? stems : cup).position.y - up[k]) / h; } };
   function place(what, x, z, lift = 0, y = 0, tilt = null) { if (what in up && up[what] !== lift) { up[what] = lift; feet(); } P[what].x = x; P[what].z = z; const g = ({ plant, stand, jar })[what]; g.position.set(x, y, z); if (tilt) g.quaternion.copy(tilt); if (what === 'jar') { P.jar.y = y; jar.visible = y > -1.4; label(); } }

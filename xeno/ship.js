@@ -10,7 +10,7 @@
 //   ship.stage(0..4, lit)                              // lights that many lamps over the sealed door, one per size; lit: one was lit just now. ship.lamps: where they are
 //   ship.flare()                                       // the newest piece of the ring flashes (signs.js)
 //   ship.door.wake() .hover(on)                        // its signs answer;  .at .plane .spot(x, y, out)   where it is
-//   ship.dais.setHeight(0..0.75)                       // top of the round pad, in metres
+//   ship.dais.setHeight(0..0.92)                       // top of the round pad, in metres
 //   ship.dais.{x,z,r} · ship.nest.{x,z,r,y,gate} · ship.door.{x,y,z} · ship.lights · ship.env (reflections)
 //
 // Metres, floor at y = 0, the player stands at (0,0,0) facing -z. The camera needs far >= 110.
@@ -268,7 +268,7 @@ export function createShip({ scene, renderer }) {
   return {
     group, env, giant, drifters,
     lights: { hemi, key, rim: rimL },
-    dais: { ...DAIS, setHeight(y) { pad.position.y = clamp(y, 0.012, 0.75); } },
+    dais: { ...DAIS, setHeight(y) { pad.position.y = clamp(y, 0.012, 0.92); } },
     nest: NEST, door: { x: dp.x, y: dp.y, z: dp.z, at: dp.clone(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(dn, dp), wake() { touch = 1; }, hover(on) { over = on ? 1 : 0; }, spot: (x, y, out) => out.set(x, y, 0.3).applyMatrix4(DM) }, lamps: lampP,
     mood, planet, // mood: how far the bunk's lamps have taken over the light, 0..1 each, and where the lamp stands (bunkfx.js)
     flare() { flare = 1; },
