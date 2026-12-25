@@ -14,9 +14,10 @@
 // Metres, floor at y = 0, the player stands at (0,0,0) facing -z. The camera needs far >= 110.
 // shipkit.js builder, textures and materials (and how the light works), shiptree.js what grows, shiplife.js what moves about.
 import * as THREE from 'three';
-import { Build, CX, CZ, R, H, D2R, TAU, CH, ACTORS, WIN, SUN, SUNHOLE, SWAY, LEVEL, OUT, V, col, lerpC, mix, clamp, smooth, rnd, rr, reseed, prof, wall, ARC, strut,
+import { Build, CX, CZ, R, H, D2R, TAU, CH, ACTORS, WIN, SUN, SUNHOLE, SWAY, LEVEL, OUT, V, col, WHITE, lerpC, mix, clamp, smooth, rnd, rr, reseed, prof, wall, ARC, strut,
   roomMaterial, glowMaterial, wallTexture, hornTextures, weaveTextures, leafShade, floorTexture, skyTexture, planetTexture } from './shipkit.js';
 import { growTree, growVines, growMoss, growPlants, C, NESTX, NESTZ } from './shiptree.js';
+import { LEAF, leafTexture, moonTexture, QUILT, quiltTextures } from './shippaint.js';
 import { createDrifters, createBlooms, createPetals, createGiant } from './shiplife.js';
 
 const { sin, cos, abs, min, max, pow, sqrt, PI } = Math;
@@ -34,7 +35,7 @@ export function createShip({ scene, renderer }) {
   const aniso = min(4, renderer.capabilities.getMaxAnisotropy());
   const U = { uTime: { value: 0 }, uGrow: { value: 0 }, uGlyph: { value: 0.55 }, uLamp: { value: [0.14, 0.14, 0.14, 0.14] }, uCalm: { value: 0 }, uJoy: { value: 0 }, uSunK: { value: 1 }, uBake: { value: 1 },
     uLeaves: { value: leafShade() }, uAct: { value: Array.from({ length: ACTORS }, () => new THREE.Vector4(0, -9, 0, 0)) } };
-  const W = new Build(), H1 = new Build(), K = new Build(), P = new Build(), G = new Build(), F = new Build(), D = new Build(), DK = new Build(), DG = new Build(), T = new Build();
+  const W = new Build(), H1 = new Build(), K = new Build(), P = new Build(), G = new Build(), F = new Build(), D = new Build(), DK = new Build(), DG = new Build(), T = new Build(), Q = new Build(); P.plain = LEAF.plain;
   const halos = [], baked = [], L = {
     halo: (p, size, c, a, ch = 0, prm = 0, sway = 0) => halos.push({ p, size, c: c.clone().multiplyScalar(a), ch, prm, sway }),
     light: (p, c, i) => baked.push({ p, c, i }),
@@ -112,10 +113,12 @@ export function createShip({ scene, renderer }) {
   // the nest: coils of rope with a gap to walk through, fleece inside, two pillows
   const coil = (r, y, t, c, gap) => K.tube((v) => { const e = 0.5 - 0.5 * cos(clamp(v) * PI), a = OPEN + gap + mix(v, e, 0.8) * (TAU - 2 * gap); return V(NEST.x + cos(a) * r, y + 0.012 * sin(a * 5 + r * 9), NEST.z + sin(a) * r); }, (v) => t * sqrt(max(0.004, 1 - pow(abs(clamp(v) * 2 - 1), 7))), 9, 46, { ref: V(0, 1, 0), c: (u, v) => c.clone().multiplyScalar(0.92 + 0.1 * sin(v * 40)), uvs: [2, 34] });
   coil(1.2, 0.1, 0.135, col(0xb9803f), GAP); coil(1.25, 0.29, 0.125, col(0xd6a05a), GAP + 0.03); coil(1.2, 0.46, 0.11, col(0xe6b870), GAP + 0.09); coil(1.08, 0.1, 0.09, col(0xe6b870), GAP);
-  K.lathe(NEST.x, NEST.z, (v) => { if (v < 0.15) return [1.17 - v * 0.2, v / 0.15 * 0.1]; const r = 1.14 * (1 - v) / 0.85; return [r, NEST.y + 0.03 * pow(r, 5)]; }, 28, 7, { velvet: true, c: (u, v) => lerpC(col(0xe9cfae), col(0xfff0dc), v + 0.1 * sin(u * TAU * 7)), uvs: [14, 3] });
-  for (const [a, r, s, c] of [[PI + 0.35, 0.86, 0.27, 0x2f6f78], [PI - 0.5, 0.88, 0.23, 0xd0506e]]) K.ball(V(NEST.x + cos(OPEN + a) * r, 0.3, NEST.z + sin(OPEN + a) * r), s, s * 0.55, s, 12, 7, { velvet: true, c: col(c) });
+  Q.lathe(NEST.x, NEST.z, (v) => { if (v < 0.15) return [1.17 - v * 0.2, v / 0.15 * 0.1]; const r = 1.14 * (1 - v) / 0.85; return [r, NEST.y + 0.03 * pow(r, 5)]; }, 28, 7, { uvf: (u, v, p) => QUILT.rug(p.x - NEST.x, p.z - NEST.z) });
+  // a square cushion, plump in the middle: s wide, t thick, lying flat or leaning (tip, turn)
+  const cushion = (x, y, z, s, t, tip, turn, c, look) => { Q.m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(tip, turn, 0, 'YXZ')).setPosition(x, y, z); Q.surf(16, 8, (u, v) => { const a = u * TAU, q = v * PI, r = s * pow(sin(q), 0.7) / pow(pow(abs(cos(a)), 5) + pow(abs(sin(a)), 5), 0.2), k = r / s; return V(cos(a) * r, -cos(q) * t * (1 - 0.35 * pow(min(1, k), 3)), -sin(a) * r); }, { c: col(c), uvf: (u, v) => { const a = u * TAU, k = min(0.98, pow(sin(v * PI), 0.7)) / pow(pow(abs(cos(a)), 5) + pow(abs(sin(a)), 5), 0.2) * 0.86; return look(cos(a) * k, sin(a) * k); } }); Q.m = null; };
+  for (const [a, r, s, c] of [[PI + 0.35, 0.84, 0.27, 0x3f98a4], [PI - 0.5, 0.88, 0.23, 0xf0708c]]) cushion(NEST.x + cos(OPEN + a) * r, 0.31, NEST.z + sin(OPEN + a) * r, s, 0.13, 0.75, PI / 2 - OPEN - a + PI, c, c === 0x3f98a4 ? QUILT.star : QUILT.stripe);
   // a caretaker's corner behind the player: someone sat here and watched, long before Colson
-  { const p = wall(170 * D2R, 0, 1.0), q = (x, y, z, rx, ry, rz, c) => K.ball(V(p.x + x, y, p.z + z), rx, ry, rz, 12, 7, { velvet: true, c: col(c) }); q(0, 0.13, 0, 0.72, 0.15, 0.5, 0xb0503c); q(-0.3, 0.42, 0.28, 0.3, 0.3, 0.13, 0xe0a050); q(0.32, 0.4, 0.28, 0.28, 0.28, 0.12, 0x2f6f78); q(0.62, 0.16, -0.35, 0.24, 0.12, 0.24, 0xe6cfae); }
+  { const p = wall(170 * D2R, 0, 1.0), q = (x, y, z, s, t, tip, turn, c, look) => cushion(p.x + x, y, p.z + z, s, t, tip, turn, c, look); q(0, 0.13, 0, 0.6, 0.14, 0, 0.15, 0xd8604a, QUILT.stripe); q(-0.28, 0.5, 0.3, 0.29, 0.12, -1.25, 0.2, 0xffc060, QUILT.star); q(0.32, 0.47, 0.32, 0.27, 0.12, -1.2, -0.25, 0x3f98a4, QUILT.stripe); q(0.72, 0.1, -0.42, 0.25, 0.1, 0, 0.7, 0xf0dcc0, QUILT.star); }
 
   // the pad: a carved horn stand and a coral cushion with gold piping; around it the growth ring
   H1.lathe(DAIS.x, DAIS.z, (v) => { const a = (1 - v) * PI; return [0.565 + 0.035 * cos(a) * -1, 0.034 * sin(a)]; }, 40, 4, { flip: true, c: HORN[0], uvs: [12, 1] });
@@ -126,8 +129,7 @@ export function createShip({ scene, renderer }) {
   }, { flip: sg < 0, c: col(0xff9a2c).multiplyScalar(1.1), ch: CH.growth, p: (i + 1) / 12 });
   D.lathe(0, 0, (v) => [0.4 + 0.05 * pow(v, 6) + 0.02 * cos(v * 3), mix(-0.95, -0.12, v)], 48, 8, { c: (u, v) => lerpC(HORN[2], HORN[1], v).multiplyScalar(0.75 + 0.35 * abs(sin(u * PI * 16))), uvs: [8, 2] });
   D.tube((v) => V(cos(v * TAU) * 0.465, -0.115, -sin(v * TAU) * 0.465), () => 0.026, 7, 40, { ref: V(0, 1, 0), c: HORN[0], uvs: [1, 8] });
-  DK.lathe(0, 0, (v) => { if (v < 0.5) { const a = v * 2 * PI - PI / 2; return [0.42 + 0.08 * cos(a), -0.05 + 0.05 * sin(a)]; } return [0.42 * (1 - (v - 0.5) * 2), 0]; }, 36, 16, { c: (u, v) => lerpC(col(0x9c3a34), col(0xe07a58), smooth(0.05, 0.6, v)) });
-  for (let i = 0; i < DK.pos.length / 3; i++) { DK.uv[i * 2] = 0.125; DK.uv[i * 2 + 1] = 0; }
+  DK.lathe(0, 0, (v) => { if (v < 0.5) { const a = v * 2 * PI - PI / 2; return [0.42 + 0.08 * cos(a), -0.05 + 0.05 * sin(a)]; } return [0.42 * (1 - (v - 0.5) * 2), 0]; }, 36, 16, { c: (u, v) => WHITE.clone().multiplyScalar(0.55 + 0.45 * smooth(0.05, 0.5, v)), uvf: (u, v) => { const a = u * TAU, r = v < 0.5 ? 0.42 + (0.5 - v) * 0.32 : 0.42 * (1 - (v - 0.5) * 2); return QUILT.pad(cos(a) * r, -sin(a) * r); } });
   DG.lathe(0, 0, (v) => [0.452, -0.165 + v * 0.02], 36, 1, { c: AMBER });
 
   // a mobile over the nest, turning slowly: a small sun and the worlds around it
@@ -146,20 +148,21 @@ export function createShip({ scene, renderer }) {
       B.emit[i] += r * gain; B.emit[i + 1] += g * gain; B.emit[i + 2] += b * gain; if (B === F || B === P) continue; const ao = mix(0.5, 1, smooth(-0.05, 0.5, y)); B.col[i] *= ao; B.col[i + 1] *= ao; B.col[i + 2] *= ao;
     }
   }
-  bake(W, 0.25, 1.5); bake(H1, 0.25, 1.4); bake(K, 0.35, 1.4); bake(F, 0.1, 1.5); bake(P, 0.7, 1.2);
+  bake(W, 0.25, 1.5); bake(H1, 0.25, 1.4); bake(K, 0.35, 1.4); bake(Q, 0.35, 1.4); bake(F, 0.1, 1.5); bake(P, 0.7, 1.2);
 
   /* meshes: one for each kind of surface */
   const add = (geo, mat, name, order = 0, parent = group) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.renderOrder = order; parent.add(m); return m; };
   const tx = { horn: hornTextures(aniso), weave: weaveTextures(aniso) }, v2 = (k) => new THREE.Vector2(k, k);
   const mWall = roomMaterial(U, { map: wallTexture(aniso), roughness: 0.85 }), mHorn = roomMaterial(U, { map: tx.horn.map, normalMap: tx.horn.normal, normalScale: v2(0.35), roughness: 0.34 }, { key: 'n' });
   const mCloth = roomMaterial(U, { map: tx.weave.map, normalMap: tx.weave.normal, normalScale: v2(0.8), roughness: 0.9 }, { key: 'n' });
-  const mLeaf = roomMaterial(U, { roughness: 0.62, side: THREE.DoubleSide }, { sun: 1.5, wrap: 1.3 }), mFloor = roomMaterial(U, { map: floorTexture(aniso, [[DAIS.x, DAIS.z, 0.5, 1.0, 0.7], [NEST.x, NEST.z, 1.2, 1.9, 0.8], [tree.root.x, tree.root.z, 0.4, 1.7, 0.7]]), roughness: 0.42 }, { sun: 2.3 });
+  const quilt = quiltTextures(aniso), mQuilt = roomMaterial(U, { map: quilt.map, normalMap: quilt.normal, normalScale: v2(0.9), roughness: 0.95 }, { key: 'n' });
+  const mLeaf = roomMaterial(U, { map: leafTexture(aniso), alphaTest: 0.45, alphaToCoverage: true, roughness: 0.62, side: THREE.DoubleSide }, { sun: 1.5, wrap: 1.3 }), mFloor = roomMaterial(U, { map: floorTexture(aniso, [[DAIS.x, DAIS.z, 0.5, 1.0, 0.7], [NEST.x, NEST.z, 1.2, 1.9, 0.8], [tree.root.x, tree.root.z, 0.4, 1.7, 0.7]]), roughness: 0.42 }, { sun: 2.3 });
   const mGlow = glowMaterial(U);
-  const mesh = { wall: add(W.geometry(), mWall, 'ship-wall', 3), horn: add(H1.geometry(), mHorn, 'ship-horn', 1), nest: add(K.geometry(), mCloth, 'ship-cloth', 0), floor: add(F.geometry(), mFloor, 'ship-floor', 4), leaf: add(P.geometry(), mLeaf, 'ship-leaves', 2), glow: add(G.geometry(), mGlow, 'ship-glow', 1) };
+  const mesh = { wall: add(W.geometry(), mWall, 'ship-wall', 3), horn: add(H1.geometry(), mHorn, 'ship-horn', 1), nest: add(K.geometry(), mCloth, 'ship-cloth', 0), quilt: add(Q.geometry(), mQuilt, 'ship-quilt', 0), floor: add(F.geometry(), mFloor, 'ship-floor', 4), leaf: add(P.geometry(), mLeaf, 'ship-leaves', 2), glow: add(G.geometry(), mGlow, 'ship-glow', 1) };
   const pad = new THREE.Group(); pad.position.set(DAIS.x, 0.012, DAIS.z); group.add(pad);
-  add(D.geometry(), mHorn, 'dais', 0, pad); add(DK.geometry(), mCloth, 'dais-cushion', 0, pad); add(DG.geometry(), mGlow, 'dais-glow', 0, pad);
+  add(D.geometry(), mHorn, 'dais', 0, pad); add(DK.geometry(), mQuilt, 'dais-cushion', 0, pad); add(DG.geometry(), mGlow, 'dais-glow', 0, pad);
   const mobile = add(T.geometry(), mHorn, 'mobile', 0); mobile.position.copy(tree.hook).add(V(-0.35, -0.95, -0.5));
-  for (const o of [mesh.floor, mesh.nest, ...pad.children]) o.receiveShadow = true; for (const o of [mesh.nest, pad.children[0], pad.children[1]]) o.castShadow = true;
+  for (const o of [mesh.floor, mesh.nest, mesh.quilt, ...pad.children]) o.receiveShadow = true; for (const o of [mesh.nest, pad.children[0], pad.children[1]]) o.castShadow = true;
 
   // sunbeams: soft sheets from the window down along the light
   {
@@ -210,7 +213,7 @@ export function createShip({ scene, renderer }) {
   const ptex = planetTexture();
   const planet = add(new THREE.SphereGeometry(pr, 36, 20), planetMat(ptex, col(0xff9a70), 0.0012), 'planet', 7, space);
   planet.position.copy(pp); planet.rotation.set(0.32, 0, 0.36);
-  const moon = add(new THREE.SphereGeometry(1.7, 14, 9), planetMat(mWall.map, col(0x8a70ff), 0.0004), 'moon', 7, space);
+  const moon = add(new THREE.SphereGeometry(1.7, 14, 9), planetMat(moonTexture(), col(0x8a70ff), 0.0004), 'moon', 7, space);
   moon.position.copy(dirOf(-17, 15).multiplyScalar(66).add(eye));
   const rg = new Build(); rg.surf(72, 1, (u, v) => { const r = pr * mix(1.35, 2.15, v), a = u * TAU; return V(cos(a) * r, 0, -sin(a) * r); });
   const rings = add(rg.geometry(), new THREE.ShaderMaterial({
@@ -246,7 +249,7 @@ export function createShip({ scene, renderer }) {
   // reflections: photograph the finished room once
   const tmp = new THREE.Scene(); tmp.add(group); group.updateMatrixWorld(true);
   const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(tmp, 0.02, 0.05, 120, { size: 128, position: V(0, 1.6, -2.2) }).texture; pm.dispose();
-  for (const [m, k] of [[mWall, 0.25], [mHorn, 1.0], [mCloth, 0.35], [mFloor, 0.7], [mLeaf, 0.3]]) { m.envMap = env; m.envMapIntensity = k; m.needsUpdate = true; }
+  for (const [m, k] of [[mWall, 0.25], [mHorn, 1.0], [mCloth, 0.35], [mQuilt, 0.35], [mFloor, 0.7], [mLeaf, 0.3]]) { m.envMap = env; m.envMapIntensity = k; m.needsUpdate = true; }
   scene.add(group);
 
   /* controls */
