@@ -1,5 +1,5 @@
 // Xeno: digging. Now and then it smells something in the moss, trots over, digs with its front paws, and tosses up a clump of moss
-// with a crystal inside (moss.js). The clump floats to him like any present (present.js), because the floor is out of reach from a chair.
+// with a crystal inside (moss.js). The clump floats to him like any present (present.js), because he shouldn't have to bend down to the floor.
 //   const digging = createDig({ rig, things, motes, snd, data, day, save, player, move: { go, slow, faceTo, lend } })
 //   digging.due(dt)     true when it is time to go and dig: twice a day at most (DIGS), a little while into the visit
 //   digging.begin()     then digging.run(dt) every frame, until it returns true: done, go back to him
