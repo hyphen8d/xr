@@ -33,7 +33,8 @@
       ['Cub', 'xeno/?stage=2'],
       ['Prowler', 'xeno/?stage=3'],
       ['Titan', 'xeno/?stage=4'],
-      ['Grow Ten Times Faster', 'xeno/?egg=1&fast=1'],
+      ['Every Visit Is A Day', 'xeno/?egg=1&fast=1'],
+      ['About To Become A Cub', 'xeno/?stage=1&days=3'],
       ['Back After 5 Days', 'xeno/?away=5'],
     ]],
     ['Chess With Old Tock', [
