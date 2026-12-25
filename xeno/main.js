@@ -1,0 +1,136 @@
+// Xeno: look after one alien creature on a quiet ship. Warm its egg, stroke it, feed it glowing fruit, throw the orb in low
+// gravity, and it grows from a cat-sized hatchling into a beast that towers over you.
+//
+// Who does what: anatomy.js the creature's shape at any age (sculpt.js melts it into one mesh), skin.js its glow and eyes, rig.js how it
+// moves, mind.js what it wants, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, audio.js every sound,
+// hint.js the floating tips, motes.js sparkles, save.js saved progress.
+//
+// Test flags (nothing is saved): ?egg=1 start from the egg, ?stage=1..4 a creature of that size, ?fast=1 grows ten times faster,
+// ?away=3 as if you were gone that many days.
+import * as THREE from 'three';
+import { anatomy, grow } from './anatomy.js';
+import { skinUniforms } from './skin.js';
+import { createRig } from './rig.js';
+import { createMind, fresh, progress, sizeOf, STAGES } from './mind.js';
+import { createThings } from './things.js';
+import { createHands } from './hands.js';
+import { createEgg } from './egg.js';
+import { createMotes } from './motes.js';
+import { createHint } from './hint.js';
+import { createShip } from './ship.js';
+import { XenoAudio as Snd } from './audio.js';
+import { Save } from './save.js';
+
+const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
+
+// ---------------------------------------------------------------- renderer
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(0.7); document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.03, 400), dolly = new THREE.Group(); dolly.add(camera); scene.add(dolly);
+const EYE = V(0, 1.32, 0.5); let yaw = 0, pitch = -0.28; // where you stand on a screen
+
+// ---------------------------------------------------------------- his creature
+const data = { ...fresh(), ...(Save.json('pet', null) || {}) };
+if (Q.has('egg')) Object.assign(data, fresh());
+if (Q.has('stage')) { const s = clamp(+Q.get('stage') || 1, 1, 4); Object.assign(data, { ...fresh(), born: 1, stage: s, points: STAGES[s - 1].at + 1, meals: s > 1 ? ['gold', 'blue', 'pink', 'blue'].slice(0, s) : [], day: 'test' }); }
+if (Q.has('away')) { data.born ||= 1; data.seen = Date.now() - (+Q.get('away') || 1) * 864e5; data.day = 'before'; }
+const save = () => { data.crystals = things.count; Save.set('pet', data); };
+const U = skinUniforms(), rig = createRig({ scene, U }), ship = createShip({ scene, renderer }), motes = createMotes(scene);
+{ // soft reflections of a violet room with a bright window, for wet skin, glass and crystals
+  const p = new THREE.PMREMGenerator(renderer), s = new THREE.Scene(), box = (c, k, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); };
+  box(0x2a2358, 1, 0, 0, 0, 20, 12, 20); box(0x7fc4ff, 5, 0, 2, -9, 9, 5, 0.2); box(0xffb070, 5, 0, 5.6, 0, 5, 0.2, 5); box(0x6a55d8, 2.5, 9, 1, 2, 0.2, 5, 5); box(0x35d9c0, 1.6, -9, 0, 2, 0.2, 3, 5); scene.environment = p.fromScene(s, 0.03).texture; scene.environmentIntensity = 0.55; p.dispose();
+}
+
+// bodies are sculpted ahead of time: this one now, the next one in small bites while you play, so growing never freezes the headset
+const bodies = {}; let job = null;
+const begin1 = (stage) => { const A = anatomy(STAGES[stage - 1].age); return { stage, A, it: grow(A) }; };
+function finish(j, ms = Infinity) { const t0 = performance.now(); while (performance.now() - t0 < ms) { const r = j.it.next(); if (r.done) { bodies[j.stage] = { A: j.A, g: r.value }; return true; } } return false; }
+function bodyFor(stage) { if (!bodies[stage]) { finish(job?.stage === stage ? job : begin1(stage)); job = null; } return bodies[stage]; }
+function sculptAhead() { if (!job && data.stage < 4 && !bodies[data.stage + 1]) job = begin1(data.stage + 1); if (job && finish(job, 1.5)) job = null; }
+
+// ---------------------------------------------------------------- the room and everything in it
+const dais = { z: ship.dais.z, r: ship.dais.r, height: 0.6, goal: 0.6 }, hands = createHands({ renderer, scene, dolly, camera }); hands.glow = U.uGlow.value;
+const ground = (x, z) => Math.hypot(x - ship.dais.x, z - dais.z) < dais.r ? dais.height : 0;
+const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }); things.setCount(data.crystals); things.fling = (h, o) => fling(h, o); things.onCrystal = () => save();
+const hint = createHint({ scene, save: Save, snd: Snd }), player = { eye: EYE.y, head: V().copy(EYE), hands: hands.list };
+const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, gain: Q.has('fast') ? 10 : 1, onStage: (s) => { ship.stage(s); Snd.setGrowth((s - 1) / 3); setHeights(); hud(); } });
+rig.onStep = (k, speed) => { if (rig.size > 0.4 || speed > 2) Snd.play('step', { at: rig.pos, power: clamp(rig.size * 0.5 + speed * 0.05, 0.05, 1) }); };
+let egg = null; const blob = shadows();
+
+function setHeights() { // everything sits at a good height for whoever is playing, sitting or standing
+  things.setEye(player.eye); dais.goal = data.stage >= 3 ? 0 : clamp(player.eye - (data.born ? 0.42 + 1.12 * sizeOf(data) : 0.72), 0.12, 0.75);
+}
+function shadows() { // soft dark patches under the creature, its paws and loose things
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.85)'); r.addColorStop(0.5, 'rgba(0,0,0,.4)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, color: 0x05031a, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 12); m.frustumCulled = false; m.renderOrder = 1; scene.add(m); const d = new THREE.Object3D(), e = V();
+  return () => { let n = 0; const put = (x, z, w, l, turn, lift) => { const y = ground(x, z), k = clamp(1 - lift * 1.1, 0.25, 1); d.position.set(x, y + 0.006, z); d.rotation.set(0, turn, 0); d.scale.set(w * k, 1, l * k); d.updateMatrix(); m.setMatrixAt(n++, d.matrix); };
+    if (rig.group.visible) { const s = rig.size, lift = Math.max(0, rig.pos.y - ground(rig.pos.x, rig.pos.z)); put(rig.pos.x, rig.pos.z, 0.85 * s, 1.5 * s, rig.yaw, lift); for (const l of ['FL3', 'FR3', 'HL3', 'HR3']) { e.setFromMatrixPosition(rig.bones[rig.I[l]].matrixWorld); put(e.x, e.z, 0.42 * s, 0.48 * s, 0, Math.max(0, e.y - ground(e.x, e.z) - 0.1 * s) * 2); } }
+    for (const o of things.items) if (n < 11 && (o.state === 'free' || o.state === 'hover')) put(o.pos.x, o.pos.z, o.r * 2.6, o.r * 2.6, 0, (o.pos.y - ground(o.pos.x, o.pos.z)) * 0.6); if (egg) put(0, dais.z, 0.4, 0.4, 0, 0); m.count = n; m.instanceMatrix.needsUpdate = true; };
+}
+
+// ---------------------------------------------------------------- hands on a screen: point, press and drag
+let mode = 'menu', paused = false; const el = renderer.domElement, ray = new THREE.Raycaster(), ptr = { x: 0, y: 0, down: false, kind: null, vx: 0, vy: 0, dist: 0.9, hover: false }, tmp = V(), tmp2 = V();
+const toRay = () => { ray.setFromCamera({ x: ptr.x / innerWidth * 2 - 1, y: 1 - ptr.y / innerHeight * 2 }, camera); return ray.ray; };
+function pointAt() { // what the pointer is over: an item, the creature or the egg
+  const r = toRay(); let best = null, bd = 9; for (const o of things.items) { if (o.state === 'held' || o.scale < 0.7) continue; const d = r.distanceToPoint(o.pos), k = o.pos.distanceTo(r.origin); if (d < o.r + 0.035 && k < bd && k < 1.8) { bd = k; best = { kind: 'item', o, p: o.pos, d: k }; } }
+  const s = new THREE.Sphere(); if (rig.group.visible) for (const B of rig.balls) { s.set(B.p, B.r); if (r.intersectSphere(s, tmp)) { const k = tmp.distanceTo(r.origin); if (k < bd && k < 2.4) { bd = k; best = { kind: 'pet', p: tmp.clone(), d: k }; } } }
+  if (egg && !egg.done) { s.set(egg.mid, 0.19); if (r.intersectSphere(s, tmp)) { const k = tmp.distanceTo(r.origin); if (k < bd) best = { kind: 'egg', p: tmp.clone(), d: k }; } } return best;
+}
+el.addEventListener('pointerdown', (e) => { if (mode !== 'screen' || ptr.down) return; el.setPointerCapture?.(e.pointerId); Object.assign(ptr, { id: e.pointerId, x: e.clientX, y: e.clientY, down: true, vx: 0, vy: 0, at: performance.now() }); const h = pointAt(); ptr.kind = h ? h.kind : 'look'; ptr.o = h?.o; ptr.dist = h?.d || 0.9; });
+el.addEventListener('pointermove', (e) => { if (mode !== 'screen' || (ptr.down && e.pointerId !== ptr.id)) return; const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y, now = performance.now(), dt = Math.max(1, now - (ptr.at || now)) / 1000; ptr.at = now; ptr.vx += (dx / dt - ptr.vx) * 0.5; ptr.vy += (dy / dt - ptr.vy) * 0.5; ptr.x = e.clientX; ptr.y = e.clientY; ptr.hover = e.pointerType === 'mouse'; if (ptr.down && ptr.kind === 'look') { yaw += dx * 0.004; pitch = clamp(pitch + dy * 0.004, -1.2, 0.8); } });
+const up = (e) => { if (e.pointerId !== ptr.id) return; if (performance.now() - ptr.at > 90) ptr.vx = ptr.vy = 0; ptr.down = false; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+function screenHand(dt) {
+  camera.position.copy(EYE); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); const h = hands.list[0], hit = !h.holding && (ptr.down ? ptr.kind !== 'look' : ptr.hover) ? pointAt() : null; let squeeze = 0;
+  if (ptr.down && ptr.kind === 'item') { squeeze = 1; if (h.holding) { const r = toRay(), food = h.holding.kind === 'fruit', far = food && rig.group.visible ? clamp(rig.mouth.distanceTo(r.origin), 0.5, 1.4) : 0.8; ptr.dist += (far - ptr.dist) * Math.min(1, dt * 3); tmp.copy(r.direction).multiplyScalar(ptr.dist).add(r.origin); } else tmp.copy(ptr.o.pos); if (!h.on) { h.tip.copy(tmp); } h.reach(tmp, h.tip.distanceTo(tmp) < 0.1 || h.holding ? 1 : 0, dt); return; }
+  if (hit) { if (!h.on) h.tip.copy(hit.p); tmp.copy(hit.p); if (!ptr.down) tmp.addScaledVector(toRay().direction, -0.1); h.reach(tmp, 0, dt); } else if (h.holding) h.reach(h.tip, 0, dt); else { h.on = h.mesh.visible = false; }
+}
+function fling(h, out) { if (mode === 'vr') { hands.fling(h, out); if (out.length() > 0.9) out.multiplyScalar(1.15); return; } const k = Math.hypot(ptr.vx, ptr.vy) / innerHeight; out.set(0, 0, 0); if (k > 0.5) { const p = clamp(k * 1.5, 1.6, 4.6); tmp2.set(clamp(ptr.vx / innerHeight * 0.5, -0.8, 0.8), 0, -1).normalize().applyAxisAngle(V(0, 1, 0), yaw); out.copy(tmp2).multiplyScalar(p).setY(1.1 + p * 0.22); } }
+
+// controllers: thumbstick to turn or step around the room
+const latch = [0, 0];
+function sticks(dt) { for (const h of hands.list) { const g = h.src?.gamepad; if (!g || h.bare || g.axes.length < 4) continue; const x = g.axes[2], y = g.axes[3]; if (h.src.handedness === 'left') { if (Math.hypot(x, y) > 0.2) { camera.getWorldDirection(tmp).setY(0).normalize(); tmp2.set(-tmp.z, 0, tmp.x); dolly.position.addScaledVector(tmp, -y * dt * 1.1).addScaledVector(tmp2, x * dt * 1.1); camera.getWorldPosition(tmp); const X = tmp.x, Z = tmp.z + 2.5, d = Math.hypot(X, Z); if (d > 6) { dolly.position.x -= X - X / d * 6; dolly.position.z -= Z - Z / d * 6; } } } else if (!latch[h.i] && Math.abs(x) > 0.7) { latch[h.i] = 1; camera.getWorldPosition(tmp); const a = -Math.sign(x) * Math.PI / 6; dolly.position.sub(tmp).applyAxisAngle(V(0, 1, 0), a).add(tmp); dolly.rotation.y += a; } else if (Math.abs(x) < 0.3) latch[h.i] = 0; } }
+
+// ---------------------------------------------------------------- starting and stopping
+let settled = 0;
+function start(m) {
+  mode = m; Snd.init(camera); Snd.pause(false); Snd.setLevels(muted ? { voice: 0, sfx: 0, ship: 0 } : LEVELS); $('start').style.display = 'none'; $('hud').style.display = m === 'screen' ? 'flex' : 'none'; hint.setMode(m); settled = m === 'vr' ? 0.8 : 0; if (m === 'screen') { player.eye = EYE.y; setHeights(); dais.height = dais.goal; }
+  if (!data.born) { egg ||= createEggNow(); rig.group.visible = false; hint.want('egg'); }
+  else { rig.group.visible = true; mind.arrive('wake'); } hud();
+}
+function stop() { mode = 'menu'; hands.hide(); mind.set('off'); if (data.born) { data.seen = Date.now(); save(); showcase(); } Snd.pause(true); $('start').style.display = 'flex'; $('hud').style.display = 'none'; dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0); card(); }
+function showcase() { rig.group.visible = !!data.born; if (egg && data.born) { egg.remove(); egg = null; } dais.height = dais.goal; mind.snapSize(); mind.home(rig.pos); rig.yaw = 0.35; rig.vel.set(0, 0, 0); rig.pose({ sit: data.stage < 4 ? 1 : 0, fins: 0.5, lids: 0.9 }); rig.snap(); }
+async function enterVR() { try { const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] }); s.addEventListener('end', stop); s.addEventListener('visibilitychange', () => Snd.pause(s.visibilityState === 'hidden')); await renderer.xr.setSession(s); start('vr'); } catch (e) { $('xrnote').textContent = 'Could not start VR: ' + e.message; } }
+$('btnVR').onclick = enterVR; $('btnScreen').onclick = () => start('screen'); $('btnMenu').onclick = stop;
+const LEVELS = { voice: 1, sfx: 0.9, ship: 0.6 }; let muted = !!Save.json('sound', {})?.muted; const mute = () => { $('btnMute').textContent = muted ? 'Sound Off' : 'Sound On'; Snd.setLevels(muted ? { voice: 0, sfx: 0, ship: 0 } : LEVELS); }; $('btnMute').onclick = () => { muted = !muted; Save.set('sound', { muted }); mute(); }; mute();
+addEventListener('visibilitychange', () => { paused = document.hidden && mode === 'screen'; if (mode !== 'menu') Snd.pause(document.hidden); if (document.hidden && data.born && mode !== 'menu') { data.seen = Date.now(); save(); } });
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && mode === 'screen') stop(); });
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').disabled = false; $('xrnote').textContent = 'Bare hands work best. Put the controllers down!'; } }).catch(() => {});
+function card() { const s = STAGES[data.stage - 1]; $('sub').textContent = !data.born ? 'Something in this egg chose you. Wake it up.' : `Your ${s.name} is waiting for you.`; $('btnScreen').textContent = matchMedia('(pointer: coarse)').matches ? 'Play With Touch' : 'Play On Screen'; $('facts').innerHTML = data.born ? `<span><b>${s.name}</b>Size ${data.stage} Of 4</span><span><b>${data.crystals}</b>Crystals</span><span><b>${Math.max(1, data.days)}</b>${data.days > 1 ? 'Days' : 'Day'} Together</span>` : ''; }
+function hud() { $('name').textContent = data.born ? STAGES[data.stage - 1].name : 'Egg'; $('gems').textContent = things.count; $('bar').style.setProperty('--p', data.born ? progress(data) : egg?.warm || 0); }
+
+// ---------------------------------------------------------------- loop
+const clock = new THREE.Clock(); let time = 0, hudT = 0;
+function step(dt) {
+  time += dt;
+  if (mode === 'vr') { sticks(dt); hands.update(dt, 'vr'); camera.getWorldPosition(player.head); if (settled > 0) { settled -= dt; player.eye = clamp(player.head.y, 0.8, 1.9); setHeights(); if (settled <= 0) { dais.height = dais.goal; } } }
+  else if (mode === 'screen') { screenHand(dt); hands.update(dt, 'screen'); player.head.copy(EYE); }
+  else { const t = time * 0.12; camera.position.set(Math.sin(t) * 0.35, 1.25, 0.75); camera.lookAt(0, data.stage > 2 ? 0.95 : 0.85, -1); player.head.set(0.5, 1.3, 0.6); }
+  // the dais slides to the right height, and sinks into the floor once Xeno has outgrown it
+  const away = data.stage < 3 || rig.pos.y < 0.03 || Math.hypot(rig.pos.x, rig.pos.z - dais.z) > dais.r + 0.2; if (away) dais.height += clamp(dais.goal - dais.height, -dt * 0.25, dt * 0.25); if (data.stage >= 3 && dais.height > 0.02 && mode !== 'menu' && rig.pos.y > 0.05 && !rig.air && mind.state === 'home') mind.set('return'); ship.dais.setHeight(Math.max(0, dais.height));
+  if (egg) { egg.at(0, dais.height, dais.z); egg.update(dt, time, mode === 'menu' ? [] : hands.list, hands.buzz); if (egg.done) { egg.remove(); egg = null; } }
+  if (mode !== 'menu') { if (rig.group.visible && data.born) { mind.update(dt, time, hands.list); } things.update(dt, hands.list, mode); } else { rig.want.look = player.head; things.update(dt, [], mode); }
+  if (rig.group.visible) rig.update(dt, time); if (things.orb.state === 'mouth') things.orb.pos.copy(rig.mouth).addScaledVector(tmp.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw)), 0.05 * rig.size);
+  Snd.update(dt); if (rig.group.visible) rig.want.jaw = Snd.mouth; blob(); motes.update(dt, renderer.getDrawingBufferSize(sz).y * 0.6);
+  hint.update(dt, player.head, player.eye + 0.3, data.stage >= 3 ? -1.0 : -1.5); ship.growth(data.born ? progress(data) : egg?.warm || 0); ship.update(dt, time); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); } if (mode !== 'menu') sculptAhead();
+}
+const sz = new THREE.Vector2();
+function loop() { const dt = Math.min(clock.getDelta(), 0.05); if (!paused) step(dt); renderer.render(scene, camera); }
+function resize() { camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 82 : 62; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); } addEventListener('resize', resize); resize();
+
+setHeights(); dais.height = dais.goal; ship.stage(data.stage); card();
+requestAnimationFrame(() => setTimeout(() => { // let the page show first: sculpting the creature takes a moment
+  const B = bodyFor(data.stage); rig.wear(B.A, B.g); Snd.follow(rig.headBone); Snd.setGrowth((data.stage - 1) / 3); if (!data.born) egg = createEggNow(); showcase(); renderer.setAnimationLoop(loop); $('btnScreen').disabled = false; window.__xeno.ready = true;
+}, 30));
+function createEggNow() { return createEgg({ scene, U, motes, snd: Snd, onHatch: () => { data.born = Date.now(); data.day = mind.day(); data.days = 1; data.seen = Date.now(); save(); hint.done('egg'); setTimeout(() => { rig.group.visible = true; setHeights(); mind.arrive('hatch'); }, 250); } }); }
+window.__xeno = { THREE, renderer, scene, camera, dolly, rig, mind, things, hands, data, dais, ship, hint, step, start, stop, player, ready: false, get mode() { return mode; }, set mode(m) { mode = m; }, get egg() { return egg; }, get state() { return mind.state; } };

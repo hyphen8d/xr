@@ -80,7 +80,7 @@ export function createRig({ scene, U }) {
     const nod = moving * wave2 * 0.03 * (1 - run) + br * 0.012, Q = (yaw, pit) => ry(q1, yaw).multiply(rx(q2, pit));
     joint('neck1', 'chest', q1.copy(q[I.chest]).slerp(Q(hy * 0.25, np * 0.4 + nod).clone(), 0.75).clone()); joint('neck2', 'neck1', Q(hy * 0.6, np + nod).clone());
     joint('head', 'neck2', Q(hy, hp + np * 0.12).clone().multiply(rz(new THREE.Quaternion(), now.headRoll)));
-    joint('jaw', 'head', q1.copy(q[I.head]).multiply(rx(q2, now.mouth * 0.62 - 0.07)));
+    joint('jaw', 'head', q1.copy(q[I.head]).multiply(rx(q2, Math.min(1, now.mouth + (want.jaw || 0) * 0.55) * 0.62 - 0.07)));
     // fins: up when happy, down when sad, and they lag behind the head
     finV += ((now.fins - finA) * 90 - finV * 11) * dt; finA += finV * dt; swayV += ((-vy * 0.05 - finSway) * 80 - swayV * 9) * dt; finSway = clamp(finSway + swayV * dt, -0.5, 0.5);
     for (const [n, x] of [['finL', 1], ['finR', -1]]) joint(n, 'head', q1.copy(q[I.head]).multiply(ry(q2, x * (0.12 - finA * 0.35) + finSway)).multiply(rz(new THREE.Quaternion(), x * (finA * 0.42 - 0.12 + Math.sin(time * 9 + x) * 0.03 * now.smile))));
