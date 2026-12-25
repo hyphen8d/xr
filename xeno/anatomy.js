@@ -91,7 +91,7 @@ export function* grow(A, cell) {
   // marks and mouth are stored so that skin.js can draw their edges sharp at any size: a round mark as the way to its middle (in radii, so 1 = the rim;
   // the third number is there to keep two marks from mixing), the tail's rings and the mouth as distances from their rims
   const marks = (x, y, z, name) => {
-    let near = 9, o = [0, 0, 9]; for (const [sx, sy, sz, r, top] of spots) { if (sx * x < 0) continue; const u = (top ? x - sx : y - sy) / r, v = (z - sz) / r, d = Math.hypot(u, v, (top ? y - sy : x - sx) / r * 0.3); if (d < near) { near = d; o = d < 3 ? [u, v, Math.max(0, d - 1.3) * 8] : [0, 0, 9]; } }
+    let near = 9, o = [0, 0, 9]; for (const [sx, sy, sz, r, top] of spots) { if (sx * x < 0) continue; const u = (top ? x - sx : y - sy) / r, v = (z - sz) / r, d = Math.hypot(u, v, (top ? y - sy : x - sx) / r * 0.3); if (d < near) { near = d; o = d < 3 ? [u, v, Math.max(0, d - 1.3) * 16] : [0, 0, 9]; } }
     let ring = -1; if (name.startsWith('tail')) { const t = (P.tail1.z - z) / (P.tail1.z - A.tip.z); ring = Math.max(Math.min((Math.cos(t * L(16, 24)) - 0.78) * 1.4, (t - 0.24) * 8, (0.9 - t) * 8), (t - 1.1) * 3); }
     const d = z > P.head.z ? A.lips.d(x, y, z) : 9;
     return [...o, ring, Math.max(-1, 1 - d / (R * 0.09)) + (d < R * 0.05 ? Math.max(0, muz.z + R * 0.2 - z) / R : 0)];
