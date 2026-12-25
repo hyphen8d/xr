@@ -2,7 +2,7 @@
 // gravity, and it grows from a cat-sized hatchling into a beast that lowers its head to be stroked.
 //
 // Who does what: anatomy.js the creature's shape at any age (sculpt.js melts it into one mesh), skin.js its glow and eyes, aura.js the light it spills around it, rig.js how it
-// moves, mind.js what it wants, touch.js how it answers a hand, manners.js its little habits, dig.js and moss.js what it digs up, rose.js the rose crystal, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, signs.js the floor ring, lamps and door, solids.js what toys and Xeno bump into in it, audio.js every sound,
+// moves, mind.js what it wants, touch.js how it answers a hand, manners.js its little habits, dig.js and moss.js what it digs up, rose.js the rose crystal, warm.js the light he pets into its marks, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, signs.js the floor ring, lamps and door, solids.js what toys and Xeno bump into in it, audio.js every sound,
 // own.js what he owns and what it costs, maker.js the machine that makes it, bench.js its close-up on a screen, stations.js where the plant, toys and Maker stand, moves.js how they get there, hatch.js the lid the Maker comes out of, wear.js hats, collars and skins, jaws.js holding a toy and letting it go, plea.js asking for light after a fetch without any, quests.js wishes and Ship Jobs, ribbon.js and wand.js the two toys with a game of their own, craft.js small made things,
 // hint.js the floating tips, words.js what the names in the game mean, said once, menu.js the menu and Help on a screen, panel.js the same in the headset, help.js the Help cards, ui.js the shared look, motes.js sparkles, save.js saved progress.
 //
@@ -20,6 +20,7 @@ import { createHands } from './hands.js';
 import { createEgg } from './egg.js';
 import { createMotes } from './motes.js';
 import { createAura } from './aura.js';
+import { createWarm } from './warm.js';
 import { createHint } from './hint.js';
 import { createWords } from './words.js';
 import { createPanel } from './panel.js';
@@ -81,7 +82,7 @@ const dais = { z: ship.dais.z, r: ship.dais.r, height: 0.6, goal: 0.6 }, hands =
 const ground = (x, z) => Math.hypot(x - ship.dais.x, z - dais.z) < dais.r ? dais.height : 0;
 const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }); things.solids = createSolids({ things, snd: Snd, motes }); things.setCount(data.crystals); things.spent = () => things.count - own.left(); things.fling = (h, o) => fling(h, o); things.onCrystal = () => { save(); hint.done('crystal'); quests.nudge(); hud(); const g = $('gems').parentNode; g.classList.remove('got'); void g.offsetWidth; g.classList.add('got'); };
 const hint = createHint({ scene, save: Save, snd: Snd, motes, things }), player = { eye: EYE.y, head: V().copy(EYE), hands: hands.list };
-const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, quick: Q.has('fast'), tell: (what, e) => quests.tell(what, e), wish: () => quests.wish(), onStage: (s) => { Snd.setGrowth((s - 1) / 3); setHeights(); hud(); } });
+const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, quick: Q.has('fast'), tell: (what, e) => { if (what === 'cuddle' && own.job()?.id === 'loom') warm.done(); quests.tell(what, e); }, wish: () => quests.wish(), onStage: (s) => { Snd.setGrowth((s - 1) / 3); setHeights(); hud(); } });
 // what he owns: the Maker, its pegs, the glide disc, wishes and jobs
 const jaws = createJaws({ rig, things, motes, snd: Snd, viewer: () => (mode === 'screen' ? EYE : player.head), screen: () => mode === 'screen' });
 createPresent({ things, rig, motes, snd: Snd, buzz: hands.buzz, viewer: () => (mode === 'screen' ? EYE : player.head), screen: () => mode === 'screen', still: () => bench.on || mode === 'menu', hint, front: (o) => mind.home(o), goal(out) { // the counter in the corner of a screen, or the jar
@@ -101,6 +102,7 @@ const addToy = (id, from) => ({ disc, ribbon: ribbon.add, wand: wand.add })[id]?
 for (const it of CATALOG) if (own.has(it.id)) wear.add(it); for (const id of own.s.toys) addToy(id);
 rig.onStep = (k, speed) => { if (rig.size > 0.4 || speed > 2) Snd.play('step', { at: rig.pos, power: clamp(rig.size * 0.5 + speed * 0.05, 0.05, 1) }); };
 const cards = () => cardsNow({ data, own, screen: mode !== 'vr' }), panel = createPanel({ scene, snd: Snd, buzz: hands.buzz, cards, onSound: () => sound() }), menu = createMenu({ cards, snd: Snd, onSound: () => sound(), onLeave: () => stop() });
+const warm = createWarm({ U, rig, snd: Snd, motes, on: () => own.job()?.id === 'loom' });
 const aura = createAura({ scene, U, rig, things, ground, pad: () => dais });
 let egg = null, hatching = 0; const face = { p: V(), r: 0.2 }; const blob = shadows();
 
@@ -166,7 +168,7 @@ addEventListener('keydown', (e) => { if (e.code !== 'Escape' || e.defaultPrevent
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').hidden = $('btnVR').disabled = false; $('xrnote').textContent = 'Bare hands work best. Put the controllers down!'; } }).catch(() => {});
 function card() { const s = STAGES[data.stage - 1]; $('sub').textContent = !data.born ? 'Something in this egg chose you. Wake it up.' : `Your ${s.name} is waiting for you.`; $('btnScreen').textContent = matchMedia('(pointer: coarse)').matches ? 'Play With Touch' : 'Play On Screen'; $('facts').innerHTML = data.born ? `<span><b>${s.name}</b>Size ${data.stage} Of ${Math.max(TOP, data.stage)}</span><span><b>${own.left()}</b>Crystals</span><span><b>Day ${dayNumber(data)}</b>Together</span>` : ''; }
 function hud() { $('who').textContent = data.born ? STAGES[data.stage - 1].name : 'Egg'; $('gems').textContent = own.left(); $('day').textContent = data.born ? `Day ${dayNumber(data)}` : ''; $('wish').textContent = data.born ? quests.line() : ''; $('bar').style.setProperty('--p', data.born ? ring(data) : egg?.warm || 0);
-  const n = played(data), info = data.born ? { name: STAGES[data.stage - 1].name, day: `Day ${dayNumber(data)} Together`, p: +ring(data).toFixed(2), crystals: own.left(), tasks: [['Stroke Xeno Today', petted(data)], [`Play Together Today${n < FETCHES ? ` (${n} Of ${FETCHES})` : ''}`, n >= FETCHES]], line: quests.line(), muted } : { name: 'Egg', day: 'Warm It To Hatch It', p: +(egg?.warm || 0).toFixed(1), tasks: [], line: '', muted }; panel.set(info); menu.set(info); }
+  const n = played(data), info = data.born ? { name: STAGES[data.stage - 1].name, day: `Day ${dayNumber(data)} Together`, p: +ring(data).toFixed(2), crystals: own.left(), tasks: [['Pet Xeno Today', petted(data)], [`Play Together Today${n < FETCHES ? ` (${n} Of ${FETCHES})` : ''}`, n >= FETCHES]], line: quests.line(), muted } : { name: 'Egg', day: 'Warm It To Hatch It', p: +(egg?.warm || 0).toFixed(1), tasks: [], line: '', muted }; panel.set(info); menu.set(info); }
 
 // dev mode (?dev=1): the panel changes data and own.s, then calls this to show the result, like a fresh visit
 let dev = null; function restage() {
@@ -188,7 +190,7 @@ function step(dt) {
   if (hatching > 0 && (hatching -= dt) <= 0) { rig.group.visible = true; setHeights(); mind.arrive('hatch'); words.tell('hello'); if (mode === 'screen') $('go').style.display = 'flex'; }
   if (things.plea) stations.at('feed').glow = 0.6 + 0.4 * Math.sin(time * 6); if (things.plea !== asking) { asking = things.plea; $('btnFeed').classList.toggle('ask', asking); if (asking) words.tell('dark'); }
   stations.update(dt, mode === 'vr' ? hands.list.filter(h => data.born && h.on) : [], mode, player.head);
-  if (mode !== 'menu') { if (rig.group.visible && data.born) { mind.passing(stations.mover, dt); mind.update(dt, time, hands.list); } things.update(dt, hands.list, mode); maker.update(dt, hands.list, mode); quests.update(dt); } else { rig.want.look = player.head; things.update(dt, [], mode); maker.update(dt, [], 'screen'); }
+  if (mode !== 'menu') { if (rig.group.visible && data.born) { mind.passing(stations.mover, dt); mind.update(dt, time, hands.list); warm.update(dt, mind.warmth, mind.stroked); } things.update(dt, hands.list, mode); maker.update(dt, hands.list, mode); quests.update(dt); } else { rig.want.look = player.head; things.update(dt, [], mode); maker.update(dt, [], 'screen'); }
   if (rig.group.visible) { jaws.open(); rig.update(dt, time); } wear.update(dt); if (rig.group.visible) jaws.carry(dt); ribbon.update(dt); wand.update(dt);
   dev?.update(dt); Snd.update(dt); if (rig.group.visible) rig.want.jaw = Snd.mouth; blob(); if (mode === 'vr') panel.update(dt, hands.list); motes.update(dt, renderer.getDrawingBufferSize(sz).y * 0.6);
   face.p.copy(rig.group.visible ? rig.head : egg?.mid || EYE); face.r = rig.group.visible ? rig.size * 0.42 : 0.2; words.update(); hint.update(dt, player.head, face, !rig.group.visible || rig.pos.distanceTo(mind.home(tmp)) < 0.3, data.stage >= 3); if (bench.k > 0.2 || (mind.state === 'game' && !hint.busy)) hint.mesh.visible = false; signs.update(dt, { ring: data.born ? ring(data) : egg?.warm || 0, stage: data.born ? data.stage : 0, at: rig.balls[0]?.p || rig.pos, live: mode !== 'menu', hands: mode === 'vr' ? hands.list.filter(h => !stations.taken[h.i]) : [] }); ship.react({ rig, joy: mind.joy, state: mind.state, glow: U.uGlow.value, hands: hands.list, head: player.head, lit: aura.lit }); ship.update(dt, time); aura.update(time, rig.group.visible); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); ship.shade(rig.group); for (const o of things.items) if (o.kind !== 'wear' && o.kind !== 'coin' && o.kind !== 'toy') ship.shade(o.mesh); else o.mesh.castShadow = o.state === 'worn' && o.slot === 'hat'; } if (mode !== 'menu') sculptAhead();
@@ -203,4 +205,4 @@ requestAnimationFrame(() => setTimeout(() => { // let the page show first: sculp
   const B = bodyFor(data.stage); rig.wear(B.A, B.g); Snd.follow(rig.headBone); Snd.setGrowth((data.stage - 1) / 3); if (!data.born) egg = createEggNow(); showcase(); renderer.setAnimationLoop(loop); $('btnScreen').disabled = $('btnHow').disabled = false; window.__xeno.ready = true;
 }, 30));
 function createEggNow() { return createEgg({ scene, U, motes, snd: Snd, onHatch: () => { data.born = Date.now(); data.day = mind.day(); data.days = 1; data.seen = Date.now(); save(); hint.done('egg'); hatching = 0.25; } }); }
-window.__xeno = { signs, ribbon, wand, own, wear, maker, bench, stations, quests, THREE, renderer, scene, camera, dolly, rig, mind, things, hands, data, dais, ship, hint, panel, menu, step, start, stop, player, ready: false, get mode() { return mode; }, set mode(m) { mode = m; }, get egg() { return egg; }, get state() { return mind.state; } };
+window.__xeno = { signs, warm, ribbon, wand, own, wear, maker, bench, stations, quests, THREE, renderer, scene, camera, dolly, rig, mind, things, hands, data, dais, ship, hint, panel, menu, step, start, stop, player, ready: false, get mode() { return mode; }, set mode(m) { mode = m; }, get egg() { return egg; }, get state() { return mind.state; } };

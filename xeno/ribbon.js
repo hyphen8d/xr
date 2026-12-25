@@ -75,7 +75,7 @@ export function createRibbon({ things, rig, snd, motes, buzz, hint, player, U })
   const go = (p) => { phase = p; t = 0; }, letGo = () => { if (bitten) rig.want.hold = rig.want.out = 0; bitten = false; pull = 0; };
   function burst(n) { motes.puff(mid.copy(P[0]).lerp(rig.grip, 0.5), { n, color: U.uGlow.value.getHex(), speed: 1.1, size: 0.028, spread: 0.12 }); motes.puff(mid, { n: n >> 1, color: 0xffd37a, speed: 0.8, size: 0.022, spread: 0.1 }); }
   function finish(kit, he) { // somebody lost hold
-    const h = item.hand; burst(charge > 0.4 ? 50 : 16); snd.play('tugEnd', { at: mid, power: charge }); for (const x of player.hands) if (x === h) buzz(x, 1, 160); if (charge > 0.45) kit.played('tug', { won: he }); // it only counts if they really played
+    const h = item.hand; burst(charge > 0.4 ? 50 : 16); snd.play('tugEnd', { at: mid, power: charge }); for (const x of player.hands) if (x === h) buzz(x, 1, 160); if (h || charge > 0.45) kit.played('tug', { won: he }); // won or lost, a round counts like a fetch. Not if he just let go
     if (he) { letGo(); kit.thud(1.6); snd.say('surprised'); hint.flash('You Won The Tug!'); slip = 1; go('beaten'); } else { if (h) { h.holding = null; item.hand = null; } item.state = 'mouth'; item.t = 0; pull = 0; snd.say('proud'); if (h) hint.flash('Xeno Won The Tug!'); lap = 0; go('parade'); }
     charge = 0;
   }

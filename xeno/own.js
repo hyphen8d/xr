@@ -15,7 +15,7 @@ export const WAKE = 3; // crystals that start the Maker
 export const JOBS = [  // one at a time; own.job is the one he is on. text: the short line beside the count; how: what to do, when it starts (words.js)
   { id: 'maker', name: 'Start The Maker', need: WAKE },
   { id: 'air', name: 'Clear The Air', need: 5, text: 'Catches While Floating', how: 'Let Xeno Float And Catch 5 Times', toy: 'disc' },
-  { id: 'loom', name: 'Warm The Weaving Machine', need: 4, text: 'Long Cuddles', how: 'Give Xeno 4 Long Cuddles', toy: 'ribbon' },
+  { id: 'loom', name: 'Pet Xeno', need: 4, text: 'Pet Xeno Until It Shines', did: 'Times It Shone', how: 'Pet Xeno Until It Shines All Over, 4 Times', toy: 'ribbon' },
   { id: 'corners', name: 'Light The Dark Corners', need: 2, text: 'Crystals Grown', how: 'Grow 2 Crystals On Its Tail', toy: 'wand' },
 ];
 export const TOYS = { disc: 'Glide Disc', ribbon: 'Tug Ribbon', wand: 'Light Wand' };

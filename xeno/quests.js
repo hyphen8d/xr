@@ -9,7 +9,7 @@ import { trusts } from './care.js';
 import { TOYS, WAKE } from './own.js';
 
 export const WISHES = {
-  spots: { text: 'Stroke Three Different Spots', need: 3, look: [] },
+  spots: { text: 'Pet Three Different Spots', need: 3, look: [] },
   float: { text: 'Catch A Toy While Floating', need: 1, look: ['blue', 'toy'] },
   fast: { text: 'Catch A Toy While Super Fast', need: 1, look: ['gold', 'toy'] },
   clean: { text: 'Three Catches, No Bounces', need: 3, look: ['toy'], when: (d) => d.stage >= 3 }, // small ones always let it bounce first
@@ -35,7 +35,7 @@ export function createQuests({ own, data, things, hint, snd, motes, rig, today, 
     setTimeout(() => things.shed(rig.head.clone(), color()), 900);
   }
   function work(id) { // one step of the Ship Job he is on, if this is it
-    const j = own.job(), done = own.step(id); if (done) { snd.play('gift'); hint.flash('Ship Job Done!', `You Got The ${TOYS[done.toy]}`); onToy(done.toy); } else if (j?.id === id) hint.flash(j.name, `${s.jobN} Of ${j.need} ${j.text}`);
+    const j = own.job(), done = own.step(id); if (done) { snd.play('gift'); hint.flash('Ship Job Done!', `You Got The ${TOYS[done.toy]}`); onToy(done.toy); } else if (j?.id === id) hint.flash(j.name, `${s.jobN} Of ${j.need} ${j.did || j.text}`);
   }
   function tell(what, e) {
     if (what === 'visit') { day(); nudge(); return; } const w = now(), id = w && s.wish.id;
