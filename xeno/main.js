@@ -4,7 +4,7 @@
 // Who does what: anatomy.js the creature's shape at any age (sculpt.js melts it into one mesh), skin.js its glow and eyes, rig.js how it
 // moves, mind.js what it wants, touch.js how it answers a hand, manners.js its little habits, dig.js and moss.js what it digs up, rose.js the rose crystal, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, audio.js every sound,
 // own.js what he owns and what it costs, maker.js the machine that makes it, bench.js its close-up on a screen, stations.js where the plant, toys and Maker stand, wear.js hats, collars and skins, jaws.js holding a toy and letting it go, quests.js wishes and Ship Jobs, craft.js small made things,
-// hint.js the floating tips, menu.js the menu and Help on a screen, panel.js the same in the headset, help.js the Help cards, ui.js the shared look, motes.js sparkles, save.js saved progress.
+// hint.js the floating tips, menu.js the menu and Help on a screen, panel.js the same in the headset, help.js the Help cards, ui.js the shared look, icons.js the glyphs on the buttons, motes.js sparkles, save.js saved progress.
 //
 // Test flags (nothing is saved): ?egg=1 start from the egg, ?stage=1..4 a creature of that size, ?fast=1 every pet and two fetches is a day,
 // ?away=3 as if you were gone that many days, ?days=N as if N days together had counted (add ?stage to pick its size),

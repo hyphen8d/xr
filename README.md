@@ -315,7 +315,7 @@ An alien virtual pet. You wake on a quiet ship next to an egg that has chosen yo
 
 ### How it is made
 
-`ui.js` holds the shared colors, text and buttons, and `createBoard()`, a headset panel pressed with a fingertip. `help.js` lists the Help cards and when each one shows, `menu.js` is the menu on a screen and `panel.js` the same in the headset. The card pictures in `xeno/help/` are taken in the game itself: run `node tools/xenohelp.cjs` (or `node tools/xenohelp.cjs maker,crystal`) when the look of things changes.
+`ui.js` holds the shared colors, text and buttons, and `createBoard()`, a headset panel pressed with a fingertip. `icons.js` draws the glyph on every button: give a page button `data-icon="feed"`, or a headset button `icon: 'feed'`. `help.js` lists the Help cards and when each one shows, `menu.js` is the menu on a screen and `panel.js` the same in the headset. The card pictures in `xeno/help/` are taken in the game itself: run `node tools/xenohelp.cjs` (or `node tools/xenohelp.cjs maker,crystal`) when the look of things changes.
 
 `stations.js` moves the plant, the toy stand and the Maker with its jar between their resting places and the player; `PLACES` holds both spots for each. `node tools/xenoplants.cjs` checks that nothing growing in the room pokes through a wall, a rib, the nest or another plant, even while it sways: run it after moving a plant.
 

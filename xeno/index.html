@@ -57,17 +57,17 @@
     <h1>Xeno</h1>
     <div class="sub" id="sub">Something in this egg chose you. Wake it up.</div>
     <div class="facts" id="facts"></div>
-    <button id="btnVR" disabled hidden>Enter VR</button>
+    <button id="btnVR" data-icon="headset" disabled hidden>Enter VR</button>
     <div class="note" id="xrnote">No headset here. Open this page on the Quest to play in VR.</div>
-    <button id="btnScreen" disabled>Play On Screen</button>
-    <div class="two"><a class="home" href="../">◀ All Games</a><button id="btnHow" disabled>Help</button></div>
+    <button id="btnScreen" data-icon="resume" disabled>Play On Screen</button>
+    <div class="two"><a class="home" href="../" data-icon="games">All Games</a><button id="btnHow" data-icon="help" disabled>Help</button></div>
   </div>
 </div>
 <div id="hud">
   <div class="left"><div id="name"><span id="who">Egg</span><span id="day"></span></div><div id="bar"></div><div class="gem"><i></i><span id="gems">0</span></div><div id="wish"></div></div>
-  <div class="right"><button id="btnHelp">Help</button><button id="btnMenu">Menu</button></div>
+  <div class="right"><button id="btnHelp" data-icon="help">Help</button><button id="btnMenu" data-icon="menu">Menu</button></div>
 </div>
-<div id="go"><button id="btnFeed">Feed</button><button id="btnPlay">Play</button><button id="btnMaker">Make</button></div>
+<div id="go"><button id="btnFeed" data-icon="feed">Feed</button><button id="btnPlay" data-icon="play">Play</button><button id="btnMaker" data-icon="make">Make</button></div>
 <div class="ver">Alpha 1</div>
 <script type="module" src="main.js"></script>
 </body>

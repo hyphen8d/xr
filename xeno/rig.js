@@ -31,7 +31,7 @@ export function createRig({ scene, U }) {
   const tongueMat = new THREE.MeshStandardMaterial({ color: 0xff6fae, roughness: 0.3, emissive: 0x5a1238 });
   let mesh = null, face = [], A = null, lids = [], eyes = [], tongue = null;
   const want = { ...WANT }, now = { ...WANT }, vel = V(), mouth = V(), grip = V(), head = V(), balls = [];
-  const feet = LEGS.map(([n, x, f]) => ({ n, x, f, w: V(), from: V(), t: 1, swing: false, held: 0, heldV: 0, hp: V(), bend: V(0, 0, 1) })), OFF = [...TROT], speedOf = {}, add = {};
+  const feet = LEGS.map(([n, x, f]) => ({ n, x, f, w: V(), from: V(), t: 1, swing: false, held: 0, heldV: 0, hp: V(), bend: V(0, 0, 1), dir: V(0, -1, 0) })), OFF = [...TROT], speedOf = {}, add = {}, carry = new THREE.Quaternion(), still = new THREE.Quaternion();
   let gripY = 0, gripZ = 0, hy = 0, hp = 0, vy = 0, vp = 0, np = 0, phase = 0, blink = 2, shut = 0, finV = 0, finA = 0, finSway = 0, swayV = 0, tailA = 0, tailV = 0, lastYaw = 0, wagT = 0, bob = 0, moving = 0, turning = 0, leapP = 0, sink = 0, sinkV = 0, crouch = 0, crouchV = 0, surge = 0, pace = 0, bank = 0, dash = 0; const gaze = V(0, 0, 1), dart = V(); let dartT = 0;
   const out = [0, 0], a = V(), b = V(), c = V(), d = V(), e = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), inv = new THREE.Matrix4();
   const rx = (o, t) => o.setFromAxisAngle(X, t), ry = (o, t) => o.setFromAxisAngle(Y, t), rz = (o, t) => o.setFromAxisAngle(Z, t);
@@ -62,9 +62,9 @@ export function createRig({ scene, U }) {
   // a two-part leg from joint s to a foot at t, its middle pushed toward pole
   function leg(n, t, pole, o, most) {
     const [i, j, k] = [1, 2, 3].map(z => I[n + z]), l1 = a.copy(rest[j]).sub(rest[i]).length(), l2 = b.copy(rest[k]).sub(rest[j]).length(), s = p[i];
-    c.copy(t).sub(s); const D = clamp(c.length(), (l1 + l2) * 0.4, (l1 + l2) * 0.998); c.normalize(); const h = (l1 * l1 - l2 * l2 + D * D) / (2 * D), r = Math.sqrt(Math.max(0, l1 * l1 - h * h));
+    c.copy(t).sub(s); const D = clamp(c.length(), (l1 + l2) * 0.4, (l1 + l2) * 0.998); c.normalize(); if (o.bent && o.held > 0) { const w = o.dir.angleTo(c); if (w > most) c.copy(o.dir).applyQuaternion(carry.setFromUnitVectors(o.dir, c).slerp(still, 1 - most / w)); } /* a lifted paw passing close to the hip swings round it, it doesn't snap across */ const h = (l1 * l1 - l2 * l2 + D * D) / (2 * D), r = Math.sqrt(Math.max(0, l1 * l1 - h * h));
     d.copy(pole).addScaledVector(c, -pole.dot(c)).normalize();
-    if (o.bent) { e.copy(o.bend).addScaledVector(c, -o.bend.dot(c)).normalize(); const w = Math.atan2(o1.crossVectors(e, d).dot(c), e.dot(d)); d.copy(e).applyAxisAngle(c, clamp(w, -most, most)); } o.bend.copy(d); o.bent = true; // a knee swings round, it never flips over
+    if (o.bent) { e.copy(o.bend).applyQuaternion(carry.setFromUnitVectors(o.dir, c)); e.addScaledVector(c, -e.dot(c)).normalize(); const w = Math.atan2(o1.crossVectors(e, d).dot(c), e.dot(d)); d.copy(e).applyAxisAngle(c, clamp(w, -most, most)); } o.bend.copy(d); o.dir.copy(c); o.bent = true; // a knee swings round with its leg, it never flips over
     p[j].copy(s).addScaledVector(c, h).addScaledVector(d, r); p[k].copy(s).addScaledVector(c, D);
     // turn each half by its direction and the plane the leg bends in: with the direction alone it can spin on the spot when it folds up high
     const n1 = c.cross(d).normalize(); rn0.copy(rest[k]).sub(rest[i]).cross(f0.set(0, 0, Math.sign(pole.z))).normalize(); q[i].copy(aim(a.normalize(), rn0, e.copy(p[j]).sub(s).normalize(), n1)); q[j].copy(aim(b.normalize(), rn0, e.copy(p[k]).sub(p[j]).normalize(), n1));
