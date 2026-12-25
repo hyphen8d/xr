@@ -1,5 +1,5 @@
 // Xeno: the seven things for his bunk, as small made models (craft.js), in metres, standing at their place in the bunk (bunkplaces.js).
-//   partsOf(id)     craft() parts of one of the GOODS (own.js)
+//   partsOf(id)     craft() parts of one of the GOODS (own.js);  partsOf('tidelamp', lit, still), seaOf(lit): its water by itself
 //   emptyOf(slot)   craft() parts for a place with nothing in it, [] when bare furniture says it all
 //   keepsake(job)   craft() parts of the little reminder of a finished Mission, about 8 cm, standing on y = 0
 //   shopOf(it)      one geometry round its own middle, 1 = its longest half, for the Maker's picture of light
@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { at, craft, lathe } from './craft.js';
 import { KIND } from './finish.js';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { sin, cos, abs, min, max, PI } = Math, TAU = PI * 2, clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { sin, cos, abs, min, max, floor, PI } = Math, TAU = PI * 2, clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
 const BRASS = 0xd9a441, GOLD = 0xffb066, HORN = 0x8d6f86, DARK = 0x2a2550, NAVY = 0x27346e, CREAM = 0xf3e7cf, PLUM = 0x8a2f6b, ROSE = 0x9d3a7b, STAR = 0xffd45e, TEAL = 0x7dffe0;
 const cone = (r0, r1, h, seg = 8, open = false) => new THREE.CylinderGeometry(r0, r1, h, seg, 1, open), ball = (r, a = 8, b = 6) => new THREE.SphereGeometry(r, a, b), hoop = (r, t, a = 20, b = 5, arc = TAU) => new THREE.TorusGeometry(r, t, b, a, arc), flat = (r, t, a, b) => hoop(r, t, a, b).rotateX(PI / 2), gem = (r) => new THREE.OctahedronGeometry(r);
 const tube = (pts, r, n = 8, seg = 5) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p))), n, r, seg), rod = (a, b, r, seg = 3) => { const d = V(...b).sub(V(...a)), g = cone(r, r, d.length(), seg, true); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1), d.clone().normalize())); return g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); };
@@ -25,11 +25,23 @@ const FOLD = 0.055, over = (x, s, lift) => { // s: metres along the cloth from i
   const EDGE = 0.8, Z = -0.4, r = 0.075; if (s < EDGE) return V(x, 0.02 + lift, Z + s); const q = min((s - EDGE) / r, PI / 2), rest = max(0, s - EDGE - r * PI / 2); return V(x, 0.02 - r + cos(q) * (r + lift) - rest, Z + EDGE + sin(q) * (r + lift) + 0.012 * sin(x * 17) * min(1, rest * 12)); };
 const bedAt = (x, z) => { const s = min(1, Math.pow(Math.pow(abs(x) / 0.95, 7) + Math.pow(abs(z) / 0.435, 7), 1 / 7)); return 0.05 * Math.sqrt(max(0, 1 - Math.pow(s, 7.14))) - 0.05; }; // how high the mattress is (bunkframe.js)
 const PIL = { x: -0.68, z: -0.02, w: 0.17, l: 0.29 }, puffed = (r) => 0.016 + 0.082 * Math.pow(max(0, 1 - r * r), 0.5) * (1 - 0.16 * Math.exp(-r * r * 9)), pillowTop = (x, z) => bedAt(x, z) + puffed(min(1, Math.pow(Math.pow(abs(x - PIL.x) / PIL.w, 4) + Math.pow(abs(z - PIL.z) / PIL.l, 4), 0.25)));
-function pillow(color, trim) { // it lies on the mattress: its underside follows it, a little way in, and is darker where the two meet
-  const g = new THREE.SphereGeometry(1, 28, 12), p = g.attributes.position, c = new THREE.Color(color), dark = c.clone().multiplyScalar(0.35); for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = min(1, Math.hypot(x, z)), k = r / (Math.pow(Math.pow(abs(x), 4) + Math.pow(abs(z), 4), 0.25) || 1), X = PIL.x + x * k * PIL.w, Z = PIL.z + z * k * PIL.l; if (p.getY(i) < -0.01) p.setXYZ(i, X + (PIL.x - X) * 0.06, bedAt(X, Z) - 0.008, Z + (PIL.z - Z) * 0.06); else p.setXYZ(i, X, bedAt(X, Z) + puffed(r), Z); } g.computeVertexNormals();
-  return [[g, (x, y, z) => dark.clone().lerp(c, smooth(y - bedAt(x, z), -0.004, 0.04)), 0, KIND.cloth], ...trim];
+const TIP = [1, 0.59, 0.45, 0.59], cloth = (P, N, tris) => { const g = new THREE.BufferGeometry(), I = tris.flat(), use = [...new Set(I)], to = new Map(use.map((v, i) => [v, i])); g.setAttribute('position', new THREE.Float32BufferAttribute(use.flatMap(i => P[i].toArray()), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(use.flatMap(i => N[i].toArray()), 3)); g.setIndex(I.map(i => to.get(i))); return g; }; // some triangles of a cloth, as a part of their own
+const SEAM = 0xc8902f, stars = (body, gold, seam) => [[gold, STAR, 0.22, KIND.cloth], [seam, SEAM, 0.1, KIND.cloth], ...body]; // a star is a piece of the cloth itself, with a darker seam round it, so it can't float or stick out
+function pillow(color, trim, star = 0) { // it lies on the mattress: its edge goes down to it, a little way in, and is darker where the two meet;  star: how big the one in its middle is
+  const n = 40, c = new THREE.Color(color), dark = c.clone().multiplyScalar(0.35), P = [V(PIL.x, pillowTop(PIL.x, PIL.z), PIL.z)], T = [], rings = 11, S = star || 0.075;
+  for (let k = 0; k < rings; k++) for (let i = 0; i < n; i++) { const q = i / n * TAU, C = cos(q), Z = sin(q), edge = Math.pow(Math.pow(abs(C) / PIL.w, 4) + Math.pow(abs(Z) / PIL.l, 4), -0.25), j = i / 2 % 4, t = TIP[floor(j)] + (TIP[(floor(j) + 1) % 4] - TIP[floor(j)]) * (j % 1), out = S * (star ? t : 0.6), r = k < 3 ? out * [0.45, 0.8, 1][k] : k < 10 ? out + (edge - out) * sin((k - 2) / 7 * PI / 2) : edge * 0.95, x = PIL.x + C * r, z = PIL.z + Z * r; P.push(V(x, k < 10 ? pillowTop(x, z) : bedAt(x, z) - 0.008, z)); }
+  for (let i = 0; i < n; i++) { const b = (i + 1) % n; T.push([0, 1 + b, 1 + i]); for (let k = 0; k < rings - 1; k++) { const o = 1 + k * n; T.push([o + i, o + b, o + n + i], [o + b, o + n + b, o + n + i]); } }
+  const N = P.map(() => V()), e = V(), f = V(); for (const [i, j, k] of T) { e.subVectors(P[j], P[i]).cross(f.subVectors(P[k], P[i])); N[i].add(e); N[j].add(e); N[k].add(e); } N.forEach(v => v.normalize());
+  const ring = (t) => (max(...t) <= n ? 0 : max(...t) <= n * 2 ? 1 : max(...t) <= n * 3 ? 2 : 3), pick = (f) => cloth(P, N, T.filter(t => f(ring(t)))), shade = (x, y, z) => dark.clone().lerp(c, smooth(y - bedAt(x, z), -0.004, 0.04));
+  return [...(star ? stars([[pick(k => k > 2), shade, 0, KIND.cloth]], pick(k => k < 2), pick(k => k === 2)) : [[pick(() => true), shade, 0, KIND.cloth]]), ...trim];
 }
-const sewn = (f, r, turn) => { const n = 20, P = [], I = []; for (let i = 0; i < n; i++) for (const k of [0, 0.5, 1]) { const q = i / n * TAU, R = r * k * [1, 0.59, 0.45, 0.59][i % 4], p = f(cos(q + turn) * R, sin(q + turn) * R); P.push(p.x, p.y, p.z); } for (let i = 0; i < n; i++) { const a = i * 3, b = (i + 1) % n * 3; I.push(a, b + 1, a + 1, a + 1, b + 1, b + 2, a + 1, b + 2, a + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; }; // a star that bends with what it's sewn to;  f(a, b): the cloth a and b metres from its middle
+function starPatch(f, u0, u1, v0, v1, w, h, r, turn) { // one patch of a quilt with a star let into it;  w, h: how big it is in metres
+  const P = [], N = [], T = [], e = 0.004, um = (u0 + u1) / 2, vm = (v0 + v1) / 2, put = (u, v) => { P.push(f(u, v)); N.push(f(u + e, v).sub(f(u - e, v)).cross(f(u, v + e).sub(f(u, v - e))).normalize()); return new THREE.Vector2(u, v); };
+  const box = [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2], [1, 2], [0, 2], [0, 1]].map(([i, j]) => put(u0 + (u1 - u0) * i / 2, v0 + (v1 - v0) * j / 2)), ring = (k) => Array.from({ length: 20 }, (_, i) => { const q = i / 20 * TAU + turn, R = r * k * TIP[i % 4]; return put(um + cos(q) * R / w * (u1 - u0), vm + sin(q) * R / h * (v1 - v0)); });
+  const outer = ring(1); ring(0.8); ring(0.4); put(um, vm); T.push(...THREE.ShapeUtils.triangulateShape(box, [[...outer].reverse()]).map(t => t.map(i => (i < 8 ? i : 35 - i)))); const n = T.length, m = n + 40; // the hole runs the other way round
+  for (const o of [8, 28]) for (let i = 0; i < 20; i++) { const b = (i + 1) % 20; T.push([o + i, o + b, o + 20 + i], [o + b, o + 20 + b, o + 20 + i]); } for (let i = 0; i < 20; i++) T.push([48 + i, 48 + (i + 1) % 20, 68]);
+  return [T.slice(0, n), T.slice(m), T.slice(n, m)].map(t => cloth(P, N, t)); // the cloth, the star, its seam
+}
 
 const FOOT = 0.87, HEAD = -0.42, mossY = (x, s) => 0.022 + 0.018 * sin(x * 19 + s * 7) * sin(s * 16 + 1) + 0.012 * sin(x * 37 + 2) * sin(s * 29), mossAt = (x, s) => over(x, s, max(0.006, mossY(x, s) * smooth(min(x - HEAD, FOOT - x), -0.01, 0.07)) - 0.026 * (1 - smooth(min(x - HEAD, FOOT - x), 0, 0.03))); // its ends lie down on the mattress
 const BUDS = [[-0.33, 0.13], [-0.35, 0.36], [-0.31, 0.66], [-0.14, 0.09], [0.12, 0.07], [0.35, 0.12], [0.42, 0.36], [0.37, 0.6], [0.58, 0.2], [0.61, 0.5], [0.74, 0.34], [0.75, 0.67]], HANG = [[-0.24, 0.96], [0.04, 0.93], [0.3, 1], [0.6, 0.94]], PETALS = [0xffb0cf, 0xffe08a, 0xc9b2ff]; // round the edges, where nobody lies
@@ -41,14 +53,21 @@ function blossom(f, r, turn, color) { // five round petals lying flat;  f(a, b, 
 const lying = (x, s, h) => { const p = mossAt(x, s); p.y = max(p.y, s < 0.8 ? bedAt(x, p.z) + 0.004 : -9); return s < 0.84 ? p.add(V(0, h, 0)) : p.add(V(0, 0, h)); }; // on the moss, or on the mattress just past its ends
 const leaf = (x, s, dx, ds, l) => { const W = [0.45, 0.88, 1, 0.8, 0.12], T = [0, 0.3, 0.6, 0.86, 1], g = sheet(2, 4, (u, v) => { const k = Math.round(clamp(v, 0, 1) * 4), w = (u - 0.5) * l * 0.8 * W[k], t = T[k] * l; return lying(x + dx * t + ds * w, s + ds * t - dx * w, 0.005 + 0.006 * sin(T[k] * PI) - 0.004 * abs(u * 2 - 1)); }), n = g.attributes.normal, y = s < 0.84 ? 0.95 : 0.3; for (let i = 0; i < n.count; i++) n.setXYZ(i, -dx * 0.25, -y, -Math.sqrt(1 - y * y)); return g; }; // small and round-ended, lit like the moss it grows from (sheets face down, and are seen from behind)
 
+const SEA = { y: 0.15, r: 0.092 }, seaBlue = (lit, y) => (lit ? new THREE.Color(0x0d4fae).lerp(new THREE.Color(0x35c8ea), clamp((y + 0.06) * 12, 0, 1)) : new THREE.Color(0x0a1226).lerp(new THREE.Color(0x1b2c4a), clamp((y + 0.06) * 12, 0, 1)));
+export const SEA_AT = SEA.y; // the middle of the Tide Lamp's ball above its foot
+export function seaOf(lit = true) { // the water in it, round the middle of the ball
+  const R = SEA.r, top = (x) => (lit ? 0.012 + 0.02 * sin(x * 42 - 0.6) : 0.004), sea = lathe([[0, -0.9], [0.44, -0.89], [0.75, -0.66], [0.94, -0.33], [0.99, 0]].map(([r, y]) => [r * R * 0.96, y * R * 0.96]), 16), p = sea.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > -0.001) p.setY(i, top(p.getX(i))); sea.computeVertexNormals();
+  const water = sheet(8, 4, (u, v) => { const x = (u * 2 - 1) * R * 0.94, d = Math.sqrt(max(0, R * R * 0.88 - x * x)); return V(x, top(x), d * (1 - v * 2)); }), up = water.attributes.normal; for (let i = 0; i < up.count; i++) up.setXYZ(i, 0, 1, 0); // the sheet pinches shut at both ends
+  const parts = [[sea, (x, y) => seaBlue(lit, y), lit ? 0.6 : 0], [water, lit ? 0x7fe9ff : 0x2a3f5e, lit ? 0.65 : 0]]; if (lit) parts.push([at(tube([[-0.032, 0, 0], [-0.012, 0.03, 0], [0.016, 0.044, 0], [0.034, 0.03, 0], [0.026, 0.016, 0], [0.014, 0.022, 0]], 0.0095, 9, 4), [0.006, 0.012, 0.038]), 0xe8fbff, 0.8]); return parts; // and the foam
+}
+
 const MODELS = {
-  quilt() { // patches of night and plum, puffed between the seams, gold stars sewn on
-    const NX = 9, NS = 7, LEN = 1.12, X = (u) => HEAD + FOLD + u * (FOOT - HEAD - FOLD), f = (u, v) => { const px = u * NX % 1, py = v * NS % 1, puff = Math.pow(max(0, sin(clamp(px, 0, 1) * PI) * sin(clamp(py, 0, 1) * PI)), 0.5); return over(X(u), v * LEN, 0.008 + 0.024 * puff * smooth(u, 0.03, 0.14) - 0.028 * smooth(u, 0.96, 1)); }, parts = [], tones = [NAVY, PLUM, 0x3a4c96, ROSE];
-    for (let i = 0; i < NX; i++) for (let j = 0; j < NS; j++) { const e = 0.0015; parts.push([sheet(2, 2, f, (i + e) / NX, (i + 1 - e) / NX, (j + e) / NS, (j + 1 - e) / NS), tones[(i + j) % 2 + (i % 4 > 1 && j % 2 ? 2 : 0)], 0.04, KIND.cloth]); }
-    for (let i = 0; i < NX; i++) for (let j = 0; j < NS; j++) if (i && (i * 2 + j) % 5 === 1) { const x = X((i + 0.5) / NX), c = (j + 0.5) / NS * LEN; parts.push([sewn((a, b) => over(x + a, c + b, 0.039 - 4 * (a * a + b * b)), 0.052, i * 2.1 + j), STAR, 0.4]); }
+  quilt() { // patches of night and plum, puffed between the seams, gold stars let in; its corners sink with the mattress
+    const NX = 9, NS = 7, LEN = 1.12, X = (u) => HEAD + FOLD + u * (FOOT - HEAD - FOLD), f = (u, v) => { const px = u * NX % 1, py = v * NS % 1, puff = Math.pow(max(0, sin(clamp(px, 0, 1) * PI) * sin(clamp(py, 0, 1) * PI)), 0.5); const x = X(u), c = v * LEN, p = over(x, c, 0.008 + 0.024 * puff * smooth(u, 0.03, 0.14) - 0.028 * smooth(u, 0.96, 1)); p.y += bedAt(x, p.z) * (1 - smooth(c, 0.6, 0.76)); return p; }, parts = [], tones = [NAVY, PLUM, 0x3a4c96, ROSE];
+    for (let i = 0; i < NX; i++) for (let j = 0; j < NS; j++) { const e = 0.0015, q = [(i + e) / NX, (i + 1 - e) / NX, (j + e) / NS, (j + 1 - e) / NS], tone = tones[(i + j) % 2 + (i % 4 > 1 && j % 2 ? 2 : 0)], w = (g) => [g, tone, 0.04, KIND.cloth]; if (i && j !== 5 && (i * 2 + j) % 5 === 1) { const [g, gold, seam] = starPatch(f, ...q, (FOOT - HEAD - FOLD) / NX, LEN / NS, 0.054, i * 2.1 + j); parts.push(...stars([w(g)], gold, seam)); } else parts.push(w(sheet(2, 2, f, ...q))); } // none on the bend over the edge
     const HEM = [[0, -0.022], [-0.004, 0.012], [0.02, 0.036], [0.05, 0.043], [0.085, 0.044], [0.118, 0.042], [0.138, 0.036], [0.146, 0.022], [0.146, 0.002]], hem = (u) => { const q = clamp(u, 0, 1) * 8, i = min(7, Math.floor(q)), k = q - i; return [0, 1].map(c => HEM[i][c] + (HEM[i + 1][c] - HEM[i][c]) * k); };
     parts.push([sheet(8, 12, (u, v) => { const [x, l] = hem(u); return over(HEAD + FOLD - 0.01 + x, v * (LEN + 0.004), l); }), CREAM, 0, KIND.cloth]); // the end by the pillow, turned back: a soft roll, down to the cloth on both sides
-    return [...parts, ...pillow(CREAM, [[sewn((a, b) => V(PIL.x + a, pillowTop(PIL.x + a, PIL.z + b) + 0.003, PIL.z + b), 0.075, 0.4), STAR, 0.4]])];
+    return [...parts, ...pillow(CREAM, [], 0.075)];
   },
   moss() { // a throw of living moss: fuzzy, edged with small round leaves, with blossoms lying flat in it
     const LEN = 1.0, low = new THREE.Color(0x35692f), high = new THREE.Color(0x93b94a), tone = (x, y, z) => low.clone().lerp(high, clamp(0.45 + 0.3 * sin(x * 11 + z * 5) * sin(z * 9 - x * 4 + y * 6) + 0.22 * sin(x * 27 + 1) * sin((z + y) * 23), 0, 1)), hem = (x) => LEN + 0.02 * sin(x * 13) + 0.012 * sin(x * 31), LEAVES = [0x5f8f3c, 0x76a344, 0x4f8038, 0x86b04a];
@@ -58,11 +77,10 @@ const MODELS = {
     [...BUDS, ...HANG].forEach(([x, s], i) => parts.push(blossom((a, b, h) => lying(x + a, s + b, h), 0.026 + 0.007 * sin(i * 3), i * 1.9, PETALS[i % 3])));
     const soft = pillow(0x6f9a48, [[-0.09, 0.13, 0.034, 0], [-0.045, 0.19, 0.024, 2], [-0.1, 0.215, 0.02, 1]].map(([x, z, r, c]) => blossom((a, b, h) => V(PIL.x + x + a, pillowTop(PIL.x + x + a, PIL.z + z + b) + h * 0.7, PIL.z + z + b), r, z * 30, PETALS[c]))); soft[0][3] = KIND.moss; return [...parts, ...soft];
   },
-  tidelamp() { // a small sea in a glass ball, one wave always about to break
-    const R = 0.092, Y = 0.15, top = (x) => 0.012 + 0.02 * sin(x * 42 - 0.6), sea = lathe([[0, -0.9], [0.44, -0.89], [0.75, -0.66], [0.94, -0.33], [0.99, 0]].map(([r, y]) => [r * R * 0.96, y * R * 0.96]), 16), p = sea.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > -0.001) p.setY(i, top(p.getX(i))); sea.computeVertexNormals();
-    const water = sheet(8, 4, (u, v) => { const x = (u * 2 - 1) * R * 0.94, d = Math.sqrt(max(0, R * R * 0.88 - x * x)); return V(x, top(x), d * (1 - v * 2)); }), up = water.attributes.normal; for (let i = 0; i < up.count; i++) up.setXYZ(i, 0, 1, 0); // the sheet pinches shut at both ends
-    const parts = [[lathe([[0, 0], [0.066, 0], [0.074, 0.012], [0.045, 0.026], [0.036, 0.046], [0.052, 0.07], [0.046, 0.072], [0, 0.05]], 14), BRASS, 0.12], [at(half(R, 10, 7), [0, Y, 0]), 0x1f5fb8, 0.45], [at(sea, [0, Y, 0]), (x, y) => new THREE.Color(0x0d4fae).lerp(new THREE.Color(0x35c8ea), clamp((y - Y + 0.06) * 12, 0, 1)), 0.6], [at(water, [0, Y, 0]), 0x7fe9ff, 0.65]];
-    parts.push([at(tube([[-0.032, 0, 0], [-0.012, 0.03, 0], [0.016, 0.044, 0], [0.034, 0.03, 0], [0.026, 0.016, 0], [0.014, 0.022, 0]], 0.0095, 9, 4), [0.006, Y + 0.012, 0.038]), 0xe8fbff, 0.8], [at(hoop(R, 0.0035, 24, 3), [0, Y, 0.004]), 0xa8e6ff, 0.7], [at(hoop(R * 0.78, 0.003, 7, 3, 0.9), [0, Y, 0.052], [0, 0, 2]), 0xffffff, 0.9]); // foam, the rim of the glass, a glint
+  tidelamp(lit = true, still = true) { // a small sea in a glass ball. Off: dark, flat water. On: one wave always about to break. still: false leaves the sea out, for one that moves (seaOf)
+    const Y = SEA.y, R = SEA.r, k = lit ? 1 : 0.05, glass = lit ? 0xa8e6ff : 0x5b6f86;
+    const parts = [[lathe([[0, 0], [0.066, 0], [0.074, 0.012], [0.045, 0.026], [0.036, 0.046], [0.052, 0.07], [0.046, 0.072], [0, 0.05]], 14), BRASS, 0.12], [at(half(R, 10, 7), [0, Y, 0]), lit ? 0x1f5fb8 : 0x141b33, 0.45 * k], ...(still ? seaOf(lit).map(([g, ...c]) => [at(g, [0, Y, 0]), typeof c[0] === 'function' ? (x, y) => seaBlue(lit, y - Y) : c[0], c[1]]) : [])];
+    parts.push([at(hoop(R, 0.0035, 24, 3), [0, Y, 0.004]), glass, 0.7 * k], [at(hoop(R * 0.78, 0.003, 7, 3, 0.9), [0, Y, 0.052], [0, 0, 2]), lit ? 0xffffff : 0x8fa3ba, 0.9 * k]); // the rim of the glass, a glint
     parts.push([lathe([[0.03, 0.234], [0.034, 0.244], [0.02, 0.254], [0, 0.257]], 12), BRASS, 0.15], [at(new THREE.SphereGeometry(0.019, 8, 4, 0, PI).scale(1.15, 1, 0.45), [0.001, 0.068, 0.058], [-0.35, 0, 0]), 0xffc9b0, 0.4]); for (let i = -2; i < 3; i++) parts.push([rod([0, 0.052, 0.068], [i * 0.0095, 0.083 - abs(i) * 0.003, 0.062], 0.0016), 0xfff0e0, 0.4]); return parts;
   },
   musicbox() { // open, its drum of pins showing, and somebody curled up asleep on the stage
@@ -91,7 +109,7 @@ const MODELS = {
     parts.push([put(lathe([[0, -0.03], [0.03, -0.03], [0.034, -0.012], [0.03, -0.006], [0.036, 0.018], [0.046, 0.024], [0.046, 0.033], [0.038, 0.034], [0.036, 0.024]], 18)), BRASS, 0.12], [put(new THREE.SphereGeometry(0.05, 14, 3, 0, TAU, 0, 0.8).translate(0, -0.013, 0)), 0x2f7fb0, 0.55], [at(ball(0.006, 6, 4), [-0.014, 0.182, 0.088]), 0xffffff, 1], [put(flat(0.0325, 0.0035, 18, 4).translate(0, -0.009, 0)), PLUM, 0.05]); parts.push([at(ball(0.009, 7, 5), [0.036, 0.208, 0.036]), 0xe2705a, 0.6]); return parts;
   },
 };
-export const partsOf = (id) => MODELS[id]();
+export const partsOf = (id, ...how) => MODELS[id](...how);
 
 const EMPTY = {
   bed() { // three straps, undone: one end lies on the mattress, the other hangs over the edge
