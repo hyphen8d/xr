@@ -1,5 +1,5 @@
 // Xeno: the three places things live, so nothing crowds Xeno: Feed (the plant), Play (the toy stand) and Make (the Maker, its rail
-// of things to wear and the crystal jar, under a hatch in the floor). The first two rest set back and well apart. Picking one brings it beside him, within easy reach
+// of things to wear, with the crystal jar in its body, under a hatch in the floor). The first two rest set back and well apart. Picking one brings it beside him, within easy reach
 // sitting down, and the others go home. Each has its own way of getting there (moves.js). One that isn't used for a while goes home by itself.
 //   const stations = createStations({ scene, things, maker, wear, snd, motes, buzz, busy })
 //   stations.go('feed' | 'play' | 'make' | null, now)   bring one forward;  stations.on  which one that is;  stations.k(name)  0 resting .. 1 here
@@ -18,15 +18,15 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.Mat
 export const PLACES = {
   feed: { label: 'Feed', rest: [-1.4, -1.45], here: [-0.5, -0.3], low: 1.1, high: 0.38, wide: 0.24, idle: 16 },
   play: { label: 'Play', rest: [1.25, -1.6], here: [0.5, -0.3], low: 1.0, high: 0.46, wide: 0.2, idle: 22 },
-  make: { label: 'Make', rest: [0.6, -0.37], here: [0.6, -0.37], low: 1.0, high: 0.15, wide: 0.3, idle: 45 }, // straight up out of its hatch
+  make: { label: 'Make', rest: [0.75, -0.05], here: [0.75, -0.05], low: 1.0, high: 0.15, wide: 0.3, idle: 45 }, // straight up out of its hatch
 };
-export const HATCH = [0.65, -0.24]; // the middle of it, between the Maker and the jar
+export const HATCH = PLACES.make.here; // clear of the growth ring (0.8 round the pad), and no further from his shoulder than the other two
 export const LIFT = 0.036; // up close, their feet rest on the ring around the pad
-const JAR = [0.71, -0.08], NAMES = Object.keys(PLACES), W = 0.26, H = 0.1;
+const NAMES = Object.keys(PLACES), W = 0.26, H = 0.1;
 
 export function createStations({ scene, things, maker, wear, snd, motes, buzz, busy, asleep }) {
   const S = NAMES.map((name) => ({ name, ...PLACES[name], k: 0, x: 0, z: 0, glow: 0 })), by = Object.fromEntries(S.map(s => [s.name, s])), a = V(), b = V(), c = V(), hov = [null, null], taken = [false, false], tilt = new THREE.Quaternion(), bend = new THREE.Quaternion(), moves = createMoves({ scene, things, snd, motes }), hatch = createHatch({ scene, snd, motes, x: HATCH[0], z: HATCH[1] }), mover = { x: 0, y: 0, z: 0, name: '', r: 0 }; S.forEach(s => moves.set(s, 0)); let on = null, idle = 0, eye = 1.32, api = null;
-  things.stands = S.map(s => ({ x: 0, z: 0, r: s.name === 'make' ? 0.24 : 0.17 })).concat({ x: 0, z: 0, r: 0.15 }); // Xeno walks round these and toys bounce off them (solids.js); the last is the jar
+  things.stands = S.map(s => ({ x: 0, z: 0, r: 0.17 })); // Xeno walks round these and toys bounce off them (solids.js)
   // ---- the names, all in one mesh
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 576; const g = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const paint = () => { g.clearRect(0, 0, 512, 576); S.forEach((s, i) => { g.fillStyle = 'rgba(14,12,44,.82)'; g.beginPath(); g.roundRect(8, i * 192 + 8, 496, 176, 80); g.fill(); g.fillStyle = '#4dffd2'; g.font = '112px "Lilita One", system-ui, sans-serif'; g.textAlign = 'left'; const w = g.measureText(s.label).width, x = 256 - (w + 146) / 2; glyph(g, s.name, x + 60, i * 192 + 96, 120, '#4dffd2'); g.fillText(s.label, x + 146, i * 192 + 134); }); tex.needsUpdate = true; }; paint(); document.fonts?.load('112px "Lilita One"').then(paint);
@@ -35,7 +35,7 @@ export function createStations({ scene, things, maker, wear, snd, motes, buzz, b
 
   function place(s, i) { // where it is right now
     const e = moves.way(s), mix = (p) => [p.rest[0] + (p.here[0] - p.rest[0]) * e, p.rest[1] + (p.here[1] - p.rest[1]) * e], [x, z] = mix(s); s.x = things.stands[i].x = x; s.z = things.stands[i].z = z;
-    if (s.name === 'feed') { things.place('plant', x, z, LIFT * e, s.y, moves.quat(s.lean, tilt)); things.bend(moves.quat({ x: (s.sway.x - s.lean.x) * 1.6, z: (s.sway.z - s.lean.z) * 1.6 }, bend)); moves.walk(s, LIFT * e); } else if (s.name === 'play') { things.float = s.f; things.place('stand', x, z, LIFT * e, s.y, moves.quat(s.lean, tilt)); } else { const J = things.stands[3], up = s.y > -0.6; maker.moveTo(x, z, s.k, s.y, s.arms); things.place('jar', J.x = JAR[0], J.z = JAR[1], 0, s.y); things.stands[2].r = up ? 0.24 : 0; J.r = up ? 0.15 : 0; hatch.open = s.lid; }
+    if (s.name === 'feed') { things.place('plant', x, z, LIFT * e, s.y, moves.quat(s.lean, tilt)); things.bend(moves.quat({ x: (s.sway.x - s.lean.x) * 1.6, z: (s.sway.z - s.lean.z) * 1.6 }, bend)); moves.walk(s, LIFT * e); } else if (s.name === 'play') { things.float = s.f; things.place('stand', x, z, LIFT * e, s.y, moves.quat(s.lean, tilt)); } else { maker.moveTo(x, z, s.k, s.y, s.arms); things.place('jar', x, z, 0, s.y); things.stands[i].r = s.y > -0.6 ? 0.18 : 0; hatch.open = s.lid; }
   }
   const shut = (s) => s.name === 'make' && s.k < 0.05, top = (s) => shut(s) ? 0.42 : eye - s.high, foot = (s) => shut(s) ? 0.02 : eye - s.low; // a shut hatch is down on the floor, its name to the side of where the toy stand comes
   function sign(s, i, head, mode) { // its name floats over it, facing him

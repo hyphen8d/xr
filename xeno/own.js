@@ -2,7 +2,7 @@
 //
 // Crystals: pet.crystals is every crystal ever collected and never goes down. What he drops into the Maker is counted in own.spent,
 //   so what he has left is the difference. The Maker keeps what he dropped in (own.bank) until it makes something with it.
-// Fruit, hats, collars and plain skins are bought. Toys come from Ship Jobs. Nothing is random, sold out or taken away.
+// Fruit, hats, collars and plain skins are bought. Toys come from Missions. Nothing is random, sold out or taken away.
 export const CATALOG = [
   { id: 'goggles', name: 'Pilot Goggles', slot: 'hat', price: 5 },
   { id: 'cap', name: "Captain's Cap", slot: 'hat', price: 8 },

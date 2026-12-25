@@ -1,5 +1,5 @@
 // Xeno: the Maker, the ship's little machine that turns crystals into things. It is asleep until he drops in the first three crystals.
-// Turn the ring to choose, then touch the picture of light: the crystals fly in from the jar and it makes the thing. Dropping them in
+// Turn the ring to choose, then touch the picture of light: the crystals fly up from the jar in its body and it makes the thing. Dropping them in
 // by hand works too. What he owns hangs on the rail behind the bowl, and the one he chose floats over the bowl. On a screen, bench.js runs it.
 //   const maker = createMaker({ scene, things, hands, U, own, wear, snd, motes, hint, buzz, mat, wake, line, onSpend })
 //   maker.moveTo(x, z, near, y, arms)   where it stands (stations.js); y: under the floor until it has come up; arms: 0 folded .. 1 open;  near: 0 resting .. 1 beside him
@@ -12,11 +12,10 @@
 import * as THREE from 'three';
 import { at, craft, lathe } from './craft.js';
 import { CATALOG, WAKE } from './own.js';
-import { LIFT } from './stations.js';
 import { MINI, modelOf } from './wear.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
-export const SPOT = { x: 0.6, y: 0, z: -0.37 }; // where it stands now (moveTo)
+export const SPOT = { x: 0.75, y: 0, z: -0.05 }; // where it stands now (moveTo)
 const TURN = () => Math.atan2(-SPOT.x, -SPOT.z), STEP = Math.PI / 5, RAIL = 0.42; // it faces him; one click of the ring; how high the rail is over the bowl
 
 export const facing = { turn: TURN(), k: 0, big: 0, near: 0, arms: 0 }; // k: 1 while it faces the close-up; big: how much larger the thing over the bowl is then; near: 1 once it is up; arms: how far they have unfolded
@@ -29,8 +28,9 @@ export function makerPegs(top) { // six hooks along a rail that curves round beh
 export function createMaker({ scene, things, U, own, wear, snd, motes, hint, buzz, mat, wake, pegs, line }) {
   const g = new THREE.Group(), head = new THREE.Group(); g.position.set(SPOT.x, 0, SPOT.z); g.rotation.y = facing.turn; scene.add(g); g.add(head);
   const DARK = 0x2a2550, HORN = 0x8d6f86, GOLD = 0xffb066, TEAL = 0x59e8d0;
-  const foot = new THREE.Mesh(craft([[lathe([[0, 0], [0.15, 0], [0.14, 0.03], [0.06, 0.12], [0.05, 0.6], [0.075, 0.9], [0.09, 1]], 18), DARK], [at(new THREE.TorusGeometry(0.146, 0.006, 4, 26).rotateX(Math.PI / 2), [0, 0.025, 0]), GOLD, 0.9]]), mat); g.add(foot);
   const parts = [[lathe([[0.09, -0.12], [0.13, -0.06], [0.138, 0], [0.125, 0.012], [0.108, 0], [0.07, -0.05], [0, -0.06]], 26), DARK], [at(new THREE.TorusGeometry(0.112, 0.005, 4, 30).rotateX(Math.PI / 2), [0, 0.008, 0]), TEAL, 1], [at(new THREE.SphereGeometry(0.03, 14, 8), [0, -0.055, 0], [0, 0, 0], [1.6, 0.6, 1.6]), TEAL, 1]];
+  parts.push([lathe([[0.1, -0.172], [0.106, -0.158], [0.09, -0.145], [0.058, -0.132], [0.09, -0.108]], 22), DARK], [at(new THREE.TorusGeometry(0.103, 0.005, 4, 26).rotateX(Math.PI / 2), [0, -0.16, 0]), GOLD, 0.7]); // the collar that sits on the jar, which is its body (things.js)
+  for (const q of [0.95, -0.95, Math.PI]) parts.push([new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.1, -0.415], [0.124, -0.37], [0.13, -0.29], [0.121, -0.2], [0.13, -0.12], [0.15, -0.04]].map(([r, h]) => V(Math.sin(q) * r, h, Math.cos(q) * r))), 12, 0.0085, 6), HORN], [at(new THREE.SphereGeometry(0.013, 8, 6), [Math.sin(q) * 0.13, -0.29, Math.cos(q) * 0.13]), GOLD, 0.7]); // three horns hold jar and bowl together, one of them behind
   const bend = (q, y) => V(Math.sin(q) * 0.27, y, 0.01 - Math.cos(q) * 0.27); // one rail for everything he owns, held up by two horns
   const rail = []; rail.push([new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1.62, -1, -0.5, 0, 0.5, 1, 1.62].map(q => bend(q, RAIL))), 22, 0.011, 6), HORN]); for (const x of [-1, 1]) rail.push([at(new THREE.SphereGeometry(0.018, 8, 6), bend(x * 1.62, RAIL).toArray()), GOLD, 0.8], [new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x * 0.09, -0.08, -0.05), V(x * 0.19, -0.02, -0.12), V(x * 0.215, 0.18, -0.16), bend(x * 0.78, RAIL)]), 10, 0.012, 6), HORN]);
   for (const it of CATALOG) { const p = pegs[it.id].local, h = new THREE.TorusGeometry(0.02, 0.0045, 4, 8, Math.PI * 1.2); rail.push([at(h, [p.x, RAIL - 0.028, p.z], [0, Math.PI / 2, 0]), GOLD, 0.7]); }
@@ -49,7 +49,7 @@ export function createMaker({ scene, things, U, own, wear, snd, motes, hint, buz
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.15), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })); sign.position.set(0, RAIL + 0.13, -0.16); sign.renderOrder = 5; head.add(sign);
 
   let y = 0.8, sel = 0, turn = 0, clicks = 0, spin = 0, drawn = '', flash = 0, mode = 'vr', due = 0, dueT = 0; const coins = [], bowl = V(), a = V(), b = V(), pick = () => CATALOG[sel], hold = [null, null];
-  const still = () => { foot.position.y = LIFT; foot.scale.y = y - 0.11 - foot.position.y; g.position.set(SPOT.x, SPOT.y, SPOT.z); g.rotation.y = facing.turn; g.visible = SPOT.y > -1.5; arms.scale.set(WIDE(), TALL(), WIDE()); g.updateMatrixWorld(true); bowl.set(0, y + 0.02, 0).applyMatrix4(g.matrixWorld); }, setEye = (e) => { y = Math.max(0.42, e - 0.6); head.position.y = y; still(); };
+  const still = () => { g.position.set(SPOT.x, SPOT.y, SPOT.z); g.rotation.y = facing.turn; g.visible = SPOT.y > -1.5; arms.scale.set(WIDE(), TALL(), WIDE()); g.updateMatrixWorld(true); things.label(facing.turn); bowl.set(0, y + 0.02, 0).applyMatrix4(g.matrixWorld); }, setEye = (e) => { y = Math.max(0.42, e - 0.6); head.position.y = y; still(); };
   function moveTo(x, z, near, up = 0, open = 1) { SPOT.x = x; SPOT.y = up; SPOT.z = z; facing.near = near; facing.arms = open; if (!facing.k) facing.turn = TURN(); sign.visible = near > 0.85 && facing.k < 0.5; still(); }
   const mine = () => own.has(pick().id), enough = () => !mine() && own.s.bank >= own.price(pick());
   const flying = () => coins.filter(o => o.fly).length, needs = () => (own.awake() ? own.price(pick()) - own.s.bank : WAKE - own.s.jobN) - flying() - due, canPay = () => !mine() && own.left() - due >= needs();
@@ -80,7 +80,7 @@ export function createMaker({ scene, things, U, own, wear, snd, motes, hint, buz
     mode = m; T.value += dt; const up = own.awake(); wake.value += ((up ? 1 : own.s.jobN * 0.12 + 0.06) - wake.value) * Math.min(1, dt * 2);
     for (const h of hands) {
       if (!h.on || h.holding || m !== 'vr' || facing.near < 0.9) { hold[h.i] = null; continue; }
-      things.jarAt(a); if (h.pressed && h.tip.distanceTo(a) < 0.15) { const o = coin(h); if (o) { h.holding = o; buzz(h, 0.6, 40); snd.play('grab', { at: a }); } continue; }
+      things.jarAt(a); if (h.pressed && Math.hypot(h.tip.x - a.x, h.tip.z - a.z) < 0.2 && Math.abs(h.tip.y - a.y) < 0.17) /* anywhere on the glass */ { const o = coin(h); if (o) { h.holding = o; buzz(h, 0.6, 40); snd.play('grab', { at: a }); } continue; }
       a.copy(h.tip); g.worldToLocal(a); a.y -= y; const r = Math.hypot(a.x, a.z), q = Math.atan2(a.x, a.z); // the ring turns under his finger
       if (up && Math.abs(a.y) < 0.055 && r > 0.115 && r < 0.225) { if (hold[h.i] != null) { let d = q - hold[h.i]; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; if (Math.abs(d) < 0.6) { turn += d; clicks += d; } } hold[h.i] = q; } else hold[h.i] = null;
       while (Math.abs(clicks) > STEP) { const s = Math.sign(clicks); clicks -= s * STEP; choose(s); buzz(h, 0.5, 25); }
@@ -90,7 +90,7 @@ export function createMaker({ scene, things, U, own, wear, snd, motes, hint, buz
     if (due && (dueT -= dt) <= 0) { dueT = 0.14; const o = coin(null); if (o) { due--; o.fly = 1; o.from = o.pos.clone(); o.state = 'fly'; } else due = 0; }
     for (const o of [...coins]) {
       if (o.state === 'held' && o.hand?.holding !== o) { o.state = 'home'; o.t = 0; } const d = Math.hypot(o.pos.x - bowl.x, o.pos.z - bowl.z), over = o.pos.y - bowl.y;
-      if (o.fly) { o.fly += dt * 1.5; const k = Math.min(1, o.fly - 1); o.pos.lerpVectors(o.from, bowl, k); o.pos.y += Math.sin(k * Math.PI) * 0.16; if (k >= 1) drop(o); }
+      if (o.fly) { o.fly += dt * 1.5; const k = Math.min(1, o.fly - 1); o.pos.lerpVectors(o.from, bowl, k); { const w = Math.sin(k * Math.PI); o.pos.x += Math.sin(facing.turn) * w * 0.24; o.pos.z += Math.cos(facing.turn) * w * 0.24; o.pos.y += w * 0.12; } /* out in front of the bowl and over its edge */ if (k >= 1) drop(o); }
       else if (d < 0.12 && over > -0.08 && over < (o.state === 'held' ? 0.05 : 0.3)) { if (o.hand) { buzz(o.hand, 0.7, 60); o.hand.holding = null; o.hand = null; } drop(o); }
       else if (o.state === 'free' && o.t > 1.2) { o.state = 'home'; o.t = 0; } else if (o.state === 'back') { things.remove(o); coins.splice(coins.indexOf(o), 1); own.putBack(); things.setCount(things.count); }
     }
