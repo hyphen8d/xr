@@ -113,7 +113,7 @@ export function createShip({ scene, renderer }) {
 
   /* what stands in the room */
   const tree = growTree({ bark: H1, leaf: P, glow: G }, L); growVines({ leaf: P }); growPlants({ bark: H1, leaf: P, glow: G }, L);
-  const near = (x, z, p, r) => Math.hypot(x - p.x, z - p.z) < r; growMoss(P, (x, z) => near(x, z, DAIS, 0.8) || near(x, z, NEST, 1.42) || Math.hypot(x - HATCH[0], z - HATCH[1]) < 0.46 || STANDS.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 0.2));
+  const near = (x, z, p, r) => Math.hypot(x - p.x, z - p.z) < r; growMoss(P, (x, z) => near(x, z, DAIS, 0.8) || near(x, z, NEST, 1.42) || Math.hypot(x - HATCH[0], z - HATCH[1]) < 0.235 || STANDS.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 0.2));
 
   // the nest: coils of rope with a gap to walk through, fleece inside, two pillows
   const coil = (r, y, t, c, gap) => K.tube((v) => { const e = 0.5 - 0.5 * cos(clamp(v) * PI), a = OPEN + gap + mix(v, e, 0.8) * (TAU - 2 * gap); return V(NEST.x + cos(a) * r, y + 0.012 * sin(a * 5 + r * 9), NEST.z + sin(a) * r); }, (v) => t * sqrt(max(0.004, 1 - pow(abs(clamp(v) * 2 - 1), 7))), 9, 46, { ref: V(0, 1, 0), c: (u, v) => c.clone().multiplyScalar(0.92 + 0.1 * sin(v * 40)), uvs: [2, 34] });
