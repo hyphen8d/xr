@@ -207,6 +207,12 @@ function createAudio() {
     sniff(o) { const g = spot(o, 1), k = deep(1.3, 0.6), n = 2 + Math.floor(rnd(0, 2)); for (let i = 0; i < n; i++) puff(g, 'bandpass', 1300 * k, 2300 * k, 0.07, 0.8, i * rnd(0.13, 0.17), 1.6, 0.035); },
     shake(o) { const g = spot(o, 1.2), gap = mix(0.06, 0.11, size); for (let i = 0; i < 8; i++) puff(g, 'bandpass', deep(1700, 700), deep(1100, 450), gap * 0.7, 0.7 * Math.sin(Math.PI * (i + 1) / 9), i * gap, 1, gap * 0.3); },
 
+    // the stations on their way (moves.js): roots tugged out and dug in, little root steps, the toy stand's drift, the Maker's lift and landing
+    uproot(o) { const g = spot(o, 0.6); puff(g, 'lowpass', 900, 260, 0.14, 0.5, 0, 0.8, 0.02); for (let i = 0; i < 4; i++) puff(g, 'bandpass', rnd(700, 1500), 500, 0.03, 0.35, 0.03 + i * rnd(0.025, 0.05), 2); note(g, 'sine', 150, 290, 0.1, 0.35, 0.08); },
+    patter(o) { const g = spot(o, 0.3), k = rnd(0.85, 1.2); note(g, 'triangle', 300 * k, 190 * k, 0.045, 0.22); puff(g, 'bandpass', 1300 * k, 700, 0.025, 0.25, 0, 1.5); },
+    waft(o) { const g = spot(o, 2); puff(g, 'bandpass', 380, 1000, 1.2, 0.2, 0, 1.2, 0.3); note(g, 'sine', 220, 330, 1.3, 0.1, 0, 0.3); note(g, 'triangle', 440, 554.4, 1.2, 0.04, 0.15, 0.4); },
+    heave(o) { const g = spot(o, 2.4); note(g, 'triangle', 55, 98, 1.7, 0.45, 0, 0.35); note(g, 'sine', 110, 196, 1.7, 0.3, 0, 0.4); note(g, 'triangle', 220.5, 293.7, 1.5, 0.06, 0.2, 0.4); puff(g, 'lowpass', 300, 700, 1.4, 0.16, 0, 0.8, 0.4); },
+    thump(o) { const g = spot(o, 1); note(g, 'sine', 105, 38, 0.34, 0.95); puff(g, 'lowpass', 700, 130, 0.16, 0.7); note(g, 'triangle', 392, 370, 0.22, 0.09, 0.02); note(g, 'triangle', 587, 560, 0.16, 0.05, 0.05); },
     unlock(o) { const g = spot(o, 2.2); [440, 554.4, 659.3, 880].forEach((f, i) => bell(g, f, i === 3 ? 1.4 : 0.5, 0.17, i * 0.1)); note(g, 'triangle', 220, 220, 1.2, 0.15, 0.3, 0.05); },
     gift(o) { const g = spot(o, 2); puff(g, 'bandpass', 600, 2400, 0.3, 0.3, 0, 1, 0.1); note(g, 'sine', 180, 520, 0.12, 0.35, 0.36); BELLS.forEach((f, i) => bell(g, f, 0.7, 0.11, 0.45 + i * 0.055)); },
     button(o) { const g = spot(o, 0.4); note(g, 'triangle', 440, 440, 0.05, 0.25); note(g, 'sine', 659.3, 659.3, 0.12, 0.25, 0.04); },
