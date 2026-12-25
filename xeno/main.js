@@ -19,6 +19,7 @@ import { createThings } from './things.js';
 import { createHands } from './hands.js';
 import { createEgg } from './egg.js';
 import { createMotes } from './motes.js';
+import { createAura } from './aura.js';
 import { createHint } from './hint.js';
 import { createPanel } from './panel.js';
 import { createMenu } from './menu.js';
@@ -89,6 +90,7 @@ const quests = createQuests({ own, data, things, hint, snd: Snd, motes, rig, tod
 for (const it of CATALOG) if (own.has(it.id)) wear.add(it); if (own.hasToy('disc')) disc();
 rig.onStep = (k, speed) => { if (rig.size > 0.4 || speed > 2) Snd.play('step', { at: rig.pos, power: clamp(rig.size * 0.5 + speed * 0.05, 0.05, 1) }); };
 const cards = () => cardsNow({ data, own, screen: mode !== 'vr' }), panel = createPanel({ scene, snd: Snd, buzz: hands.buzz, cards, onSound: () => sound() }), menu = createMenu({ cards, snd: Snd, onSound: () => sound(), onLeave: () => stop() });
+const aura = createAura({ scene, U, rig, things, ground, pad: () => dais });
 let egg = null, hatching = 0; const face = { p: V(), r: 0.2 }; const blob = shadows();
 
 function setHeights() { // everything sits at a good height for whoever is playing, sitting or standing
@@ -175,7 +177,7 @@ function step(dt) {
   if (mode !== 'menu') { if (rig.group.visible && data.born) { mind.update(dt, time, hands.list); } things.update(dt, hands.list, mode); maker.update(dt, hands.list, mode); quests.update(dt); } else { rig.want.look = player.head; things.update(dt, [], mode); maker.update(dt, [], 'screen'); }
   if (rig.group.visible) { jaws.open(); rig.update(dt, time); } wear.update(dt); if (rig.group.visible) jaws.carry(dt);
   dev?.update(dt); Snd.update(dt); if (rig.group.visible) rig.want.jaw = Snd.mouth; blob(); if (mode === 'vr') panel.update(dt, hands.list); motes.update(dt, renderer.getDrawingBufferSize(sz).y * 0.6);
-  face.p.copy(rig.group.visible ? rig.head : egg?.mid || EYE); face.r = rig.group.visible ? rig.size * 0.42 : 0.2; hint.update(dt, player.head, face, !rig.group.visible || rig.pos.distanceTo(mind.home(tmp)) < 0.3, data.stage >= 3); if (bench.k > 0.2) hint.mesh.visible = false; ship.growth(data.born ? ring(data) : egg?.warm || 0); ship.react({ rig, joy: mind.joy, state: mind.state, glow: U.uGlow.value, hands: hands.list, head: player.head }); ship.update(dt, time); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); ship.shade(rig.group); for (const o of things.items) if (o.kind !== 'wear' && o.kind !== 'coin') ship.shade(o.mesh); else o.mesh.castShadow = o.state === 'worn' && o.slot === 'hat'; } if (mode !== 'menu') sculptAhead();
+  face.p.copy(rig.group.visible ? rig.head : egg?.mid || EYE); face.r = rig.group.visible ? rig.size * 0.42 : 0.2; hint.update(dt, player.head, face, !rig.group.visible || rig.pos.distanceTo(mind.home(tmp)) < 0.3, data.stage >= 3); if (bench.k > 0.2) hint.mesh.visible = false; ship.growth(data.born ? ring(data) : egg?.warm || 0); ship.react({ rig, joy: mind.joy, state: mind.state, glow: U.uGlow.value, hands: hands.list, head: player.head, lit: aura.lit }); ship.update(dt, time); aura.update(time, rig.group.visible); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); ship.shade(rig.group); for (const o of things.items) if (o.kind !== 'wear' && o.kind !== 'coin') ship.shade(o.mesh); else o.mesh.castShadow = o.state === 'worn' && o.slot === 'hat'; } if (mode !== 'menu') sculptAhead();
 }
 const sz = new THREE.Vector2();
 function loop(now) { const dt = Math.min(Math.max(0, now - last) / 1000, 0.05); last = now; if (!paused) step(dt); renderer.render(scene, camera); }
