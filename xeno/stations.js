@@ -44,7 +44,7 @@ export function createStations({ scene, things, maker, wear, snd, motes, buzz, b
   }
   const inUse = (s, hands) => busy(s.name) || hands.some(h => h.on && (h.holding || Math.hypot(h.tip.x - s.x, h.tip.z - s.z) < 0.32)), ray = new THREE.Ray();
   function go(name, now) {
-    if (now) { on = name; for (const s of S) moves.set(s, s.name === name ? 1 : 0); S.forEach(place); return; } if (name === on) return; on = name; idle = 0; api.onGo?.(name);
+    if (now) { on = name; for (const s of S) moves.set(s, s.name === name ? 1 : 0); S.forEach(place); return; } idle = 0; if (name === on) return; on = name; api.onGo?.(name);
   }
   function reach(dt, hands) { // headset: point and pinch, or touch
     for (const s of S) s.glow = Math.max(0, s.glow - dt * 5);

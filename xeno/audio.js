@@ -202,6 +202,7 @@ function createAudio() {
     tug(o) { const g = spot(o, 0.4), v = mix(0.05, 0.28, o.power); note(g, 'sine', 147, 150, 0.24, v, 0, 0.06); note(g, 'triangle', 220, 224, 0.24, v * 0.5, 0, 0.06); note(g, 'sine', 441, 446, 0.2, v * 0.25 * o.power, 0, 0.05); }, // the ribbon hums
     tugEnd(o) { const g = spot(o, 1.6); note(g, 'triangle', 220, 880, 0.12, 0.45); puff(g, 'bandpass', 900, 3200, 0.16, 0.6, 0, 1); BELLS.slice(0, 3 + Math.round(o.power * 3)).forEach((f, i) => bell(g, f, 0.7, 0.14, 0.08 + i * 0.05)); }, // and one of them loses hold
     glint(o) { const g = spot(o, 1.3); puff(g, 'bandpass', 3000, 1800, 0.05, 0.35, 0, 2); bell(g, 554.4, 0.9, 0.26); bell(g, 831.6, 0.6, 0.1, 0.05); }, // light under a paw
+    fizzle(o) { const g = spot(o, 0.9); note(g, 'triangle', 620, 170, 0.45, 0.22); for (let i = 0; i < 4; i++) puff(g, 'bandpass', rnd(1800, 3200), 700, 0.05, 0.3, 0.05 + i * 0.09, 2); },
     drop(o) { const g = spot(o, 0.5); note(g, 'sine', 240, 150, 0.12, 0.5); puff(g, 'lowpass', 1000, 300, 0.05, 0.5); },
     hop(o) { const g = spot(o, 0.5); note(g, 'sine', deep(240, 90), deep(420, 150), 0.14, mix(0.25, 0.5, size), 0, 0.03); puff(g, 'bandpass', deep(1200, 500), deep(1800, 800), 0.12, 0.2, 0, 1, 0.03); },
     sniff(o) { const g = spot(o, 1), k = deep(1.3, 0.6), n = 2 + Math.floor(rnd(0, 2)); for (let i = 0; i < n; i++) puff(g, 'bandpass', 1300 * k, 2300 * k, 0.07, 0.8, i * rnd(0.13, 0.17), 1.6, 0.035); },
