@@ -22,6 +22,8 @@ export const CARDS = [
   { id: 'come', title: 'Call It Over', text: ['Hold out your open hand and wait', 'Hold the pointer near it and wait'], when: (d) => d.born && trusts(d, 'come') },
   { id: 'nap', title: 'Nap Time', text: ['Rest your hand on it and stay still', 'Press and hold on it without moving'], when: (d) => d.born && trusts(d, 'doze') },
   { id: 'disc', title: 'The Glide Disc', text: ['Throw it flat and it floats a long way', 'Drag it, then flick up. It floats a long way'], when: (d, own) => d.born && own.hasToy('disc') },
+  { id: 'ribbon', title: 'The Tug Ribbon', text: ['Hold the ring and Xeno grabs the other end. Pull hard when it stops for breath', 'Drag the ribbon. Xeno grabs on. Pull away fast when it stops for breath'], when: (d, own) => d.born && own.hasToy('ribbon') },
+  { id: 'wand', title: 'The Light Wand', text: ['Hold it and point. Xeno hunts the dot of light. Five catches make a song', 'Drag the wand around. Xeno hunts the dot of light. Five catches make a song'], when: (d, own) => d.born && own.hasToy('wand') },
 ];
 export function cardsNow({ data: d, own, screen }) {
   const list = CARDS.filter(c => c.when(d, own)).map(c => { const done = !!c.done?.(d), now = !done && !!c.now?.(d, own); return { id: c.id, title: c.title, text: c.say ? c.say(d, own) : c.text[screen ? 1 : 0] || c.text[0], done, now }; });

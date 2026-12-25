@@ -15,12 +15,15 @@ export const WAKE = 3; // crystals that start the Maker
 export const JOBS = [  // one at a time; own.job is the one he is on
   { id: 'maker', name: 'Start The Maker', need: WAKE },
   { id: 'air', name: 'Clear The Air', need: 5, text: 'Floating Catches', toy: 'disc' },
+  { id: 'loom', name: 'Warm The Loom', need: 4, text: 'Long Cuddles', toy: 'ribbon' },
+  { id: 'corners', name: 'Light The Dark Corners', need: 2, text: 'Crystals Grown', toy: 'wand' },
 ];
+export const TOYS = { disc: 'Glide Disc', ribbon: 'Tug Ribbon', wand: 'Light Wand' };
 const blank = () => ({ spent: 0, bank: 0, items: [], worn: { hat: null, neck: null, skin: null }, free: 0, job: 0, jobN: 0, toys: [], wish: null, wishes: 0 });
 
 export function createOwn({ save, crystals, use = 'saved' }) { // use: 'saved', 'blank' (a test creature) or 'demo' (?maker=1)
   const old = use === 'saved' ? save.json('own', null) || {} : {}, s = { ...blank(), ...old, worn: { ...blank().worn, ...old.worn } };
-  if (use === 'demo') Object.assign(s, { job: 1, free: 1, toys: ['disc'] });
+  if (use === 'demo') Object.assign(s, { job: 1, free: 1, toys: Object.keys(TOYS) });
   let out = 0; // crystals in his hand or on their way to the Maker
   const keep = () => save.set('own', s);
   return {
