@@ -3,7 +3,7 @@
 //   const rig = createRig({ scene, U })
 //   rig.wear(anatomy, geometry)   put on a body (again each time it grows)
 //   rig.pos  rig.yaw  rig.size    where it stands (feet), which way it faces, metres per body unit
-//   rig.vel                       world velocity, set by mind.js; rig.air = true while jumping
+//   rig.vel                       world velocity, set by mind.js; rig.air = true while jumping, rig.swim = true too while floating (swim.js), rig.clear = how far down the floor is
 //   rig.want                      the pose to ease into (see WANT)
 //   rig.update(dt, time)
 //   rig.grip                      where a ball held in the jaws sits. want.hold = its radius (metres) opens the jaws just enough, want.out = how far past the lower lip its middle is (in radii)
@@ -13,6 +13,7 @@
 //   rig.press = true              crouch, ready to spring;  rig.bump(v) pushes the body down (v < 0) and lets it bounce back
 //   rig.place(bone, x, y, z, out) a spot fixed to a bone, for want.paw = { n: 'FL', p }: a paw held there instead of on the floor
 import * as THREE from 'three';
+import { createSwim } from './swim.js';
 import { BONES } from './anatomy.js';
 import { eyeMaterial, lidMaterial, skinMaterial } from './skin.js';
 
@@ -62,7 +63,7 @@ export function createRig({ scene, U }) {
   // a two-part leg from joint s to a foot at t, its middle pushed toward pole
   function leg(n, t, pole, o, most) {
     const [i, j, k] = [1, 2, 3].map(z => I[n + z]), l1 = a.copy(rest[j]).sub(rest[i]).length(), l2 = b.copy(rest[k]).sub(rest[j]).length(), s = p[i];
-    c.copy(t).sub(s); const D = clamp(c.length(), (l1 + l2) * 0.4, (l1 + l2) * 0.998); c.normalize(); if (o.bent && o.held > 0) { const w = o.dir.angleTo(c); if (w > most) c.copy(o.dir).applyQuaternion(carry.setFromUnitVectors(o.dir, c).slerp(still, 1 - most / w)); } /* a lifted paw passing close to the hip swings round it, it doesn't snap across */ const h = (l1 * l1 - l2 * l2 + D * D) / (2 * D), r = Math.sqrt(Math.max(0, l1 * l1 - h * h));
+    c.copy(t).sub(s); const D = clamp(c.length(), (l1 + l2) * 0.4, (l1 + l2) * 0.998); c.normalize(); if (o.bent && o.held > 0) { const w = o.dir.angleTo(c); if (w > most) { carry.setFromUnitVectors(o.dir, c).slerp(still, 1 - most / w); c.copy(o.dir).applyQuaternion(carry); } } /* a lifted paw passing close to the hip swings round it, it doesn't snap across */ const h = (l1 * l1 - l2 * l2 + D * D) / (2 * D), r = Math.sqrt(Math.max(0, l1 * l1 - h * h));
     d.copy(pole).addScaledVector(c, -pole.dot(c)).normalize();
     if (o.bent) { e.copy(o.bend).applyQuaternion(carry.setFromUnitVectors(o.dir, c)); e.addScaledVector(c, -e.dot(c)).normalize(); const w = Math.atan2(o1.crossVectors(e, d).dot(c), e.dot(d)); d.copy(e).applyAxisAngle(c, clamp(w, -most, most)); } o.bend.copy(d); o.dir.copy(c); o.bent = true; // a knee swings round with its leg, it never flips over
     p[j].copy(s).addScaledVector(c, h).addScaledVector(d, r); p[k].copy(s).addScaledVector(c, D);
@@ -70,6 +71,7 @@ export function createRig({ scene, U }) {
     const n1 = c.cross(d).normalize(); rn0.copy(rest[k]).sub(rest[i]).cross(f0.set(0, 0, Math.sign(pole.z))).normalize(); q[i].copy(aim(a.normalize(), rn0, e.copy(p[j]).sub(s).normalize(), n1)); q[j].copy(aim(b.normalize(), rn0, e.copy(p[k]).sub(p[j]).normalize(), n1));
   }
 
+  const swim = createSwim();
   function update(dt, time) {
     if (!A) return; const s = rig.size, ease = (k, r) => { now[k] += (want[k] + (add[k] || 0) - now[k]) * (1 - Math.exp(-dt * r)); };
     const spring = (x, v, to, w) => { const o = x - to, m = (v + w * o) * dt, e = Math.exp(-w * dt); out[0] = to + (o + m) * e; out[1] = (v - w * m) * e; return out; }; // sets off gently, arrives gently, never overshoots
@@ -84,20 +86,22 @@ export function createRig({ scene, U }) {
     for (let k = 0; k < 4; k++) { const D = (run > 0.6 ? GALLOP : TROT)[k] - OFF[k]; OFF[k] += (D - Math.round(D)) * Math.min(1, dt * 5); } // from trot to gallop without a hitch
     const wave = Math.sin(phase * Math.PI * 2), wave2 = Math.sin(phase * Math.PI * 4), beat = (phase - 0.05) * Math.PI * 2, idle = (1 - moving) * (1 - now.lie) * (rig.air ? 0 : 1);
     const ahead = (vel.x * Math.sin(rig.yaw) + vel.z * Math.cos(rig.yaw)) / s; surge += (clamp((ahead - pace) / Math.max(dt, 1e-3), -14, 14) - surge) * Math.min(1, dt * 7); pace = ahead; bank += (clamp(-rate * speed * 0.014, -0.24, 0.24) - bank) * Math.min(1, dt * 7);
+    swim.update(dt, { on: rig.air && rig.swim, big: s > 0.7, speed, rate, vy: rig.vy / s, clear: rig.clear / s });
     const shift = idle * (Math.sin(time * 0.61) + Math.sin(time * 0.37 + 2) * 0.7) * 0.5, W = (lag) => now.wring * Math.sin(time * 27 - lag); // weight wandering from paw to paw; a shake that runs from the nose to the tail
     // ---- the body
     const br = Math.sin(time * (1.6 + (1 - A.a) * 1.1) * now.breath), low = Math.max(0, A.P.hips.y - 0.3), stand = now.lie * low + now.sit * (A.P.hips.y - 0.34);
     bob = moving * (wave2 * 0.018 * (1 - run) - Math.cos(beat * 2) * 0.03 * run); const flex = now.arch + moving * run * Math.sin(beat) * 0.55, lifted = feet.reduce((n, o) => n - o.x * o.held, 0);
-    leapP += ((rig.air ? clamp(-rig.vy * 0.1, -0.5, 0.45) : 0) - leapP) * Math.min(1, dt * 14);
-    const pitch = now.pitch - flex * 0.22 - now.sit * 0.62 + moving * run * Math.cos(beat) * 0.13 + leapP - clamp(surge * 0.012, -0.12, 0.12);
+    leapP += ((rig.air && !rig.swim ? clamp(-rig.vy * 0.1, -0.5, 0.45) : 0) - leapP) * Math.min(1, dt * 14);
+    const pitch = now.pitch - flex * 0.22 - now.sit * 0.62 + moving * run * Math.cos(beat) * 0.13 + leapP + swim.pitch + swim.wave(0) - clamp(surge * 0.012, -0.12, 0.12);
     p[I.hips].copy(rest[I.hips]); p[I.hips].y += bob + sink - crouch - stand - now.drop + now.arch * 0.03; p[I.hips].y = Math.max(0.2, p[I.hips].y); p[I.hips].x += moving * wave * 0.012 + shift * 0.028 + lifted * 0.035; p[I.hips].z -= clamp(surge * 0.006, -0.06, 0.06);
-    ry(q[I.hips], clamp(rate * -0.05, -0.2, 0.2) + moving * wave * 0.05 - now.curl * 0.5 + shift * 0.03).multiply(rx(q1, pitch)).multiply(rz(q2, now.roll + moving * wave * 0.03 + bank - shift * 0.05 + W(1.9) * 0.16));
-    joint('spine', 'hips', q1.copy(q[I.hips]).multiply(ry(q2, clamp(rate * 0.06, -0.25, 0.25) + now.curl * 0.55)).multiply(rx(new THREE.Quaternion(), now.sit * 0.12 + flex * 0.2)).multiply(rz(q3, W(1.3) * 0.1)));
-    joint('chest', 'spine', q1.copy(q[I.spine]).multiply(ry(q2, clamp(rate * 0.06, -0.25, 0.25) + now.curl * 0.55)).multiply(rx(new THREE.Quaternion(), now.sit * 0.14 + flex * 0.3)).multiply(rz(q3, shift * 0.05 + W(0.7) * 0.12)));
+    ry(q[I.hips], clamp(rate * -0.05, -0.2, 0.2) + moving * wave * 0.05 - now.curl * 0.5 + shift * 0.03).multiply(rx(q1, pitch)).multiply(rz(q2, now.roll + moving * wave * 0.03 + bank + swim.roll - shift * 0.05 + W(1.9) * 0.16));
+    joint('spine', 'hips', q1.copy(q[I.hips]).multiply(ry(q2, clamp(rate * 0.06, -0.25, 0.25) + now.curl * 0.55)).multiply(rx(new THREE.Quaternion(), now.sit * 0.12 + flex * 0.2 - swim.wave(-0.8))).multiply(rz(q3, W(1.3) * 0.1)));
+    joint('chest', 'spine', q1.copy(q[I.spine]).multiply(ry(q2, clamp(rate * 0.06, -0.25, 0.25) + now.curl * 0.55)).multiply(rx(new THREE.Quaternion(), now.sit * 0.14 + flex * 0.3 - swim.wave(-1.6))).multiply(rz(q3, shift * 0.05 + W(0.7) * 0.12)));
     // ---- neck and head: where to look, and where the mouth should be
     if (want.look) { a.copy(want.look).applyMatrix4(inv).sub(p[I.head]); const flat = Math.hypot(a.x, a.z); let ty = Math.atan2(a.x, a.z), tp = -Math.atan2(a.y, flat); if (Math.abs(ty) > 2.4) ty = Math.sign(ty) * 1.0; ty = clamp(ty, -1.25, 1.25); tp = clamp(tp, -0.75, 0.95); vy += ((ty - hy) * 70 - vy * 15) * dt; vp += ((tp - hp) * 70 - vp * 15) * dt; } else { vy += (-hy * 40 - vy * 12) * dt; vp += (-hp * 40 - vp * 12) * dt; }
     hy = clamp(hy + vy * dt, -1.35, 1.35); hp = clamp(hp + vp * dt, -0.9, 1.1);
     if (want.reach) { a.copy(want.reach).applyMatrix4(inv); b.copy(mouth).applyMatrix4(inv); np = clamp(np - clamp((a.y - b.y) * 7, -3.2, 3.2) * dt, -0.75, 1.75); rig.short = a.z - b.z; } else { np += (now.neck + now.lie * 0.75 + hp * 0.25 - np) * Math.min(1, dt * 5); rig.short = 0; }
+    if (!rig.air) { let low = 1; for (const t of balls) if (t.zone === 'chin' || t.zone === 'nose') low = Math.min(low, (t.p.y - t.r - rig.pos.y) / s); np -= Math.min(5, Math.max(0, 0.06 - low) * 60) * dt; } // however low it bows, its chin stays off the floor
     const nod = moving * wave2 * 0.03 * (1 - run) + br * 0.012, Q = (yaw, pit) => ry(q1, yaw).multiply(rx(q2, pit));
     joint('neck1', 'chest', q1.copy(q[I.chest]).slerp(Q(hy * 0.25, np * 0.4 + nod).clone(), 0.75).clone()); joint('neck2', 'neck1', Q(hy * 0.6, np + nod).clone());
     joint('head', 'neck2', Q(hy, hp + np * 0.12).clone().multiply(rz(new THREE.Quaternion(), now.headRoll + W(0) * 0.55)));
@@ -112,14 +116,14 @@ export function createRig({ scene, U }) {
     for (const [n, x] of [['finL', 1], ['finR', -1]]) joint(n, 'head', q1.copy(q[I.head]).multiply(ry(q2, x * (0.12 - finA * 0.35) + finSway)).multiply(rz(new THREE.Quaternion(), x * (finA * 0.42 - 0.12 + Math.sin(time * 9 + x) * 0.03 * now.smile + (x > 0 ? now.flickL : now.flickR) * 0.5))));
     // tail: a swing that travels down it
     wagT += dt * now.wagSpeed; tailV += ((-rate * 0.12 - tailA) * 40 - tailV * 6) * dt; tailA += tailV * dt; let prev = 'hips';
-    for (let i = 1; i <= 5; i++) { const n = `tail${i}`, w = Math.sin(wagT - i * 0.65) * now.wag * (0.16 + i * 0.05) + tailA * 0.3 + now.curl * 0.55 + W(2 + i * 0.5) * 0.14; joint(n, prev, q1.copy(q[I[prev]]).multiply(ry(q2, w)).multiply(rx(new THREE.Quaternion(), (i === 1 ? now.sit * 0.75 + now.tail * 0.3 - now.pitch * 0.4 - now.lie * 0.1 : now.tail * 0.32 * (i > 2 ? 1 : 0.4) - now.lie * 0.16 + sink * 1.6) + Math.sin(time * 1.3 - i) * 0.02))); prev = n;
+    for (let i = 1; i <= 5; i++) { const n = `tail${i}`, w = Math.sin(wagT - i * 0.65) * now.wag * (0.16 + i * 0.05) + tailA * 0.3 + now.curl * 0.55 + W(2 + i * 0.5) * 0.14 + swim.tail(i); joint(n, prev, q1.copy(q[I[prev]]).multiply(ry(q2, w)).multiply(rx(new THREE.Quaternion(), (i === 1 ? now.sit * 0.75 + now.tail * 0.3 - now.pitch * 0.4 - now.lie * 0.1 : now.tail * 0.32 * (i > 2 ? 1 : 0.4) - now.lie * 0.16 + sink * 1.6) + Math.sin(time * 1.3 - i) * 0.02))); prev = n;
       if (now.show > 0.001) q[I[n]].slerp(ry(q1, -THREE.MathUtils.lerp(...SHOW.round[i - 1], A.a) - Math.sin(time * 1.7 - i * 0.5) * 0.05).multiply(rx(q2, THREE.MathUtils.lerp(...SHOW.up[i - 1], A.a) + now.whip * i * 0.12)), Math.min(1, now.show)); } // held round to the front beside it, whatever the rest of it does
     // ---- legs. Each foot stays where it was put down until it's its turn to step
     let busy = feet.filter(o => o.swing && go <= 0.12).length;
     feet.forEach((o, k) => {
       const base = o.f > 0 ? 'chest' : 'hips', i1 = I[o.n + 1], i3 = I[o.n + 3]; joint(o.n + '1', base, q[I[base]]);
       const home = a.copy(rest[i3]); home.x += o.x * (now.lie * 0.07 + now.sit * (o.f < 0 ? 0.07 : 0)); home.z += o.f > 0 ? now.lie * 0.2 - now.sit * 0.14 + Math.max(0, now.pitch) * 0.25 : now.lie * 0.16 + now.sit * 0.2; home.x += Math.sin(-now.curl * 0.5) * 0 ;
-      if (rig.air) { home.y += 0.14 + (o.f > 0 ? 0.1 : 0.02) * (rig.vy > 0 ? 1.6 : 0.3); home.z += o.f * (rig.vy > 0 ? 0.14 : 0.05); }
+      if (rig.swim) swim.paw(o, home, p[i1], q[I[base]], c.copy(rest[i3]).sub(rest[i1])); else if (rig.air) { home.y += 0.14 + (o.f > 0 ? 0.1 : 0.02) * (rig.vy > 0 ? 1.6 : 0.3); home.z += o.f * (rig.vy > 0 ? 0.14 : 0.05); }
       const hw = b.copy(home).applyMatrix4(group.matrixWorld);
       if (o.fresh || rig.air) { if (o.fresh) o.w.copy(hw); else { if (!o.air) o.tuck = o.w.clone().applyMatrix4(inv); o.w.copy(o.tuck.lerp(home, Math.min(1, dt * 14))).applyMatrix4(group.matrixWorld); } o.reset ||= o.fresh; if (o.fresh) o.bent = false; o.fresh = false; o.swing = false; o.lift = 0; o.air = rig.air; }
       else {
@@ -133,9 +137,9 @@ export function createRig({ scene, U }) {
         } else o.w.y += (hw.y - o.w.y) * Math.min(1, dt * 20);
       }
       const t = e.copy(o.w).applyMatrix4(inv).clone(); if (o.f < 0 && now.kick * o.x > 0.05 && go < 0.12) { const n = Math.abs(now.kick); t.y += n * (0.13 + 0.06 * Math.sin(time * 34)); t.z += n * 0.12; t.x += n * o.x * 0.03; } // a hind leg thumping along
-      { const P = want.paw?.n === o.n && !rig.air && go < 0.12 ? want.paw : null; if (P) o.hp.copy(P.p); spring(o.held, o.heldV, P ? 1 : 0, 13); [o.held, o.heldV] = out; if (o.held > 0.002) t.lerp(o.hp, o.held).y += Math.sin(o.held * Math.PI) * 0.03; } // a paw lent to something else
+      { const P = want.paw?.n === o.n && !rig.air && go < 0.12 ? want.paw : null; if (P) o.hp.copy(P.p); spring(o.held, o.heldV, P ? 1 : 0, 13); [o.held, o.heldV] = out; if (!P && o.held < 0.002) o.held = o.heldV = 0; if (o.held > 0.002) t.lerp(o.hp, o.held).y += Math.sin(o.held * Math.PI) * 0.03; } // a paw lent to something else
       { if (!o.show || o.reset) o.show = t.clone(); o.reset = false; const gap = c.copy(t).sub(o.show), most = (3.6 + speed * 1.3) * dt; if (gap.length() > most) gap.setLength(most); t.copy(o.show.add(gap)); } // paws are quick, but never teleport
-      const pole = o.f > 0 ? V(o.x * (0.25 + now.lie * 0.6), 0, -1) : V(o.x * (0.35 + now.lie * 0.5 + now.sit * 0.4), 0.15 + now.sit * 0.5, 1); if (o.held > 0) pole.lerp(o.f > 0 ? c.set(o.x * 0.35, -1, -0.25) : c.set(o.x * 0.8, 0.6, 0.6), o.held); leg(o.n, t, pole, o, dt * 12);
+      const pole = o.f > 0 ? V(o.x * (0.25 + now.lie * 0.6), 0, -1) : V(o.x * (0.35 + now.lie * 0.5 + now.sit * 0.4), 0.15 + now.sit * 0.5, 1); if (o.held > 0) pole.lerp(o.f > 0 ? c.set(o.x * 0.35, -1, -0.25) : c.set(o.x * 0.8, 0.6, 0.6), o.held); leg(o.n, t, swim.knee(o, pole, q[I[base]]), o, dt * 12);
       ry(q[i3], 0).slerp(q[I[o.n + 2]], clamp((o.lift || 0) * 5 + o.held, 0, 0.9)).multiply(rx(q1, (o.lift || 0) * 2.6 + (o.limp = (o.limp || 0) + ((rig.air ? 0.6 : 0) - (o.limp || 0)) * Math.min(1, dt * 14)))); // flat on the floor, loose from the wrist in the air
     });
     // ---- to the skeleton
@@ -151,7 +155,7 @@ export function createRig({ scene, U }) {
     for (const t of balls) { t.p.copy(t.o).applyMatrix4(bones[t.i].matrixWorld); t.r = t.r0 * s; }
   }
   const lids0 = new THREE.Color();
-  const rig = { group, tintLids(c) { lids0.set(0x2297a3).lerp(new THREE.Color(0x1a4d80), A.a); lidMat.color.copy(c || lids0); underMat.color.copy(lidMat.color); }, pos: V(), yaw: 0, size: 0.3, vel, vy: 0, air: false, want, now, mouth, grip, head, balls, bones, I, wear, update, onStep: null, short: 0, get anatomy() { return A; }, get headBone() { return bones[I.head]; },
+  const rig = { group, tintLids(c) { lids0.set(0x2297a3).lerp(new THREE.Color(0x1a4d80), A.a); lidMat.color.copy(c || lids0); underMat.color.copy(lidMat.color); }, pos: V(), yaw: 0, size: 0.3, vel, vy: 0, air: false, swim: false, clear: 0, want, now, mouth, grip, head, balls, bones, I, wear, update, onStep: null, short: 0, get anatomy() { return A; }, get headBone() { return bones[I.head]; },
     pose(o) { Object.assign(want, { ...WANT, look: want.look, reach: null }, o); }, snap() { for (const f of feet) { f.fresh = true; f.held = f.heldV = 0; } lastYaw = rig.yaw; Object.assign(now, want); for (const k in speedOf) speedOf[k] = 0; sink = sinkV = crouch = crouchV = surge = pace = bank = 0; },
     add, press: false, bump(v) { sinkV += v; }, place(n, x, y, z, o) { return o.set(x, y, z).applyQuaternion(q[I[n]]).add(p[I[n]]); } };
   return rig;
