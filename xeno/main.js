@@ -29,6 +29,7 @@ import { Save } from './save.js';
 import { createOwn, CATALOG } from './own.js';
 import { at, craft, craftMaterial, lathe } from './craft.js';
 import { createWear } from './wear.js';
+import { createPresent } from './present.js';
 import { createMaker, facing, makerPegs } from './maker.js';
 import { createBench } from './bench.js';
 import { createQuests } from './quests.js';
@@ -68,10 +69,12 @@ function sculptAhead() { if (!job && data.stage < 4 && !bodies[data.stage + 1]) 
 // ---------------------------------------------------------------- the room and everything in it
 const dais = { z: ship.dais.z, r: ship.dais.r, height: 0.6, goal: 0.6 }, hands = createHands({ renderer, scene, dolly, camera }); hands.glow = U.uGlow.value;
 const ground = (x, z) => Math.hypot(x - ship.dais.x, z - dais.z) < dais.r ? dais.height : 0;
-const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }); things.setCount(data.crystals); things.spent = () => things.count - own.left(); things.fling = (h, o) => fling(h, o); things.onCrystal = () => { save(); quests.nudge(); };
+const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }); things.setCount(data.crystals); things.spent = () => things.count - own.left(); things.fling = (h, o) => fling(h, o); things.onCrystal = () => { save(); hint.done('crystal'); quests.nudge(); hud(); const g = $('gems').parentNode; g.classList.remove('got'); void g.offsetWidth; g.classList.add('got'); };
 const hint = createHint({ scene, save: Save, snd: Snd, motes, things }), player = { eye: EYE.y, head: V().copy(EYE), hands: hands.list };
 const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, quick: Q.has('fast'), tell: (what, e) => quests.tell(what, e), wish: () => quests.wish(), onStage: (s) => { ship.stage(s); Snd.setGrowth((s - 1) / 3); setHeights(); hud(); } });
 // what he owns: the Maker, its pegs, the glide disc, wishes and jobs
+createPresent({ things, rig, motes, snd: Snd, buzz: hands.buzz, viewer: () => (mode === 'screen' ? EYE : player.head), screen: () => mode === 'screen', still: () => bench.on || mode === 'menu', goal(out) { // the counter in the corner of a screen, or the jar
+  if (mode !== 'screen') return things.jarAt(out); const r = $('gems').getBoundingClientRect(), k = Math.tan(camera.fov * Math.PI / 360) * 0.8; out.set((r.left / innerWidth * 2 - 1) * camera.aspect * k, (1 - r.top / innerHeight * 2) * k, -0.8); return camera.localToWorld(out); } });
 const wake = { value: 0 }, mat = craftMaterial(U), makerMat = craftMaterial(U, wake, 7), pegs = makerPegs(() => maker.y), peg = (id) => (peg.shown(id) ? maker.showAt() : pegs[id].p()); peg.shown = (id) => maker.shows(id); Object.defineProperties(peg, { turn: { get: () => facing.turn }, big: { get: () => 1.3 + facing.big } });
 const wear = createWear({ scene, things, rig, U, own, snd: Snd, motes, buzz: hands.buzz, mat, peg }); wear.onDress = (it) => mind.cheer(it.slot === 'skin' ? 'spin' : 'dress');
 const maker = createMaker({ scene, things, U, own, wear, snd: Snd, motes, hint: { flash: (a, b) => (bench.on ? bench.say(a) : hint.flash(a, b)), done: (n) => hint.done(n) }, buzz: hands.buzz, mat: makerMat, wake, pegs, line: () => quests.line() }); maker.setEye(EYE.y); const bench = createBench({ maker, own, wear, rig, mind });
@@ -103,7 +106,7 @@ function pointAt() { // what the pointer is over: an item, the creature or the e
   const m = maker.point(r); if (m && m.d < bd) { bd = m.d; best = m; }
   if (egg && !egg.done) { s.set(egg.mid, 0.19); if (r.intersectSphere(s, tmp)) { const k = tmp.distanceTo(r.origin); if (k < bd) best = { kind: 'egg', p: tmp.clone(), d: k }; } } return best;
 }
-el.addEventListener('pointerdown', (e) => { if (mode !== 'screen' || ptr.down) return; el.setPointerCapture?.(e.pointerId); Object.assign(ptr, { id: e.pointerId, x: e.clientX, y: e.clientY, down: true, vx: 0, vy: 0, at: performance.now() }); const h = pointAt(); ptr.kind = h ? h.kind : 'look'; ptr.o = h?.o; ptr.worn = h?.o?.state === 'worn'; if (h?.o?.kind === 'wear' && bench.on) maker.select(h.o.it); ptr.x0 = e.clientX; ptr.y0 = e.clientY; if (h?.kind === 'maker') { if (bench.on) maker.tap(h.part); else openMaker(); } if (h?.kind === 'stand') things.recall(); ptr.dist = h?.d || 0.9; });
+el.addEventListener('pointerdown', (e) => { if (mode !== 'screen' || ptr.down) return; el.setPointerCapture?.(e.pointerId); Object.assign(ptr, { id: e.pointerId, x: e.clientX, y: e.clientY, down: true, vx: 0, vy: 0, at: performance.now() }); const h = pointAt(); ptr.kind = h ? h.kind : 'look'; if (h?.o?.kind === 'crystal') { things.take(h.o); ptr.kind = 'took'; } ptr.o = h?.o; ptr.worn = h?.o?.state === 'worn'; if (h?.o?.kind === 'wear' && bench.on) maker.select(h.o.it); ptr.x0 = e.clientX; ptr.y0 = e.clientY; if (h?.kind === 'maker') { if (bench.on) maker.tap(h.part); else openMaker(); } if (h?.kind === 'stand') things.recall(); ptr.dist = h?.d || 0.9; });
 el.addEventListener('pointermove', (e) => { if (mode !== 'screen' || (ptr.down && e.pointerId !== ptr.id)) return; const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y, now = performance.now(), dt = Math.max(1, now - (ptr.at || now)) / 1000; ptr.at = now; ptr.vx += (dx / dt - ptr.vx) * 0.5; ptr.vy += (dy / dt - ptr.vy) * 0.5; ptr.x = e.clientX; ptr.y = e.clientY; ptr.hover = e.pointerType === 'mouse'; if (ptr.down && ptr.kind === 'look' && !bench.on) { yaw += dx * 0.004; pitch = clamp(pitch + dy * 0.004, -1.2, 0.8); } });
 const up = (e) => { if (e.pointerId !== ptr.id) return; if (ptr.down && mode === 'screen') letGo(e); if (performance.now() - ptr.at > 90) ptr.vx = ptr.vy = 0; ptr.down = false; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 const openMaker = () => { if (data.born) bench.open(); else hint.flash('Hatch The Egg First'); };

@@ -3,7 +3,7 @@
 // Days: a day counts once he has petted Xeno and played with it. One per date, and missed days cost nothing. Xeno gets a little
 //   bigger after each counted day, turns restless on the day before a big change, and changes in front of him on the next one.
 // Light: a fruit fills its body with light. The color is a power. Each fetch moves a third of the light into a crystal that grows
-//   on the tip of its tail (bud.js), and a full crystal is flicked loose. One fruit, three fetches, one crystal.
+//   on the tip of its tail (bud.js), and a full crystal is flicked over to him (present.js). One fruit, three fetches, one crystal.
 // Trust: after enough days together Xeno starts doing new things by itself.
 export const DAYS = [0, 3, 9, 20];                     // counted days needed for each stage, so a Cub comes on the 4th day together
 export const TRUST = { come: 2, doze: 5, find: 8 };    // counted days before it comes to a held-out hand, naps under one, finds crystals
