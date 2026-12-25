@@ -145,14 +145,14 @@ export const SWAY = ` // plants drift by themselves, and lean away from whoever 
       near += k; vec2 h = d.xz / (length(d.xz) + .05); float push = k * min(aSway.x, .7); SWAYPOS.xz += h * push * r * .55; SWAYPOS.y -= push * r * .3 * min(1., aSway.x); }
   }`;
 export const LEVEL = ` // how bright a channel is right now
-  uniform float uTime, uGrow, uGlyph, uLamp[4], uCalm, uJoy; uniform vec4 uAct[${ACTORS}];
+  uniform float uTime, uGrow, uFlare, uGlyph, uTouch, uLamp[4], uCalm, uJoy; uniform vec4 uAct[${ACTORS}];
   float level(vec2 c) {
     float dim = 1. - .6 * uCalm;
     if (c.x < .5) return dim;
     if (c.x < 1.5) return dim * (.8 + .2 * sin(uTime * mix(.9, .4, uCalm) + c.y) + uJoy * (.25 + .35 * sin(uTime * 5. + c.y * 2.)));
-    if (c.x < 2.5) return .1 + smoothstep(c.y - .083, c.y, uGrow + .0001) * (.95 + .2 * sin(uTime * 2. - c.y * 9.)) * mix(1., .5, uCalm);
+    if (c.x < 2.5) return .1 + smoothstep(c.y - .083, c.y, uGrow + .0001) * (.95 + .2 * sin(uTime * 2. - c.y * 9.)) * mix(1., .5, uCalm) * (1. + uFlare * exp(-pow((c.y - uGrow) * 7., 2.))); // uFlare: the piece that was just lit
     if (c.x < 6.5) return uLamp[int(c.x - 2.5)];
-    if (c.x < 7.5) return uGlyph * (.75 + .25 * sin(uTime * .8 + c.y));
+    if (c.x < 7.5) return uGlyph * (.75 + .25 * sin(uTime * .8 + c.y)) + uTouch * 2.2 * pow(.5 + .5 * sin(uTime * 4. - c.y * .5236), 5.); // touched: the signs light up one after another
     return .35 + .9 * pow(.5 + .5 * sin(c.y * 9. - uTime * 1.1), 8.);
   }`;
 export const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';

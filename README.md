@@ -309,7 +309,8 @@ An alien virtual pet. You wake on a quiet ship next to an egg that has chosen yo
 - **Every fruit changes these too.** With blue light Xeno hangs on the ribbon like a kite and floats up to the dot; with gold it pulls harder and runs faster. A good tug or five catches count as a round of play, like a fetch. Both toys are earned with Ship Jobs, after the Glide Disc.
 - **Grant its wish.** Xeno has one wish at a time and looks at what it wants. A wish waits until you do it, and the next comes on another day. Xeno thanks you with a little show and a crystal.
 - **Ship Jobs.** One at a time, and they give toys. Five floating catches earn the **Glide Disc**, which flies far and curves the way you swing it.
-- **Watch it grow.** Pet it and play two fetches, and today counts as a day together. Xeno gets a little bigger after each one. It becomes a Cub on the 4th day, and a Prowler, full grown, on the 10th. The day before, it turns restless. Days don't have to be in a row, and missed days cost nothing. The ring in the floor shows how close the next change is, and once it is full grown, what still makes today count. (A fourth size, Titan, is parked for now: `TOP` in `care.js`. Only `?stage=4` and dev mode show it.)
+- **Watch it grow.** Pet it and play two fetches, and today counts as a day together. Xeno gets a little bigger after each one. It becomes a Cub on the 4th day, and a Prowler, full grown, on the 10th. The day before, it turns restless. Days don't have to be in a row, and missed days cost nothing. The ring in the floor shows how close the next change is, and once it is full grown, what still makes today count. When petting or playing counts, two sparks run from Xeno into the ring and light the next piece. When Xeno grows, the light of the ring flies up and lights the next lamp over the door: one lamp for each size. (A fourth size, Titan, is parked for now: `TOP` in `care.js`. Only `?stage=4` and dev mode show it.)
+- **Touch the round door.** Its signs light up one after another and it hums. It stays shut.
 - **Earn its trust.** After a few days together it comes to a hand held out and still, later it falls asleep under a resting hand, and then it brings you a crystal it found, once a day.
 
 ### How to play
@@ -320,6 +321,8 @@ An alien virtual pet. You wake on a quiet ship next to an egg that has chosen yo
 ### How it is made
 
 `ui.js` holds the shared colors, text and buttons, and `createBoard()`, a headset panel pressed with a fingertip. `icons.js` draws the glyph on every button: give a page button `data-icon="feed"`, or a headset button `icon: 'feed'`. `help.js` lists the Help cards and when each one shows, `menu.js` is the menu on a screen and `panel.js` the same in the headset. The card pictures in `xeno/help/` are taken in the game itself: run `node tools/xenohelp.cjs` (or `node tools/xenohelp.cjs maker,crystal`) when the look of things changes.
+
+`signs.js` runs the floor ring, the size lamps and the door, on top of the room in `ship.js`. What is behind the door isn't decided, so nothing should hint at it.
 
 `words.js` holds the one-time cards that say what a thing is (`WORDS`, and `how` in `own.js` for each Ship Job); `hint.js` holds the tips that say what to do. A new name in the game gets a card there, without naming the prize.
 
