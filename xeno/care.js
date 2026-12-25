@@ -8,12 +8,13 @@
 export const DAYS = [0, 6, 14, 25];                    // counted days needed for each stage, so a Cub comes on the 7th day together and a Prowler on the 15th
 export const TOP = 3;                                  // the biggest stage for now. Stage 4 (Titan) is parked: only ?stage=4 and dev mode show it. Set this to 4 and anyone with enough days grows on
 export const TRUST = { come: 2, doze: 5, find: 8 };    // counted days before it comes to a held-out hand, naps under one, finds crystals
+export const ON = { wish: false, find: false };        // parked for now (Matthew): Xeno's daily wish (quests.js), and the crystal it finds on a walk. true brings one back, with its Help card and its place in the menu
 export const FETCHES = 2, PER_CRYSTAL = 3;             // fetches that make a day count; fetches with light in it that grow a crystal
 export const POWERS = { blue: 'float', gold: 'fast' }; // the fruit without a power yet stays a closed bud (things.js)
 export const SPEED = 1.9;                              // how much faster gold light makes it run
 
 export const counted = (d) => !!d.counted && d.counted === d.day;      // today is already one of the days together
-export const trusts = (d, what) => d.together >= TRUST[what];
+export const trusts = (d, what) => ON[what] !== false && d.together >= TRUST[what];
 // One that began its stage when the days were shorter (save.js, step 3) goes on from the day and the size it had: { stage, day, p }.
 const since = (d) => (d.from?.stage === d.stage ? d.from : { day: DAYS[d.stage - 1], p: 0 });
 export const least = (d) => since(d).day;                              // the fewest days one at this stage can have
