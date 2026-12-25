@@ -3,6 +3,8 @@
 //   const manners = createManners({ rig, snd, motes, buzz, player, data, home, leap })
 //   manners.acts              more entries for ACTS in mind.js: { d: [shortest, longest], on(act), run(k, act, dt) }, k = 0..1 through it
 //                             act.at = where to look, act.spin = it turns by itself, act.free = a big one may lift its head away from you
+//                             act.hold = time stands still for it: it goes on until something happens, act.walk = it takes a few steps first, act.near = it left its place on purpose
+//   manners.five              the paw held up for a high five: { p, r } where, tap = the hand that tapped it on a screen, owed = he was interrupted, so ask again
 //   manners.pool({ joy, still })   the names that suit this size and mood
 //   manners.layer(dt, { calm, joy })   every frame: fins that twitch, a tail that rises with its mood (rig.add)
 import * as THREE from 'three';
@@ -10,10 +12,15 @@ import * as THREE from 'three';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, R = (a, b) => a + Math.random() * (b - a), ss = THREE.MathUtils.smoothstep;
 
 export function createManners({ rig, snd, motes, buzz, player, data, home, leap }) {
-  const want = rig.want, spot = V(), tmp = V(), paw = { n: 'FL', p: V() }, small = () => data.stage < 3; let twitch = 2, flick = 0, side = 1;
+  const want = rig.want, spot = V(), tmp = V(), paw = { n: 'FL', p: V() }, five = { p: V(), r: 0.1, tap: null, owed: false }, small = () => data.stage < 3; let twitch = 2, flick = 0, side = 1;
   const ball = (zone, last) => (last ? rig.balls.findLast(b => b.zone === zone) : rig.balls.find(b => b.zone === zone)).p;
   const lend = (leg, s) => { paw.n = leg + (s > 0 ? 'L' : 'R'); want.paw = paw; return paw.p; }; // borrow a paw; the rig lets go when the pose changes
   const ahead = (d, y = 0) => spot.set(rig.pos.x + Math.sin(rig.yaw) * d * rig.size, rig.pos.y + y * rig.size, rig.pos.z + Math.cos(rig.yaw) * d * rig.size);
+
+  function stepTo(near) { // a big one comes close enough for his arm to reach its paw, also from a chair, and afterwards backs up again
+    home(tmp); const far = Math.hypot(rig.pos.x - player.head.x, rig.pos.z - player.head.z), rest = Math.hypot(tmp.x - player.head.x, tmp.z - player.head.z), to = near ? clamp(0.8 + (rig.anatomy.P.FL1.z + 0.4) * rig.size, rest - 1, rest) : rest, d = far - to; if (near ? d < 0.03 : d > -0.03) return true;
+    const v = clamp(d * 3 + Math.sign(d) * 0.12, -0.8, 0.8); rig.vel.set(Math.sin(rig.yaw) * v, 0, Math.cos(rig.yaw) * v); return false; // mind.js eases this with slow()
+  }
 
   const acts = {
     scratch: { d: [2.6, 3.4], on(act) { act.s = Math.random() < 0.5 ? 1 : -1; rig.pose({ sit: 1, fins: 0.1 }); }, run(k, act) { // a hind paw behind the cheek
@@ -23,9 +30,13 @@ export function createManners({ rig, snd, motes, buzz, player, data, home, leap 
       const s = act.s, t = k * act.len, o = rig.anatomy; ahead(1.7, 0.62); if (k > 0.86) { act.at = player.head; want.paw = null; want.neck = 0; want.headRoll = 0; want.lids = 1; want.mouth = 0; return; }
       if (k < 0.46) { const l = Math.sin(t * 9); want.neck = 0.42 + l * 0.05; want.headRoll = s * 0.12; want.lids = 0.45; want.mouth = 0.22 + l * 0.16; rig.place('head', s * o.R * 0.12, o.lips.mid(0) - o.P.head.y - o.R * 0.55, o.muz.z - o.P.head.z + o.R * 0.2, lend('F', s)); }
       else { const l = Math.cos((k - 0.46) / 0.4 * Math.PI * 4); want.neck = 0.45 - l * 0.12; want.headRoll = s * (0.28 + l * 0.12); want.lids = 0.12; want.mouth = 0; want.smile = 0.3; rig.place('head', s * o.R * 0.62, o.R * (0.1 + l * 0.42), o.muz.z - o.P.head.z - o.R * 0.1, lend('F', s)); } } },
-    paw: { d: [3, 3.8], on(act) { act.s = Math.random() < 0.5 ? 1 : -1; act.hit = false; rig.pose({ sit: data.stage < 4 ? 1 : 0, fins: 0.7, pupil: 1, wag: 0.7, wagSpeed: 9 }); snd.say('call'); }, run(k, act, dt) { // holds up a paw to you. Tap it!
-      if (k > 0.84) { want.paw = null; want.headRoll = 0; return; } const o = rig.anatomy, p = lend('F', act.s), pat = act.hit ? 0 : Math.max(0, Math.sin(k * act.len * 5.5)); want.headRoll = -act.s * 0.2; p.set(act.s * 0.2, o.P.FL1.y + 0.1 + pat * 0.1, o.P.FL1.z + 0.4 + pat * 0.05);
-      rig.bones[rig.I[paw.n + '3']].getWorldPosition(tmp); if (!act.hit && k > 0.12) for (const h of player.hands) if (h.on && !h.holding && Math.min(h.palm.distanceTo(tmp), h.tip.distanceTo(tmp)) < 0.06 + rig.size * 0.16) { act.hit = true; buzz(h, 0.9, 80); snd.say('happy'); motes.puff(tmp, { n: 26, color: 0xffd37a, speed: 0.5, size: 0.02, spread: 0.05 }); want.grin = 1; want.fins = 1; want.wag = 1.4; want.wagSpeed = 15; rig.bump(-1.2); } } },
+    paw: { d: [3.4, 3.4], on(act) { Object.assign(act, { s: Math.random() < 0.5 ? 1 : -1, hit: false, wave: 1.14, gap: 8, wait: 8, free: true, walk: small() || !player.hands.some(h => h.src) ? 0 : 1, near: !small(), t: 0 }); five.owed = false; five.tap = null; rig.pose({ sit: small() ? 1 : 0, fins: 0.7, pupil: 1, wag: 0.7, wagSpeed: 9, neck: small() ? 0 : -0.2 }); snd.say('call'); }, run(k, act, dt) { // holds up a paw for a high five, and keeps it there until it gets one
+      if (act.walk) { act.t += dt; if (!stepTo(act.walk > 0) && act.t < 3) return; act.walk = 0; if (!act.hit) want.sit = data.stage < 4 ? 1 : 0; }
+      act.hold = !act.hit && k > 0.3; if (k > 0.84) { want.paw = null; want.headRoll = 0; if (!small() && !act.done) { act.done = true; act.walk = -1; act.t = 0; want.sit = 0; } return; } const o = rig.anatomy, p = lend('F', act.s); act.wave = Math.max(0, act.wave - dt); act.push = Math.max(0, (act.push || 0) - dt * 4);
+      if (act.hold && (act.wait -= dt) < 0) { act.gap = Math.min(30, act.gap * 1.5); act.wait = act.gap; act.wave = 1.14; act.asked = true; snd.say('call'); } // still waiting: a little wave, less and less often
+      const pat = act.hit ? 0 : Math.max(0, Math.sin((1.14 - act.wave) * 5.5)); act.at = act.hold && act.asked && act.wave > 0.4 ? five.p : player.head; want.headRoll = -act.s * 0.2; p.set(act.s * 0.2, o.P.FL1.y + 0.1 + pat * 0.1, o.P.FL1.z + 0.4 + pat * 0.05 - act.push * 0.12);
+      rig.bones[rig.I[paw.n + '3']].getWorldPosition(five.p); five.r = 0.06 + rig.size * 0.16; const h = five.tap || (k > 0.12 && player.hands.find(h => h.src && h.on && !h.holding && Math.min(h.palm.distanceTo(five.p), h.tip.distanceTo(five.p)) < five.r)); // on a screen only a tap counts, not the pointer passing by
+      if (h && !act.hit) { act.hit = true; act.hold = false; act.push = 1; five.tap = null; buzz(h, 0.9, 80); snd.say('happy'); motes.puff(five.p, { n: 26, color: 0xffd37a, speed: 0.5, size: 0.02, spread: 0.05 }); want.grin = 1; want.fins = 1; want.wag = 1.4; want.wagSpeed = 15; rig.bump(-1.2); } } },
     stretch: { d: [4, 4.6], on(act) { act.free = true; rig.pose({ wag: 0, tail: 1 }); snd.say('yawn'); }, run(k) { // front end first with a yawn, then each hind leg out behind
       const o = rig.anatomy, f = ss(k, 0, 0.14) * (1 - ss(k, 0.42, 0.5)), t = Math.sin(k * 190) * 0.012; want.pitch = 0.5 * f; want.arch = -0.7 * f; want.neck = -0.45 * f; want.mouth = f * Math.sin(clamp((k - 0.08) / 0.34, 0, 1) * Math.PI); want.lids = k < 0.45 ? 1 - f * 0.9 : 0.7; want.fins = -0.5 * f; want.roll = f > 0.9 ? t : 0;
       const s = k > 0.52 && k < 0.7 ? 1 : k > 0.72 && k < 0.9 ? -1 : 0; if (s) { want.neck = -0.25; want.pitch = 0.06; const h = o.P.HL3; lend('H', s).set(s * h.x, 0.22 + t, h.z - 0.3); } else want.paw = null; if (k > 0.93) want.neck = 0; } },
@@ -49,5 +60,5 @@ export function createManners({ rig, snd, motes, buzz, player, data, home, leap 
     const add = rig.add; twitch -= dt; flick = Math.max(0, flick - dt); if (twitch < 0) { twitch = R(1.8, 6); flick = 0.32; side = Math.random() < 0.5 ? 1 : -1; if (calm && Math.random() < 0.25) rig.bump(-0.45); }
     const f = flick > 0 ? Math.sin((0.32 - flick) / 0.32 * Math.PI * 3) * 0.5 : 0; add.flickL = side > 0 ? f : 0; add.flickR = side < 0 ? f : 0; add.tail = calm ? joy * 0.35 : 0; add.wag = calm ? joy * 0.3 : 0;
   }
-  return { acts, pool, layer, lend };
+  return { acts, pool, layer, lend, five };
 }
