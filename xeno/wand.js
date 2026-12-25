@@ -13,7 +13,7 @@ const TIP = 0.115, WALL = 6.5, MID = -2.5;               // from his grip to the
 
 export function createWand({ scene, things, rig, snd, motes, buzz, hint, player, U, mat, ground, aim }) {
   const a = V(), b = V(), c = V(), dir = V(0, 0, -1), tip = V(), last = V(), dot = { pos: V(), normal: V(0, 1), on: null, zone: null, speed: 0 }, ball = new THREE.Sphere(), ray = new THREE.Ray(), q = new THREE.Quaternion(), turnTo = new THREE.Quaternion();
-  let item = null, clock = 0, gone = 0, seen = 0, caught = 0, phase = '', t = 0, wiggle = 0, near = 0, tries = 0, held = 0, rest = 0, said = false, model = null;
+  let item = null, clock = 0, gone = 0, seen = 0, caught = 0, phase = '', t = 0, wiggle = 0, near = 0, tries = 0, held = 0, rest = 0, spun = 0, high = false, model = null;
   const shapeOf = () => model ||= craft([[lathe([[0, -0.085], [0.011, -0.083], [0.013, -0.07], [0.0095, -0.05], [0.0125, -0.02], [0.0115, 0.02], [0.0085, 0.05], [0.011, 0.066], [0, 0.068]], 14), 0x3a2f8a], [at(new THREE.TorusGeometry(0.0125, 0.0028, 5, 16).rotateX(Math.PI / 2), [0, 0.052, 0]), 0xd9a441, 0.2], [at(new THREE.TorusGeometry(0.0135, 0.0028, 5, 16).rotateX(Math.PI / 2), [0, -0.068, 0]), 0xd9a441, 0.2],
     ...[0, 1, 2].map(i => [at(new THREE.TorusGeometry(0.024, 0.0026, 5, 10, Math.PI * 0.8), [Math.sin(i * 2.094) * 0.006, 0.088, Math.cos(i * 2.094) * 0.006], [0, i * 2.094 - Math.PI / 2, -0.9]), 0xd9a441, 0.2]), [at(new THREE.OctahedronGeometry(0.014), [0, 0.096, 0], [0, 0.4, 0], [1, 1.45, 1]), 0xbff5ea, 2]]).rotateX(Math.PI / 2); // along +z
 
@@ -36,7 +36,7 @@ export function createWand({ scene, things, rig, snd, motes, buzz, hint, player,
   function shine() {
     let d = 14, hit = null; for (let s = 0.12, prev = 0; s < 14; prev = s, s += 0.12) if ((hit = over(ray.at(s, a)))) { let lo = prev, hi = s; for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2, h = over(ray.at(m, a)); if (h) { hi = m; hit = h; } else lo = m; } d = hi; break; } if (!hit) return null;
     ray.at(d, dot.pos); if (hit === 'floor') { dot.normal.copy(Y); if (dot.pos.y < ground(dot.pos.x, dot.pos.z) - 0.04) dot.normal.copy(ray.direction).setY(0).normalize().negate(); } else if (hit === 'wall') dot.normal.set(-dot.pos.x, 0, MID - dot.pos.z).normalize(); else dot.normal.set(0, -1, 0);
-    dot.zone = null; if (rig.group.visible) for (const B of rig.balls) { ball.set(B.p, B.r); if (ray.intersectSphere(ball, b)) { const k = b.distanceTo(ray.origin); if (k < d) { d = k; dot.pos.copy(b); dot.normal.copy(b).sub(B.p).normalize(); dot.zone = B.zone; hit = 'body'; } } }
+    dot.zone = null; if (rig.group.visible) for (const B of rig.balls) { if (B.zone !== 'tail' && B.zone !== 'back') continue; ball.set(B.p, B.r); if (ray.intersectSphere(ball, b)) { const k = b.distanceTo(ray.origin); if (k < d) { d = k; dot.pos.copy(b); dot.normal.copy(b).sub(B.p).normalize(); dot.zone = B.zone; hit = 'body'; } } }
     return hit === 'roof' ? 'wall' : hit;
   }
   function draw(k) {
@@ -61,30 +61,30 @@ export function createWand({ scene, things, rig, snd, motes, buzz, hint, player,
     if (caught >= SONG) { caught = 0; motes.puff(dot.pos, { n: 60, color: 0xffd37a, speed: 1.6, size: 0.03, spread: 0.1, life: 1.6, up: 0.5 }); snd.play('unlock', { at: rig.head }); snd.say('proud'); hint.flash('Xeno Caught The Light!'); hint.done('wand'); kit.played('light'); go('won'); } else { if (Math.random() < 0.5) snd.say('happy'); go('got'); }
   }
   function run(dt, kit) {
-    const { want } = rig, big = kit.big(), S = rig.size, p = dot.pos; t += dt; const lit = item?.state === 'held' && dot.on; if (!lit && phase !== 'got' && phase !== 'won' && !kit.jumping()) { caught = 0; rest = 0.3; return false; } if (dot.on === 'body' && dot.zone !== 'tail' && phase === 'hunt') near = 0;
+    const { want } = rig, big = kit.big(), S = rig.size, p = dot.pos; t += dt; const lit = item?.state === 'held' && dot.on; if (!lit && phase !== 'got' && phase !== 'won' && !kit.jumping()) { caught = 0; rest = 0.3; return false; }
     want.look = kit.look.lerp(p, Math.min(1, dt * 16)); want.sit = want.lie = want.curl = want.pitch = want.drop = want.roll = want.headRoll = want.neck = 0; want.pupil = 1; want.lids = 1.1; want.fins = 0.6; want.wag = 0.5; want.wagSpeed = 12; want.mouth = 0; want.reach = null; run.prey = null;
     const flat = Math.hypot(p.x - rig.pos.x, p.z - rig.pos.z), reach = 0.4 + S * 1.15;
     if (phase === 'see') { kit.slow(dt); kit.faceTo(p, dt, 5); want.fins = 1; want.headRoll = Math.sin(t * 5) * 0.2; if (t > 0.55) go('hunt'); return true; }
     if (phase === 'got') { kit.slow(dt); want.look = kit.look.copy(rig.pos).add(a.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw)).multiplyScalar(S * 0.9)); want.neck = 0.5; want.fins = 0.9; want.headRoll = Math.sin(t * 9) * 0.25; want.wag = 1.1; if (t > 0.75) go('hunt'); return true; } // where did it go?
     if (phase === 'won') { kit.slow(dt); want.look = kit.look.lerp(player.head, Math.min(1, dt * 8)); want.fins = 1; want.wag = 1.4; want.wagSpeed = 16; want.grin = 0.8; if (t < 1 && !kit.jumping()) rig.yaw += Math.PI * 2 * Math.sin(t * Math.PI) ** 2 * 2 * dt; else kit.faceTo(player.head, dt, 5); if (t > 1.7) { if (item?.state !== 'held') return false; go('hunt'); } return true; }
     if (phase === 'pounce') { // in the air. It counts where the light is when the paws come down, so he can whisk it away
-      const high = p.y > rig.pos.y + 0.35 + S * 0.4; run.prey = high && kit.floaty() ? p : null; want.fins = 0.3; want.mouth = 0.3; if (high && lit && Math.abs(p.y - rig.mouth.y) < 0.2 + S * 0.35 && Math.hypot(p.x - rig.mouth.x, p.z - rig.mouth.z) < 0.4 + S * 0.7) { got(kit); return true; }
+      run.prey = high && kit.floaty() ? p : null; want.fins = 0.3; want.mouth = 0.3; if (high && lit && Math.abs(p.y - rig.mouth.y) < 0.2 + S * 0.35 && Math.hypot(p.x - rig.mouth.x, p.z - rig.mouth.z) < 0.5 + S) { got(kit); return true; }
       if (kit.jumping() || t < 0.05) return true; a.copy(rig.pos).add(b.set(Math.sin(rig.yaw), 0, Math.cos(rig.yaw)).multiplyScalar(S * 0.45)); if (lit && !high && Math.hypot(p.x - a.x, p.z - a.z) < 0.17 + S * 0.42) { got(kit); return true; }
       tries++; if (tries % 3 === 0) snd.say(high ? 'call' : 'curious'); near = 0; go('miss'); return true;
     }
     if (phase === 'miss') { kit.slow(dt); kit.faceTo(p, dt, 6); want.headRoll = 0.25; if (t > 0.35) go('hunt'); return true; }
     // hunting
     if (dot.on === 'body') { // on its own back? On its tail!
-      near += dt; kit.slow(dt); want.curl = 0.7; want.fins = 0.9; if (!said) { said = true; snd.say('surprised'); } if (!kit.jumping()) rig.yaw += Math.min(1, near * 3) * 5.2 * dt; if (near > 2.2) { near = 0; got(kit); } return true;
-    } said = false;
+      if (!spun) snd.say('surprised'); spun += dt; near = 0; kit.slow(dt); want.curl = 0.7; want.fins = 0.9; if (!kit.jumping()) rig.yaw += Math.min(1, spun * 3) * 5.2 * dt; if (spun > 1.3) { spun = 0; got(kit); } return true;
+    } spun = Math.max(0, spun - dt * 0.3);
     if (big && p.z > player.head.z - 0.9 && flat > 0.8) { kit.slow(dt); kit.faceTo(p, dt, 2); want.headRoll = Math.sin(t * 2) * 0.3; want.wag = 0.9; near = 0; return true; } // a big one never charges past him
     if (p.y > rig.pos.y + 0.35 + S * 0.4) { // up on the wall: run to the foot of it, then jump, or float up with blue light
-      a.set(p.x, 0, p.z - MID); const l = a.length() || 1, lim = WALL - 0.5 - S; if (l > lim) a.multiplyScalar(lim / l); a.z += MID; b.copy(a); if (!kit.go(b.clone(), (2 + S * 1.7) * kit.boost(), dt, 0.3 + S * 0.25)) { near = 0; return true; }
-      kit.slow(dt); want.neck = -0.4; want.fins = 1; const face = kit.faceTo(p, dt, 6); near += dt; want.drop = 0.06; want.roll = Math.sin(clock * 21) * 0.05; if (near < 0.55 || face > 0.5) return true; near = 0; if (kit.floaty()) kit.float(1.6); else kit.leap(a.copy(rig.pos), clamp((p.y - rig.mouth.y) / (0.5 + S * 0.7) + 0.1, 0.3, 1.7), 0.12); go('pounce'); return true;
+      a.set(p.x, 0, p.z - MID); const l = a.length() || 1, lim = WALL - 0.15 - S; if (l > lim) a.multiplyScalar(lim / l); a.z += MID; b.copy(a); if (!kit.go(b.clone(), (2 + S * 1.7) * kit.boost(), dt, 0.2 + S * 0.15)) { near = 0; return true; }
+      kit.slow(dt); want.neck = -0.4; want.fins = 1; const face = kit.faceTo(p, dt, 6); near += dt; want.drop = 0.06; want.roll = Math.sin(clock * 21) * 0.05; if (near < 0.55 || face > 0.5) return true; near = 0; high = true; if (kit.floaty()) kit.float(1.6); else kit.leap(a.copy(rig.pos), clamp((p.y - rig.mouth.y) / (0.5 + S * 0.7) + 0.1, 0.3, 1.7), 0.12); go('pounce'); return true;
     }
     if (flat > reach) { near = 0; wiggle = 0; want.neck = 0.2; want.mouth = 0.15; kit.go(a.copy(p).setY(kit.level(p)).clone(), (2.1 + S * 1.8) * kit.boost(), dt, reach * 0.7); if (t > 5 && kit.still()) { t = 0; snd.say('call'); } return true; }
     near += dt; const calm = dot.speed < 0.6; kit.slow(dt); const off = kit.faceTo(p, dt, 6); if (calm) wiggle += dt; want.pitch = 0.16; want.drop = 0.1; want.fins = -0.3; want.wag = 0.8; want.wagSpeed = 20; want.roll = Math.sin(clock * 21) * 0.09 * Math.min(1, wiggle * 3); want.tail = 0.6; // down low, and wiggle, wiggle...
-    if (off < 0.6 && (wiggle > enough(S) || near > 1.6)) { wiggle = near = 0; a.copy(p).sub(rig.pos).setY(0); const l = a.length(), to = Math.max(0, l - S * 0.42); a.multiplyScalar(l ? to / l : 0).add(rig.pos); a.y = kit.level(a); kit.leap(a, 0.3, 0.1); if (Math.random() < 0.4) snd.say('excited'); go('pounce'); }
+    if (off < 0.6 && (wiggle > enough(S) || near > 1.6)) { high = false; wiggle = near = 0; a.copy(p).sub(rig.pos).setY(0); const l = a.length(), to = Math.max(0, l - S * 0.42); a.multiplyScalar(l ? to / l : 0).add(rig.pos); a.y = kit.level(a); kit.leap(a, 0.3, 0.1); if (Math.random() < 0.4) snd.say('excited'); go('pounce'); }
     return true;
   }
   const enough = (S) => 0.42 + Math.min(0.25, S * 0.15) + R(0, 0.1); // seconds of wiggling: a big one takes its time

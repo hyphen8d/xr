@@ -9,8 +9,8 @@
 import * as THREE from 'three';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, R = (a, b) => a + Math.random() * (b - a);
-const N = 18, BITE = N - 3, LONG = 0.5, WIDE = 0.03;        // points along it, the one Xeno holds, its length and half its width in metres
-export const STRONG = [0.45, 0.75, 1.1, 1.5];              // how hard each size pulls: he nearly always beats a Hatchling, and rarely a Titan
+const N = 18, BITE = N - 3, LONG = 0.5, WIDE = 0.035;       // points along it, the one Xeno holds, its length and half its width in metres
+export const STRONG = [0.45, 0.75, 1.15, 1.5];             // how hard each size pulls: he nearly always beats a Hatchling, but has to time it against the big ones
 export const ROUND = 8;                                     // about how many seconds one tug lasts
 
 export function createRibbon({ things, rig, snd, motes, buzz, hint, player, U }) {
@@ -29,7 +29,7 @@ export function createRibbon({ things, rig, snd, motes, buzz, hint, player, U })
         if (vU.y < -0.5) col = vec3(0.72, 0.42, 0.13) * (0.45 + lit * 0.9) + vec3(1.0, 0.75, 0.4) * pow(abs(n.z), 24.0) * 0.6 + uGlow * uCharge * 0.5; // brass
         else { float x = abs(vU.x), zig = abs(fract(vU.y * 9.0 + x * 0.45) - 0.5) * 2.0, edge = smoothstep(0.72, 0.86, x), wave = pow(0.5 + 0.5 * sin(vU.y * 16.0 - uTime * (3.0 + uPull * 16.0)), 3.0);
           vec3 cloth = mix(vec3(0.20, 0.07, 0.36), vec3(0.42, 0.13, 0.50), smoothstep(0.35, 0.6, zig)) * lit; cloth = mix(cloth, vec3(0.85, 0.55, 0.22) * lit, edge * (1.0 - step(0.95, x)));
-          float thread = 1.0 - smoothstep(0.0, 0.16, abs(zig - 0.5)); col = cloth + uGlow * (thread * (0.35 + 0.9 * uCharge + 0.5 * uPull) + wave * (0.12 + 0.75 * uPull * uCharge) + rim * 0.12) + mix(uGlow, vec3(1.0), 0.5) * uCharge * uCharge * (0.25 + 0.35 * wave); }
+          float thread = 1.0 - smoothstep(0.0, 0.16, abs(zig - 0.5)); col = cloth + uGlow * (thread * (0.35 + 0.9 * uCharge + 0.5 * uPull) + wave * (0.12 + 0.75 * uPull * uCharge) + rim * 0.12) + mix(uGlow, vec3(1.0), 0.3) * uCharge * uCharge * (0.22 + 0.35 * wave); }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -72,7 +72,7 @@ export function createRibbon({ things, rig, snd, motes, buzz, hint, player, U })
   }
 
   // ---- Xeno's side of it
-  const go = (p) => { phase = p; t = 0; }, letGo = () => { bitten = false; pull = 0; };
+  const go = (p) => { phase = p; t = 0; }, letGo = () => { if (bitten) rig.want.hold = rig.want.out = 0; bitten = false; pull = 0; };
   function burst(n) { motes.puff(mid.copy(P[0]).lerp(rig.grip, 0.5), { n, color: U.uGlow.value.getHex(), speed: 1.1, size: 0.028, spread: 0.12 }); motes.puff(mid, { n: n >> 1, color: 0xffd37a, speed: 0.8, size: 0.022, spread: 0.1 }); }
   function finish(kit, he) { // somebody lost hold
     const h = item.hand; burst(charge > 0.4 ? 50 : 16); snd.play('tugEnd', { at: mid, power: charge }); for (const x of player.hands) if (x === h) buzz(x, 1, 160); if (charge > 0.45) kit.played('tug', { won: he }); // it only counts if they really played
@@ -120,6 +120,6 @@ export function createRibbon({ things, rig, snd, motes, buzz, hint, player, U })
   return {
     add, run, get item() { return item && item.state !== 'gone' ? item : null; }, get bitten() { return bitten; }, get pull() { return pull; }, get charge() { return charge; }, get phase() { return phase; }, get lead() { return lead; }, points: P,
     ready() { return !!item && item.state === 'held' && rest <= 0; }, begin() { go('offer'); snd.say('excited'); }, drop() { letGo(); if (item?.state === 'mouth') { item.state = 'home'; item.t = 0; } phase = ''; charge = 0; },
-    update(dt) { clock += dt; rest -= dt; if (!item || item.state === 'gone') return; uni.uTime.value = clock; uni.uPull.value += (pull - uni.uPull.value) * Math.min(1, dt * 10); uni.uCharge.value += (charge - uni.uCharge.value) * Math.min(1, dt * 6); if (bitten) rig.want.hold = 0.011; swim(Math.min(dt, 0.05)); shape(); },
+    update(dt) { clock += dt; rest -= dt; if (!item || item.state === 'gone') return; uni.uTime.value = clock; uni.uPull.value += (pull - uni.uPull.value) * Math.min(1, dt * 10); uni.uCharge.value += (charge - uni.uCharge.value) * Math.min(1, dt * 6); if (bitten) { rig.want.hold = 0.011; rig.want.out = 0; } swim(Math.min(dt, 0.05)); shape(); },
   };
 }
