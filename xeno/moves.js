@@ -51,9 +51,10 @@ export function createMoves({ scene, things, snd, motes }) {
     if (up && past(LIFT.rise[1])) { snd.play('thump', { at: at(), vol: 0.6 }); dust(s, 5, 0x7dffe0, 0.4); api.onThump?.(s); } if (up && past(0.8)) snd.play('scan', { at: at(), vol: 0.3 }); if (!up && past(0.02)) snd.play('drop', { at: at() }); return true;
   }
   function drive(s, dt, to) {
+    if (!(dt > 0)) return false; // two frames at the same instant
     if (s.name === 'make') return rise(s, dt, to); const H = HOW[s.name], moving = s.k !== to, live = moving || s.y > 0.0005 || Math.abs(s.vy) > 0.01 || Math.hypot(s.lean.x, s.lean.z) + Math.hypot(s.tip.x, s.tip.z) + Math.hypot(s.sway.x, s.sway.z) + Math.hypot(s.wag.x, s.wag.z) > 0.004; if (!live) { if (s.going) set(s, to); return false; }
     if (!s.going) { s.going = true; p.set(s.x, 0.4, s.z); snd.play(s.name === 'feed' ? 'uproot' : 'waft', { at: p.clone() }); if (s.name === 'feed') dust(s, 5, 0x86b85a); }
-    const was = s.f, n = Math.max(1, Math.ceil(dt * 90)), dir = to > s.k ? 1 : -1; for (let i = 0; i < n; i++) step(s, H, dt / n, dir);
+    const was = s.f, n = Math.max(1, Math.ceil(dt * 90)), dir = Math.sign(to - s.k); /* 0 once it is there and only its lean still settles */ for (let i = 0; i < n; i++) step(s, H, dt / n, dir);
     if (s.name === 'feed') { const paw = Math.floor(way(s) * far(s) / STEP); if (paw !== s.foot) { s.foot = paw; snd.play('patter', { at: p.set(s.x, 0.05, s.z).clone() }); motes.puff(p.setY(0.02), { n: 2, color: 0x86b85a, speed: 0.2, size: 0.012, life: 0.5 }); } if (was > 0.35 && s.f <= 0.35 && (s.k > 0.5) === (to > 0.5)) { snd.play('uproot', { at: p.set(s.x, 0.05, s.z).clone(), pitch: 0.75 }); dust(s, 6, 0x86b85a); } }
     if (s.name === 'play' && s.f > 0.3 && Math.random() < dt * 26) motes.puff(p.set(s.x, s.y, s.z), { n: 1, color: 0x8f7bff, speed: 0.12, size: 0.018, up: -0.1, spread: 0.1 }); return true;
   }
