@@ -6,6 +6,8 @@
 //   - Never change what an existing key holds in place. Bump SCHEMA and add a step to MIGRATE. Before any migration
 //     runs, every xeno:* value is copied to 'xeno:backup'.
 //   - Test flags must not write saves: any flag in TEST_FLAGS turns every write off.
+//   - Dev mode (?dev=1, dev.js) plays on a second set of keys, 'xeno-dev:...', so it can write as much as it likes. Only Real at the
+//     bottom reaches Colson's own save from there.
 // The hub page (../index.html) reads 'xeno:pet' directly to show his creature's stage on its tile.
 export const KEYS = {
   pet: 'xeno:pet',     // { born: ms, stage: 1-4, together: days that counted (care.js), counted: 'YYYY-MM-DD' the last one, light: { food, left: 0-1 } | null, bud: 0-2 fetches of light in the crystal on its brow, budOf: its food, foundOn: 'YYYY-MM-DD', crystals, meals: ['gold' | 'blue' | 'pink', ...] last 10, fav: zone, favFound, fetches, day: 'YYYY-MM-DD', days, dayPet, dayFetch, seen: ms }. points, belly and bellyAt are left over from schema 1
@@ -13,11 +15,13 @@ export const KEYS = {
   sound: 'xeno:sound', // { muted } settings
   own: 'xeno:own',     // { spent, bank, items: [ids in own.js CATALOG], worn: { hat, neck, skin }, free, job, jobN, toys: ['disc'], wish: { id, n, done: 'YYYY-MM-DD' } | null, wishes }. Crystals left = pet.crystals - spent
 };
+const REAL = { ...KEYS }; // his own save, also in dev mode
 export const TEST_FLAGS = ['stage', 'egg', 'fast', 'away', 'days', 'maker'];
 const Q = new URLSearchParams(location.search);
 export const testing = TEST_FLAGS.some(f => Q.has(f));
+export const DEV = Q.has('dev'); if (DEV) for (const k in KEYS) KEYS[k] = KEYS[k].replace('xeno:', 'xeno-dev:');
 export const SCHEMA = 2;
-const SCHEMA_KEY = 'xeno:schema', BACKUP_KEY = 'xeno:backup', MIGRATE = {
+const SCHEMA_KEY = DEV ? 'xeno-dev:schema' : 'xeno:schema', BACKUP_KEY = DEV ? 'xeno-dev:backup' : 'xeno:backup', MIGRATE = {
   1: () => {}, // the first layout: nothing to convert
   2: () => { // growth by days together instead of points: the creature keeps its stage and its days count on from there
     const p = JSON.parse(ls.getItem(KEYS.pet) || 'null'); if (p && p.together == null) ls.setItem(KEYS.pet, JSON.stringify({ ...p, together: [0, 3, 9, 20][p.stage - 1] || 0, counted: '', light: null, foundOn: '' }));
@@ -30,7 +34,7 @@ export const Save = {
   json(n, fallback = null) { const k = full(n); if (!k || !ls) return fallback; try { const v = ls.getItem(k); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
   set(n, v) { const k = full(n); if (!k || !ls || testing) return; try { ls.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-(function migrate() {
+function migrate() {
   if (!ls || testing) return;
   try {
     const from = +ls.getItem(SCHEMA_KEY) || 0; if (from >= SCHEMA) return;
@@ -39,4 +43,25 @@ export const Save = {
     for (let n = from + 1; n <= SCHEMA; n++) MIGRATE[n]?.();
     ls.setItem(SCHEMA_KEY, String(SCHEMA));
   } catch (e) { console.error('xeno/save.js: migration failed, old save left as it was', e); }
-})();
+}
+migrate();
+
+// Colson's own save, as seen from dev mode. Without ?dev=1 none of this does anything.
+//   Real.pet()       his creature, only to look at       Real.copy()   play on a copy of it in dev mode
+//   Real.reset()     start it over: pet, hints and things go into 'xeno:kept' first (the last 5 resets stay there)
+//   Real.kept()      the creature that Real.restore() would put back; one hatched since then is kept in its place
+const KEPT_KEY = 'xeno:kept', PARTS = ['pet', 'hints', 'own'];
+const kept = () => { try { return JSON.parse(ls.getItem(KEPT_KEY)) || []; } catch (e) { return []; } };
+const pack = () => { const data = {}; for (const p of PARTS) { const v = ls.getItem(REAL[p]); if (v != null) data[p] = v; } return { at: new Date().toISOString(), schema: ls.getItem('xeno:schema'), data }; };
+const petOf = (s) => { try { const p = JSON.parse(s || 'null'); return p?.born ? p : null; } catch (e) { return null; } };
+const unpack = (o) => { for (const p of PARTS) if (o.data[p] == null) ls.removeItem(REAL[p]); else ls.setItem(REAL[p], o.data[p]); if (o.schema == null) ls.removeItem('xeno:schema'); else ls.setItem('xeno:schema', o.schema); };
+const on = DEV && !!ls;
+export const Real = {
+  pet: () => (on ? petOf(ls.getItem(REAL.pet)) : null), kept: () => (on ? petOf(kept()[0]?.data.pet) : null),
+  copy() { if (!Real.pet()) return false; for (const p of PARTS) { const v = ls.getItem(REAL[p]); if (v == null) ls.removeItem(KEYS[p]); else ls.setItem(KEYS[p], v); } const n = ls.getItem('xeno:schema'); if (n == null) ls.removeItem(SCHEMA_KEY); else ls.setItem(SCHEMA_KEY, n); migrate(); return true; },
+  reset() { if (!Real.pet()) return false; try { ls.setItem(KEPT_KEY, JSON.stringify([pack(), ...kept()].slice(0, 5))); } catch (e) { return false; } unpack({ data: {}, schema: ls.getItem('xeno:schema') }); return true; }, // no copy, no reset
+  restore() {
+    const [o, ...rest] = kept(); if (!on || !petOf(o?.data.pet)) return false; const now = Real.pet() ? [pack()] : [];
+    try { ls.setItem(KEPT_KEY, JSON.stringify([...now, o, ...rest])); unpack(o); ls.setItem(KEPT_KEY, JSON.stringify([...now, ...rest])); return true; } catch (e) { return false; } // at every moment both are stored somewhere
+  },
+};
