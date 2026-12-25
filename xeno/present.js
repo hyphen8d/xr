@@ -19,6 +19,7 @@ export function createPresent({ things, rig, motes, snd, buzz, viewer, screen, s
     const gap = b.copy(rig.mouth).sub(eye).setY(0).dot(dir), d = clamp(gap - 0.12, 0.24, screen() ? 0.75 : 0.42) * (1 - 0.09 * (o.near || 0));
     return out.copy(eye).addScaledVector(dir, d).addScaledVector(side, 0.17 + 0.1 * i + (o.moss ? 0.03 * Math.sign(i) : 0)).setY(eye.y - 0.17 + 0.03 * i);
   }
+  const faceHim = (o, turn) => { o.mesh.lookAt(viewer()); o.mesh.rotateY(turn); }; // a heart (o.faces) only sways, so he never sees it edge on
   function take(o, h, all) { // all: whatever is still on it
     if (o.state !== 'hover') return; if (all) moss.strip(o); else if (o.moss) { if (h) moss.touch(o, h.points?.length ? [h.tip, h.palm, ...h.points] : [h.tip, h.palm], h); return; } o.state = 'home'; o.t = 0; o.from.copy(o.pos); snd.play('crystalGet', { at: o.pos }); if (h) buzz(h, 0.8, 70);
     motes.puff(o.pos, { n: 26, color: o.color, speed: 0.7, size: 0.02 }); motes.puff(o.pos, { n: 10, color: 0xffffff, speed: 0.35, size: 0.026 });
@@ -30,12 +31,12 @@ export function createPresent({ things, rig, motes, snd, buzz, viewer, screen, s
     const SIZE = (screen() ? 0.072 : 0.05) * (o.moss ? 1.25 : 1); let size = SIZE; if (o.moss) moss.update(o, dt); o.spark = (o.spark || 0) - dt;
     if (o.state === 'pop') { // up from the tail, over Xeno's head, down to him
       const t = Math.min(1, o.t / 1.5), k = t * t * (3 - 2 * t); spot(o, o.at ||= V()); c.copy(rig.head).setY(Math.min(2.9, Math.max(rig.head.y + rig.size * 0.75, o.from.y + 0.15))); c.multiplyScalar(2).addScaledVector(o.from, -0.5).addScaledVector(o.at, -0.5); // the curve passes right over its head
-      o.pos.copy(o.from).multiplyScalar((1 - k) ** 2).addScaledVector(c, 2 * k * (1 - k)).addScaledVector(o.at, k * k); size = THREE.MathUtils.lerp(o.size0 || 0.001, SIZE, Math.min(1, o.t)); o.mesh.rotation.y += dt * (3 + 9 * (1 - t));
+      o.pos.copy(o.from).multiplyScalar((1 - k) ** 2).addScaledVector(c, 2 * k * (1 - k)).addScaledVector(o.at, k * k); size = THREE.MathUtils.lerp(o.size0 || 0.001, SIZE, Math.min(1, o.t)); if (o.faces) faceHim(o, (1 - t) ** 2 * 12.57); else o.mesh.rotation.y += dt * (3 + 9 * (1 - t));
       if (o.spark < 0) { o.spark = 0.04; motes.puff(o.pos, { n: 2, color: o.color, speed: 0.06, size: 0.02 }); } if (t >= 1) { o.state = 'hover'; o.t = o.wait = 0; o.ring = 2.5; chime(o); }
       if (mine().length > MOST) { const old = mine().find(q => q.state === 'hover'); if (old) take(old, null, true); }
     } else if (o.state === 'hover') {
       o.wait += dt; spot(o, a); if (!still() && !hands.some(h => h.on && h.tip.distanceTo(o.pos) < 0.25) && a.distanceTo(o.at) > (o.move ? 0.02 : 0.14 - 0.03 * (o.near || 0))) o.move = true; else o.move = false; if (o.move) o.at.lerp(a, Math.min(1, dt * 3)); // it follows him if he moves, but holds still when he reaches for it
-      o.hop = Math.max(0, (o.hop || 0) - dt * 1.8); o.pos.lerp(a.copy(o.at).setY(o.at.y + Math.sin(clock * 2) * 0.012 + Math.sin(o.hop * Math.PI) * 0.05), Math.min(1, dt * 8)); o.mesh.rotation.y += dt * (1.2 + 8 * o.hop); size = SIZE * (1 + 0.1 * Math.sin(clock * 4) + 0.3 * o.hop);
+      o.hop = Math.max(0, (o.hop || 0) - dt * 1.8); o.pos.lerp(a.copy(o.at).setY(o.at.y + Math.sin(clock * 2) * 0.012 + Math.sin(o.hop * Math.PI) * 0.05), Math.min(1, dt * 8)); if (o.faces) faceHim(o, Math.sin(o.wait * 1.8) * 0.3 + o.hop * 6.283); else o.mesh.rotation.y += dt * (1.2 + 8 * o.hop); size = SIZE * (1 + 0.1 * Math.sin(clock * 4) + 0.3 * o.hop);
       if (o.spark < 0) { o.spark = 0.13; motes.puff(o.pos, { n: 1, color: o.color, speed: 0.05, size: 0.022, spread: 0.05, up: 0.12 }); motes.puff(b.copy(o.pos).setY(o.pos.y + size * 0.5), { n: 1, color: 0xfff2d8, speed: 0, size: size * 4, life: 0.7, spread: 0, up: 0 }); } // sparks, and a soft halo
       if (o.wait > o.ring) { o.ring = o.wait + 3.5; chime(o, 0.35); }
     } else { // taken

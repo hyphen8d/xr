@@ -9,7 +9,7 @@ import { FOOD } from './things.js';
 import { DAYS, PER_CRYSTAL, SPEED, TOP, careFor, power, progress, ready, restless, trusts, useLight } from './care.js';
 import { createBud } from './bud.js';
 import { createDig } from './dig.js';
-import { createStar } from './star.js';
+import { createHeart } from './heart.js';
 import { createPlea } from './plea.js';
 import { PETS, createTouch } from './touch.js';
 import { createManners } from './manners.js';
@@ -19,7 +19,7 @@ export const STAGES = [ // counted days to reach it (care.js), body age, size at
   { name: 'Hatchling', at: DAYS[0], age: 0, size: [0.3, 0.37] }, { name: 'Cub', at: DAYS[1], age: 0.33, size: [0.46, 0.58] }, { name: 'Prowler', at: DAYS[2], age: 0.68, size: [0.85, 1.05] }, { name: 'Titan', at: DAYS[3], age: 1, size: [1.4, 1.75] }];
 const NEST_Y = 0.08; // the floor of its bowl
 export const NEST = V(-2.8, 0, -3.6);
-const spots = (stage) => ['top', 'cheek', 'fin', stage < 4 ? 'back' : 'chin']; // where its favorite spot can be: big enough to find, also with a finger on a screen. Another one every day (star.js)
+const spots = (stage) => ['top', 'cheek', 'fin', stage < 4 ? 'back' : 'chin']; // where its favorite spot can be: big enough to find, also with a finger on a screen. Another one every day (heart.js)
 export const sizeOf = (d) => { const s = STAGES[d.stage - 1].size; return s[0] + (s[1] - s[0]) * progress(d); };
 
 const CUDDLE = 8; // seconds of stroking, all together, that make a long cuddle
@@ -31,14 +31,14 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   const slow = (dt) => rig.vel.multiplyScalar(Math.exp(-dt * 10));
   const care = () => { // he petted it or played with it: does today count now?
     const done = careFor(data, quick); save(); if (!done) return; snd.play('unlock', { at: rig.head }); motes.puff(rig.head, { n: 40, color: col, speed: 0.7, size: 0.024, spread: 0.12 });
-    hint.flash(restless(data) ? 'Something Is Changing. Come Back Tomorrow!' : 'A Good Day Together!', restless(data) ? '' : data.stage < TOP ? 'Every One Helps Xeno Grow' : ''); if (trusts(data, 'doze')) hint.want('doze'); else if (trusts(data, 'come')) hint.want('come');
+    hint.flash(restless(data) ? 'Something Is Changing. Come Back Tomorrow!' : 'A Good Day Together!', restless(data) ? '' : data.stage < TOP ? 'Every One Helps Xeno Grow' : ''); if (trusts(data, 'come')) hint.want('come');
   };
   const boost = () => power(data) === 'fast' ? SPEED : 1, floaty = () => power(data) === 'float';
   const day = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
   // glow colour: a blend of its last meals
   function tint() { base.set(0x35f5cc); let r = base.r * 1.6, g = base.g * 1.6, bl = base.b * 1.6, w = 1.6; data.meals.forEach((m, i) => { const k = 0.12 + 0.2 * (i + 1) / data.meals.length; c.fromArray(new THREE.Color(FOOD[m]).toArray()); r += c.x * k; g += c.y * k; bl += c.z * k; w += k; }); base.setRGB(r / w, g / w, bl / w); const h = {}; base.getHSL(h); base.setHSL(h.h, Math.max(0.85, h.s), clamp(h.l, 0.5, 0.62)); } // light in its body covers this with its own color (update)
-  tint(); col.copy(base); const bud = createBud({ rig, gem: things.gem }), glow = new THREE.Color(), tone = new THREE.Color(); const regrow = () => bud.set((data.bud || 0) / PER_CRYSTAL, FOOD[data.budOf]); regrow(); const star = createStar({ data, day, rig, things, motes }), fits = () => { const l = spots(data.stage); if (data.born && !PETS.includes(data.fav)) { data.fav = l[Math.random() * l.length | 0]; data.favFound = false; } }; fits(); // a save can hold a spot that no longer counts
+  tint(); col.copy(base); const bud = createBud({ rig, gem: things.gem }), glow = new THREE.Color(), tone = new THREE.Color(); const regrow = () => bud.set((data.bud || 0) / PER_CRYSTAL, FOOD[data.budOf]); regrow(); const heart = createHeart({ data, day, rig, things, motes }), fits = () => { const l = spots(data.stage); if (data.born && !PETS.includes(data.fav)) { data.fav = l[Math.random() * l.length | 0]; data.favFound = false; } }; fits(); // a save can hold a spot that no longer counts
 
   // ---- getting around: walk or run to a spot; hop on and off the dais
   function leap(to, up = 0.35, wait = 0.15) { jump = { to: to.clone(), up, wait, run: wait < 0.1, t: 0 }; } // first a crouch, then off it goes
@@ -98,7 +98,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
     }
     if (touch) { sinceTouch = 0; zone = found || zone; look.lerp(player.head, Math.min(1, dt * 4)); } else sinceTouch += dt;
     if (stroke > 0.1) {
-      const fav = zone === data.fav || (data.fav === 'top' && zone === 'nose'); joy = Math.min(1, joy + dt * stroke * (fav ? 0.7 : 0.3)); petted += dt * stroke; const sparks = fav && star.open; if (sparks) star.pet(dt, stroke, at.palm); else star.seek(dt); zoneT = fav ? zoneT + dt : 0; snd.pet(stroke);
+      const fav = zone === data.fav || (data.fav === 'top' && zone === 'nose'); joy = Math.min(1, joy + dt * stroke * (fav ? 0.7 : 0.3)); petted += dt * stroke; const sparks = fav && heart.open; if (sparks) heart.pet(dt, stroke, at.palm); else heart.seek(dt); zoneT = fav ? zoneT + dt : 0; snd.pet(stroke);
       if (!sparks && Math.random() < dt * (fav ? 16 : 5) * stroke) motes.puff(at.palm, { n: 1, color: fav ? 0xffd37a : col, speed: 0.12, size: fav ? 0.022 : 0.015, life: 1.3, up: 0.3 });
       tell('stroke', { zone, dt }); if (fav && zoneT > 1.5 && !data.favFound) { data.favFound = true; save(); snd.play('unlock', { at: rig.head }); snd.say('love'); motes.puff(rig.head, { n: 40, color: 0xffd37a, speed: 0.6, size: 0.024, spread: 0.1 }); hint.flash('You Found Its Favorite Spot!', sparks ? 'Keep Petting It There' : ''); }
       if (petted > CUDDLE) { petted = 0; if (data.dayPet < 6) { data.dayPet++; care(); } save(); tell('cuddle'); if (Math.random() < 0.6) snd.say(Math.random() < 0.5 ? 'love' : 'murmur'); hint.done('pet'); }
@@ -129,7 +129,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   }
   function flowing(dt) { // a band of light runs from its nose to the tip of its tail, held up for him to see, and the body behind it goes dimmer
     if (flow) { flow.t += dt / 1.0; const k = Math.min(1, flow.t), A = rig.anatomy; U.uWave.value.set(THREE.MathUtils.lerp(A.muz.z, A.bud.z, k * k * (3 - 2 * k)), 1 + 1.6 * Math.min(1, (1 - k) * 6, k * 6)); if (k >= 1) arrive(); }
-    if (star.update(dt)) { star.give(); save(); snd.play('unlock', { at: star.pos }); snd.say('love'); for (const h of player.hands) buzz(h, 0.4, 60); }
+    if (heart.update(dt)) { heart.give(); save(); snd.play('unlock', { at: heart.pos }); snd.say('love'); for (const h of player.hands) buzz(h, 0.4, 60); }
     if (loose > 0 && (loose -= dt) <= 0) { things.coming = 0; things.shed(bud.pos(V()), looseOf, bud.size); bud.set(0); regrow(); tell('grown'); snd.say('proud'); for (const h of player.hands) buzz(h, 0.4, 60); }
     proud = Math.max(0, proud - dt); const asleep = state === 'sleep' || state === 'waking' || state === 'nap' || state === 'doze' || state === 'grow' || act?.name === 'tail';
     rig.add.show = flow || loose > 0 || proud > 0 ? 1 : data.bud && !asleep ? 0.7 : 0; rig.add.whip = loose > 0 ? (loose > LOOSE * 0.3 ? -1 : 1.6) : 0; // back it goes, then a flick
@@ -228,7 +228,7 @@ shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at:
       case 'hatch': { want.look = look.lerp(player.head, dt * (t > 1.6 ? 4 : 0.5)); want.lids = t < 1 ? 0.2 : 1.05; want.sit = 1; want.pupil = 1; want.fins = t < 1.4 ? -0.6 : 0.8; if (t > 1.7 && !act) { act = { x: 1 }; snd.say('surprised'); want.headRoll = 0.35; } if (t > 3.4 && act.x === 1) { act.x = 2; snd.say('greet'); want.headRoll = -0.25; want.wag = 1; want.wagSpeed = 12; joy = 0.5; } if (t > 5) { act = null; set('home'); hint.want('pet'); } break; }
       case 'home': { home(dest); if (Math.hypot(dest.x - rig.pos.x, dest.z - rig.pos.z) > (act?.near ? 1.1 : big() ? 0.45 : 0.3) && !act?.to) { set('return'); break; } idle(dt); break; }
       case 'return': { const hi = act?.hi; want.fins = 0.8; want.wag = 0.8; want.wagSpeed = 12; want.sit = want.lie = want.curl = want.pitch = 0; want.lids = 1; want.look = look.lerp(food ? food.pos : player.head, Math.min(1, dt * 6)); want.reach = null; if (go(home(dest), (1.3 + rig.size * 1.4) * (food ? 1.4 : 1), dt, big() ? 0.12 : 0.08)) { if (faceTo(player.head, dt, 5) < 0.25) { rig.pose({}); set('home'); act = null; actT = 0; if (hi) greet(); if (find) { find = false; things.shed(rig.mouth.clone(), FOOD[['gold', 'blue', 'pink'][Math.random() * 3 | 0]]); hint.flash('Xeno Found You A Crystal!'); } } } else if (t > 12) { rig.pos.copy(home(dest)); rig.snap(); } break; }
-      case 'petted': { slow(dt); faceTo(player.head, dt, 1.2); if (big()) attend(); pleased(dt); restT = touch && stroke < 0.2 && joy > 0.4 && trusts(data, 'doze') ? restT + dt : 0; if (restT > 3) { restT = 0; tell('doze'); hint.done('doze'); snd.say('yawn'); set('doze'); break; } if (sinceTouch > 1.4) { rig.pose({ fins: 0.6 }); set('home'); act = { name: 'gaze', d: [2, 3], on() {} }; actT = 2; act.len = 2; } break; }
+      case 'petted': { slow(dt); faceTo(player.head, dt, 1.2); if (big()) attend(); pleased(dt); restT = touch && stroke < 0.2 && joy > 0.4 && trusts(data, 'doze') ? restT + dt : 0; if (restT > 3) { restT = 0; tell('doze'); snd.say('yawn'); set('doze'); break; } if (sinceTouch > 1.4) { rig.pose({ fins: 0.6 }); set('home'); act = { name: 'gaze', d: [2, 3], on() {} }; actT = 2; act.len = 2; } break; }
       case 'doze': { slow(dt); rig.pose({ lie: big() ? 0 : 1, lids: 0, smile: 0.4, fins: -0.2, wag: 0.1, wagSpeed: 2, breath: 0.6 }); if (big()) attend(); want.look = null; callT -= dt; if (callT < 0) { callT = 6; snd.say('snore'); } restT = handNear(hands) ? 0 : restT + dt; if (restT > 2.5 || food || toy) { restT = 0; rig.pose({ lids: 1 }); act = null; set('home'); snd.say('murmur'); } break; } // asleep under his hand, until the hand goes away
       case 'come': { // nose to the hand he holds out
         slow(dt); if (touch) { hint.done('come'); snd.say('love'); joy = Math.min(1, joy + 0.3); outRest = 8; set('petted'); rig.pose({}); break; } if (!out || t > 6) { outRest = 4; rig.pose({}); set('home'); act = null; break; }
@@ -285,7 +285,7 @@ shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at:
   things.onThrow = (o, sp) => { if (o.kind !== 'orb' || !['home', 'ready', 'petted', 'offer', 'return', 'nap', 'doze', 'come', 'zoom', 'dig'].includes(state)) return; if (sp > 0.9) { rig.pose({}); set('chase'); lost = 0; still = 0; snd.say('excited'); act = null; } else { o.state = 'hover'; o.t = 0; o.at = o.pos.clone().clampLength(0, 1.2); } };
   things.onTake = () => {};
   function habit(name) { if (name === 'dig') { dig(); return; } set('home'); act = { name, ...ACTS[name] }; actT = act.len = act.d[1]; act.on(act); } // for tests: __xeno.mind.show('scratch')
-  const clear = () => { gameOver(); lifted = petted = lead = 0; asks = false; chew = flow = act = jump = show = showNext = null; wave = -1; loose = growT = things.coming = 0; U.uWave.value.set(9, 0); star.drop(); fits(); digging.visit(); regrow(); lit = data.light?.left || 0; tint(); }; // dev.js swapped the creature: forget what the last one was doing
+  const clear = () => { gameOver(); lifted = petted = lead = 0; asks = false; chew = flow = act = jump = show = showNext = null; wave = -1; loose = growT = things.coming = 0; U.uWave.value.set(9, 0); heart.drop(); fits(); digging.visit(); regrow(); lit = data.light?.left || 0; tint(); }; // dev.js swapped the creature: forget what the last one was doing
   return { update, home, clear, passing, jolt, set games(l) { games = l; }, get game() { return game; }, get warmth() { return petted / CUDDLE; }, get stroked() { return stroke > 0.1; }, show: habit, manners: Object.keys(manners.acts), tint: () => col.getHex(), cheer(kind) { showNext = kind; }, stay(on) { posing = on; if (on && (state === 'nap' || state === 'zoom' || (state === 'home' && (act?.to || act?.hold || act?.name === 'rest')))) { if (act?.hold) manners.five.owed = true; rig.pose({ lids: 1 }); act = null; set('return'); } }, get state() { return state; }, get five() { return state === 'home' && act?.hold ? manners.five : null; }, get joy() { return joy; }, set, day, snapSize() { land(); sizeNow = sizeOf(data); rig.size = sizeNow; },
     arrive(how) { land(); if (how === 'hatch') { rig.pos.set(0, dais.height, dais.z); rig.yaw = 0; rig.pose({ lids: 0, sit: 1 }); rig.snap(); act = null; look.set(0, dais.height, 0.5); set('hatch'); } else { rig.pos.copy(NEST).setY(NEST_Y); if (data.stage >= 3) rig.pos.set(-0.7, 0, -4.8); rig.yaw = 0.7; rig.pose({ lie: 1, curl: 0.9, lids: 0 }); rig.snap(); act = null; set('sleep'); } } };
 }
