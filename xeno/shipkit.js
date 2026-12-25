@@ -36,7 +36,7 @@ export class Build {
     const at = (u, v) => { const p = f(u, v); return this.m ? p.applyMatrix4(this.m) : p; };
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const u = i / nu, v = j / nv, p = at(u, v), cu = clamp(u, 0.01, 0.99), cv = clamp(v, 0.01, 0.99);
-      const n = at(cu + e, cv).sub(at(cu - e, cv)).cross(at(cu, cv + e).sub(at(cu, cv - e))).normalize().multiplyScalar(s);
+      const n = at(cu + e, cv).sub(at(cu - e, cv)).cross(at(cu, cv + e).sub(at(cu, cv - e))).normalize().multiplyScalar(s); if (n.lengthSq() < 0.5) n.set(0, 0, 1); // where the grid folds to a point: a normal of zero would turn the reflections black
       const c = typeof o.c === 'function' ? o.c(u, v, p) : o.c || WHITE;
       const g = typeof o.e === 'function' ? o.e(u, v, p) : o.e || BLACK;
       this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.uv.push(...(o.uvf ? o.uvf(u, v, p) : this.plain && !o.uvs ? this.plain : [u * uvs[0], v * uvs[1]]));
@@ -157,19 +157,31 @@ export const LEVEL = ` // how bright a channel is right now
   }`;
 export const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
+// the lamp in his bunk (bunkfx.js), standing at uMoodAt. uMood.x: a pool of ember light around it, .y: blue ripples that it throws over the whole room
+export const MOOD = `
+  uniform vec2 uMood; uniform vec3 uMoodAt;
+  vec3 mood(vec3 p) {
+    vec3 d = p - uMoodAt; float r2 = dot(d, d); vec3 c = vec3(1., .4, .12) * uMood.x * 3.4 / (1. + .42 * r2);
+    if (uMood.y > .001) { vec2 o = p.xz - vec2(${f(CX)}, ${f(CZ)}), q = (p.y < .15 || p.y > ${f(prof(6)[1])} ? p.xz * 2.1 : vec2(atan(o.x, -o.y) * 13., p.y * 2.1)) - 250., i = q; float t = uTime * .45, w = 1.;
+      for (int n = 1; n < 5; n++) { float a = t * (1. - 3.5 / float(n)); i = q + vec2(cos(a - i.x) + sin(a + i.y), sin(a - i.y) + cos(a + i.x)); w += 1. / length(vec2(q.x / (sin(i.x + a) * 200.), q.y / (cos(i.y + a) * 200.))); }
+      w = pow(abs(1.17 - pow(w * .2, 1.4)), 8.);
+      c += (vec3(.03, .12, .2) + vec3(.3, 1.15, 1.6) * w) * uMood.y; }
+    return c;
+  }`;
+
 // Standard material + baked light + the sun through the window + sway. sun: how strongly the sun shows, wrap: leaves glow when lit from behind
 export function roomMaterial(U, opts, { sun = 1.9, wrap = 0, key = '' } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, ...opts });
   m.onBeforeCompile = (sh) => {
-    for (const k of ['uTime', 'uAct', 'uLeaves', 'uSunK', 'uBake']) sh.uniforms[k] = U[k];
+    for (const k of ['uTime', 'uAct', 'uLeaves', 'uSunK', 'uBake', 'uMood', 'uMoodAt']) sh.uniforms[k] = U[k];
     sh.vertexShader = `attribute vec3 aGlow; attribute vec2 aSway; varying vec3 vGlow, vAt; uniform float uTime; uniform vec4 uAct[${ACTORS}];\n` + sh.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow = aGlow;' + SWAY.replaceAll('SWAYPOS', 'transformed') + ' vGlow *= 1. + 1.6 * near; vAt = (modelMatrix * vec4(transformed, 1.)).xyz;');
     const lights = THREE.ShaderChunk.lights_fragment_begin
       .replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
         directLight.color *= UNROLLED_LOOP_INDEX == 0 ? ${wrap ? 'sunHere' : '(dot(geometryNormal, directLight.direction) > 0. ? sunHole(vAt) : 0.)'} * ${f(sun)} : .4; // surfaces facing away skip the work`)
       .replace('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )', 'getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ) * .8');
-    sh.fragmentShader = 'varying vec3 vGlow, vAt; uniform float uTime, uBake;' + SUNHOLE + '\n' + sh.fragmentShader
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vGlow * uBake * diffuseColor.rgb;')
+    sh.fragmentShader = 'varying vec3 vGlow, vAt; uniform float uTime, uBake;' + MOOD + SUNHOLE + '\n' + sh.fragmentShader
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vGlow * mix(vec3(1.), vec3(1.15, .62, .38), min(1., uMood.x)) * uBake * diffuseColor.rgb;\n if (uMood.x + uMood.y > .001) totalEmissiveRadiance += mood(vAt) * diffuseColor.rgb;')
       .replace('#include <lights_fragment_begin>', `${wrap ? 'float sunHere = sunHole(vAt);' : ''}\n${lights}\n${wrap ? `reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .72, .42) * sunHere * ${f(wrap)};` : ''}`);
   };
   m.customProgramCacheKey = () => `xeno-room-${sun}-${wrap}-${key}`;
