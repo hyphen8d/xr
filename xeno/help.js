@@ -2,11 +2,11 @@
 //   const cards = cardsNow({ data, own, screen })   what to try next comes first: [{ id, title, text, tag, look }]
 // Pictures are xeno/help/<id>.webp, taken in the game itself by tools/xenohelp.cjs. Run that again when the look of things changes.
 // Nothing here gives away sizes or powers he hasn't met yet.
-import { trusts, counted, FETCHES } from './care.js';
+import { ON, trusts, counted, FETCHES } from './care.js';
 import { WISHES } from './quests.js';
 import { WAKE, CATALOG } from './own.js';
 
-const wishOf = (own) => { const w = own.s.wish; return w && !w.done && WISHES[w.id] ? { ...WISHES[w.id], n: w.n } : null; };
+const wishOf = (own) => { const w = own.s.wish; return ON.wish && w && !w.done && WISHES[w.id] ? { ...WISHES[w.id], n: w.n } : null; };
 export const petted = (d) => counted(d) || d.dayPet > 0, played = (d) => (counted(d) ? FETCHES : Math.min(FETCHES, d.dayFetch));
 // text: [in the headset, on a screen];  say: the text, when it changes as he plays;  when: is it possible at all;  now: is it a good next step;  done: finished for today
 export const CARDS = [
