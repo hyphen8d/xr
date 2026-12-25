@@ -2,22 +2,24 @@
 // Each function adds to shared builders: B.bark (wood), B.leaf (leaves, swaying), B.glow (what shines), and L (halos and baked light).
 import * as THREE from 'three';
 import { CX, CZ, D2R, TAU, CH, WIN, V, col, lerpC, mix, clamp, smooth, rnd, rr, wall, mossAt } from './shipkit.js';
+import { LEAF } from './shippaint.js';
 
 const { sin, cos, abs, max, min, pow, sqrt, PI } = Math;
 export const C = { plum: col(0x3a1c4c), rose: col(0xd0506e), coral: col(0xff7a58), gold: col(0xf2b04a), honey: col(0xffc27c), amber: col(0xff9a38), lilac: col(0xb58cff), moss: col(0x7f9440), sprout: col(0xc9cf6a), deep: col(0x2c4a4a), bark: col(0xb7a3b4), barkDark: col(0x5b4766), ivory: col(0xffe6c4) };
 const curve = (pts) => { const k = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); return (v) => { const t = clamp(v), p = k.getPoint(t); if (v !== t) p.addScaledVector(k.getTangent(t), (v - t) * 2); return p; }; };
 
-function leaf(B, p, dir, len, wide, c, sway, ph, emit = 0) { // one folded leaf: four points, two triangles
+function leaf(B, p, dir, len, wide, c, sway, ph, emit = 0) { // one folded leaf: four points, two triangles, and the picture cuts out its shape
+  wide *= 1.55; len *= 1.1;
   const side = V(-dir.z, 0.15, dir.x).normalize(), up = side.clone().cross(dir).normalize(), base = B.pos.length / 3;
   const pts = [p, p.clone().addScaledVector(dir, len * 0.45).addScaledVector(side, wide).addScaledVector(up, wide * 0.5), p.clone().addScaledVector(dir, len * 0.45).addScaledVector(side, -wide).addScaledVector(up, wide * 0.5), p.clone().addScaledVector(dir, len)];
-  pts.forEach((q, i) => { const t = i === 0 ? 0.62 : i === 3 ? 1.18 : 1, n = up.clone().addScaledVector(side, i === 1 ? -0.5 : i === 2 ? 0.5 : 0).normalize(); B.pos.push(q.x, q.y, q.z); B.nor.push(n.x, n.y, n.z); B.uv.push(0, 0); B.col.push(c.r * t, c.g * t, c.b * t); B.emit.push(emit, emit * 0.8, emit * 0.6); B.sway.push(sway + (i ? 0.12 : 0), ph); B.chan.push(0, 0); });
+  pts.forEach((q, i) => { const t = i === 0 ? 0.62 : i === 3 ? 1.18 : 1, n = up.clone().addScaledVector(side, i === 1 ? -0.5 : i === 2 ? 0.5 : 0).normalize(); B.pos.push(q.x, q.y, q.z); B.nor.push(n.x, n.y, n.z); B.uv.push(...LEAF.cut[i]); B.col.push(c.r * t, c.g * t, c.b * t); B.emit.push(emit, emit * 0.8, emit * 0.6); B.sway.push(sway + (i ? 0.12 : 0), ph); B.chan.push(0, 0); });
   B.idx.push(base, base + 1, base + 3, base, base + 3, base + 2);
 }
 function lantern(B, L, from, drop, r, tint, ph, sway) { // a seed lantern on a thread
   const y = from.y - drop, at = V(from.x, y, from.z), h = (v) => sway + drop * v * 0.6;
   B.bark.tube((v) => V(from.x, from.y - drop * v * 0.98 + 0.02, from.z), () => 0.006, 3, 3, { c: C.barkDark, sway: (u, v) => h(v), ph });
   B.bark.lathe(at.x, at.z, (v) => [r * 0.7 * cos(v * PI / 2) + 0.004, y + r * 0.62 + v * r * 0.7], 8, 3, { c: (u, v) => lerpC(C.gold, C.barkDark, v), sway: () => h(1), ph });
-  B.glow.ball(V(at.x, y, at.z), r * 0.8, r, r * 0.8, 10, 7, { c: (u, v) => lerpC(tint, C.ivory, 0.25 + 0.3 * sin(v * PI)).multiplyScalar(mix(1.5, 0.9, v)), ch: CH.breathe, p: ph, sway: () => h(1), ph });
+  B.glow.ball(V(at.x, y, at.z), r * 0.8, r, r * 0.8, 10, 7, { c: (u, v) => lerpC(tint, C.ivory, 0.1 + 0.3 * sin(v * PI)).multiplyScalar(mix(1.25, 0.7, v) * (Math.round(u * 10) % 2 ? 0.42 : 1)), ch: CH.breathe, p: ph, sway: () => h(1), ph });
   L.halo(at, r * 6.5, tint, 0.3, CH.breathe, ph, h(1));
   return at;
 }
@@ -60,10 +62,11 @@ export function growVines(B) { // leaves trailing down over the top of the windo
   }
 }
 export function growMoss(B, keep) { // tufts that bend under Xeno's feet
-  for (let i = 0; i < 9000; i++) {
-    const x = rr(-2.6, 2.6), z = rr(-3.4, 1.2), m = mossAt(x, z); if (m < 0.02 || rnd() > 0.35 + 0.65 * smooth(1.1, 0.1, m) || keep(x, z)) continue;
-    const h = rr(0.025, 0.055) * (m < 0.3 ? 1.35 : 1), a = rnd() * TAU, c = lerpC(col(0x5f6b33), C.sprout, rnd() * 0.45), ph = rnd() * TAU, base = B.pos.length / 3, w = 0.011, l = rr(0.01, 0.03), b = a + rr(-1, 1);
-    for (const [dx, y, dz, t] of [[cos(a) * w, 0, sin(a) * w, 0.45], [-cos(a) * w, 0, -sin(a) * w, 0.45], [cos(b) * l, h, sin(b) * l, 1.25]]) { B.pos.push(x + dx, y, z + dz); B.nor.push(0, 1, 0); B.uv.push(0, 0); B.col.push(c.r * t, c.g * t, c.b * t); B.emit.push(0, 0, 0); B.sway.push(y ? 0.24 : 0, ph); B.chan.push(0, 0); }
+  let cx = 0, cz = 0, m = 0, ok = false;
+  for (let i = 0; i < 9000; i++) { // four blades to a tuft
+    if (i % 4 === 0) { cx = rr(-2.6, 2.6); cz = rr(-3.4, 1.2); m = mossAt(cx, cz); ok = m > 0.02 && rnd() < 0.35 + 0.65 * smooth(1.1, 0.1, m) && !keep(cx, cz); } if (!ok) continue;
+    const x = cx + rr(-0.016, 0.016), z = cz + rr(-0.016, 0.016), h = rr(0.03, 0.075) * (m < 0.3 ? 1.35 : 1), a = rnd() * TAU, c = lerpC(col(0x5f6b33), C.sprout, rnd() * 0.45), ph = rnd() * TAU, base = B.pos.length / 3, w = 0.009, l = rr(0.015, 0.045), b = a + rr(-1, 1);
+    for (const [dx, y, dz, t] of [[cos(a) * w, 0, sin(a) * w, 0.45], [-cos(a) * w, 0, -sin(a) * w, 0.45], [cos(b) * l, h, sin(b) * l, 1.25]]) { B.pos.push(x + dx, y, z + dz); B.nor.push(0, 1, 0); B.uv.push(...LEAF.plain); B.col.push(c.r * t, c.g * t, c.b * t); B.emit.push(0, 0, 0); B.sway.push(y ? 0.24 : 0, ph); B.chan.push(0, 0); }
     B.idx.push(base, base + 1, base + 2);
   }
 }
@@ -82,7 +85,7 @@ function fronds(B, x, z, s, n, cA, cB) { // broad curling leaves
   for (let i = 0; i < n; i++) {
     const a = i / n * TAU + rr(-0.25, 0.25), h = s * rr(0.75, 1.2), out = s * rr(0.45, 0.75), w = s * rr(0.1, 0.16), ph = rnd() * TAU, bx = cos(a), bz = sin(a);
     B.leaf.surf(2, 6, (u, v) => { const k = (u - 0.5) * 2, wd = w * pow(sin(PI * clamp(0.06 + v * 0.94)), 0.7), r = out * pow(max(v, 0), 1.5) * 1.1, y = h * (v * 1.7 - 0.95 * v * v); return V(x + bx * r - bz * wd * k, y + abs(k) * wd * 0.45, z + bz * r + bx * wd * k); },
-      { c: (u, v) => lerpC(cA, cB, v * 1.1 - abs(u - 0.5) * 0.7), sway: (u, v) => max(0, v) * h, ph });
+      { c: (u, v) => lerpC(cA, cB, v * 1.1 - abs(u - 0.5) * 0.7), sway: (u, v) => max(0, v) * h, ph, uvf: LEAF.broad });
   }
 }
 function caps(B, L, x, z, s, n, tint) { // mushrooms with lit gills
@@ -90,6 +93,7 @@ function caps(B, L, x, z, s, n, tint) { // mushrooms with lit gills
     const a = rnd() * TAU, d = i ? s * rr(0.25, 0.5) : 0, h = s * rr(0.3, 0.85) * (i ? 0.7 : 1), r = h * rr(0.42, 0.55), px = x + cos(a) * d, pz = z + sin(a) * d, ph = rnd() * TAU;
     B.bark.tube((v) => V(px, h * v, pz), (v) => r * mix(0.3, 0.16, v), 6, 3, { c: (u, v) => lerpC(C.bark, C.ivory, v * 0.6) });
     B.bark.lathe(px, pz, (v) => [r * cos(v * PI / 2) * (1 + 0.06 * sin(v * 9)), h * 0.92 + sin(v * PI / 2) * r * 0.62], 12, 5, { c: (u, v) => lerpC(C.coral, C.rose, v) });
+    for (let k = 0; k < 5; k++) { const q0 = k * 2.4 + a, e = k ? 0.55 + 0.35 * (k % 3) : 1.35, s0 = 0.085 + 0.03 * (k % 2), on = (q, l) => V(px + cos(q) * cos(l) * r * 1.015, h * 0.92 + sin(l) * r * 0.635, pz + sin(q) * cos(l) * r * 1.015); B.bark.surf(5, 1, (u, v) => on(q0 + cos(u * TAU) * s0 * 1.5 * v / max(0.3, cos(e)), e + sin(u * TAU) * s0 * 1.6 * v), { c: C.ivory, uvs: [0.1, 0.1] }); } // pale spots
     B.glow.lathe(px, pz, (v) => [r * mix(0.15, 0.97, v), h * mix(1, 0.915, v)], 12, 1, { c: (u, v) => tint.clone().multiplyScalar(mix(1.2, 0.5, v)), ch: CH.breathe, p: ph });
     L.halo(V(px, h * 0.8, pz), r * 2.6, tint, 0.18, CH.breathe, ph, 0);
   }

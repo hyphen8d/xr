@@ -27,9 +27,10 @@ export const rr = (a, b) => a + (b - a) * rnd();
 /* ---------- geometry builder ---------- */
 
 export class Build {
-  constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.emit = []; this.sway = []; this.chan = []; this.idx = []; this.m = null; }
+  constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.emit = []; this.sway = []; this.chan = []; this.idx = []; this.m = null; this.plain = null; }
   // A grid over f(u,v) -> Vector3. The front faces along du x dv. o: c colour or fn(u,v), e emitted light (same),
-  // sway fn(u,v) -> weight, ph sway phase, velvet no pattern, ch channel, p channel parameter, uvs texture scale, flip.
+  // sway fn(u,v) -> weight, ph sway phase, ch channel, p channel parameter, uvs texture scale, uvf fn(u,v,p) -> place in the
+  // texture, flip. plain: the place used when a surface gives neither.
   surf(nu, nv, f, o = {}) {
     const base = this.pos.length / 3, e = 0.004, s = o.flip ? -1 : 1, uvs = o.uvs || [1, 1];
     const at = (u, v) => { const p = f(u, v); return this.m ? p.applyMatrix4(this.m) : p; };
@@ -38,7 +39,7 @@ export class Build {
       const n = at(cu + e, cv).sub(at(cu - e, cv)).cross(at(cu, cv + e).sub(at(cu, cv - e))).normalize().multiplyScalar(s);
       const c = typeof o.c === 'function' ? o.c(u, v, p) : o.c || WHITE;
       const g = typeof o.e === 'function' ? o.e(u, v, p) : o.e || BLACK;
-      this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); if (o.velvet) this.uv.push(0.125, 0); else this.uv.push(u * uvs[0], v * uvs[1]); // velvet: one smooth spot of the rope picture
+      this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.uv.push(...(o.uvf ? o.uvf(u, v, p) : this.plain && !o.uvs ? this.plain : [u * uvs[0], v * uvs[1]]));
       this.col.push(c.r, c.g, c.b); this.emit.push(g.r, g.g, g.b);
       this.sway.push(o.sway ? o.sway(u, v) : 0, o.ph || 0);
       this.chan.push(o.ch || 0, typeof o.p === 'function' ? o.p(u, v) : o.p || 0);
@@ -188,15 +189,19 @@ export function glowMaterial(U) {
 /* ---------- painted surfaces: each kind of thing has its own ---------- */
 
 const tex = (c, aniso, srgb = true, repeat = true) => { const t = new THREE.CanvasTexture(c); if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-function fromHeight(N, h, k, aniso) { // normal map from a height field that tiles
+export function fromHeight(N, h, k, aniso) { // normal map from a height field that tiles
   const c = canvas(N, N), g = c.getContext('2d'), im = g.createImageData(N, N), at = (a, b) => h[((b + N) % N) * N + ((a + N) % N)];
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4, dx = (at(x - 1, y) - at(x + 1, y)) * k, dy = (at(x, y + 1) - at(x, y - 1)) * k, l = 1 / sqrt(dx * dx + dy * dy + 1); im.data[i] = (dx * l * 0.5 + 0.5) * 255; im.data[i + 1] = (dy * l * 0.5 + 0.5) * 255; im.data[i + 2] = (l * 0.5 + 0.5) * 255; im.data[i + 3] = 255; }
   g.putImageData(im, 0, 0); return tex(c, aniso, false);
 }
-export function wallTexture(aniso) { // smooth hide with leaf veins drawn faintly under the skin
+export function wallTexture(aniso) { // smooth hide pressed with curling ferns, and leaf veins drawn faintly under the skin
   const N = 1024, c = canvas(N, N), g = c.getContext('2d'); g.fillStyle = '#d2cad6'; g.fillRect(0, 0, N, N);
   for (let i = 0; i < 70; i++) { const x = rnd() * N, y = rnd() * N, r = rr(60, 200); for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { const q = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); const a = i % 2 ? '255,240,250' : '120,100,140'; q.addColorStop(0, `rgba(${a},.13)`); q.addColorStop(1, `rgba(${a},0)`); g.fillStyle = q; g.fillRect(0, 0, N, N); } }
   g.lineCap = 'round';
+  const fern = (x, y, s, f) => { // drawn twice, a dark one a little lower, so it looks pressed in
+    for (const [d, c1] of [[3, 'rgba(38,8,58,.34)'], [0, 'rgba(255,226,240,.5)']]) { g.save(); g.translate(x, y + d); g.scale(f * s, s); g.strokeStyle = g.fillStyle = c1; g.lineWidth = 3.4; g.beginPath(); for (let i = 0; i <= 44; i++) { const t = i / 44, a = 4.7 - t * 9.2, r = 36 * pow(1 - t, 0.8) + 2; g.lineTo(-4 + cos(a) * r, -30 + sin(a) * r); } g.stroke(); g.beginPath(); g.moveTo(-4, 6); g.quadraticCurveTo(-2, 46, 26, 74); g.stroke();
+      for (let i = 0; i < 9; i++) { const t = i / 9, a = 4.7 - t * 4.6, r = 36 * pow(1 - t * 0.5, 0.8) + 6; g.save(); g.translate(-4 + cos(a + 3.14) * -r, -30 + sin(a + 3.14) * -r); g.rotate(a); g.beginPath(); g.ellipse(9, 0, 10 - t * 5, 3.6, 0.35, 0, TAU); g.fill(); g.restore(); } for (const [px, py, pr] of [[4, 34, 0.9], [15, 56, 0.6], [-9, 26, 2.4]]) { g.beginPath(); g.ellipse(px + cos(pr) * 11, py + sin(pr) * 11, 11, 4, pr, 0, TAU); g.fill(); } g.restore(); } };
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (const oy of [-N, 0]) { const x = (i + 0.5) * 256, y = (j + 0.5) * 256 + (i % 2) * 128 + oy; fern(x - 40, y, 1, 1); fern(x + 40, y, 1, -1); g.fillStyle = 'rgba(255,214,170,.5)'; g.beginPath(); g.arc(x, y - 78, 5, 0, TAU); g.arc(x, y + 92, 3.5, 0, TAU); g.fill(); }
   const vein = (x, y, a, w, len, d) => { for (let i = 0; i < len; i++) { const x2 = x + cos(a) * 14, y2 = y + sin(a) * 14; for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { g.lineWidth = w; g.strokeStyle = 'rgba(255,214,214,.2)'; g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x2 + ox, y2 + oy); g.stroke(); } x = x2; y = y2; a += rr(-0.16, 0.16); w *= 0.975; if (d < 3 && i % 6 === 4) vein(x, y, a + (rnd() < 0.5 ? -1 : 1) * rr(0.5, 0.9), w * 0.6, len * 0.5, d + 1); } };
   for (let i = 0; i < 4; i++) vein(N * (i + 0.5) / 4, N, -PI / 2 + rr(-0.15, 0.15), 7, 62, 0);
   return tex(c, aniso);
@@ -217,18 +222,21 @@ export function leafShade() { // blurry leaves, for the shadow of the vines on t
   return tex(c, 1, false);
 }
 export function floorTexture(aniso, soft) { // curved planks with gold inlay, a patch of moss, and soft contact shadows
-  const N = 1024, c = canvas(N, N), g = c.getContext('2d'), K = N / 15, ox = (CX + 7.5) * K, oz = (CZ + 10) * K, spin = 0.5;
+  const N = 2048, c = canvas(N, N), g = c.getContext('2d'), K = N / 15, ox = (CX + 7.5) * K, oz = (CZ + 10) * K, spin = 0.5;
   g.fillStyle = '#3a2430'; g.fillRect(0, 0, N, N);
   const pt = (r, a) => [ox + cos(a + spin * Math.log(r + 0.4)) * r * K, oz + sin(a + spin * Math.log(r + 0.4)) * r * K];
-  const edges = [0.2, 2.6, 4.7, 6.25, 7.5], n = [12, 24, 36, 48], tones = ['#7d6058', '#6f5450', '#8a6a5c', '#64494a', '#775a54'];
+  const edges = [0.2, 2.6, 4.7, 6.25, 7.5], n = [12, 24, 36, 48], tones = ['#8d7064', '#7e6459', '#9c7d6a', '#735953', '#88695f'];
   for (let k = 0; k < 4; k++) for (let i = 0; i < n[k]; i++) {
     const a0 = (i + (k % 2) * 0.5) / n[k] * TAU, a1 = a0 + TAU / n[k]; g.beginPath(); for (let j = 0; j <= 10; j++) g.lineTo(...pt(mix(edges[k], edges[k + 1], j / 10), a0)); for (let j = 0; j <= 8; j++) g.lineTo(...pt(edges[k + 1], mix(a0, a1, j / 8))); for (let j = 10; j >= 0; j--) g.lineTo(...pt(mix(edges[k], edges[k + 1], j / 10), a1)); g.closePath();
-    g.fillStyle = tones[floor(rnd() * 5)]; g.fill(); g.lineWidth = 2.5; g.strokeStyle = 'rgba(30,12,22,.8)'; g.stroke(); g.save(); g.clip(); for (let q = 0; q < 9; q++) { const b = mix(a0, a1, rnd()); g.beginPath(); for (let j = 0; j <= 10; j++) g.lineTo(...pt(mix(edges[k], edges[k + 1], j / 10), b + 0.01 * sin(j + q))); g.lineWidth = rr(1, 4); g.strokeStyle = q % 2 ? 'rgba(40,14,20,.16)' : 'rgba(255,200,150,.1)'; g.stroke(); } g.restore();
+    g.fillStyle = tones[floor(rnd() * 5)]; g.fill(); g.save(); g.clip(); { const sh = g.createLinearGradient(...pt(edges[k], a0), ...pt(edges[k], a1)), hue = rnd() < 0.5 ? '255,190,130' : '40,10,40'; sh.addColorStop(0, `rgba(${hue},.16)`); sh.addColorStop(1, `rgba(${hue},0)`); g.fillStyle = sh; g.fill(); } g.lineWidth = 13; g.strokeStyle = 'rgba(255,214,170,.17)'; g.stroke(); g.lineWidth = 7; g.strokeStyle = 'rgba(24,8,18,.9)'; g.stroke();
+    const kr = mix(edges[k], edges[k + 1], rr(0.25, 0.75)), ka = mix(a0, a1, rr(0.3, 0.7)), knot = rnd() < 0.4, [kx, ky] = pt(kr, ka); if (knot) for (let q = 0; q < 5; q++) { g.lineWidth = 1.6; g.strokeStyle = `rgba(36,12,16,${0.5 - q * 0.08})`; g.beginPath(); g.ellipse(kx, ky, 3 + q * 4, 2 + q * 2.4, ka, 0, TAU); g.stroke(); }
+    for (let q = 0; q < 26; q++) { const b = mix(a0, a1, rnd()); g.beginPath(); for (let j = 0; j <= 10; j++) { const r = mix(edges[k], edges[k + 1], j / 10); g.lineTo(...pt(r, b + 0.008 * sin(j * 0.8 + i) + (knot ? 0.16 / r * Math.sign(b - ka) * Math.exp(-pow((r - kr) * 5, 2)) * Math.exp(-abs(b - ka) * r * 6) : 0))); } g.lineWidth = q < 7 ? rr(3, 8) : rr(0.8, 2.4); g.strokeStyle = q % 2 ? 'rgba(40,14,20,.2)' : 'rgba(255,204,156,.13)'; g.stroke(); } g.restore();
+    for (const r of [edges[k] + 0.13, edges[k + 1] - 0.13]) if (r > 0.5) for (const f of [0.18, 0.82]) { const [px, py] = pt(r, mix(a0, a1, f)); g.fillStyle = 'rgba(24,8,18,.8)'; g.beginPath(); g.arc(px, py + 1, 4.6, 0, TAU); g.fill(); g.fillStyle = '#d9a558'; g.beginPath(); g.arc(px, py, 3.2, 0, TAU); g.fill(); g.fillStyle = '#ffe2a8'; g.beginPath(); g.arc(px - 1, py - 1, 1.1, 0, TAU); g.fill(); } // brass pegs
   }
-  for (const r of [4.7, 6.25]) { g.beginPath(); g.arc(ox, oz, r * K, 0, TAU); g.lineWidth = 6; g.strokeStyle = '#2c1520'; g.stroke(); g.lineWidth = 3; g.strokeStyle = '#e2ac5a'; g.stroke(); }
-  const im = g.getImageData(0, 0, N, N); // moss with a ragged edge
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const X = x / K - 7.5, Z = y / K - 10, m = mossAt(X, Z); if (m <= 0) continue; const q = noise(x / 3, y / 3) * 0.5 + noise(x / 9, y / 9) * 0.5, s = smooth(0, 0.12, m + (q - 0.5) * 0.12), k = (y * N + x) * 4, v = 0.5 + q * 0.75, t = noise(x / 50, y / 50); im.data[k] = mix(im.data[k], mix(84, 122, t) * v, s); im.data[k + 1] = mix(im.data[k + 1], mix(104, 122, t) * v, s); im.data[k + 2] = mix(im.data[k + 2], mix(58, 54, t) * v, s); }
-  g.putImageData(im, 0, 0);
+  for (const r of [4.7, 6.25]) { g.beginPath(); g.arc(ox, oz, r * K, 0, TAU); g.lineWidth = 15; g.strokeStyle = '#24101c'; g.stroke(); g.lineWidth = 7; g.strokeStyle = '#c98d42'; g.stroke(); g.lineWidth = 2; g.strokeStyle = '#ffdc9a'; g.stroke(); }
+  const mx = floor(4.8 * K), my = floor(6.4 * K), mw = floor(5.4 * K), mh = floor(5.4 * K), im = g.getImageData(mx, my, mw, mh); // moss with a ragged edge
+  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const X = (x + mx) / K - 7.5, Z = (y + my) / K - 10, m = mossAt(X, Z); if (m <= 0) continue; const q = noise(x / 2.2, y / 2.2) * 0.4 + noise(x / 6, y / 6) * 0.25 + noise(x / 18, y / 18) * 0.35, s = smooth(0, 0.12, m + (q - 0.5) * 0.14), k = (y * mw + x) * 4, v = 0.2 + q * 1.3, t = noise(x / 100, y / 100); im.data[k] = mix(im.data[k], mix(84, 122, t) * v, s); im.data[k + 1] = mix(im.data[k + 1], mix(104, 122, t) * v, s); im.data[k + 2] = mix(im.data[k + 2], mix(58, 54, t) * v, s); }
+  g.putImageData(im, mx, my);
   for (const [x, z, r0, r1, a] of soft) { const X = (x + 7.5) * K, Z = (z + 10) * K, q = g.createRadialGradient(X, Z, r0 * K, X, Z, r1 * K); q.addColorStop(0, `rgba(10,3,16,${a})`); q.addColorStop(0.4, `rgba(10,3,16,${a * 0.5})`); q.addColorStop(1, 'rgba(10,3,16,0)'); g.fillStyle = q; g.fillRect(0, 0, N, N); }
   return tex(c, aniso, true, false);
 }
