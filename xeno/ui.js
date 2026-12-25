@@ -1,6 +1,8 @@
 // Xeno: the shared look of everything he can read or press, on a screen and in the headset.
 //   COLORS          the same colors index.html has as CSS variables (--teal is the main action, --lilac other buttons, --gold rewards)
 //   text(c, s, x, y, size, color, align, wide)   one line that shrinks to fit;   wrap(c, s, x, y, size, color, wide, max)   up to max centred lines
+//   live(c, l, x, y, w)                          what he is doing right now, { label, text, n, of }: a gold block 124 high, n of the pips lit
+//   pips(c, n, of, right, y)                     a row of small dots, n of them lit, ending at right
 //   button(c, b, near)                           a button { x, y, w, h, label, icon (a name in icons.js), look: 'teal' | 'lilac' | 'off' }
 //   createBoard({ scene, snd, buzz, spot, w, h, drop })   a standing panel for the headset, pressed with any fingertip:
 //     board.draw(paint)   paint(c, W, H, near) draws on the canvas and returns its buttons, each with press();  near = the one a finger is close to
@@ -13,6 +15,12 @@ export function text(c, s, x, y, size, color, align = 'left', wide = 760) { c.fo
 export function wrap(c, s, x, y, size, color, wide = 760, max = 2) {
   let lines; do { c.font = font(size); lines = ['']; for (const w of s.split(' ')) { const l = lines[lines.length - 1], t = l ? l + ' ' + w : w; if (l && c.measureText(t).width > wide) lines.push(w); else lines[lines.length - 1] = t; } size -= 2; } while (lines.length > max && size > 12);
   c.textAlign = 'center'; c.fillStyle = color; lines.forEach((l, i) => c.fillText(l, x, y + i * (size + 2) * 1.2));
+}
+export function pips(c, n, of, right, y) { if (of > 1) for (let i = 0; i < of; i++) { c.beginPath(); c.arc(right - (of - 1 - i) * 38, y, 11, 0, 7); c.lineWidth = 5; c.strokeStyle = c.fillStyle = COLORS.gold; i < n ? c.fill() : c.stroke(); } }
+export function live(c, l, x, y, w) {
+  c.beginPath(); c.roundRect(x, y, w, 124, 28); c.fillStyle = 'rgba(255,207,135,.13)'; c.fill(); c.strokeStyle = 'rgba(255,207,135,.5)'; c.lineWidth = 4; c.stroke();
+  text(c, l.label, x + 28, y + 48, 34, COLORS.gold); pips(c, l.n, l.of, x + w - 40, y + 36);
+  text(c, l.text, x + 28, y + 100, 44, COLORS.white, 'left', w - 56);
 }
 export function button(c, b, near) {
   const off = b.look === 'off'; c.fillStyle = near ? COLORS.gold : COLORS[b.look]; c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 44); c.fill();

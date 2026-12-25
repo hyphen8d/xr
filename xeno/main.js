@@ -25,8 +25,8 @@ import { createWarm } from './warm.js';
 import { createHint } from './hint.js';
 import { createWords } from './words.js';
 import { createPanel } from './panel.js';
-import { createMenu } from './menu.js';
-import { cardsNow, petted, played } from './help.js';
+import { createMenu, liveHTML } from './menu.js';
+import { cardsNow, missionLive, petted, played, wishLive } from './help.js';
 import { createSolids } from './solids.js';
 import { createShip } from './ship.js';
 import { createSigns } from './signs.js';
@@ -168,8 +168,8 @@ addEventListener('visibilitychange', () => { paused = document.hidden && mode ==
 addEventListener('keydown', (e) => { if (e.code !== 'Escape' || e.defaultPrevented) return; if (menu.page) menu.close(); else if (mode === 'screen') menu.open('home'); });
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').hidden = $('btnVR').disabled = false; $('xrnote').textContent = 'Bare hands work best. Put the controllers down!'; } }).catch(() => {});
 function card() { const s = STAGES[data.stage - 1]; $('sub').textContent = !data.born ? 'Something in this egg chose you. Wake it up.' : `Your ${s.name} is waiting for you.`; $('btnScreen').textContent = matchMedia('(pointer: coarse)').matches ? 'Play With Touch' : 'Play On Screen'; $('facts').innerHTML = data.born ? `<span><b>${s.name}</b>Size ${data.stage} Of ${Math.max(TOP, data.stage)}</span><span><b>${own.left()}</b>Crystals</span><span><b>Day ${dayNumber(data)}</b>Together</span>` : ''; }
-function hud() { $('who').textContent = data.born ? STAGES[data.stage - 1].name : 'Egg'; $('gems').textContent = own.left(); $('day').textContent = data.born ? `Day ${dayNumber(data)}` : ''; $('wish').textContent = data.born ? quests.line() : ''; $('bar').style.setProperty('--p', data.born ? ring(data) : egg?.warm || 0);
-  const n = played(data), info = data.born ? { name: STAGES[data.stage - 1].name, day: `Day ${dayNumber(data)} Together`, p: +ring(data).toFixed(2), crystals: own.left(), tasks: [['Pet Xeno Today', petted(data)], [`Play Together Today${n < FETCHES ? ` (${n} Of ${FETCHES})` : ''}`, n >= FETCHES]], line: quests.line(), muted } : { name: 'Egg', day: 'Warm It To Hatch It', p: +(egg?.warm || 0).toFixed(1), tasks: [], line: '', muted }; panel.set(info); menu.set(info); }
+let wishWas = ''; function hud() { $('who').textContent = data.born ? STAGES[data.stage - 1].name : 'Egg'; $('gems').textContent = own.left(); $('day').textContent = data.born ? `Day ${dayNumber(data)}` : ''; const live = data.born ? wishLive(own) || missionLive(own) : null, html = liveHTML(live); if (html !== wishWas) $('wish').innerHTML = wishWas = html; $('bar').style.setProperty('--p', data.born ? ring(data) : egg?.warm || 0);
+  const n = played(data), info = data.born ? { name: STAGES[data.stage - 1].name, day: `Day ${dayNumber(data)} Together`, p: +ring(data).toFixed(2), crystals: own.left(), tasks: [['Pet Xeno Today', petted(data)], ['Play Together Today', n >= FETCHES, n, FETCHES]], live, muted } : { name: 'Egg', day: 'Warm It To Hatch It', p: +(egg?.warm || 0).toFixed(1), tasks: [], live, muted }; panel.set(info); menu.set(info); }
 
 // 5 quick taps on the version label open dev mode, like the hub's label. It has its own save, so his is written down first
 { let taps = 0, t0 = 0; $('ver').onclick = () => { const now = Date.now(); if (now - t0 > 2500) taps = 0; t0 = now; if (++taps < 5) return; taps = 0; if (dev) { dev.flip(true); return; } if (mode !== 'menu') stop(); else if (data.born) save(); location.href = './?dev=1#panel'; }; }

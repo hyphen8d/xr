@@ -4,21 +4,24 @@
 // While it is open body[data-view] is 'menu', which hides the bar at the top.
 import { picture } from './help.js';
 import './icons.js';
+// what he is doing right now, as a small block of its own: { label, text, n, of } from help.js, or null
+const pips = (n, of) => (of > 1 ? `<span class="pips" role="img" aria-label="${n} of ${of}">${Array.from({ length: of }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>` : '');
+export const liveHTML = (l) => (l ? `<span class="tag">${l.label}</span>${pips(l.n, l.of)}<b>${l.text}</b>` : '');
 
 export function createMenu({ cards, onSound, onLeave, snd }) {
   const el = document.createElement('div'), $ = (s) => el.querySelector(s); el.id = 'menu'; el.hidden = true;
   el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Menu">
-    <div class="home"><div class="who"><b></b><span class="gem"><i></i><span></span></span></div><div class="day"></div><div class="bar"></div><ul></ul><p class="line"></p>
+    <div class="home"><div class="who"><b></b><span class="gem"><i></i><span></span></span></div><div class="day"></div><div class="bar"></div><ul></ul><div class="live"></div>
       <button data-do="play" class="main" data-icon="resume">Keep Playing</button><div class="row"><button data-do="help" data-icon="help">Help</button><button data-do="sound"></button></div><button data-do="leave" data-icon="leave">Stop Playing</button></div>
-    <div class="help"><div class="pic"><img alt=""><em></em></div><h2></h2><p></p><div class="dots"></div>
+    <div class="help"><div class="pic"><img alt=""><em></em></div><h2></h2><p></p><div class="live"></div><div class="dots"></div>
       <div class="row"><button data-do="prev" class="main" data-icon="prev" aria-label="Card Before"></button><button data-do="back" data-icon="back">Back</button><button data-do="next" class="main" data-icon="next" aria-label="Next Card"></button></div></div></div>`;
   document.body.appendChild(el); let page = null, from = null, list = [], i = 0, was = '', S = null;
   function show() {
     el.hidden = !page; if (page) document.body.dataset.view = 'menu'; else if (document.body.dataset.view === 'menu') delete document.body.dataset.view; if (!page) return; $('.home').hidden = page !== 'home'; $('.help').hidden = page !== 'help';
-    if (page === 'help') { const k = list[i], img = $('img'); img.src = picture(k.id).src; $('em').textContent = k.tag; $('em').className = k.done ? 'done' : ''; $('h2').textContent = k.title; $('.help p').textContent = k.text; $('.dots').innerHTML = list.length > 1 ? list.map((_, n) => `<i${n === i ? ' class="on"' : ''}></i>`).join('') : ''; for (const d of ['prev', 'next']) $(`[data-do=${d}]`).hidden = list.length < 2; }
+    if (page === 'help') { const k = list[i], img = $('img'); img.src = picture(k.id).src; $('em').textContent = k.tag; $('em').className = k.done ? 'done' : ''; $('h2').textContent = k.title; $('.help p').textContent = k.text; $('.help .live').innerHTML = liveHTML(k.live); $('.help').classList.toggle('now', !!k.live); $('.dots').innerHTML = list.length > 1 ? list.map((_, n) => `<i${n === i ? ' class="on"' : ''}></i>`).join('') : ''; for (const d of ['prev', 'next']) $(`[data-do=${d}]`).hidden = list.length < 2; }
     else if (S) {
-      $('.who b').textContent = S.name; $('.who .gem').hidden = S.crystals === undefined; $('.who .gem span').textContent = S.crystals; $('.day').textContent = S.day; $('.bar').style.setProperty('--p', S.p); $('.line').textContent = S.line; $('[data-do=sound]').textContent = S.muted ? 'Sound Off' : 'Sound On'; $('[data-do=sound]').className = S.muted ? 'off' : ''; $('[data-do=sound]').dataset.icon = S.muted ? 'mute' : 'sound';
-      $('ul').innerHTML = S.tasks.map(([s, done]) => `<li${done ? ' class="done"' : ''}>${s}</li>`).join('');
+      $('.who b').textContent = S.name; $('.who .gem').hidden = S.crystals === undefined; $('.who .gem span').textContent = S.crystals; $('.day').textContent = S.day; $('.bar').style.setProperty('--p', S.p); $('.home .live').innerHTML = liveHTML(S.live); $('[data-do=sound]').textContent = S.muted ? 'Sound Off' : 'Sound On'; $('[data-do=sound]').className = S.muted ? 'off' : ''; $('[data-do=sound]').dataset.icon = S.muted ? 'mute' : 'sound';
+      $('ul').innerHTML = S.tasks.map(([s, done, n, of]) => `<li${done ? ' class="done"' : ''}>${s}${done ? '' : pips(n, of)}</li>`).join('');
     }
   }
   const turn = (d) => { i = (i + d + list.length) % list.length; show(); };
