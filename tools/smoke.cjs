@@ -30,7 +30,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
 const PARTS = [
   ['stomp/', 'stomp/?sb=1'],
   ['hub', 'stomp/?boss=1', 'stomp/?lvl=5', 'robot/?touch=1&short=1'],
-  ['stomp/?touch=1', 'stomp/?news=1', 'robot/?bolts=500'],
+  ['stomp/?touch=1', 'stomp/?news=1', 'robot/?bolts=500', 'xeno/ maker'],
   ['stomp/?paper=1', 'pond/', 'pond/?fast=1'],
   ['pond/?unlock=1&season=night&rain=1', 'pond/?phone=1', 'robot/'],
   ['robot/?dev=1&short=1', 'saved progress', 'xeno/'],
@@ -261,6 +261,28 @@ function check(name, t) {
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t);
       await t.page.close();
+    }
+
+    if (mine('xeno/ maker')) {
+      // Xeno's Maker: crystals wake it, it makes things, they can be worn, a job gives the disc, and all of it is saved beside the creature
+      const name = 'xeno/ maker'; console.log(name); let t = await open(browser, base, 'xeno/'); const pet = { born: 1, stage: 4, together: 25, counted: '', light: null, foundOn: '', crystals: 40, meals: ['blue'], fav: 'chin', favFound: true, fetches: 9, day: '2026-12-20', days: 2, dayPet: 0, dayFetch: 0, seen: 1 };
+      const boot = async () => { await t.page.waitForFunction(() => window.__xeno && window.__xeno.ready, null, { timeout: 60000 }); await t.page.evaluate(() => __xeno.renderer.setAnimationLoop(null)); await t.page.click('#btnScreen'); };
+      try {
+        await t.page.evaluate((p) => { localStorage.setItem('xeno:schema', '2'); localStorage.setItem('xeno:pet', JSON.stringify(p)); }, pet); await t.page.reload(); await boot();
+        const r = await t.page.evaluate(() => {
+          const X = window.__xeno, V = X.THREE.Vector3, out = {}, run = (s, until) => { for (let i = 0; i < s * 30; i++) { X.step(1 / 30); if (until?.()) return true; } return !until; }; run(12, () => X.state === 'home');
+          const pay = (n) => { for (let i = 0; i < n; i++) { X.maker.tap('bowl'); run(1); } }, pick = (id) => { while (X.maker.pick.id !== id) X.maker.choose(1); }; pay(3); out.awake = X.own.awake();
+          pick('cap'); X.maker.tap('ghost'); out.free = X.own.has('cap') && X.own.s.free === 0; for (const [id, n] of [['goggles', 3], ['collar', 3], ['scarf', 5], ['reef', 5], ['ember', 7]]) { pick(id); pay(n); } out.items = X.own.s.items.length; out.left = X.own.left(); out.total = X.things.count; run(12);
+          for (const id of ['cap', 'scarf', 'reef']) { const o = X.wear.list.find(o => o.it.id === id), h = { holding: o, tip: o.pos.clone(), palm: o.pos.clone(), dir: new V(0, 0, -1), vel: new V(), i: 0, trail: [] }; o.state = 'held'; o.hand = h; run(8, () => { h.tip.lerp(o.slot === 'hat' ? X.rig.head : X.rig.balls[5].p, 0.1); return o.state !== 'held'; }); }
+          for (let i = 0; i < 5; i++) X.quests.tell('catch', { float: true, air: true, clean: true, toy: 'orb' }); run(6); out.disc = X.own.hasToy('disc') && X.things.items.some(o => o.toy === 'disc');
+          X.camera.position.set(0, 1.3, 0.1); X.camera.lookAt(0.6, 1, -0.5); X.camera.fov = 90; X.camera.updateProjectionMatrix(); X.camera.updateMatrixWorld(); X.renderer.render(X.scene, X.camera); const i = X.renderer.info.render; return { ...out, tris: i.triangles, calls: i.calls };
+        });
+        r.awake ? ok('three crystals wake the Maker') : fail(`${name}: did not wake`); r.free && r.items === 6 && r.left === 14 && r.total === 40 ? ok('makes things, and crystals add up') : fail(`${name}: ${JSON.stringify(r)}`); r.disc ? ok('a finished job gives the glide disc') : fail(`${name}: no disc`);
+        const line = `everything made: ${Math.round(r.tris / 1000)}k tris, ${r.calls} draws (budget ${XENO_BUDGET.tris / 1000}k, ${XENO_BUDGET.calls})`; if (r.tris > XENO_BUDGET.tris || r.calls > XENO_BUDGET.calls) fail(line); else ok(line);
+        await t.page.reload(); await boot(); const b = await t.page.evaluate(() => { __xeno.step(1 / 30); return { s: __xeno.own.s, left: __xeno.own.left(), total: JSON.parse(localStorage.getItem('xeno:pet')).crystals, on: __xeno.wear.list.filter(o => o.state === 'worn').length }; }); b.s.items.length === 6 && b.s.worn.hat === 'cap' && b.s.worn.neck === 'scarf' && b.s.worn.skin === 'reef' && b.on === 2 && b.left === b.total - 26 && b.s.toys[0] === 'disc' ? ok('all still there after a reload') : fail(`${name}: after a reload ${JSON.stringify(b)}`);
+        const was = await t.page.evaluate(() => localStorage.getItem('xeno:own')); await t.page.close(); t = await open(browser, base, 'xeno/?maker=1'); await t.page.evaluate((w) => { localStorage.setItem('xeno:own', w); }, was); await boot(); (await t.page.evaluate(() => { __xeno.own.s.items.push('x'); __xeno.own.keep(); return localStorage.getItem('xeno:own'); })) === was ? ok('?maker=1 saves nothing') : fail(`${name}: test flag wrote saves`);
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t); await t.page.close();
     }
 
     if (mine('xeno/')) {

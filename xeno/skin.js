@@ -9,7 +9,15 @@ export const skinUniforms = () => ({
   uTouch: { value: [new THREE.Vector4(0, -9, 0, 0), new THREE.Vector4(0, -9, 0, 0)] }, // world position and strength of each hand
   uWave: { value: new THREE.Vector2(9, 0) }, uWaveColor: { value: new THREE.Color(1, 1, 1) }, // z in body units, strength
   uFlash: { value: 0 }, uScale: { value: 1 },
+  uSkinA: { value: [0, 0, 0].map(() => new THREE.Color()) }, uSkinB: { value: [0, 0, 0].map(() => new THREE.Color()) }, uPatA: { value: 0 }, uPatB: { value: 0 }, uSweep: { value: -9 }, // the skin before and after, and how far the change has come (z in body units)
 });
+
+// Skins he can put on it (wear.js): dark, middle and light, and a pattern. Its light keeps its own colour: that shows its power.
+export const SKINS = {
+  own: { colors: [0x000000, 0x000000, 0x000000], pattern: 0 },
+  reef: { colors: [0x7a1f33, 0xf0703f, 0xfff0d2], pattern: 1 },
+  ember: { colors: [0x0b0910, 0x2c2230, 0xb08a78], pattern: 2 },
+};
 
 // Scales: a tiling patch of rounded plates. red, green = slope, blue = height, alpha = a shade for each plate
 function scales() {
@@ -35,7 +43,15 @@ export function skinMaterial(U) {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vInfo; varying vec3 vSpot; varying vec2 vMark; varying vec3 vRest; varying vec3 vRestN; varying vec3 vWorld; uniform sampler2D uScales; uniform float uHide;
-      uniform vec3 uGlow, uWaveColor; uniform float uPower, uTime, uFlash, uScale; uniform vec4 uTouch[2]; uniform vec2 uWave;`)
+      uniform vec3 uGlow, uWaveColor; uniform float uPower, uTime, uFlash, uScale; uniform vec4 uTouch[2]; uniform vec2 uWave;
+      uniform vec3 uSkinA[3], uSkinB[3]; uniform float uPatA, uPatB, uSweep;
+      vec3 dressed(vec3 c, vec3 dk, vec3 md, vec3 lt, float pat, vec3 p) {
+        if (pat < 0.5) return c; float l = dot(c, vec3(0.3, 0.6, 0.1)); vec3 o = mix(mix(dk, md, smoothstep(0.0, 0.14, l)), lt, smoothstep(0.3, 0.62, l));
+        if (pat < 1.5) { float w = sin(p.z * 15.0 + sin(p.y * 7.0) * 0.9), up = 1.0 - smoothstep(0.3, 0.62, l); o = mix(o, lt, smoothstep(0.62, 0.72, w) * up); o = mix(o, dk, smoothstep(0.42, 0.5, w) * (1.0 - smoothstep(0.62, 0.7, w)) * up); }
+        else { vec3 s = p * 9.0 + 0.9 * sin(p.yzx * 6.0); float v = abs(sin(s.x + sin(s.z)) * cos(s.y + s.z * 0.5)); o = mix(vec3(1.0, 0.2, 0.03), o, smoothstep(0.03, 0.09, v)); }
+        return o; }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float swept = smoothstep(uSweep - 0.03, uSweep + 0.03, vRest.z); if (vInfo.y < 0.5) diffuseColor.rgb = mix(dressed(diffuseColor.rgb, uSkinA[0], uSkinA[1], uSkinA[2], uPatA, vRest), dressed(diffuseColor.rgb, uSkinB[0], uSkinB[1], uSkinB[2], uPatB, vRest), swept);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float hard = step(0.5, vInfo.y) * step(vInfo.y, 2.5); roughnessFactor = mix(roughnessFactor, 0.16, hard); if (vInfo.y > 2.5 && vInfo.y < 3.5) roughnessFactor = 0.25;
         float skinny = 1.0 - step(0.5, vInfo.y);
@@ -61,7 +77,7 @@ export function skinMaterial(U) {
           e += (uGlow * 0.22 + vec3(0.05, 0.10, 0.2)) * rim * (0.6 + 0.4 * uPower) * (1.0 - gum) * step(vInfo.y, 3.5);
           for (int i = 0; i < 2; i++) { float d = length(vWorld - uTouch[i].xyz) / (0.2 * max(0.45, uScale)); float w = exp(-d * d * 1.6) + 0.45 * exp(-pow((d - fract(uTime * 0.9) * 2.4) * 4.0, 2.0)) * (1.0 - fract(uTime * 0.9)); e += uGlow * w * uTouch[i].w * (0.28 + lit); }
           float wv = exp(-pow((vRest.z - uWave.x) * 5.0, 2.0)) * uWave.y; e += uWaveColor * wv * (0.55 + lit);
-          e *= 1.0 - 0.85 * gum; totalEmissiveRadiance += e; totalEmissiveRadiance = mix(totalEmissiveRadiance, uGlow * 0.6 + 0.9, uFlash); }`);
+          e += uGlow * exp(-pow((vRest.z - uSweep) * 14.0, 2.0)); e *= 1.0 - 0.85 * gum; totalEmissiveRadiance += e; totalEmissiveRadiance = mix(totalEmissiveRadiance, uGlow * 0.6 + 0.9, uFlash); }`);
   };
   m.userData.hide = own.uHide; return m;
 }
