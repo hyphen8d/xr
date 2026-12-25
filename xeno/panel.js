@@ -3,13 +3,13 @@
 //   const panel = createPanel({ scene, snd, buzz, onSound, cards })     cards() = the Help cards for right now
 //   panel.setEye(y)   panel.show(on)   panel.set(info)   panel.open('home' | 'help')   panel.at(button id, out)   panel.update(dt, hands)
 import * as THREE from 'three';
-import { COLORS as C, button, createBoard, gem, grow, live, pips, text, wrap } from './ui.js';
+import { COLORS as C, button, createBoard, gem, grow, lights, live, pips, text, wrap } from './ui.js';
 import { picture } from './help.js';
 
 export function createPanel({ scene, snd, buzz, onSound, cards }) {
   const board = createBoard({ scene, snd, buzz, spot: new THREE.Vector3(-0.73, 0, -0.1) }); let was = '', S = null, page = 'home', list = [], i = 0;
   const home = (c, W, H, near) => {
-    text(c, S.name, 48, 112, 92, C.teal, 'left', 540); text(c, S.day, 48, 176, 48, C.gold); if (S.crystals !== undefined) { text(c, String(S.crystals), W - 48, 104, 64, '#bff6ff', 'right'); gem(c, W - 78 - c.measureText(String(S.crystals)).width, 82, 58); }
+    text(c, S.name, 48, 112, 92, C.teal, 'left', S.lights ? 400 : 540); text(c, S.day, 48, 176, 48, C.gold); if (S.crystals !== undefined) { text(c, String(S.crystals), W - 48, 104, 64, '#bff6ff', 'right'); gem(c, W - 78 - c.measureText(String(S.crystals)).width, 82, 58); if (S.lights) lights(c, S.lights, W - 138 - c.measureText(String(S.crystals)).width, 80, 58); }
     grow(c, S.grow, 48, 204, W - 96);
     S.tasks.forEach(([s, done, got, of], n) => { const y = 304 + n * 66; c.strokeStyle = c.fillStyle = done ? C.teal : '#8d86c8'; c.lineWidth = 6; c.beginPath(); c.arc(70, y - 15, 20, 0, 7); done ? c.fill() : c.stroke(); if (done) { c.strokeStyle = C.ink; c.beginPath(); c.moveTo(60, y - 15); c.lineTo(68, y - 7); c.lineTo(81, y - 23); c.stroke(); } text(c, s, 110, y, 46, done ? C.white : C.lilac, 'left', W - 158 - (done || !of ? 0 : of * 38)); if (!done) pips(c, got, of, W - 88, y - 15); });
     if (S.live) live(c, S.live, 48, 402, W - 96, near === 'live');

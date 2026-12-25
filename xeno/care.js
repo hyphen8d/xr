@@ -8,7 +8,7 @@
 export const DAYS = [0, 6, 14, 25];                    // counted days needed for each stage, so a Cub comes on the 7th day together and a Prowler on the 15th
 export const TOP = 3;                                  // the biggest stage for now. Stage 4 (Titan) is parked: only ?stage=4 and dev mode show it. Set this to 4 and anyone with enough days grows on
 export const TRUST = { come: 2, doze: 5, find: 8 };    // counted days before it comes to a held-out hand, naps under one, finds crystals
-export const ON = { wish: false, find: false };        // parked for now (Matthew): Xeno's daily wish (quests.js), and the crystal it finds on a walk. true brings one back, with its Help card and its place in the menu
+export const ON = { wish: false, find: false, come: false }; // parked for now (Matthew): Xeno's daily wish (quests.js), the crystal it finds on a walk, and coming to a hand held out and still. true brings one back, with its Help card and its place in the menu
 export const FETCHES = 2, PER_CRYSTAL = 3;             // fetches that make a day count; fetches with light in it that grow a crystal
 export const POWERS = { blue: 'float', gold: 'fast' }; // the fruit without a power yet stays a closed bud (things.js)
 export const SPEED = 1.9;                              // how much faster gold light makes it run
@@ -39,6 +39,8 @@ export function careFor(d, quick = false) {
   if (counted(d) || d.dayPet < 1 || d.dayFetch < FETCHES) return false;
   d.together++; if (quick) d.dayPet = d.dayFetch = 0; else d.counted = d.day; return true;
 }
+// The light in its body as games to play: each one uses up one of them (the small fruits beside the crystals). Fed again, it is full again.
+export const lights = (d) => ({ n: d.light ? Math.min(PER_CRYSTAL, Math.round(d.light.left * PER_CRYSTAL)) : 0, of: PER_CRYSTAL, food: d.light?.food || '' });
 // One fetch's worth of light moves into the crystal. Returns { food, full } (full: the crystal is ready to come loose), or null without light.
 export function useLight(d) {
   if (!d.light) return null; const food = d.light.food; d.light.left -= 1 / PER_CRYSTAL; if (d.light.left < 0.05) d.light = null;

@@ -10,7 +10,7 @@ import { RANK } from './hint.js';
 export const WORDS = {
   hello: ['This Is Xeno', 'It Chose You To Look After It.'],
   light: ['Xeno Is Full Of Light', 'Playing Turns Light Into Crystals.'],
-  dark: ['Xeno Is Out Of Light', 'Feed It Fruit To Grow More Crystals.'],
+  empty: ['Xeno Is Out Of Light', 'Feed Xeno First To Grow A Crystal.'],
   crystal: ['Your First Crystal!', 'Three Can Wake Something On The Ship.'],
   maker: ['Meet The Maker', 'It Turns Crystals Into Gear For Xeno.'],
   jobs: ['The Ship Needs Your Help', 'Every Mission Earns You Something.'],
@@ -20,7 +20,7 @@ const READ = 5, CALM = 1.5; // seconds a card stays, and how long the card must 
 
 export function createWords({ hint, own, calm, lit }) {
   let wait = [], out = null; const key = (n) => 'word-' + n, tell = (n, card = WORDS[n]) => { if (!hint.knows(key(n)) && !wait.some(w => w.n === n)) { wait.push({ n, card }); if (WORDS[n]) hint.owe(n, true); } };
-  const fits = (n) => (n === 'light' ? lit() : n === 'dark' ? !lit() : true), done = (n) => { hint.done(key(n)); hint.owe(n, false); wait = wait.filter(w => w.n !== n); }; // a late one still has to be true
+  const fits = (n) => (n === 'light' ? lit() : n === 'empty' ? !lit() : true), done = (n) => { hint.done(key(n)); hint.owe(n, false); wait = wait.filter(w => w.n !== n); }; // a late one still has to be true
   const recall = () => { for (const n in WORDS) if (hint.owes(n)) tell(n); }; recall();
   hint.onDone = (n) => { if (AFTER[n]) tell(AFTER[n]); };
   return {

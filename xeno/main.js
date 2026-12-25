@@ -16,7 +16,7 @@ import { skinUniforms } from './skin.js';
 import { createRig } from './rig.js';
 import { createMind, fresh, sizeOf, STAGES } from './mind.js';
 import { PETS } from './touch.js';
-import { DAYS, FETCHES, TOP, dayNumber, growth, least, ring } from './care.js';
+import { DAYS, FETCHES, TOP, dayNumber, growth, least, lights, ring } from './care.js';
 import { FOOD, createThings } from './things.js';
 import { createHands } from './hands.js';
 import { createEgg } from './egg.js';
@@ -187,8 +187,9 @@ if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { i
 function card() { const s = STAGES[data.stage - 1]; $('sub').textContent = !data.born ? 'Something in this egg chose you. Wake it up.' : `Your ${s.name} is waiting for you.`; $('btnScreen').textContent = matchMedia('(pointer: coarse)').matches ? 'Play With Touch' : 'Play On Screen'; $('facts').innerHTML = data.born ? `<span><b>${s.name}</b>Size ${data.stage} Of ${Math.max(TOP, data.stage)}</span><span><b>${own.left()}</b>Crystals</span><span><b>Day ${dayNumber(data)}</b>Together</span>` : ''; }
 const next = () => { const s = data.stage < TOP && STAGES[data.stage]; return s ? s.name.toLowerCase() : ''; }, status = createStatus({ el: $('status'), onMission: () => menu.open('help', null, 'jobs') });
 function hud() {
-  const g = growth(data), grow = data.born ? g && { ...g, next: next() } : { of: 1, done: 0, part: +(egg?.warm || 0).toFixed(1), next: '' }, mission = data.born ? missionLive(own) : null; status.set({ name: data.born ? STAGES[data.stage - 1].name : 'Egg', day: data.born ? `Day ${dayNumber(data)}` : 'Keep It Warm', grow, crystals: own.left(), mission });
-  const n = played(data), info = data.born ? { name: STAGES[data.stage - 1].name, day: `Day ${dayNumber(data)} Together`, grow, crystals: own.left(), tasks: [['Pet Xeno Today', petted(data)], ['Play Together Today', n >= FETCHES, n, FETCHES]], live: mission || wishLive(own), muted } : { name: 'Egg', day: 'Warm It To Hatch It', grow, tasks: [], live: null, muted }; panel.set(info); menu.set(info); }
+  const l = lights(data), fed = data.born ? { n: l.n, of: l.of, color: '#' + (FOOD[l.food] || 0xcfc8ff).toString(16).padStart(6, '0') } : null;
+  const g = growth(data), grow = data.born ? g && { ...g, next: next() } : { of: 1, done: 0, part: +(egg?.warm || 0).toFixed(1), next: '' }, mission = data.born ? missionLive(own) : null; status.set({ name: data.born ? STAGES[data.stage - 1].name : 'Egg', day: data.born ? `Day ${dayNumber(data)}` : 'Keep It Warm', grow, lights: fed, crystals: own.left(), mission });
+  const n = played(data), info = data.born ? { name: STAGES[data.stage - 1].name, day: `Day ${dayNumber(data)} Together`, grow, lights: fed, crystals: own.left(), tasks: [['Pet Xeno Today', petted(data)], ['Play Together Today', n >= FETCHES, n, FETCHES]], live: mission || wishLive(own), muted } : { name: 'Egg', day: 'Warm It To Hatch It', grow, tasks: [], live: null, muted }; panel.set(info); menu.set(info); }
 
 // 5 quick taps on the version label open dev mode, like the hub's label. It has its own save, so his is written down first
 { let taps = 0, t0 = 0; $('ver').onclick = () => { const now = Date.now(); if (now - t0 > 2500) taps = 0; t0 = now; if (++taps < 5) return; taps = 0; if (dev) { dev.flip(true); return; } if (mode !== 'menu') stop(); else if (data.born) save(); location.href = './?dev=1#panel'; }; }
@@ -210,7 +211,7 @@ function step(dt) {
   const away = data.stage < 3 || rig.pos.y < 0.03 || Math.hypot(rig.pos.x, rig.pos.z - dais.z) > dais.r + 0.2; if (away) dais.height += clamp(dais.goal - dais.height, -dt * 0.25, dt * 0.25); if (data.stage >= 3 && dais.height > 0.02 && mode !== 'menu' && rig.pos.y > 0.05 && !rig.air && mind.state === 'home') mind.set('return'); ship.dais.setHeight(Math.max(0, dais.height));
   if (egg) { egg.at(0, dais.height, dais.z); egg.update(dt, time, mode === 'menu' ? [] : hands.list, hands.buzz); if (egg.done) { egg.remove(); egg = null; } }
   if (hatching > 0 && (hatching -= dt) <= 0) { rig.group.visible = true; setHeights(); mind.arrive('hatch'); words.tell('hello'); if (mode === 'screen') $('go').style.display = 'flex'; }
-  if (things.plea) stations.at('feed').glow = 0.6 + 0.4 * Math.sin(time * 6); if (things.plea !== asking) { asking = things.plea; $('btnFeed').classList.toggle('ask', asking); if (asking) words.tell('dark'); }
+  if (things.plea) stations.at('feed').glow = 0.6 + 0.4 * Math.sin(time * 6); if (things.plea !== asking) { asking = things.plea; $('btnFeed').classList.toggle('ask', asking); if (asking) words.tell('empty'); }
   stations.update(dt, mode === 'vr' && !view.sat ? hands.list.filter(h => data.born && h.on && !maker.over[h.i] && !view.over[h.i]) : [], mode, player.head);
   if (mode !== 'menu') { if (rig.group.visible && data.born) { mind.passing(stations.mover, dt); mind.update(dt, time, hands.list); warm.update(dt, mind.warmth, mind.stroked); } things.update(dt, hands.list, mode); maker.update(dt, hands.list, mode); quests.update(dt); } else { rig.want.look = player.head; things.update(dt, [], mode); maker.update(dt, [], 'screen'); }
   if (rig.group.visible) { jaws.open(); rig.update(dt, time); } wear.update(dt); if (rig.group.visible) { jaws.carry(dt); mind.meal.carry(dt); } ribbon.update(dt); wand.update(dt); shade.update(); visit.tick(dt); bunk.update(dt, mode === 'vr' && view.sat ? hands.list : []); if (mode === 'vr') view.reach(dt, data.born ? hands.list.filter(h => !stations.taken[h.i] && !maker.over[h.i]) : []);

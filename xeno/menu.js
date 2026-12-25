@@ -6,6 +6,8 @@ import { picture } from './help.js';
 import './icons.js';
 // growing: one piece per day of this size and the shape of the next one. g: { of, done, part, next } (growth() in care.js, next: a glyph), or null when it is full grown
 export const growHTML = (g) => (g ? `<span class="segs" role="img" aria-label="${g.done} of ${g.of} days">${Array.from({ length: g.of }, (_, i) => `<i style="--p:${i < g.done ? 1 : i === g.done ? +g.part.toFixed(2) : 0}"></i>`).join('')}</span>${g.next ? `<i class="next" data-icon="${g.next}"></i>` : ''}` : '<em>Full Grown</em>');
+// the light in its body, one small fruit for each game it lasts, in the color of what it ate. l: { n, of, color }, or null
+export const lightsHTML = (l) => (l ? `<span class="lights" role="img" aria-label="${l.n} of ${l.of} lights" style="color:${l.color}">${Array.from({ length: l.of }, (_, i) => `<i data-icon="light"${i < l.n ? ' class="on"' : ''}></i>`).join('')}</span>` : '');
 // what he is doing right now, as a small block of its own: { label, text, n, of } from help.js, or null
 const pips = (n, of) => (of > 1 ? `<span class="pips" role="img" aria-label="${n} of ${of}">${Array.from({ length: of }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>` : '');
 export const liveHTML = (l) => (l ? `<span class="tag"${l.icon ? ` data-icon="${l.icon}"` : ''}>${l.label}</span>${l.count ? `<span class="count">${l.n} Of ${l.of} ${l.count}${pips(l.n, l.of)}</span>` : pips(l.n, l.of)}<b>${l.text}</b>` : '');
@@ -13,7 +15,7 @@ export const liveHTML = (l) => (l ? `<span class="tag"${l.icon ? ` data-icon="${
 export function createMenu({ cards, onSound, onLeave, snd }) {
   const el = document.createElement('div'), $ = (s) => el.querySelector(s); el.id = 'menu'; el.hidden = true;
   el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Menu">
-    <div class="home"><div class="who"><b></b><span class="gem"><i></i><span></span></span></div><div class="day"></div><div class="grow"></div><ul></ul><div class="live"></div>
+    <div class="home"><div class="who"><b></b><span class="fed"></span><span class="gem"><i></i><span></span></span></div><div class="day"></div><div class="grow"></div><ul></ul><div class="live"></div>
       <button data-do="play" class="main" data-icon="resume">Keep Playing</button><div class="row"><button data-do="help" data-icon="help">Help</button><button data-do="sound"></button></div><button data-do="leave" data-icon="leave">Stop Playing</button></div>
     <div class="help"><div class="pic"><img alt=""><em></em></div><h2></h2><p></p><div class="live"></div><div class="dots"></div>
       <div class="row"><button data-do="prev" class="main" data-icon="prev" aria-label="Card Before"></button><button data-do="back" data-icon="back">Back</button><button data-do="next" class="main" data-icon="next" aria-label="Next Card"></button></div></div></div>`;
@@ -22,7 +24,7 @@ export function createMenu({ cards, onSound, onLeave, snd }) {
     el.hidden = !page; if (page) document.body.dataset.view = 'menu'; else if (document.body.dataset.view === 'menu') delete document.body.dataset.view; if (!page) return; $('.home').hidden = page !== 'home'; $('.help').hidden = page !== 'help';
     if (page === 'help') { const k = list[i], img = $('img'); img.src = picture(k.id).src; $('em').textContent = k.tag; $('em').className = k.done ? 'done' : ''; $('h2').textContent = k.title; $('.help p').textContent = k.text; $('.help .live').innerHTML = liveHTML(k.live); $('.help').classList.toggle('now', !!k.live); $('.dots').innerHTML = list.length > 1 ? list.map((_, n) => `<i${n === i ? ' class="on"' : ''}></i>`).join('') : ''; for (const d of ['prev', 'next']) $(`[data-do=${d}]`).hidden = list.length < 2; }
     else if (S) {
-      $('.who b').textContent = S.name; $('.who .gem').hidden = S.crystals === undefined; $('.who .gem span').textContent = S.crystals; $('.day').textContent = S.day; $('.grow').innerHTML = growHTML(S.grow); $('.home .live').innerHTML = liveHTML(S.live); $('[data-do=sound]').textContent = S.muted ? 'Sound Off' : 'Sound On'; $('[data-do=sound]').className = S.muted ? 'off' : ''; $('[data-do=sound]').dataset.icon = S.muted ? 'mute' : 'sound';
+      $('.who b').textContent = S.name; $('.who .fed').innerHTML = lightsHTML(S.lights); $('.who .gem').hidden = S.crystals === undefined; $('.who .gem span').textContent = S.crystals; $('.day').textContent = S.day; $('.grow').innerHTML = growHTML(S.grow); $('.home .live').innerHTML = liveHTML(S.live); $('[data-do=sound]').textContent = S.muted ? 'Sound Off' : 'Sound On'; $('[data-do=sound]').className = S.muted ? 'off' : ''; $('[data-do=sound]').dataset.icon = S.muted ? 'mute' : 'sound';
       $('ul').innerHTML = S.tasks.map(([s, done, n, of]) => `<li${done ? ' class="done"' : ''}>${s}${done ? '' : pips(n, of)}</li>`).join('');
     }
   }
