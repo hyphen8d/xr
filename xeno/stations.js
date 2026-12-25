@@ -1,6 +1,6 @@
 // Xeno: the three places things live, so nothing crowds Xeno: Feed (the plant), Play (the toy stand) and Make (the Maker, its rail
 // of things to wear, with the crystal jar in its body, under a hatch in the floor). The first two rest set back and well apart. Picking one brings it beside him, within easy reach
-// sitting down, and the others go home. Each has its own way of getting there (moves.js). One that isn't used for a while goes home by itself.
+// standing in one spot or sitting, and the others go home. Each has its own way of getting there (moves.js). One that isn't used for a while goes home by itself.
 //   const stations = createStations({ scene, things, maker, wear, snd, motes, buzz, busy })
 //   stations.go('feed' | 'play' | 'make' | null, now)   bring one forward;  stations.on  which one that is;  stations.k(name)  0 resting .. 1 here
 //   stations.point(ray)            on a screen: the resting station under the pointer { kind: 'station', name, p, d }

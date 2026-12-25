@@ -21,7 +21,7 @@ export const STAGES = [ // counted days to reach it (care.js), body age, size at
   { name: 'Hatchling', at: DAYS[0], age: 0, size: [0.3, 0.37] }, { name: 'Cub', at: DAYS[1], age: 0.33, size: [0.46, 0.58] }, { name: 'Prowler', at: DAYS[2], age: 0.68, size: [0.78, 0.9] }, { name: 'Titan', at: DAYS[3], age: 1, size: [1.4, 1.75] }];
 const NEST_Y = 0.08; // the floor of its bowl
 export const NEST = V(-2.8, 0, -3.6);
-const spots = (stage, vr) => ['top', 'cheek', 'fin', stage < (vr ? 3 : 4) ? 'back' : 'chin']; // a big one's back is out of an arm's reach. Where its favorite spot can be: big enough to find, also with a finger on a screen. Another one every day (heart.js)
+const spots = (stage, vr) => ['top', 'cheek', 'fin', stage < (vr ? 3 : 4) ? 'back' : 'chin']; // where its favorite spot can be (in the headset a big one's back is out of reach): big enough to find, also with a finger on a screen. Another one every day (heart.js)
 export const sizeOf = (d) => { const s = STAGES[d.stage - 1].size; return s[0] + (s[1] - s[0]) * progress(d); };
 
 const CUDDLE = 8; // seconds of stroking, all together, that make a long cuddle
