@@ -1,5 +1,6 @@
 // Xeno: the seven things for his bunk, as small made models (craft.js), in metres, standing at their place in the bunk (bunkplaces.js).
 //   partsOf(id)     craft() parts of one of the GOODS (own.js);  partsOf('tidelamp', lit, still), seaOf(lit): its water by itself
+//   piecesOf(id)    the moving pieces of the ones in MOVING, each round its own bone (bunkmoves.js)
 //   emptyOf(slot)   craft() parts for a place with nothing in it, [] when bare furniture says it all
 //   keepsake(job)   craft() parts of the little reminder of a finished Mission, about 8 cm, standing on y = 0
 //   shopOf(it)      one geometry round its own middle, 1 = its longest half, for the Maker's picture of light
@@ -61,6 +62,28 @@ export function seaOf(lit = true) { // the water in it, round the middle of the 
   const parts = [[sea, (x, y) => seaBlue(lit, y), lit ? 0.6 : 0], [water, lit ? 0x7fe9ff : 0x2a3f5e, lit ? 0.65 : 0]]; if (lit) parts.push([at(tube([[-0.032, 0, 0], [-0.012, 0.03, 0], [0.016, 0.044, 0], [0.034, 0.03, 0], [0.026, 0.016, 0], [0.014, 0.022, 0]], 0.0095, 9, 4), [0.006, 0.012, 0.038]), 0xe8fbff, 0.8]); return parts; // and the foam
 }
 
+// ---- the two with moving pieces (bunkmoves.js): each piece is modelled round the point it hangs from or turns about
+export const PIPES = [0.13, 0.17, 0.21, 0.185, 0.15].map((l, i) => { const q = i / 5 * TAU + 0.3; return { l, x: sin(q) * 0.066, z: cos(q) * 0.066, c: [0xffb23f, 0x4fd8c0, 0x8f6cf0, 0x4a9cf0, 0xf0709c][i] }; });
+const PIECES = {
+  musicbox() { // a lid with a night sky in it, a small young Xeno that dances on the stage, a drum of pins and a crank
+    const lid = [[at(new THREE.BoxGeometry(0.17, 0.115, 0.012), [0, 0.0575, -0.006]), PLUM, 0.03, KIND.lacquer], [at(new THREE.BoxGeometry(0.148, 0.093, 0.004), [0, 0.0575, 0.001]), NAVY, 0.12], [at(star(0.024), [0.036, 0.078, 0.0045], [0, 0, 0.2]), STAR, 0.8], [at(star(0.013), [-0.034, 0.088, 0.0045]), STAR, 0.8], [at(star(0.011), [-0.054, 0.05, 0.0045], [0, 0, 0.5]), STAR, 0.8], [at(star(0.03), [0, 0.0575, -0.0128], [0, PI, 0]), BRASS, 0.2], [at(hoop(0.04, 0.0016, 20, 3), [0, 0.0575, -0.0125]), BRASS, 0.2]];
+    const body = [[at(new THREE.BoxGeometry(0.17, 0.066, 0.115), [0, 0.045, 0.012]), PLUM, 0.03, KIND.lacquer], [at(new THREE.BoxGeometry(0.182, 0.01, 0.127), [0, 0.08, 0.012]), BRASS, 0.12], [at(new THREE.BoxGeometry(0.182, 0.01, 0.127), [0, 0.014, 0.012]), BRASS, 0.12]]; for (const x of [-0.074, 0.074]) for (const z of [-0.035, 0.059]) body.push([at(ball(0.012, 6, 4), [x, 0.008, z]), HORN]);
+    const drum = [[cone(0.015, 0.015, 0.1, 10).rotateZ(PI / 2), BRASS, 0.2]]; for (let i = 0; i < 18; i++) drum.push([at(gem(0.0035), [-0.044 + (i * 7 % 18) * 0.0052, sin(i * 2.4) * 0.0155, cos(i * 2.4) * 0.0155]), GOLD, 0.9]);
+    const crank = [[rod([-0.017, 0, 0], [0.002, 0, 0], 0.005, 5), BRASS, 0.12], [rod([0, 0, 0], [0, 0.036, 0], 0.004, 4), BRASS, 0.12], [at(ball(0.009, 7, 5), [0.006, 0.04, 0]), 0xe2705a, 0.2]];
+    const stage = [[at(cone(0.042, 0.046, 0.01, 16), [0, 0, 0]), HORN], ...[0, 1, 2, 3, 4, 5].map(i => [at(gem(0.004), [sin(i / 6 * TAU) * 0.036, 0.006, cos(i / 6 * TAU) * 0.036]), GOLD, 0.9])], SKIN = 0x43a5ab, tone = (x, y, z) => new THREE.Color(SKIN).lerp(new THREE.Color(0xd8fff0), smooth(z, 0.008, 0.017) * (1 - smooth(y, 0.03, 0.036)));
+    const dancer = [[at(ball(0.018, 10, 8), [0, 0.022, 0], [0, 0, 0], [1, 1.12, 0.95]), tone, 0.25], [at(ball(0.0195, 11, 8), [0, 0.056, 0.002], [0, 0, 0], [1.08, 0.9, 1]), SKIN, 0.25], [at(ball(0.0095, 8, 6), [0, 0.0515, 0.0185], [0, 0, 0], [1.25, 0.8, 0.9]), 0x7fd6cf, 0.25], [at(hoop(0.02, 0.0055, 9, 5, 2.3), [0.002, 0.012, -0.016], [PI / 2, 0, 2.2]), SKIN, 0.25]];
+    for (const s of [-1, 1]) dancer.push([at(cone(0.001, 0.0095, 0.032, 5), [s * 0.022, 0.074, -0.002], [-0.2, 0, -s * 0.65], [1, 1, 0.45]), TEAL, 0.7], [at(ball(0.0042, 7, 5), [s * 0.0095, 0.0605, 0.0195]), 0x10142e, 0], [at(ball(0.0015, 4, 3), [s * 0.0083, 0.0622, 0.0234]), 0xffffff, 0.9], [at(cone(0.0045, 0.006, 0.024, 6), [s * 0.022, 0.036, 0.005], [0.5, 0, -s * 1.05]), SKIN, 0.25], [at(ball(0.0085, 7, 5), [s * 0.0105, 0.006, 0.005], [0, 0, 0], [1, 0.75, 1.3]), SKIN, 0.25]);
+    return [{ name: 'body', at: [0, 0, 0], parts: body }, { name: 'lid', at: [0, 0.086, -0.046], turn: [-0.24, 0, 0], parts: lid }, { name: 'drum', at: [0, 0.046, 0.071], parts: drum }, { name: 'crank', at: [0.102, 0.046, 0.012], parts: crank }, { name: 'stage', at: [0, 0.09, 0.012], parts: stage }, { name: 'dancer', at: [0, 0.095, 0.012], turn: [0, 0.4, 0], parts: dancer }];
+  },
+  chime() { // five tubes of light under a horn disc, a wooden heart to strike them, a star to catch the draught
+    const body = [[flat(0.01, 0.0025, 9, 4).rotateX(PI / 2).translate(0, -0.008, 0), BRASS, 0.2], [lathe([[0, -0.052], [0.03, -0.054], [0.082, -0.066], [0.086, -0.074], [0.08, -0.079], [0, -0.079]], 16), HORN], [flat(0.084, 0.004, 16, 3).translate(0, -0.072, 0), BRASS, 0.25]]; for (let i = 0; i < 3; i++) { const q = i * TAU / 3; body.push([rod([0, -0.016, 0], [sin(q) * 0.05, -0.058, cos(q) * 0.05], 0.0016), CREAM]); }
+    return [{ name: 'body', at: [0, 0, 0], parts: body }, ...PIPES.map(({ l, x, z, c }, i) => ({ name: `pipe${i}`, at: [x, -0.079, z], parts: [[rod([0, 0, 0], [0, -0.027, 0], 0.0016), CREAM], [cone(0.0115, 0.0115, l, 7).translate(0, -0.025 - l / 2, 0), c, 0.5], [flat(0.012, 0.0028, 7, 3).translate(0, -0.033, 0), BRASS, 0.2]] })),
+      { name: 'heart', at: [0, -0.079, 0], parts: [[rod([0, 0, 0], [0, -0.276, 0], 0.0016), CREAM], [at(ball(0.026, 10, 6), [0, -0.121, 0], [0, 0, 0], [1, 0.55, 1]), 0x6b3a2a], [at(star(0.034), [0, -0.296, 0.003]), STAR, 0.7]] }];
+  },
+};
+export const piecesOf = (id) => PIECES[id](), MOVING = Object.keys(PIECES); // [{ name, at, turn, parts }]
+const whole = (id) => piecesOf(id).flatMap(({ at: p, turn, parts }) => parts.map(([g, ...c]) => { const y0 = typeof c[0] === 'function' ? c[0] : null; if (y0) { const m = new THREE.Matrix4().compose(V(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(turn || [0, 0, 0]))), V(1, 1, 1)).invert(), q = V(); c[0] = (x, y, z) => { q.set(x, y, z).applyMatrix4(m); return y0(q.x, q.y, q.z); }; } return [at(g, p, turn), ...c]; })); // the same thing, standing still
+
 const MODELS = {
   quilt() { // patches of night and plum, puffed between the seams, gold stars let in; its corners sink with the mattress
     const NX = 9, NS = 7, LEN = 1.12, X = (u) => HEAD + FOLD + u * (FOOT - HEAD - FOLD), f = (u, v) => { const px = u * NX % 1, py = v * NS % 1, puff = Math.pow(max(0, sin(clamp(px, 0, 1) * PI) * sin(clamp(py, 0, 1) * PI)), 0.5); const x = X(u), c = v * LEN, p = over(x, c, 0.008 + 0.024 * puff * smooth(u, 0.03, 0.14) - 0.028 * smooth(u, 0.96, 1)); p.y += bedAt(x, p.z) * (1 - smooth(c, 0.6, 0.76)); return p; }, parts = [], tones = [NAVY, PLUM, 0x3a4c96, ROSE];
@@ -83,18 +106,7 @@ const MODELS = {
     parts.push([at(hoop(R, 0.0035, 24, 3), [0, Y, 0.004]), glass, 0.7 * k], [at(hoop(R * 0.78, 0.003, 7, 3, 0.9), [0, Y, 0.052], [0, 0, 2]), lit ? 0xffffff : 0x8fa3ba, 0.9 * k]); // the rim of the glass, a glint
     parts.push([lathe([[0.03, 0.234], [0.034, 0.244], [0.02, 0.254], [0, 0.257]], 12), BRASS, 0.15], [at(new THREE.SphereGeometry(0.019, 8, 4, 0, PI).scale(1.15, 1, 0.45), [0.001, 0.068, 0.058], [-0.35, 0, 0]), 0xffc9b0, 0.4]); for (let i = -2; i < 3; i++) parts.push([rod([0, 0.052, 0.068], [i * 0.0095, 0.083 - abs(i) * 0.003, 0.062], 0.0016), 0xfff0e0, 0.4]); return parts;
   },
-  musicbox() { // open, its drum of pins showing, and somebody curled up asleep on the stage
-    const parts = [[at(new THREE.BoxGeometry(0.17, 0.066, 0.115), [0, 0.045, 0.012]), PLUM, 0.03, KIND.lacquer], [at(new THREE.BoxGeometry(0.182, 0.01, 0.127), [0, 0.08, 0.012]), BRASS, 0.12], [at(new THREE.BoxGeometry(0.182, 0.01, 0.127), [0, 0.014, 0.012]), BRASS, 0.12], [at(new THREE.BoxGeometry(0.17, 0.115, 0.012), [0, 0.142, -0.062], [-0.24, 0, 0]), PLUM, 0.03, KIND.lacquer], [at(new THREE.BoxGeometry(0.148, 0.093, 0.004), [0, 0.142, -0.053], [-0.24, 0, 0]), NAVY, 0.12], [at(star(0.024), [0.036, 0.162, -0.054], [-0.24, 0, 0.2]), STAR, 0.8], [at(star(0.013), [-0.034, 0.172, -0.056], [-0.24, 0, 0]), STAR, 0.8], [at(star(0.011), [-0.054, 0.135, -0.047], [-0.24, 0, 0.5]), STAR, 0.8]];
-    for (const x of [-0.074, 0.074]) for (const z of [-0.035, 0.059]) parts.push([at(ball(0.012, 6, 4), [x, 0.008, z]), HORN]);
-    parts.push([at(cone(0.015, 0.015, 0.1, 10).rotateZ(PI / 2), [0, 0.046, 0.071]), BRASS, 0.2]); for (let i = 0; i < 12; i++) parts.push([at(gem(0.0035), [-0.042 + i * 0.0077, 0.046 + sin(i * 2.4) * 0.012, 0.071 + 0.0135 * abs(cos(i * 2.4))]), GOLD, 0.9]);
-    parts.push([rod([0.085, 0.046, 0.012], [0.104, 0.046, 0.012], 0.005, 5), BRASS, 0.12], [rod([0.102, 0.046, 0.012], [0.102, 0.082, 0.012], 0.004, 4), BRASS, 0.12], [at(ball(0.009, 7, 5), [0.108, 0.086, 0.012]), 0xe2705a, 0.2]);
-    parts.push([at(cone(0.042, 0.046, 0.01, 16), [0, 0.09, 0.012]), HORN], [at(hoop(0.022, 0.0125, 14, 6, 5).rotateX(-PI / 2).rotateY(0.6), [0, 0.106, 0.012]), 0x3f8f98, 0.2], [at(ball(0.0165, 9, 7), [0.017, 0.114, 0.031], [0, 0.5, 0], [1.15, 0.85, 1]), 0x4aa8a8, 0.25], [at(cone(0, 0.0095, 0.025, 6), [-0.017, 0.105, 0.034], [0, 0, 1.3]), TEAL, 0.8]); for (const s of [-1, 1]) parts.push([at(cone(0, 0.006, 0.018, 4), [0.017 + s * 0.011, 0.129, 0.026], [-0.3, 0, -s * 0.5]), TEAL, 0.7], [at(new THREE.BoxGeometry(0.006, 0.0015, 0.002), [0.0205 + s * 0.0065, 0.114, 0.0475]), 0x141a3c]); return parts;
-  },
-  chime() { // five tubes of light under a horn disc, a wooden heart to strike them, a star to catch the draught
-    const parts = [[flat(0.01, 0.0025, 9, 4).rotateX(PI / 2).translate(0, -0.008, 0), BRASS, 0.2], [lathe([[0, -0.052], [0.03, -0.054], [0.082, -0.066], [0.086, -0.074], [0.08, -0.079], [0, -0.079]], 16), HORN], [flat(0.084, 0.004, 16, 3).translate(0, -0.072, 0), BRASS, 0.25]];
-    for (let i = 0; i < 3; i++) { const q = i * TAU / 3; parts.push([rod([0, -0.016, 0], [sin(q) * 0.05, -0.058, cos(q) * 0.05], 0.0016), CREAM]); } [0.13, 0.17, 0.21, 0.185, 0.15].forEach((l, i) => { const q = i / 5 * TAU + 0.3, x = sin(q) * 0.066, z = cos(q) * 0.066, c = [0xffb23f, 0x4fd8c0, 0x8f6cf0, 0x4a9cf0, 0xf0709c][i]; parts.push([rod([x, -0.079, z], [x, -0.106, z], 0.0016), CREAM], [cone(0.0115, 0.0115, l, 7).translate(x, -0.104 - l / 2, z), c, 0.5], [flat(0.012, 0.0028, 7, 3).translate(x, -0.112, z), BRASS, 0.2]); });
-    parts.push([rod([0, -0.079, 0], [0, -0.355, 0], 0.0016), CREAM], [at(ball(0.026, 10, 6), [0, -0.2, 0], [0, 0, 0], [1, 0.55, 1]), 0x6b3a2a]); const s = star(0.034); parts.push([at(s, [0, -0.375, 0.003]), STAR, 0.7]); return parts;
-  },
+
   jar() { // lights asleep among the leaves
     const R = 0.078, parts = [[tube([[-0.05, -0.115, 0], [-0.052, -0.06, 0], [0, -0.012, 0], [0.052, -0.06, 0], [0.05, -0.115, 0]], 0.0035, 10, 4), BRASS, 0.15], [lathe([[0.056, -0.142], [0.06, -0.128], [0.056, -0.108], [0.02, -0.1], [0, -0.1]], 14), 0x9a6a42, 0.02, KIND.horn], [flat(0.058, 0.0055, 16, 3).translate(0, -0.145, 0), BRASS, 0.2]];
     const glass = new THREE.LatheGeometry([[0.055, -0.147], [0.057, -0.16], [R, -0.19], [R, -0.35], [0.066, -0.372]].map(p => new THREE.Vector2(...p)), 12, PI / 2, PI); parts.push([glass, 0x244f5c, 0.5], [lathe([[R, -0.345], [0.07, -0.372], [0.03, -0.378], [0, -0.376]], 16), 0x9fd8e0, 0.25], [flat(R, 0.003, 16, 3).translate(0, -0.19, 0), 0xbdf3ff, 0.55], [flat(R, 0.003, 16, 3).translate(0, -0.35, 0), 0xbdf3ff, 0.45]); for (const s of [-1, 1]) parts.push([rod([s * R, -0.19, 0], [s * R, -0.35, 0], 0.0028), 0xbdf3ff, 0.55]);
@@ -109,7 +121,7 @@ const MODELS = {
     parts.push([put(lathe([[0, -0.03], [0.03, -0.03], [0.034, -0.012], [0.03, -0.006], [0.036, 0.018], [0.046, 0.024], [0.046, 0.033], [0.038, 0.034], [0.036, 0.024]], 18)), BRASS, 0.12], [put(new THREE.SphereGeometry(0.05, 14, 3, 0, TAU, 0, 0.8).translate(0, -0.013, 0)), 0x2f7fb0, 0.55], [at(ball(0.006, 6, 4), [-0.014, 0.182, 0.088]), 0xffffff, 1], [put(flat(0.0325, 0.0035, 18, 4).translate(0, -0.009, 0)), PLUM, 0.05]); parts.push([at(ball(0.009, 7, 5), [0.036, 0.208, 0.036]), 0xe2705a, 0.6]); return parts;
   },
 };
-export const partsOf = (id, ...how) => MODELS[id](...how);
+export const partsOf = (id, ...how) => (PIECES[id] ? whole(id) : MODELS[id](...how));
 
 const EMPTY = {
   bed() { // three straps, undone: one end lies on the mattress, the other hangs over the edge

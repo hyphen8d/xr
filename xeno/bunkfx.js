@@ -2,7 +2,6 @@
 // draws nothing.
 //   const fx = createBunkFx({ scene, ship, motes, snd })
 //   fx.lamp('tidelamp' | null)                  the whole room follows within two seconds
-//   fx.chime(at, power)                         a few notes, power 0..1
 //   fx.tunes.play(i, at) .stop() .playing .beat  TUNES[i], round and round;  playing: -1 = none;  beat: 1 on the beat, then falling to 0
 //   fx.flies(on, at)                            out of the jar at 'at' and home again;  fx.flies.list  [{ p }], fx.flies.out  are any out?
 //   fx.fly(p, out)                              the one nearest to p that is free: its place goes into out, returns its number or -1
@@ -40,7 +39,6 @@ export function createBunkFx({ scene, ship, motes, snd }) {
 
   // ---------------- sound
   const PENTA = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2]; // A B C# E F#: always fits the ship's chords
-  function chime(at, power = 0.6) { const n = 3 + (Math.random() * 3 | 0); let w = 0, last = -1; for (let i = 0; i < n; i++) { let k; do k = Math.random() * PENTA.length | 0; while (k === last); last = k; snd.play('chime', { at, pitch: PENTA[k], power: power * R(0.6, 1), wait: w }); w += R(0.06, 0.26) * (1.3 - 0.5 * power); } }
   let song = null; const clock = () => snd.ctx?.currentTime ?? T, tunes = { // timed by the sound card's own clock, which also stands still while the game is paused
     get playing() { return song ? song.i : -1; }, get beat() { if (!song) return 0; const t = clock() - song.t0; if (t < 0) return 0; const l = song.s.step * song.s.beat / 2; return (1 - (t % l) / l) ** 2; }, stop() { song = null; },
     play(i, at) { i = ((i % TUNES.length) + TUNES.length) % TUNES.length; song = { i, at, s: score(TUNES[i]), n: 0, t0: clock() + 0.25 }; },
@@ -77,7 +75,7 @@ export function createBunkFx({ scene, ship, motes, snd }) {
   }
 
   return {
-    lamp(id) { lampOn = id; }, chime, tunes, flies, fly, catchFly, flower,
+    lamp(id) { lampOn = id; }, tunes, flies, fly, catchFly, flower,
     update(dt) { T += dt; lamps(dt); sing(); swarm(dt); bloom(dt); },
   };
 }
