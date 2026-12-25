@@ -29,7 +29,7 @@ import { BUNK } from './bunkplaces.js';
 import { createDrifters, createBlooms, createPetals, createGiant } from './shiplife.js';
 
 const { sin, cos, abs, min, max, pow, sqrt, PI } = Math;
-const STANDS = Object.values(PLACES).flatMap(p => [p.rest, p.here]); // the moss lies flat under these
+const STANDS = Object.values(PLACES).flatMap(p => [p.rest, p.here, p.near || p.here]); // the moss lies flat under these
 const DAIS = { x: 0, z: -0.85, r: 0.5 };
 const DOOR_A = 73 * D2R, DOOR_Y = 1.55;                                                    // angle from the window, to the right
 const S_TOP = 6.0, RAIL = 0.95;                                                            // where wall becomes ceiling; the height of the rail

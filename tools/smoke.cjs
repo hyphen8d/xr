@@ -344,7 +344,7 @@ function check(name, t) {
 
     if (mine('xeno/ nest')) {
       // Xeno's nest fits the biggest Xeno he can have: it sleeps in it curled up, wakes and jumps out, and a ball thrown in is tossed back out
-      const name = 'xeno/ nest'; console.log(name); const t = await open(browser, base, 'xeno/?stage=3&days=40');
+      const name = 'xeno/ nest'; console.log(name); const t = await open(browser, base, 'xeno/?maker=1&stage=3&days=40');
       try {
         await t.page.waitForFunction(() => window.__xeno && window.__xeno.ready, null, { timeout: 60000 }); await t.page.evaluate(() => __xeno.renderer.setAnimationLoop(null)); await t.page.click('#btnScreen');
         const r = await t.page.evaluate(async () => {
@@ -354,6 +354,13 @@ function check(name, t) {
         });
         r.state === 'sleep' && r.size > 0.89 && r.reach < r.rim ? ok('a full-grown Xeno sleeps curled up inside its nest') : fail(`${name}: asleep it does not fit ${JSON.stringify(r)}`);
         r.home && r.tossed ? ok('it jumps out when it wakes, and the nest tosses a ball back out') : fail(`${name}: ${JSON.stringify(r)}`);
+        // in the headset: standing still, a hand gets to every fruit and toy, for a child in a chair, an 11-year-old and a grown-up. Arms from the shoulder to a pinch, in metres
+        const far = await t.page.evaluate(() => {
+          const X = window.__xeno, V = X.THREE.Vector3, run = (s) => { for (let i = 0; i < s * 30; i++) X.step(1 / 30); }, out = []; let n = 0;
+          for (const [eye, arm] of [[1.1, 0.55], [1.32, 0.57], [1.64, 0.7]]) { X.start('vr'); X.camera.position.set(0, eye, 0); run(3); for (const [at, kinds] of [['feed', ['fruit']], ['play', ['orb', 'toy']]]) { X.stations.go(at); run(5); for (const o of X.things.items) if (kinds.includes(o.kind) && o.state === 'rest') { n++; const d = Math.min(...[-1, 1].map(s => o.pos.distanceTo(new V(s * 0.15, eye * 0.887, 0)))); if (d > arm) out.push(`${o.food || o.toy || o.kind} at ${eye}: ${Math.round((d - arm) * 100)} cm too far`); } } X.stop(); }
+          return { n, out };
+        });
+        far.n >= 18 && !far.out.length ? ok('every fruit and toy is within reach standing still, at three heights') : fail(`${name}: reach ${JSON.stringify(far)}`);
       } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
       check(name, t); await t.page.close();
     }
