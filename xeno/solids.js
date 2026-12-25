@@ -1,0 +1,37 @@
+// Xeno: what is solid in the room. Toys bounce off it instead of sinking in, and Xeno keeps its whole body out of it, not just its feet.
+// The nest is springy: a toy that lands in it is tossed back out in front, so nobody has to wade through the pillows to fetch it.
+//   const solids = createSolids({ things, snd, motes })
+//   solids.toy(o)                a loose toy, after it has moved (things.js)
+//   solids.body(rig, dt, eye, nest)    slides Xeno off what it is brushing against;  nest: count the nest too
+//   solids.list()                [{ x, z, r, h }] posts standing in the room, h metres high
+import * as THREE from 'three';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+export const NEST = V(-2.8, 0, -3.6), GATE = V(2.8, 0, 2.75).normalize(); // GATE: from the nest toward the pad
+const RIM = 1.36, HIGH = 0.56, BOWL = 0.12, OUT = V().copy(NEST).addScaledVector(GATE, 2.15); // OUT: where a tossed toy comes down
+const FIXED = [{ x: -4.93, z: -6.5, r: 0.5, h: 2.5 }, { x: 1.13, z: 3.9, r: 0.85, h: 0.4 }]; // the lantern tree, the cushions in the corner
+
+export function createSolids({ things, snd, motes }) {
+  const n = V(), posts = [], list = () => { posts.length = 0; for (const s of things.stands) posts.push({ x: s.x, z: s.z, r: s.r, h: s.h || 0.8 }); posts.push(...FIXED); return posts; };
+  const knock = (o, k) => { o.touched = true; if (k > 0.3) snd.play('bounce', { at: o.pos, power: Math.min(1, k / 4) }); };
+  function off(o, s) { // out of a post: from above it hops off, from the side it bounces back
+    const x = o.pos.x - s.x, z = o.pos.z - s.z, d = Math.hypot(x, z) || 0.01, R = s.r * 0.8 + o.r; if (d > R || o.pos.y > s.h + o.r) return; n.set(x / d, 0, z / d); const v = o.vel, k = v.dot(n);
+    if (o.pos.y > s.h - 0.1 && v.y < 0) { knock(o, -v.y); v.y = Math.max(0.5, -v.y * 0.6); v.addScaledVector(n, 0.5); return; }
+    o.pos.addScaledVector(n, R - d); if (k < 0) { knock(o, -k); v.addScaledVector(n, -1.6 * k); }
+  }
+  function toy(o) {
+    for (const s of list()) off(o, s); const v = o.vel, x = o.pos.x - NEST.x, z = o.pos.z - NEST.z, d = Math.hypot(x, z) || 0.01; if (d > RIM + o.r || o.pos.y > HIGH + o.r) return;
+    if (d > RIM - 0.1 && v.x * x + v.z * z < 0 && o.pos.y < HIGH) { n.set(x / d, 0, z / d); const k = v.dot(n); knock(o, -k); v.addScaledVector(n, -1.6 * k); o.pos.addScaledVector(n, RIM + o.r - d); return; } // against the outside of the rope
+    if (v.y > 0 || o.pos.y > (d > 0.5 ? HIGH - 0.06 : BOWL) + o.r) return; // the pillows and the rope are higher than the middle
+    const disc = o.toy === 'disc', far = Math.hypot(OUT.x - o.pos.x, OUT.z - o.pos.z), up = disc ? 1.15 : 1.75; let g = 1.7, T = 2; for (let i = 0; i < 4; i++) { if (disc) g = THREE.MathUtils.lerp(1.6, 0.45, Math.min(1, far / T / 1.6)); T = (up + Math.sqrt(up * up + 2 * g * o.pos.y)) / g; } // how long it will be in the air
+    v.set((OUT.x - o.pos.x) / T, up, (OUT.z - o.pos.z) / T); o.curve = 0; o.touched = true; snd.play('bounce', { at: o.pos, power: 0.7 }); motes.puff(o.pos, { n: 12, color: o.color, speed: 0.4, size: 0.018, up: 0.3 });
+  }
+  function body(rig, dt, eye, nest) {
+    let px = 0, pz = 0; const all = list(); if (nest) all.push({ x: NEST.x, z: NEST.z, r: RIM, h: HIGH });
+    for (const s of all) { if (Math.hypot(s.x - eye.x, s.z - eye.z) < 0.95) continue; let best = 0, bx = 0, bz = 0; // what he has pulled close stays where Xeno sits
+      for (const B of rig.balls) { if (B.p.y - B.r > s.h) continue; const x = B.p.x - s.x, z = B.p.z - s.z, d = Math.hypot(x, z) || 0.01, deep = s.r + B.r * 0.8 - d; if (deep > best) { best = deep; bx = x / d; bz = z / d; } }
+      px += bx * best; pz += bz * best; }
+    const k = Math.min(1, dt * 20); rig.pos.x += px * k; rig.pos.z += pz * k;
+  }
+  return { toy, body, list };
+}

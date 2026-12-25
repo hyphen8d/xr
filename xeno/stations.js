@@ -14,8 +14,8 @@ import { glyph } from './icons.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
 // rest and here: [x, z];  low, high: how far under his eyes it starts and ends;  wide: how thick it is to point at;  idle: seconds
 export const PLACES = {
-  feed: { label: 'Feed', rest: [-1.15, -1.2], here: [-0.5, -0.3], low: 1.1, high: 0.38, wide: 0.24, idle: 16 },
-  play: { label: 'Play', rest: [0.95, -1.45], here: [0.5, -0.3], low: 1.0, high: 0.46, wide: 0.2, idle: 22 },
+  feed: { label: 'Feed', rest: [-1.4, -1.45], here: [-0.5, -0.3], low: 1.1, high: 0.38, wide: 0.24, idle: 16 },
+  play: { label: 'Play', rest: [1.25, -1.6], here: [0.5, -0.3], low: 1.0, high: 0.46, wide: 0.2, idle: 22 },
   make: { label: 'Make', rest: [1.5, -0.85], here: [0.52, -0.2], low: 1.0, high: 0.15, wide: 0.32, idle: 45 },
 };
 export const LIFT = 0.036; // up close, their feet rest on the ring around the pad
@@ -23,7 +23,7 @@ const JAR = { rest: [1.62, -0.42], here: [0.56, 0.16] }, NAMES = Object.keys(PLA
 
 export function createStations({ scene, things, maker, wear, snd, buzz, busy }) {
   const S = NAMES.map((name) => ({ name, ...PLACES[name], k: 0, x: 0, z: 0, glow: 0 })), by = Object.fromEntries(S.map(s => [s.name, s])), a = V(), b = V(), c = V(), hov = [null, null]; let on = null, idle = 0, eye = 1.32, api = null;
-  things.stands = S.map(s => ({ x: 0, z: 0, r: s.name === 'make' ? 0.3 : 0.17 })); // Xeno walks round these
+  things.stands = S.map(s => ({ x: 0, z: 0, r: s.name === 'make' ? 0.24 : 0.17 })).concat({ x: 0, z: 0, r: 0.15 }); // Xeno walks round these and toys bounce off them (solids.js); the last is the jar
   // ---- the names, all in one mesh
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 576; const g = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const paint = () => { g.clearRect(0, 0, 512, 576); S.forEach((s, i) => { g.fillStyle = 'rgba(14,12,44,.82)'; g.beginPath(); g.roundRect(8, i * 192 + 8, 496, 176, 80); g.fill(); g.fillStyle = '#4dffd2'; g.font = '112px "Lilita One", system-ui, sans-serif'; g.textAlign = 'left'; const w = g.measureText(s.label).width, x = 256 - (w + 146) / 2; glyph(g, s.name, x + 60, i * 192 + 96, 120, '#4dffd2'); g.fillText(s.label, x + 146, i * 192 + 134); }); tex.needsUpdate = true; }; paint(); document.fonts?.load('112px "Lilita One"').then(paint);
@@ -32,7 +32,7 @@ export function createStations({ scene, things, maker, wear, snd, buzz, busy }) 
 
   function place(s, i) { // where it stands right now; the way in and out bends round, not over the pad
     const e = s.k * s.k * (3 - 2 * s.k), mix = (p) => [p.rest[0] + (p.here[0] - p.rest[0]) * e, p.rest[1] + (p.here[1] - p.rest[1]) * e], [x, z] = mix(s); s.x = things.stands[i].x = x; s.z = things.stands[i].z = z;
-    if (s.name === 'feed') things.place('plant', x, z, LIFT * e); else if (s.name === 'play') things.place('stand', x, z, LIFT * e); else { maker.moveTo(x, z, e); things.place('jar', ...mix(JAR)); }
+    if (s.name === 'feed') things.place('plant', x, z, LIFT * e); else if (s.name === 'play') things.place('stand', x, z, LIFT * e); else { maker.moveTo(x, z, e); const [jx, jz] = mix(JAR); things.place('jar', jx, jz); things.stands[3].x = jx; things.stands[3].z = jz; }
   }
   function sign(s, i, head, mode) { // its name floats over it, facing him
     const show = mode === 'vr' ? clamp(1 - s.k * 4, 0, 1) : 0, k = show * (1 + s.glow * 0.25), y = eye - s.high + 0.09; a.set(head.x - s.x, 0, head.z - s.z).normalize(); b.set(a.z, 0, -a.x);
