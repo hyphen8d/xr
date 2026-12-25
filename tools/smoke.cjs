@@ -31,7 +31,7 @@ const PARTS = [
   ['stomp/', 'stomp/?sb=1'],
   ['hub', 'stomp/?boss=1', 'stomp/?lvl=5', 'robot/?touch=1&short=1'],
   ['stomp/?touch=1', 'stomp/?news=1', 'robot/?bolts=500', 'xeno/ maker'],
-  ['stomp/?paper=1', 'pond/', 'pond/?fast=1'],
+  ['stomp/?paper=1', 'pond/', 'pond/?fast=1', 'xeno/ dev'],
   ['pond/?unlock=1&season=night&rain=1', 'pond/?phone=1', 'robot/'],
   ['robot/?dev=1&short=1', 'saved progress', 'xeno/'],
 ];
@@ -286,6 +286,25 @@ function check(name, t) {
       check(name, t); await t.page.close();
     }
 
+    if (mine('xeno/ dev')) {
+      // Xeno's dev mode: changes anything on its own save; the real save only by its own reset, which can be undone
+      const name = 'xeno/ dev'; console.log(name); const real = { 'xeno:schema': '2', 'xeno:pet': JSON.stringify({ born: 1, stage: 3, together: 12, counted: '', light: null, foundOn: '', crystals: 9, meals: ['blue'], fav: 'chin', favFound: true, fetches: 9, day: '2026-12-20', days: 2, dayPet: 0, dayFetch: 0, seen: 1 }), 'xeno:own': JSON.stringify({ spent: 5, job: 1, items: ['cap'], worn: { hat: 'cap' }, toys: ['disc'] }) };
+      const t = await open(browser, base, 'xeno/?dev=1', { seed: real });
+      try {
+        await t.page.waitForFunction(() => window.__xeno && window.__xeno.ready && window.__xeno.dev, null, { timeout: 60000 }); await t.page.evaluate(() => __xeno.renderer.setAnimationLoop(null)); await t.page.click('#btnScreen'); await t.page.click('#devBtn');
+        const r = await t.page.evaluate((real) => {
+          const X = window.__xeno, D = X.dev, out = {}, run = (s, until) => { for (let i = 0; i < s * 30; i++) { X.step(1 / 30); if (until?.()) return true; } return !until; }, same = () => Object.entries(real).every(([k, v]) => localStorage.getItem(k) === v);
+          out.egg = !!X.egg && !X.data.born; for (const [n, s] of [['Titan', 4], ['Hatchling', 1]]) { D.open('Size'); D.tap(n); run(1); out[n] = X.data.stage === s && X.rig.group.visible && !X.egg; }
+          D.open('Days'); for (let i = 0; i < 3; i++) { D.tap('Finish Today'); D.tap('Next Day'); } out.days = X.data.together === 3; out.grew = run(40, () => X.data.stage === 2); run(8);
+          D.open('Crystals'); D.tap('Spend All'); D.tap('Add 10'); out.crystals = X.own.left() === 10; D.open('Things'); D.tap('Everything'); run(1); out.all = X.wear.list.length === X.own.s.items.length && X.own.hasToy('disc') && X.own.awake(); D.tap('Nothing'); run(1); out.none = !X.wear.list.length && !X.things.items.some(o => o.toy === 'disc');
+          D.open('Real Save'); D.tap('Copy It Into Dev Mode'); run(1); out.copied = X.data.stage === 3 && X.data.together === 12 && X.wear.list.some(o => o.it.id === 'cap' && o.state === 'worn'); D.open('Size'); D.tap('Start Over'); run(1); out.over = !!X.egg && !X.things.count && !X.own.s.items.length; out.untouched = same();
+          D.open('Real Save'); D.tap('Reset Real Xeno'); D.tap('Cancel'); out.asks = same(); D.tap('Reset Real Xeno'); D.tap('Reset It'); out.reset = !localStorage.getItem('xeno:pet') && !localStorage.getItem('xeno:own'); D.tap('Put Kept Copy Back'); D.tap('Put It Back'); out.back = same();
+          return out;
+        }, real);
+        const bad = Object.keys(r).filter(k => !r[k]); bad.length ? fail(`${name}: ${bad.join(', ')}`) : ok(`${Object.keys(r).join(', ')}`);
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t); await t.page.close();
+    }
     if (mine('xeno/')) {
       // Xeno: the egg hatches when warmed, it eats, grows and all of it is saved; test flags save nothing
       for (const q of ['', '?stage=4']) {
@@ -299,13 +318,13 @@ function check(name, t) {
             const out = {}; if (egg) { X.egg.warm = 1; out.hatched = run(12, () => X.state === 'home'); } else out.hatched = run(12, () => X.state === 'home');
             const f = X.things.items.find(o => o.kind === 'fruit'), V = X.THREE.Vector3; f.state = 'held'; f.hand = { holding: f, tip: new V(0, X.player.eye - 0.35, -0.25), dir: new V(0, 0, -1), i: 0, trail: [] };
             out.ate = run(8, () => { if (f.hand) f.hand.tip.lerp(X.rig.mouth, 0.06); return X.state === 'eat'; }) && run(8, () => X.data.meals.at(-1) === f.food && X.data.light?.food === f.food) && run(25, () => X.state === 'home'); run(8);
-            const o = X.things.orb; run(12, () => X.state === 'home'); o.state = 'free'; o.t = 0; o.pos.set(0.1, 1.2, -0.4); o.vel.set(0.4, 1.8, -3); X.things.onThrow(o, 3); out.fetched = run(20, () => X.state === 'offer'); out.lit = X.data.light?.left; run(8);
+            const o = X.things.orb; run(12, () => X.state === 'home'); o.state = 'free'; o.t = 0; o.pos.set(0.1, 1.2, -0.4); o.vel.set(0.4, 1.8, -3); X.things.onThrow(o, 3); out.fetched = run(20, () => X.state === 'offer'); out.lit = X.data.light?.left; run(8); o.state = 'free'; o.t = 0; o.pos.set(-2, 0.5, -5); X.things.recall(); out.back = run(6, () => o.state === 'rest');
             if (egg) { out.waits = X.data.stage === 1 && X.data.together === 0; X.data.together = 3; run(20, () => X.state === 'grow'); out.grew = run(8, () => X.data.stage === 2); run(6); } { // every little habit plays to its end with smooth legs: no joint may jump in a single headset frame
               const legs = ['FL', 'FR', 'HL', 'HR'].flatMap(l => [1, 2].map(j => X.rig.bones[X.rig.I[l + j]].quaternion)), was = legs.map(l => l.clone()); out.jerk = 0; out.odd = '';
               for (const n of X.mind.manners) { run(12, () => X.state === 'home'); X.mind.show(n); legs.forEach((l, k) => was[k].copy(l)); for (let i = 0; i < 5 * 72; i++) { X.step(1 / 72); legs.forEach((l, k) => { const a = l.angleTo(was[k]) * 57.3; if (!(a <= out.jerk)) { out.jerk = a; out.odd = n; } was[k].copy(l); }); } } }
             X.renderer.render(X.scene, X.camera); const i = X.renderer.info.render; return { ...out, tris: i.triangles, calls: i.calls, saved: localStorage.getItem('xeno:pet') };
           }, !q);
-          r.hatched ? ok(q ? 'wakes up and comes over' : 'the egg hatches') : fail(`${name}: ${q ? 'never came over' : 'the egg did not hatch'}`); r.ate ? ok('eats') : fail(`${name}: did not eat`); Math.abs(r.lit - 2 / 3) < 0.01 ? ok('playing uses up light') : fail(`${name}: light is ${r.lit} after one fetch`); if (!q) r.waits ? ok('one meal and one fetch do not make a day') : fail(`${name}: a day counted too soon`); r.fetched ? ok('fetches the orb') : fail(`${name}: did not bring the orb back`);
+          r.hatched ? ok(q ? 'wakes up and comes over' : 'the egg hatches') : fail(`${name}: ${q ? 'never came over' : 'the egg did not hatch'}`); r.ate ? ok('eats') : fail(`${name}: did not eat`); Math.abs(r.lit - 2 / 3) < 0.01 ? ok('playing uses up light') : fail(`${name}: light is ${r.lit} after one fetch`); if (!q) r.waits ? ok('one meal and one fetch do not make a day') : fail(`${name}: a day counted too soon`); r.back ? ok('the stand calls the orb back') : fail(`${name}: the orb did not come back to the stand`); r.fetched ? ok('fetches the orb') : fail(`${name}: did not bring the orb back`);
           const line = `ship: ${Math.round(r.tris / 1000)}k tris, ${r.calls} draws (budget ${XENO_BUDGET.tris / 1000}k, ${XENO_BUDGET.calls})`; if (r.tris > XENO_BUDGET.tris || r.calls > XENO_BUDGET.calls) fail(line); else ok(line);
           r.jerk < 60 ? ok(`moves smoothly (${Math.round(r.jerk)} degrees a frame at most)`) : fail(`${name}: a leg jumps ${r.jerk} degrees in one frame during '${r.odd}'`);
           if (q) r.saved ? fail(`${name}: test flag wrote saves`) : ok('test flags save nothing');
