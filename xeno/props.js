@@ -53,7 +53,7 @@ export function fruit(food) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLeaf; varying float vLeaf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = aLeaf;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLeaf;')
       .replace('#include <map_fragment>', '#include <map_fragment>\nif (vLeaf > .01) diffuseColor.rgb = mix(vec3(.03, .16, .1), vec3(.32, .5, .12), vLeaf);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vLeaf < .01) { float core = clamp(dot(normal, normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += diffuseColor.rgb * sampledDiffuseColor.a * (.35 + .85 * core); }');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vLeaf < .01) { float core = clamp(dot(normal, normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += diffuseColor.rgb * sampledDiffuseColor.a * (.55 + 1.1 * core); }');
   };
   return made[food] = { geometry, material };
 }
