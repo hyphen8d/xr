@@ -29,7 +29,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
 // Change the number of parts here and in .github/workflows/check.yml together (a mismatch fails).
 const PARTS = [
   ['stomp/', 'stomp/?sb=1'],
-  ['hub', 'stomp/?boss=1', 'stomp/?lvl=5', 'robot/?touch=1&short=1'],
+  ['hub', 'stomp/?boss=1', 'stomp/?lvl=5', 'robot/?touch=1&short=1', 'xeno/ nest'],
   ['stomp/?touch=1', 'stomp/?news=1', 'robot/?bolts=500', 'xeno/ maker'],
   ['stomp/?paper=1', 'pond/', 'pond/?fast=1', 'xeno/ dev'],
   ['pond/?unlock=1&season=night&rain=1', 'pond/?phone=1', 'robot/', 'xeno/ bunk'],
@@ -338,6 +338,21 @@ function check(name, t) {
       check(name, t); await t.page.close();
     }
 
+    if (mine('xeno/ nest')) {
+      // Xeno's nest fits the biggest Xeno he can have: it sleeps in it curled up, wakes and jumps out, and a ball thrown in is tossed back out
+      const name = 'xeno/ nest'; console.log(name); const t = await open(browser, base, 'xeno/?stage=3&days=40');
+      try {
+        await t.page.waitForFunction(() => window.__xeno && window.__xeno.ready, null, { timeout: 60000 }); await t.page.evaluate(() => __xeno.renderer.setAnimationLoop(null)); await t.page.click('#btnScreen');
+        const r = await t.page.evaluate(async () => {
+          const { NEST } = await import('./nest.js'), X = window.__xeno, R = X.rig, v = new X.THREE.Vector3(), out = { size: R.size, reach: 0 }, run = (s, until) => { for (let i = 0; i < s * 30; i++) { X.step(1 / 30); if (until?.()) return true; } return !until; }, off = (p) => Math.hypot(p.x - NEST.x, p.z - NEST.z);
+          run(1); out.state = X.state; for (let i = 0; i < R.skin.geometry.attributes.position.count; i += 5) out.reach = Math.max(out.reach, off(R.skin.getVertexPosition(i, v).applyMatrix4(R.skin.matrixWorld))); out.rim = NEST.rim;
+          out.home = run(15, () => X.state === 'home' && R.pos.y < 0.02 && off(R.pos) > NEST.rim + 0.5); const o = X.things.orb; o.state = 'free'; o.t = 0; o.pos.set(NEST.x, 0.8, NEST.z); o.vel.set(0, 0, 0); out.tossed = run(8, () => off(o.pos) > NEST.rim && o.pos.y < 0.3); return out;
+        });
+        r.state === 'sleep' && r.size > 0.89 && r.reach < r.rim ? ok('a full-grown Xeno sleeps curled up inside its nest') : fail(`${name}: asleep it does not fit ${JSON.stringify(r)}`);
+        r.home && r.tossed ? ok('it jumps out when it wakes, and the nest tosses a ball back out') : fail(`${name}: ${JSON.stringify(r)}`);
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t); await t.page.close();
+    }
     if (mine('xeno/ dev')) {
       // Xeno's dev mode: changes anything on its own save; the real save only by its own reset, which can be undone
       const name = 'xeno/ dev'; console.log(name); const real = { 'xeno:schema': '2', 'xeno:pet': JSON.stringify({ born: 1, stage: 3, together: 12, counted: '', light: null, foundOn: '', crystals: 9, meals: ['blue'], fav: 'chin', favFound: true, fetches: 9, day: '2026-12-20', days: 2, dayPet: 0, dayFetch: 0, seen: 1 }), 'xeno:own': JSON.stringify({ spent: 5, job: 1, items: ['cap'], worn: { hat: 'cap' }, toys: ['disc'] }) };

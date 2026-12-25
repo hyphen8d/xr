@@ -7,10 +7,11 @@
 //   solids.round(from, to, room, out)   true when the bunk is in between: out is the corner to go to first. room: how far to stay off it
 import * as THREE from 'three';
 import { BUNK } from './bunkplaces.js';
+import { NEST as BED } from './nest.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-export const NEST = V(-2.8, 0, -3.6), GATE = V(2.8, 0, 2.75).normalize(); // GATE: from the nest toward the pad
-const RIM = 1.36, HIGH = 0.56, BOWL = 0.12, OUT = V().copy(NEST).addScaledVector(GATE, 2.15); // OUT: where a tossed toy comes down
+export const NEST = V(BED.x, 0, BED.z), GATE = V(Math.cos(BED.angle), 0, Math.sin(BED.angle)); // GATE: from the nest toward the pad
+const RIM = BED.rim, HIGH = BED.high, BOWL = BED.y + 0.03, OUT = V().copy(NEST).addScaledVector(GATE, RIM + 0.8); // OUT: where a tossed toy comes down
 const FIXED = [{ x: -4.93, z: -6.5, r: 0.5, h: 2.5 }, { x: 1.13, z: 3.9, r: 0.85, h: 0.4 }, ...[-0.62, 0, 0.62].map(d => ({ x: BUNK.x + Math.cos(BUNK.turn) * d, z: BUNK.z - Math.sin(BUNK.turn) * d, r: 0.48, h: 0.56, long: true }))]; // the lantern tree, the cushions in the corner, the bunk
 
 export function createSolids({ things, snd, motes }) {
@@ -41,7 +42,7 @@ export function createSolids({ things, snd, motes }) {
   function toy(o) {
     board(o); for (const s of list()) off(o, s); const v = o.vel, x = o.pos.x - NEST.x, z = o.pos.z - NEST.z, d = Math.hypot(x, z) || 0.01; if (d > RIM + o.r || o.pos.y > HIGH + o.r) return;
     if (d > RIM - 0.1 && v.x * x + v.z * z < 0 && o.pos.y < HIGH) { n.set(x / d, 0, z / d); const k = v.dot(n); knock(o, -k); v.addScaledVector(n, -1.6 * k); o.pos.addScaledVector(n, RIM + o.r - d); return; } // against the outside of the rope
-    if (v.y > 0 || o.pos.y > (d > 0.5 ? HIGH - 0.06 : BOWL) + o.r) return; // the pillows and the rope are higher than the middle
+    if (v.y > 0 || o.pos.y > (d > RIM * 0.45 ? HIGH - 0.06 : BOWL) + o.r) return; // the pillows and the rope are higher than the middle
     const disc = o.toy === 'disc', far = Math.hypot(OUT.x - o.pos.x, OUT.z - o.pos.z), up = disc ? 1.15 : 1.75; let g = 1.7, T = 2; for (let i = 0; i < 4; i++) { if (disc) g = THREE.MathUtils.lerp(1.6, 0.45, Math.min(1, far / T / 1.6)); T = (up + Math.sqrt(up * up + 2 * g * o.pos.y)) / g; } // how long it will be in the air
     v.set((OUT.x - o.pos.x) / T, up, (OUT.z - o.pos.z) / T); o.curve = 0; o.touched = true; snd.play('bounce', { at: o.pos, power: 0.7 }); motes.puff(o.pos, { n: 12, color: o.color, speed: 0.4, size: 0.018, up: 0.3 });
   }

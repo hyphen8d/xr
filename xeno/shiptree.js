@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CX, CZ, R, H, D2R, TAU, CH, WIN, V, col, lerpC, mix, clamp, smooth, rnd, rr, wall } from './shipkit.js';
 import { LEAF } from './shippaint.js';
+import { NEST } from './nest.js';
 
 const { sin, cos, abs, max, min, pow, sqrt, PI } = Math;
 export const C = { plum: col(0x3a1c4c), rose: col(0xd0506e), coral: col(0xff7a58), gold: col(0xf2b04a), honey: col(0xffc27c), amber: col(0xff9a38), lilac: col(0xb58cff), moss: col(0x7f9440), sprout: col(0xc9cf6a), deep: col(0x2c4a4a), bark: col(0xb7a3b4), barkDark: col(0x5b4766), ivory: col(0xffe6c4) };
@@ -34,7 +35,7 @@ export function growTree(B, L, open) { // behind the nest, reaching out over it
   }
   const top = T(1), clusters = [];
   const bough = (from, pts, r0, n = 9) => { const P = curve([from, ...pts]); B.bark.tube(P, (v) => mix(r0, r0 * 0.28, clamp(v)), 8, 10, { ...bark(), uvs: [2, 6] }); for (let i = 0; i < n; i++) { const v = mix(0.35, 1, i / (n - 1)); clusters.push([P(v).add(V(rr(-0.35, 0.35), rr(-0.05, 0.28), rr(-0.35, 0.35))), rr(0.3, 0.5) * mix(0.75, 1.1, v)]); } return P; };
-  const O = V(NESTX, 0, NESTZ);
+  const O = V(NEST.x, 0, NEST.z);
   const b1 = bough(top, [V(-3.3, 4.15, -3.9), V(-2.0, 4.25, -3.0), V(-0.9, 3.95, -2.6)], 0.17, 10);          // out over the nest toward the pad
   const b2 = bough(T(0.86), [V(-3.4, 3.9, -6.4), V(-1.8, 4.6, -7.1), V(0.3, 4.75, -7.2), V(1.7, 4.45, -7.3)], 0.15, 10); // along the top of the window
   const b3 = bough(T(0.92), [V(-5.0, 3.9, -3.2), V(-5.3, 4.1, -1.8), V(-5.0, 3.8, -0.6)], 0.14, 8);         // along the left wall
@@ -52,7 +53,6 @@ export function growTree(B, L, open) { // behind the nest, reaching out over it
   { const at = lantern(B, L, wall(170 * D2R, 4.6, 0.75), 1.9, 0.14, C.honey, 1, 0.2); L.light(at, C.honey, 0.8); } // over the caretaker's cushions
   return { hook: b1(0.6), top, root };
 }
-export const NESTX = -2.8, NESTZ = -3.6;
 
 export function growVines(B) { // leaves trailing down over the top of the window: they throw the moving shade on the floor
   for (const [x, len] of [[-0.86, 1.9], [-0.74, 1.3], [-0.6, 0.85], [-0.46, 1.15], [-0.2, 0.55], [0.08, 0.7], [0.27, 0.45], [0.56, 0.6], [0.72, 0.9], [0.86, 1.3]]) {
