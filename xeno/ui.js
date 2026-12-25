@@ -1,0 +1,46 @@
+// Xeno: the shared look of everything he can read or press, on a screen and in the headset.
+//   COLORS          the same colors index.html has as CSS variables (--teal is the main action, --lilac other buttons, --gold rewards)
+//   text(c, s, x, y, size, color, align, wide)   one line that shrinks to fit;   wrap(c, s, x, y, size, color, wide, max)   up to max centred lines
+//   button(c, b, near)                           a button { x, y, w, h, label, look: 'teal' | 'lilac' | 'off' }
+//   createBoard({ scene, snd, buzz, spot, w, h, drop })   a standing panel for the headset, pressed with any fingertip:
+//     board.draw(paint)   paint(c, W, H, near) draws on the canvas and returns its buttons, each with press();  near = the one a finger is close to
+//     board.setEye(y)  board.show(on)  board.at(id, out)  board.update(dt, hands)
+import * as THREE from 'three';
+export const COLORS = { teal: '#4dffd2', lilac: '#cfc8ff', gold: '#ffcf87', ink: '#0c0a24', white: '#eafffa', dim: '#a79fe0', off: '#5b5490', gem: '#7fe8ff' };
+const font = (size) => `${size}px "Lilita One", system-ui, sans-serif`;
+export function text(c, s, x, y, size, color, align = 'left', wide = 760) { c.font = font(size); while (c.measureText(s).width > wide && size > 12) c.font = font(size -= 2); c.textAlign = align; c.fillStyle = color; c.fillText(s, x, y); }
+export function wrap(c, s, x, y, size, color, wide = 760, max = 2) {
+  let lines; do { c.font = font(size); lines = ['']; for (const w of s.split(' ')) { const l = lines[lines.length - 1], t = l ? l + ' ' + w : w; if (l && c.measureText(t).width > wide) lines.push(w); else lines[lines.length - 1] = t; } size -= 2; } while (lines.length > max && size > 12);
+  c.textAlign = 'center'; c.fillStyle = color; lines.forEach((l, i) => c.fillText(l, x, y + i * (size + 2) * 1.2));
+}
+export function button(c, b, near) {
+  const off = b.look === 'off'; c.fillStyle = near ? COLORS.gold : COLORS[b.look]; c.beginPath(); c.roundRect(b.x, b.y, b.w, b.h, 44); c.fill();
+  text(c, b.label, b.x + b.w / 2, b.y + b.h / 2 + 24, 68, off && !near ? '#d8d2ff' : COLORS.ink, 'center', b.w - 40);
+}
+export function gem(c, x, y, h) { c.fillStyle = COLORS.gem; c.beginPath(); for (const [i, [a, b]] of [[0, -0.5], [0.36, -0.15], [0.22, 0.5], [-0.22, 0.5], [-0.36, -0.15]].entries()) c[i ? 'lineTo' : 'moveTo'](x + a * h, y + b * h); c.fill(); }
+
+const PX = 3000; // canvas pixels per metre
+export function createBoard({ scene, snd, buzz, spot, w = 0.28, h = 0.32, drop = 0.36 }) {
+  const g = new THREE.Group(), top = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x2a2550, roughness: 0.35, metalness: 0.4 }); g.position.copy(spot); g.visible = false; scene.add(g); g.add(top);
+  const post = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.12, 0], [0.1, 0.03], [0.03, 0.09], [0.022, 0.6], [0.03, 1]].map(p => new THREE.Vector2(...p)), 20), dark); g.add(post);
+  const cv = document.createElement('canvas'), W = cv.width = Math.round(w * PX), H = cv.height = Math.round(h * PX), c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const slab = new THREE.Shape(), r = 0.03, x = w / 2 + 0.008, y = h / 2 + 0.008; slab.moveTo(-x + r, -y); slab.lineTo(x - r, -y); slab.quadraticCurveTo(x, -y, x, -y + r); slab.lineTo(x, y - r); slab.quadraticCurveTo(x, y, x - r, y); slab.lineTo(-x + r, y); slab.quadraticCurveTo(-x, y, -x, y - r); slab.lineTo(-x, -y + r); slab.quadraticCurveTo(-x, -y, -x + r, -y);
+  const back = new THREE.Mesh(new THREE.ExtrudeGeometry(slab, { depth: 0.012, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 5 }), dark); back.position.z = -0.021; top.add(back);
+  top.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false })));
+  let paint = null, buttons = [], near = null, armed = false; const a = new THREE.Vector3();
+  const redraw = () => { c.clearRect(0, 0, W, H); buttons = paint(c, W, H, near) || []; tex.needsUpdate = true; };
+  return {
+    group: g, W, H, draw(p) { paint = p; redraw(); }, show(on) { g.visible = on; armed = false; near = null; }, get buttons() { return buttons.map(b => b.id); },
+    setEye(eye) { const t = Math.max(0.5, eye - drop); top.position.y = t; top.lookAt(0, eye, 0); post.scale.y = t - 0.06; },
+    at(id, out) { const b = buttons.find(b => b.id === id); return b ? top.localToWorld(out.set((b.x + b.w / 2) / PX - w / 2, h / 2 - (b.y + b.h / 2) / PX, 0)) : null; }, // the middle of a button
+    update(dt, hands) {
+      if (!g.visible || !paint) return; let d = 9, bd = 0.07, b = null, who = null; top.updateWorldMatrix(true, false); // d: the finger closest to the panel;  b: the button with a finger closest to it
+      for (const q of hands) if (q.on && !q.holding) for (const p of [q.tip, ...q.points]) {
+        top.worldToLocal(a.copy(p)); if (Math.abs(a.x) > w / 2 + 0.01 || Math.abs(a.y) > h / 2 + 0.01 || a.z < -0.06) continue; d = Math.min(d, a.z); if (a.z >= bd) continue;
+        const px = (a.x + w / 2) * PX, py = (h / 2 - a.y) * PX, hit = buttons.find(b => px > b.x - 14 && px < b.x + b.w + 14 && py > b.y - 14 && py < b.y + b.h + 14); if (hit) { bd = a.z; b = hit; who = q; }
+      }
+      const id = b?.id || null; if (id !== near) { near = id; redraw(); }
+      if (d > 0.035) armed = true; else if (b && bd < 0.014 && armed) { armed = false; snd.play('button', { at: top.position }); buzz(who, 0.6, 40); b.press(); } // he has to pull back before it counts again
+    },
+  };
+}

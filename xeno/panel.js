@@ -1,34 +1,28 @@
-// Xeno: a small standing panel on his left, only in the headset: who Xeno is now, days together, what makes today count, and a sound switch.
-// On a screen the page's own bar at the top shows this instead.
-//   const panel = createPanel({ scene, snd, buzz, onSound })
-//   panel.setEye(y)   panel.show(on)   panel.set({ name, day, p, pet, play, muted })   panel.update(dt, hands)
+// Xeno: the menu in the headset, a small standing panel on his left: who Xeno is now, what makes today count, Help and Sound.
+// On a screen menu.js shows the same things.
+//   const panel = createPanel({ scene, snd, buzz, onSound, cards })     cards() = the Help cards for right now
+//   panel.setEye(y)   panel.show(on)   panel.set(info)   panel.open('home' | 'help')   panel.at(button id, out)   panel.update(dt, hands)
 import * as THREE from 'three';
-const W = 0.2, H = 0.2, SPOT = new THREE.Vector3(-0.7, 0, -0.22), BTN = { y: -0.064, h: 0.062 }; // the switch: middle and height, from the panel's middle
+import { COLORS as C, button, createBoard, gem, text, wrap } from './ui.js';
+import { picture } from './help.js';
 
-export function createPanel({ scene, snd, buzz, onSound }) {
-  const g = new THREE.Group(), top = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x2a2550, roughness: 0.35, metalness: 0.4 }); g.position.copy(SPOT); g.visible = false; scene.add(g); g.add(top);
-  const post = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.12, 0], [0.1, 0.03], [0.03, 0.09], [0.022, 0.6], [0.03, 1]].map(p => new THREE.Vector2(...p)), 20), dark); g.add(post);
-  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const slab = new THREE.Shape(), r = 0.03, w = W / 2 + 0.008, h = H / 2 + 0.008; slab.moveTo(-w + r, -h); slab.lineTo(w - r, -h); slab.quadraticCurveTo(w, -h, w, -h + r); slab.lineTo(w, h - r); slab.quadraticCurveTo(w, h, w - r, h); slab.lineTo(-w + r, h); slab.quadraticCurveTo(-w, h, -w, h - r); slab.lineTo(-w, -h + r); slab.quadraticCurveTo(-w, -h, -w + r, -h);
-  const back = new THREE.Mesh(new THREE.ExtrudeGeometry(slab, { depth: 0.012, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 5 }), dark); back.position.z = -0.018; top.add(back);
-  top.add(new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex, transparent: true })));
-  let was = '', S = null, near = false, armed = false; const a = new THREE.Vector3();
-  const text = (s, x, y, size, color, align = 'left', wide = 440) => { c.font = `${size}px "Lilita One", system-ui, sans-serif`; while (c.measureText(s).width > wide) c.font = `${size -= 2}px "Lilita One", system-ui, sans-serif`; c.textAlign = align; c.fillStyle = color; c.fillText(s, x, y); };
-  function draw() {
-    c.clearRect(0, 0, 512, 512); text(S.name, 36, 78, 66, '#4dffd2'); text(S.day, 36, 132, 40, '#ffcf87');
-    c.fillStyle = 'rgba(207,200,255,.25)'; c.beginPath(); c.roundRect(36, 154, 440, 20, 10); c.fill(); if (S.p > 0.02) { c.fillStyle = '#4dffd2'; c.beginPath(); c.roundRect(36, 154, 440 * S.p, 20, 10); c.fill(); }
-    if (S.pet !== undefined) for (const [i, [s, done]] of [['Stroke Xeno Today', S.pet], ['Play Fetch Today', S.play]].entries()) { const y = 226 + i * 54; c.strokeStyle = c.fillStyle = done ? '#4dffd2' : '#8d86c8'; c.lineWidth = 5; c.beginPath(); c.arc(54, y - 12, 15, 0, 7); done ? c.fill() : c.stroke(); text(s, 86, y, 36, done ? '#eafffa' : '#cfc8ff', 'left', 390); }
-    const y = 256 - (BTN.y / H) * 512, k = BTN.h / H * 512; c.fillStyle = near ? '#ffcf87' : S.muted ? '#5b5490' : '#cfc8ff'; c.beginPath(); c.roundRect(36, y - k / 2 + 8, 440, k - 16, 34); c.fill(); text(S.muted ? 'Sound Off' : 'Sound On', 256, y + 18, 52, S.muted && !near ? '#d8d2ff' : '#0c0a24', 'center'); tex.needsUpdate = true;
-  }
-  return {
-    group: g, setEye(y) { const t = Math.max(0.5, y - 0.4); top.position.y = t; top.lookAt(0, y, 0); post.scale.y = t - 0.06; },
-    show(on) { g.visible = on; }, set(o) { const k = JSON.stringify(o); if (k === was) return; was = k; S = o; draw(); },
-    at: (out) => top.localToWorld(out.set(0, BTN.y, 0)), // the middle of the switch
-    update(dt, hands) { // press it with any fingertip
-      if (!g.visible || !S) return; let d = 9, who = null; top.updateWorldMatrix(true, false);
-      for (const h of hands) if (h.on && !h.holding) for (const p of [h.tip, ...h.points]) { top.worldToLocal(a.copy(p)); if (Math.abs(a.x) < W / 2 && Math.abs(a.y - BTN.y) < BTN.h / 2 + 0.008 && a.z > -0.06 && a.z < d) { d = a.z; who = h; } }
-      const n = d < 0.07; if (n !== near) { near = n; draw(); }
-      if (d > 0.035) armed = true; else if (d < 0.014 && armed) { armed = false; snd.play('button', { at: top.position }); buzz(who, 0.6, 40); onSound(); } // he has to pull back before it counts again
-    },
+export function createPanel({ scene, snd, buzz, onSound, cards }) {
+  const board = createBoard({ scene, snd, buzz, spot: new THREE.Vector3(-0.73, 0, -0.1) }); let was = '', S = null, page = 'home', list = [], i = 0;
+  const home = (c, W, H, near) => {
+    text(c, S.name, 48, 112, 92, C.teal, 'left', 540); text(c, S.day, 48, 176, 48, C.gold); if (S.crystals !== undefined) { text(c, String(S.crystals), W - 48, 104, 64, '#bff6ff', 'right'); gem(c, W - 78 - c.measureText(String(S.crystals)).width, 82, 58); }
+    c.fillStyle = 'rgba(207,200,255,.25)'; c.beginPath(); c.roundRect(48, 206, W - 96, 26, 13); c.fill(); if (S.p > 0.02) { c.fillStyle = C.teal; c.beginPath(); c.roundRect(48, 206, (W - 96) * S.p, 26, 13); c.fill(); }
+    S.tasks.forEach(([s, done], n) => { const y = 304 + n * 66; c.strokeStyle = c.fillStyle = done ? C.teal : '#8d86c8'; c.lineWidth = 6; c.beginPath(); c.arc(70, y - 15, 20, 0, 7); done ? c.fill() : c.stroke(); if (done) { c.strokeStyle = C.ink; c.beginPath(); c.moveTo(60, y - 15); c.lineTo(68, y - 7); c.lineTo(81, y - 23); c.stroke(); } text(c, s, 110, y, 46, done ? C.white : C.lilac, 'left', W - 158); });
+    if (S.line) text(c, S.line, 48, 440, 42, C.gold, 'left', W - 96);
+    const b = [{ id: 'help', x: 48, y: 500, w: W - 96, h: 190, label: 'Help', look: 'teal', press: () => open('help') }, { id: 'sound', x: 48, y: 722, w: W - 96, h: 190, label: S.muted ? 'Sound Off' : 'Sound On', look: S.muted ? 'off' : 'lilac', press: onSound }]; for (const o of b) button(c, o, near === o.id); return b;
   };
+  const help = (c, W, H, near) => {
+    const k = list[i], p = picture(k.id, () => page === 'help' && draw()), w = W - 60, h = Math.round(w * 0.6); c.save(); c.beginPath(); c.roundRect(30, 30, w, h, 40); c.fillStyle = '#1b1745'; c.fill(); c.clip(); if (p.complete && p.naturalWidth) c.drawImage(p, 30, 30, w, h); c.restore();
+    if (k.tag) { c.font = '38px "Lilita One", system-ui, sans-serif'; const tw = c.measureText(k.tag).width; c.fillStyle = k.done ? C.teal : C.gold; c.beginPath(); c.roundRect(52, 52, tw + 48, 60, 30); c.fill(); text(c, k.tag, 76, 95, 38, C.ink); }
+    text(c, k.title, W / 2, h + 110, 72, C.white, 'center'); wrap(c, k.text, W / 2, h + 168, 42, C.lilac, W - 100, 2);
+    const go = (d) => () => { i = (i + d + list.length) % list.length; draw(); }, one = list.length < 2, y = H - 178, b = [{ id: 'back', x: 230, y, w: W - 460, h: 150, label: 'Back', look: 'lilac', press: () => open('home') }]; if (!one) b.push({ id: 'prev', x: 30, y, w: 176, h: 150, label: '◀', look: 'teal', press: go(-1) }, { id: 'next', x: W - 206, y, w: 176, h: 150, label: '▶', look: 'teal', press: go(1) }); for (const o of b) button(c, o, near === o.id);
+    return b;
+  };
+  function draw() { if (S) board.draw(page === 'help' ? help : home); }
+  function open(p) { page = p; if (p === 'help') { list = cards(); i = 0; list.forEach(k => picture(k.id)); } draw(); }
+  return { group: board.group, setEye: board.setEye, at: board.at, update: board.update, open, get page() { return page; }, get card() { return page === 'help' ? list[i].id : null; }, show(on) { board.show(on); if (on) open('home'); }, set(o) { const k = JSON.stringify(o); if (k === was) return; was = k; S = o; if (page === 'home') draw(); } };
 }
