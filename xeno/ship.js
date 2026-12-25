@@ -41,7 +41,7 @@ export function createShip({ scene, renderer }) {
   reseed(7);
   const group = new THREE.Group(); group.name = 'xeno-ship';
   const aniso = min(4, renderer.capabilities.getMaxAnisotropy());
-  const U = { uTime: { value: 0 }, uGrow: { value: 0 }, uFlare: { value: 0 }, uTouch: { value: 0 }, uGlyph: { value: 0.25 }, uLamp: { value: [0.14, 0.14, 0.14, 0.14] }, uCalm: { value: 0 }, uJoy: { value: 0 }, uSunK: { value: 1 }, uBake: { value: 1 }, uMood: { value: new THREE.Vector2() }, uMoodAt: { value: V(2.1, 1.3, -4.7) },
+  const U = { uTime: { value: 0 }, uGrow: { value: 0 }, uFlare: { value: 0 }, uTouch: { value: 0 }, uGlyph: { value: 0.25 }, uLamp: { value: [0.14, 0.14, 0.14, 0.14] }, uCalm: { value: 0 }, uJoy: { value: 0 }, uSunK: { value: 1 }, uBake: { value: 1 }, uMood: { value: 0 },
     uLeaves: { value: leafShade() }, uAct: { value: Array.from({ length: ACTORS }, () => new THREE.Vector4(0, -9, 0, 0)) } };
   const W = new Build(), H1 = new Build(), K = new Build(), P = new Build(), G = new Build(), F = new Build(), D = new Build(), DK = new Build(), DG = new Build(), T = new Build(), Q = new Build(); P.plain = LEAF.plain;
   const halos = [], baked = [], L = {
@@ -214,12 +214,11 @@ export function createShip({ scene, renderer }) {
   const sun = V(0.78, 0.45, 0.4).normalize();
   const pr = 10.5, pp = dirOf(8, 11).multiplyScalar(62).add(eye);
   const planetMat = (map, rimC, spin) => new THREE.ShaderMaterial({
-    uniforms: { uTime: U.uTime, map: { value: map }, uSun: { value: sun }, uRim: { value: rimC }, uFlash: { value: 0 }, uSpin: { value: spin } },
+    uniforms: { uTime: U.uTime, map: { value: map }, uSun: { value: sun }, uRim: { value: rimC }, uSpin: { value: spin } },
     vertexShader: 'varying vec2 vU; varying vec3 vN, vW; void main() { vU = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform sampler2D map; uniform vec3 uSun, uRim; uniform float uTime, uSpin, uFlash; varying vec2 vU; varying vec3 vN, vW;
+    fragmentShader: `uniform sampler2D map; uniform vec3 uSun, uRim; uniform float uTime, uSpin; varying vec2 vU; varying vec3 vN, vW;
       void main() { vec3 n = normalize(vN); float l = dot(n, uSun), f = 1. - max(0., dot(n, normalize(cameraPosition - vW)));
         vec3 c = texture2D(map, vec2(vU.x + uTime * uSpin, vU.y)).rgb * (.02 + 1.5 * smoothstep(-.12, .9, l)) + uRim * pow(f, 3.) * smoothstep(-.35, .5, l) * 1.3;
-        c = mix(c, vec3(1.5, 1.7, 2.) * (.35 + .65 * smoothstep(-.6, .9, l)), uFlash);
         gl_FragColor = vec4(c, 1.); ${OUT} }`,
   });
   const ptex = planetTexture();
@@ -266,7 +265,7 @@ export function createShip({ scene, renderer }) {
 
   /* controls */
   let growT = 0, stageN = 0, flash = 0, flare = 0, touch = 0, hover = 0, over = 0, calm = 0, joy = 0, hush = 0; const lampLv = U.uLamp.value, sun0 = rimL.intensity, lastHand = [V(), V()];
-  const now = { pos: V(0, -9, 0), size: 0.3, speed: 0, joy: 0, asleep: false, hand: null, fast: [], head: V(0, 1.4, 0), glow: null }, act = U.uAct.value, mood = { ember: 0, tide: 0, flicker: 0, at: U.uMoodAt.value }, hemi0 = hemi.color.clone(), key0 = key.color.clone(), WARM = col(0xff9a5c), DEEP = col(0x5aa0ff);
+  const now = { pos: V(0, -9, 0), size: 0.3, speed: 0, joy: 0, asleep: false, hand: null, fast: [], head: V(0, 1.4, 0), glow: null }, act = U.uAct.value, mood = { tide: 0 }, hemi0 = hemi.color.clone(), key0 = key.color.clone(), DEEP = col(0x5aa0ff);
   return {
     group, env, giant, drifters,
     lights: { hemi, key, rim: rimL },
@@ -288,7 +287,7 @@ export function createShip({ scene, renderer }) {
       U.uGrow.value += (growT - U.uGrow.value) * ease(3); for (let i = 0; i < 4; i++) lampLv[i] += ((i < stageN ? 1 : 0.14) - lampLv[i]) * ease(2.5);
       flash = max(0, flash - dt / 4); flare = max(0, flare - dt / 1.6); U.uFlare.value = 2.5 * flare * flare; touch = max(0, touch - dt / 3); U.uTouch.value = smooth(0, 0.45, touch); hover += (over - hover) * ease(8); U.uGlyph.value = 0.25 + 1.4 * flash * flash + 0.5 * hover; // a new lamp also wakes the door's glyphs for a moment
       calm += ((now.asleep ? 1 : 0) - calm) * ease(0.6); joy += (now.joy - joy) * ease(1.5); U.uCalm.value = calm; U.uJoy.value = joy * (1 - calm); // when Xeno sleeps, the window dims itself
-      hush += ((now.lit || 0) - hush) * ease(1.1); const cozy = 1 - 0.42 * mood.ember - 0.34 * mood.tide, low = (1 - 0.55 * calm) * (1 - 0.42 * hush) * cozy; U.uSunK.value = (1 - 0.5 * calm) * (1 - 0.6 * hush) * (1 - 0.5 * mood.ember - 0.62 * mood.tide); U.uMood.value.set(mood.ember * (1 + mood.flicker), mood.tide).multiplyScalar(1 - 0.35 * hush); U.uBake.value = low; rimL.intensity = sun0 * (1 - 0.7 * calm) * (1 - 0.55 * hush) * (1 - 0.45 * mood.ember - 0.55 * mood.tide); hemi.color.copy(hemi0).lerp(WARM, 0.75 * mood.ember).lerp(DEEP, 0.7 * mood.tide); key.color.copy(key0).lerp(WARM, 0.35 * mood.ember).lerp(DEEP, 0.4 * mood.tide); hemi.intensity = 1.1 * low; key.intensity = 1.25 * low * (1 + 0.45 * (1 - cozy)); /* its face stays clear */ sky.material.color.setScalar((1.05 - 0.55 * calm) * (1 - 0.25 * hush)); // and when it is full of light, the room makes way for it
+      hush += ((now.lit || 0) - hush) * ease(1.1); const cozy = 1 - 0.34 * mood.tide, low = (1 - 0.55 * calm) * (1 - 0.42 * hush) * cozy; U.uSunK.value = (1 - 0.5 * calm) * (1 - 0.6 * hush) * (1 - 0.62 * mood.tide); U.uMood.value = mood.tide * (1 - 0.35 * hush); U.uBake.value = low; rimL.intensity = sun0 * (1 - 0.7 * calm) * (1 - 0.55 * hush) * (1 - 0.55 * mood.tide); hemi.color.copy(hemi0).lerp(DEEP, 0.7 * mood.tide); key.color.copy(key0).lerp(DEEP, 0.4 * mood.tide); hemi.intensity = 1.1 * low; key.intensity = 1.25 * low * (1 + 0.45 * (1 - cozy)); /* its face stays clear */ sky.material.color.setScalar((1.05 - 0.55 * calm) * (1 - 0.25 * hush)); // and when it is full of light, the room makes way for it
       mobile.rotation.y = time * 0.16; mobile.rotation.z = 0.03 * sin(time * 0.7);
       drifters.update(dt, time, now); blooms.update(dt, now); giant.update(dt);
     },

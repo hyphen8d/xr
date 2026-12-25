@@ -1,4 +1,4 @@
-// Xeno: the ten things for his bunk, as small made models (craft.js), in metres, standing at their place in the bunk (bunkplaces.js).
+// Xeno: the seven things for his bunk, as small made models (craft.js), in metres, standing at their place in the bunk (bunkplaces.js).
 //   partsOf(id)     craft() parts of one of the GOODS (own.js)
 //   emptyOf(slot)   craft() parts for a place with nothing in it, [] when bare furniture says it all
 //   keepsake(job)   craft() parts of the little reminder of a finished Mission, about 8 cm, standing on y = 0
@@ -41,11 +41,6 @@ function blossom(f, r, turn, color) { // five round petals lying flat;  f(a, b, 
 const lying = (x, s, h) => { const p = mossAt(x, s); p.y = max(p.y, s < 0.8 ? bedAt(x, p.z) + 0.004 : -9); return s < 0.84 ? p.add(V(0, h, 0)) : p.add(V(0, 0, h)); }; // on the moss, or on the mattress just past its ends
 const leaf = (x, s, dx, ds, l) => { const W = [0.45, 0.88, 1, 0.8, 0.12], T = [0, 0.3, 0.6, 0.86, 1], g = sheet(2, 4, (u, v) => { const k = Math.round(clamp(v, 0, 1) * 4), w = (u - 0.5) * l * 0.8 * W[k], t = T[k] * l; return lying(x + dx * t + ds * w, s + ds * t - dx * w, 0.005 + 0.006 * sin(T[k] * PI) - 0.004 * abs(u * 2 - 1)); }), n = g.attributes.normal, y = s < 0.84 ? 0.95 : 0.3; for (let i = 0; i < n.count; i++) n.setXYZ(i, -dx * 0.25, -y, -Math.sqrt(1 - y * y)); return g; }; // small and round-ended, lit like the moss it grows from (sheets face down, and are seen from behind)
 
-function dialFace(seg) { // brass round a dark face, notched like a clock
-  const face = (g) => g.rotateX(PI / 2), parts = [[face(lathe([[0.128, 0], [0.148, 0.012], [0.142, 0.032], [0.124, 0.036], [0.118, 0.018]], seg)), BRASS, 0.12], [face(lathe([[0.122, 0.018], [0.07, 0.022], [0, 0.022]], seg)), DARK, 0.03]];
-  for (let i = 0; i < 4; i++) { const q = i * PI / 2; parts.push([at(gem(0.012), [sin(q) * 0.133, cos(q) * 0.133, 0.038]), GOLD, 0.9]); } return parts;
-}
-
 const MODELS = {
   quilt() { // patches of night and plum, puffed between the seams, gold stars sewn on
     const NX = 9, NS = 7, LEN = 1.12, X = (u) => HEAD + FOLD + u * (FOOT - HEAD - FOLD), f = (u, v) => { const px = u * NX % 1, py = v * NS % 1, puff = Math.pow(max(0, sin(clamp(px, 0, 1) * PI) * sin(clamp(py, 0, 1) * PI)), 0.5); return over(X(u), v * LEN, 0.008 + 0.024 * puff * smooth(u, 0.03, 0.14) - 0.028 * smooth(u, 0.96, 1)); }, parts = [], tones = [NAVY, PLUM, 0x3a4c96, ROSE];
@@ -62,12 +57,6 @@ const MODELS = {
     for (const [x, d] of [[HEAD, -1], [FOOT, 1]]) for (let i = 0; i < 24; i++) put(i + 3, x - d * (i % 2 ? 0.03 : 0.012), 0.03 + i / 23 * (LEN - 0.05), d, 0.3 * sin(i * 2.7), 0.05 + 0.008 * sin(i * 4));
     [...BUDS, ...HANG].forEach(([x, s], i) => parts.push(blossom((a, b, h) => lying(x + a, s + b, h), 0.026 + 0.007 * sin(i * 3), i * 1.9, PETALS[i % 3])));
     const soft = pillow(0x6f9a48, [[-0.09, 0.13, 0.034, 0], [-0.045, 0.19, 0.024, 2], [-0.1, 0.215, 0.02, 1]].map(([x, z, r, c]) => blossom((a, b, h) => V(PIL.x + x + a, pillowTop(PIL.x + x + a, PIL.z + z + b) + h * 0.7, PIL.z + z + b), r, z * 30, PETALS[c]))); soft[0][3] = KIND.moss; return [...parts, ...soft];
-  },
-  emberlamp() { // a coal that never goes out, in a lantern of brass and amber glass
-    const parts = [[lathe([[0, 0], [0.07, 0], [0.082, 0.014], [0.06, 0.03], [0.05, 0.045], [0.075, 0.056], [0, 0.058]], 16), BRASS, 0.12], [lathe([[0.076, 0.215], [0.082, 0.224], [0.05, 0.25], [0.024, 0.262], [0.02, 0.275], [0, 0.277]], 16), BRASS, 0.12], [at(hoop(0.016, 0.004, 12, 4), [0, 0.288, 0]), BRASS, 0.15], [new THREE.CylinderGeometry(0.07, 0.07, 0.16, 12, 1, true, PI / 2, PI).translate(0, 0.137, 0), 0xe8641c, 0.45]];
-    for (let i = 0; i < 6; i++) { const q = i / 6 * TAU + 0.52; parts.push([tube([[0.07, 0.055], [0.089, 0.1], [0.089, 0.165], [0.074, 0.218]].map(([r, y]) => [sin(q) * r, y, cos(q) * r]), 0.0045, 5, 4), BRASS, 0.15]); }
-    const coal = new THREE.IcosahedronGeometry(0.04, 1), p = coal.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + 0.18 * sin(p.getX(i) * 190 + 1) * cos(p.getY(i) * 160 + p.getZ(i) * 120); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.9, p.getZ(i) * k); } coal.computeVertexNormals();
-    parts.push([at(coal, [0, 0.105, 0]), (x, y) => new THREE.Color(0xd8330c).lerp(new THREE.Color(0xffd060), clamp((y - 0.08) * 13, 0, 1)), 1], [at(cone(0, 0.017, 0.055, 6), [0.004, 0.158, 0]), 0xffb52e, 0.9], [at(cone(0, 0.011, 0.034, 5), [-0.022, 0.145, 0.01], [0, 0, 0.25]), 0xff7a1a, 0.9]); return parts;
   },
   tidelamp() { // a small sea in a glass ball, one wave always about to break
     const R = 0.092, Y = 0.15, top = (x) => 0.012 + 0.02 * sin(x * 42 - 0.6), sea = lathe([[0, -0.9], [0.44, -0.89], [0.75, -0.66], [0.94, -0.33], [0.99, 0]].map(([r, y]) => [r * R * 0.96, y * R * 0.96]), 16), p = sea.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > -0.001) p.setY(i, top(p.getX(i))); sea.computeVertexNormals();
@@ -101,15 +90,6 @@ const MODELS = {
     const L = [0.0, 0.178, 0.05], tip = [0.32, 0, 0], put = (g) => at(g.rotateX(PI / 2), L, tip); parts.push([at(new THREE.BoxGeometry(0.05, 0.028, 0.036), [0, 0.158, 0.018]), BRASS, 0.12], [tube([[0, 0.17, 0.02], [0, 0.2, 0.012], [0, 0.198, 0.03]], 0.007, 6, 5), BRASS, 0.12]);
     parts.push([put(lathe([[0, -0.03], [0.03, -0.03], [0.034, -0.012], [0.03, -0.006], [0.036, 0.018], [0.046, 0.024], [0.046, 0.033], [0.038, 0.034], [0.036, 0.024]], 18)), BRASS, 0.12], [put(new THREE.SphereGeometry(0.05, 14, 3, 0, TAU, 0, 0.8).translate(0, -0.013, 0)), 0x2f7fb0, 0.55], [at(ball(0.006, 6, 4), [-0.014, 0.182, 0.088]), 0xffffff, 1], [put(flat(0.0325, 0.0035, 18, 4).translate(0, -0.009, 0)), PLUM, 0.05]); parts.push([at(ball(0.009, 7, 5), [0.036, 0.208, 0.036]), 0xe2705a, 0.6]); return parts;
   },
-  comets() { // a comet laid in gems, its tail sweeping round the face
-    const parts = dialFace(24); parts.push([at(star(0.036), [0.045, 0.04, 0.032], [0, 0, 0.3]), 0xfff2b0, 1], [at(gem(0.019), [0.045, 0.04, 0.034], [0, 0, 0], [1, 1, 0.6]), 0xffffff, 1.2]);
-    for (let row = 0; row < 3; row++) for (let i = 0; i < 7 - abs(row - 1) * 2; i++) { const q = 0.55 - (i + 0.8) * 0.4, r = 0.062 + (row - 1) * 0.021 * (0.6 + i * 0.12), s = 0.0115 - i * 0.0011; parts.push([at(gem(s), [cos(q + 0.17) * r - 0.004, sin(q + 0.17) * r - 0.002, 0.026], [0, 0, q], [0.8, 1.5, 0.6]), [0x9a7dff, 0x7fe8ff, 0xffb3d1][row], 0.9]); }
-    for (const [x, y] of [[-0.05, 0.07], [-0.082, 0.03], [-0.03, 0.02], [0.005, 0.088]]) parts.push([at(gem(0.0045), [x, y, 0.025]), CREAM, 0.9]); return parts;
-  },
-  icemoon() { // a small frozen world, set in the middle
-    const parts = dialFace(24), g = ball(0.06, 14, 9); parts.push([at(g, [0, 0, 0.03], [0.3, 0, 0.35], [1, 1, 0.85]), (x, y, z) => { const n = sin(x * 90 + y * 40) * sin(y * 120 - x * 30 + z * 60); return new THREE.Color(0x6fb4e6).lerp(new THREE.Color(0xf4fdff), clamp(0.55 + n * 0.45 + y * 5, 0, 1)); }, 0.25]);
-    parts.push([at(hoop(0.088, 0.0045, 24, 3).scale(1, 0.34, 1), [0, 0, 0.05], [0.25, 0, 0.35]), 0xd8f4ff, 0.7]); for (let i = 0; i < 6; i++) { const q = i / 6 * TAU + 0.52; parts.push([at(gem(0.0085), [sin(q) * 0.1, cos(q) * 0.1, 0.026], [0, 0, -q], [0.6, 1.6, 0.6]), 0xa8e6ff, 0.8]); } return parts;
-  },
 };
 export const partsOf = (id) => MODELS[id]();
 
@@ -126,10 +106,6 @@ const EMPTY = {
   hook: () => [[at(hoop(0.011, 0.0025, 10, 4), [0, -0.011, 0]), BRASS, 0.15]],
   frame() { // the dark board, with corners that would hold a picture
     const parts = [[at(new THREE.PlaneGeometry(0.34, 0.26), [0, 0, 0.006]), 0x1d1a3a, 0.02, KIND.leather]]; for (const x of [-1, 1]) for (const y of [-1, 1]) { const g = new THREE.BufferGeometry(), t = 0.034; g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -x * t, 0, 0, 0, -y * t, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); parts.push([g.translate(x * 0.152, y * 0.112, 0.012), CREAM, 0.05]); } return parts;
-  },
-  dial() { // a big slot in the middle and a ring of little ones, all empty
-    const parts = [[lathe([[0.128, 0], [0.148, 0.02], [0.118, 0.026]], 16).rotateX(PI / 2), BRASS, 0.12], [at(new THREE.CircleGeometry(0.124, 16), [0, 0, 0.02]), DARK, 0.03]];
-    for (let i = 0; i < 6; i++) { const q = (i - 1) / 5 * TAU, x = i ? sin(q) * 0.08 : 0, y = i ? cos(q) * 0.08 : 0, r = i ? 0.0165 : 0.034, n = i ? 7 : 14; parts.push([at(new THREE.RingGeometry(r, r * 1.25, n, 1), [x, y, 0.0225]), BRASS, 0.2], [at(new THREE.CircleGeometry(r, n), [x, y, 0.022]), 0x07051a]); } return parts;
   },
 };
 export const emptyOf = (slot) => EMPTY[slot]();

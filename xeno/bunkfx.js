@@ -1,8 +1,7 @@
-// Xeno: what the things in his bunk do to the room: lamp light, the sky outside, music, chimes, fireflies and flowers. Anything that is off
+// Xeno: what the things in his bunk do to the room: lamp light, music, chimes, fireflies and flowers. Anything that is off
 // draws nothing.
 //   const fx = createBunkFx({ scene, ship, motes, snd })
-//   fx.lamp('emberlamp' | 'tidelamp' | null)    the whole room follows within two seconds;  fx.lampAt  a Vector3: where the lamp stands
-//   fx.sky('comets' | 'icemoon' | null)         fx.comet()  one burst now
+//   fx.lamp('tidelamp' | null)                  the whole room follows within two seconds
 //   fx.chime(at, power)                         a few notes, power 0..1
 //   fx.tunes.play(i, at) .stop() .playing .beat  TUNES[i], round and round;  playing: -1 = none;  beat: 1 on the beat, then falling to 0
 //   fx.flies(on, at)                            out of the jar at 'at' and home again;  fx.flies.list  [{ p }], fx.flies.out  are any out?
@@ -11,7 +10,7 @@
 //   fx.flower(k, spots)                         k 0..1 opens a flower at each spot (world positions, a new array when they move)
 //   fx.update(dt, time)
 import * as THREE from 'three';
-import { canvas, clamp, D2R, fbm, noise, smooth } from './shipkit.js';
+import { canvas, clamp, smooth } from './shipkit.js';
 
 const { sin, cos, min, max, abs, PI } = Math, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = (a, b) => a + Math.random() * (b - a);
 
@@ -30,48 +29,13 @@ function score(t) { // [{ at: seconds, p: pitch, v: how loud }] in order, and ho
   t.under.split(',').forEach((b, i) => b.split(' ').forEach((n, j) => { if (n !== 'r') out.push({ at: (i * t.bar + j * 2) * t.step, p: pitch(n), v: 0.4 }); })); t.notes = out.sort((a, b) => a.at - b.at); t.len = s * t.step; return t;
 }
 
-function iceTexture() { // pale ice, blue cracks that run into each other, frost thicker toward the poles
-  const W = 512, H = 256, c = canvas(W, H), g = c.getContext('2d'), im = g.createImageData(W, H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const u = x / W * 8, v = y / H * 4, w = fbm(u * 2, v * 2, 4, 16), a = abs(fbm(u + w * 1.2, v + w * 1.2, 4, 8) - 0.47), b = abs(fbm(u * 3 + 5, v * 3 + w, 3, 24) - 0.44), crack = smooth(0.022, 0, a) * 0.85 + smooth(0.012, 0, b) * 0.45, plain = smooth(0.4, 0.62, fbm(u + 3, v + 9, 4, 8)), pole = smooth(0.55, 0.95, abs(y / H - 0.5) * 2 + (w - 0.5) * 0.5), k = (y * W + x) * 4, n = 0.9 + 0.2 * noise(x / 3, y / 3);
-    const lit = [[196, 222, 240], [112, 164, 208], [30, 92, 160], [246, 252, 255]], at = (i) => { let q = lit[0][i] + (lit[1][i] - lit[0][i]) * plain; q += (lit[2][i] - q) * min(1, crack); return (q + (lit[3][i] - q) * pole * 0.9) * n; };
-    for (let i = 0; i < 3; i++) im.data[k + i] = clamp(at(i), 0, 255); im.data[k + 3] = 255;
-  }
-  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t;
-}
-
-const COMETS = 12, FLIES = 14, OUT = 45, FLOWERS = 48;
+const FLIES = 14, OUT = 45, FLOWERS = 48;
 export function createBunkFx({ scene, ship, motes, snd }) {
   const a = V(), b = V(), mood = ship.mood; let T = 0;
 
   // ---------------- lamps
   let lampOn = null; const ease = (v, to, dt) => { const d = to - v; return abs(d) < 0.002 ? to : v + d * (1 - Math.exp(-dt * 2)); };
-  function lamps(dt) { mood.ember = ease(mood.ember, lampOn === 'emberlamp' ? 1 : 0, dt); mood.tide = ease(mood.tide, lampOn === 'tidelamp' ? 1 : 0, dt); mood.flicker = 0.07 * sin(T * 7.3) * sin(T * 2.1 + 1) + 0.05 * sin(T * 13.7 + 2) * sin(T * 3.3); }
-
-  // ---------------- the sky
-  let skyOn = null, comets = null, nextComet = 9, skyT = 0, cometEnd = 0, ice = null, old = null, worldK = 1, world = 'own'; const P = ship.planet.material.uniforms;
-  const turnTo = (w) => { if (w === world) return; world = w; worldK = 0; if (w === 'ice') ice ||= iceTexture(); };
-  function build() { // one flat streak each, stretched from its head back along the way it came. All the moving is done on the graphics chip
-    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); for (const [n, s] of [['aFrom', 3], ['aTo', 3], ['aWhen', 4], ['aTint', 3]]) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(COMETS * s), s));
-    comets = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } },
-      vertexShader: `attribute vec3 aFrom, aTo, aTint; attribute vec4 aWhen; uniform float uT; varying vec2 vU; varying vec3 vC; // aWhen: starts, lasts, width, length of the tail
-        void main() { float k = (uT - aWhen.x) / aWhen.y, on = step(0., k) * step(k, 1.); vU = position.xy; vC = aTint * on * smoothstep(0., .12, k) * smoothstep(1., .7, k); vec3 way = normalize(aTo - aFrom), head = mix(aFrom, aTo, k);
-          vec4 h = viewMatrix * vec4(head, 1.), t = viewMatrix * vec4(head - way * aWhen.w * min(1., k * 4.), 1.); vec3 side = normalize(cross(t.xyz - h.xyz + vec3(1e-4, 0., 0.), h.xyz)); float w = aWhen.z * on; vec3 back = normalize(t.xyz - h.xyz) * -w; gl_Position = projectionMatrix * vec4(mix(h.xyz + back, t.xyz, position.x) + side * position.y * w, 1.); }`,
-      fragmentShader: `varying vec2 vU; varying vec3 vC; void main() { float w = mix(.32, 1., pow(1. - vU.x, 2.)) , y = abs(vU.y), tail = pow(max(0., 1. - vU.x), 2.4) * pow(max(0., 1. - y / mix(.22, .75, vU.x)), 1.6), d = length(vec2((vU.x - .05) * 14., vU.y * 1.6)), head = pow(max(0., 1. - d), 2.);
-        gl_FragColor = vec4(vC * tail * 1.8 + (vC * .5 + .8) * head * 1.7 * step(.001, vC.r + vC.b), 1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }` })); comets.frustumCulled = false; comets.renderOrder = 11; comets.name = 'comets'; comets.visible = false; scene.add(comets);
-  }
-  const dir = (yaw, el, far) => V(sin(yaw * D2R) * cos(el * D2R), sin(el * D2R), -cos(yaw * D2R) * cos(el * D2R)).multiplyScalar(far).add(V(0, 1.4, 0)); let slot = 0;
-  function burst(n) {
-    if (!comets) build(); const g = comets.geometry.attributes, way = Math.random() < 0.7 ? 1 : -1; for (let i = 0; i < n; i++) { const j = slot = (slot + 1) % COMETS, far = R(42, 56), y0 = R(-34, 14) * way, el = R(13, 34), len = R(34, 58) * way, last = R(2.6, 5), w = R(0.7, 1.4), at = skyT + i * R(0.25, 0.75); g.aFrom.setXYZ(j, ...dir(y0, el, far).toArray()); g.aTo.setXYZ(j, ...dir(y0 + len, el - R(12, 22), far).toArray()); g.aWhen.setXYZW(j, at, last, w, R(9, 19)); g.aTint.setXYZ(j, ...[[0.35, 0.75, 1], [0.55, 0.95, 0.9], [1, 0.72, 0.42], [0.75, 0.6, 1]][Math.random() * 4 | 0]); cometEnd = max(cometEnd, at + last); }
-    for (const k of ['aFrom', 'aTo', 'aWhen', 'aTint']) g[k].needsUpdate = true; nextComet = skyT + R(16, 24);
-  }
-  function sky(dt) {
-    skyT += dt; if (skyOn === 'comets' && skyT > nextComet) burst(2 + (Math.random() * 3 | 0)); if (comets) { comets.visible = skyT < cometEnd; comets.material.uniforms.uT.value = skyT; }
-    if (worldK < 1) { const was = worldK; worldK = min(1, worldK + dt / 1.8); if (was < 0.45 && worldK >= 0.45) { old ||= { map: P.map.value, rim: P.uRim.value }; P.map.value = world === 'ice' ? ice : old.map; P.uRim.value = world === 'ice' ? new THREE.Color(0.55, 1.05, 1.7) : old.rim; } P.uFlash.value = worldK < 0.45 ? smooth(0, 0.42, worldK) : smooth(1, 0.5, worldK); }
-  }
+  function lamps(dt) { mood.tide = ease(mood.tide, lampOn === 'tidelamp' ? 1 : 0, dt); }
 
   // ---------------- sound
   const PENTA = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2]; // A B C# E F#: always fits the ship's chords
@@ -111,7 +75,7 @@ export function createBunkFx({ scene, ship, motes, snd }) {
   }
 
   return {
-    lampAt: mood.at, lamp(id) { lampOn = id; }, sky(id) { if (id === skyOn) return; skyOn = id; turnTo(id === 'icemoon' ? 'ice' : 'own'); if (id === 'comets') burst(8); }, comet: () => burst(6), chime, tunes, flies, fly, catchFly, flower,
-    update(dt) { T += dt; lamps(dt); sky(dt); sing(); swarm(dt); bloom(dt); },
+    lamp(id) { lampOn = id; }, chime, tunes, flies, fly, catchFly, flower,
+    update(dt) { T += dt; lamps(dt); sing(); swarm(dt); bloom(dt); },
   };
 }

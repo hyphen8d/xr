@@ -14,14 +14,14 @@ export const KEYS = {
   hints: 'xeno:hints', // { name: true } hints he has already followed, so they don't come back, and names he was told (words.js): 'word-crystal'
   sound: 'xeno:sound', // { muted } settings
   own: 'xeno:own',     // { spent, bank, items: [ids in own.js CATALOG], worn: { hat, neck, skin }, free, job, jobN, toys: ['disc'], wish: { id, n, done: 'YYYY-MM-DD' } | null, wishes }. Crystals left = pet.crystals - spent. items also holds the things for his bunk (GOODS)
-  bunk: 'xeno:bunk',   // { in: { bed, lamp, shelf, hook, frame, dial: id of the thing out in that place }, lit: is the lamp on, pic: the picture of Xeno in the frame, a small JPEG as a data URL | null } (bunk.js)
+  bunk: 'xeno:bunk',   // { in: { bed, lamp, shelf, hook, frame: id of the thing out in that place }, lit: is the lamp on, pic: the picture of Xeno in the frame, a small JPEG as a data URL | null } (bunk.js)
 };
 const REAL = { ...KEYS }; // his own save, also in dev mode
 export const TEST_FLAGS = ['stage', 'egg', 'fast', 'away', 'days', 'maker'];
 const Q = new URLSearchParams(location.search);
 export const testing = TEST_FLAGS.some(f => Q.has(f));
 export const DEV = Q.has('dev'); if (DEV) for (const k in KEYS) KEYS[k] = KEYS[k].replace('xeno:', 'xeno-dev:');
-export const SCHEMA = 3;
+export const SCHEMA = 4;
 const SCHEMA_KEY = DEV ? 'xeno-dev:schema' : 'xeno:schema', BACKUP_KEY = DEV ? 'xeno-dev:backup' : 'xeno:backup', MIGRATE = {
   1: () => {}, // the first layout: nothing to convert
   2: () => { // growth by days together instead of points: the creature keeps its stage and its days count on from there
@@ -30,6 +30,11 @@ const SCHEMA_KEY = DEV ? 'xeno-dev:schema' : 'xeno:schema', BACKUP_KEY = DEV ? '
   3: () => { // growing takes longer now (it was a Cub after 3 days and a Prowler after 9): the creature keeps its days and how far it had grown, and goes on from there
     const p = JSON.parse(ls.getItem(KEYS.pet) || 'null'), old = [0, 3, 9, 20]; if (!p || p.from) return;
     const a = old[p.stage - 1] || 0, b = old[p.stage] ?? a + 20, day = Math.max(p.together || 0, a); ls.setItem(KEYS.pet, JSON.stringify({ ...p, together: day, from: { stage: p.stage, day, p: Math.min(1, (day - a) / (b - a)) } }));
+  },
+  4: () => { // the bunk's window and the Ember Lamp are gone: whoever made something for the window, or that lamp, gets the crystals back
+    const o = JSON.parse(ls.getItem(KEYS.own) || 'null'), b = JSON.parse(ls.getItem(KEYS.bunk) || 'null'), paid = { comets: 12, icemoon: 15, emberlamp: 8 };
+    if (o?.items?.some(id => paid[id])) ls.setItem(KEYS.own, JSON.stringify({ ...o, items: o.items.filter(id => !paid[id]), spent: Math.max(0, (o.spent || 0) - o.items.reduce((n, id) => n + (paid[id] || 0), 0)) }));
+    if (b?.in) { delete b.in.dial; if (b.in.lamp === 'emberlamp') { if (o?.items?.includes('tidelamp')) b.in.lamp = 'tidelamp'; else delete b.in.lamp; } ls.setItem(KEYS.bunk, JSON.stringify(b)); }
   },
 };
 const ls = (() => { try { return window.localStorage; } catch (e) { return null; } })();
