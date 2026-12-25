@@ -3,7 +3,7 @@
 //
 // Who does what: anatomy.js the creature's shape at any age (sculpt.js melts it into one mesh), skin.js its glow and eyes, rig.js how it
 // moves, mind.js what it wants, touch.js how it answers a hand, manners.js its little habits, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, audio.js every sound,
-// own.js what he owns and what it costs, maker.js the machine that makes it, wear.js hats, collars and skins, quests.js wishes and Ship Jobs, craft.js small made things,
+// own.js what he owns and what it costs, maker.js the machine that makes it, bench.js its close-up on a screen, wear.js hats, collars and skins, quests.js wishes and Ship Jobs, craft.js small made things,
 // hint.js the floating tips, panel.js the little panel in the headset, motes.js sparkles, save.js saved progress.
 //
 // Test flags (nothing is saved): ?egg=1 start from the egg, ?stage=1..4 a creature of that size, ?fast=1 every pet and two fetches is a day,
@@ -27,7 +27,8 @@ import { Save } from './save.js';
 import { createOwn, CATALOG } from './own.js';
 import { at, craft, craftMaterial, lathe } from './craft.js';
 import { createWear } from './wear.js';
-import { createMaker, makerPegs } from './maker.js';
+import { createMaker, facing, makerPegs } from './maker.js';
+import { createBench } from './bench.js';
 import { createQuests } from './quests.js';
 
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
@@ -69,9 +70,9 @@ const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }
 const hint = createHint({ scene, save: Save, snd: Snd, motes, things }), player = { eye: EYE.y, head: V().copy(EYE), hands: hands.list };
 const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, quick: Q.has('fast'), tell: (what, e) => quests.tell(what, e), wish: () => quests.wish(), onStage: (s) => { ship.stage(s); Snd.setGrowth((s - 1) / 3); setHeights(); hud(); } });
 // what he owns: the Maker, its pegs, the glide disc, wishes and jobs
-const wake = { value: 0 }, mat = craftMaterial(U), makerMat = craftMaterial(U, wake), pegs = makerPegs(() => maker.y), peg = (id) => pegs[id].p(); peg.turn = -Math.PI / 2 - 0.35;
+const wake = { value: 0 }, mat = craftMaterial(U), makerMat = craftMaterial(U, wake), pegs = makerPegs(() => maker.y), peg = (id) => (peg.shown(id) ? maker.showAt() : pegs[id].p()); peg.shown = (id) => maker.shows(id); Object.defineProperties(peg, { turn: { get: () => facing.turn }, big: { get: () => 1.3 + facing.big } });
 const wear = createWear({ scene, things, rig, U, own, snd: Snd, motes, buzz: hands.buzz, mat, peg }); wear.onDress = (it) => mind.cheer(it.slot === 'skin' ? 'spin' : 'dress');
-const maker = createMaker({ scene, things, U, own, wear, snd: Snd, motes, hint, buzz: hands.buzz, mat: makerMat, wake, pegs, line: () => quests.line() }); maker.setEye(EYE.y);
+const maker = createMaker({ scene, things, U, own, wear, snd: Snd, motes, hint: { flash: (a, b) => (bench.on ? bench.say(a) : hint.flash(a, b)), done: (n) => hint.done(n) }, buzz: hands.buzz, mat: makerMat, wake, pegs, line: () => quests.line() }); maker.setEye(EYE.y); const bench = createBench({ maker, own, wear, rig, mind });
 const disc = (from) => things.addDisc(new THREE.Mesh(craft([[lathe([[0, 0.16], [0.5, 0.15], [0.82, 0.08], [1, -0.08], [0.95, -0.14], [0.78, -0.02], [0, 0.04]], 26), 0x3a2f8a], [at(new THREE.TorusGeometry(0.97, 0.05, 5, 28).rotateX(Math.PI / 2), [0, -0.08, 0]), 0x7dffe0, 1], [at(new THREE.TorusGeometry(0.45, 0.03, 4, 24).rotateX(Math.PI / 2), [0, 0.155, 0]), 0xffb066, 0.9], ...[0, 1, 2].map(i => [at(new THREE.SphereGeometry(0.07, 8, 6), [Math.sin(i * 2.094) * 0.7, 0.115, Math.cos(i * 2.094) * 0.7]), 0x7dffe0, 1])]), mat), from);
 const quests = createQuests({ own, data, things, hint, snd: Snd, motes, rig, today: () => mind.day(), cheer: (k) => mind.cheer(k), color: () => mind.tint(), onToy: () => disc(V(0.15, player.eye - 0.4, -0.45)) });
 for (const it of CATALOG) if (own.has(it.id)) wear.add(it); if (own.hasToy('disc')) disc();
@@ -94,18 +95,22 @@ function shadows() { // soft dark patches under the creature, its paws and loose
 let mode = 'menu', paused = false; const el = renderer.domElement, ray = new THREE.Raycaster(), ptr = { x: 0, y: 0, down: false, kind: null, vx: 0, vy: 0, dist: 0.9, hover: false }, tmp = V(), tmp2 = V();
 const toRay = () => { ray.setFromCamera({ x: ptr.x / innerWidth * 2 - 1, y: 1 - ptr.y / innerHeight * 2 }, camera); return ray.ray; };
 function pointAt() { // what the pointer is over: an item, the creature or the egg
-  const r = toRay(); let best = null, bd = 9; for (const o of things.items) { if (o.state === 'held' || o.state === 'worn' || o.state === 'fly' || o.kind === 'coin' || o.scale < 0.7) continue; const d = r.distanceToPoint(o.pos), k = o.pos.distanceTo(r.origin); if (d < o.r + 0.035 && k < bd && k < 1.8) { bd = k; best = { kind: 'item', o, p: o.pos, d: k }; } }
-  const s = new THREE.Sphere(); if (rig.group.visible) for (const B of rig.balls) { s.set(B.p, B.r); if (r.intersectSphere(s, tmp)) { const k = tmp.distanceTo(r.origin); if (k < bd && k < 2.4) { bd = k; best = { kind: 'pet', p: tmp.clone(), d: k }; } } }
+  const r = toRay(); let best = null, bd = 9; for (const o of things.items) { if (o.state === 'held' || (o.state === 'worn' && !bench.on) || o.state === 'send' || o.state === 'fly' || o.kind === 'coin' || (bench.on && o.kind !== 'wear') || o.scale < 0.7) continue; const d = r.distanceToPoint(o.pos), k = o.pos.distanceTo(r.origin) - (o.state === 'worn' ? rig.size : 0); if (d < o.r + (o.state === 'worn' ? 0 : 0.035) && k < bd && k < (bench.on ? 6 : 1.8)) { bd = k; best = { kind: 'item', o, p: o.pos, d: k }; } }
+  const s = new THREE.Sphere(); if (rig.group.visible) for (const B of rig.balls) { s.set(B.p, B.r); if (r.intersectSphere(s, tmp)) { const k = tmp.distanceTo(r.origin); if (k < bd && k < (bench.on ? 6 : 2.4)) { bd = k; best = { kind: 'pet', p: tmp.clone(), d: k }; } } }
   const m = maker.point(r); if (m && m.d < bd) { bd = m.d; best = m; }
   if (egg && !egg.done) { s.set(egg.mid, 0.19); if (r.intersectSphere(s, tmp)) { const k = tmp.distanceTo(r.origin); if (k < bd) best = { kind: 'egg', p: tmp.clone(), d: k }; } } return best;
 }
-el.addEventListener('pointerdown', (e) => { if (mode !== 'screen' || ptr.down) return; el.setPointerCapture?.(e.pointerId); Object.assign(ptr, { id: e.pointerId, x: e.clientX, y: e.clientY, down: true, vx: 0, vy: 0, at: performance.now() }); const h = pointAt(); ptr.kind = h ? h.kind : 'look'; ptr.o = h?.o; if (h?.kind === 'maker') maker.tap(h.part); ptr.dist = h?.d || 0.9; });
-el.addEventListener('pointermove', (e) => { if (mode !== 'screen' || (ptr.down && e.pointerId !== ptr.id)) return; const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y, now = performance.now(), dt = Math.max(1, now - (ptr.at || now)) / 1000; ptr.at = now; ptr.vx += (dx / dt - ptr.vx) * 0.5; ptr.vy += (dy / dt - ptr.vy) * 0.5; ptr.x = e.clientX; ptr.y = e.clientY; ptr.hover = e.pointerType === 'mouse'; if (ptr.down && ptr.kind === 'look') { yaw += dx * 0.004; pitch = clamp(pitch + dy * 0.004, -1.2, 0.8); } });
-const up = (e) => { if (e.pointerId !== ptr.id) return; if (performance.now() - ptr.at > 90) ptr.vx = ptr.vy = 0; ptr.down = false; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+el.addEventListener('pointerdown', (e) => { if (mode !== 'screen' || ptr.down) return; el.setPointerCapture?.(e.pointerId); Object.assign(ptr, { id: e.pointerId, x: e.clientX, y: e.clientY, down: true, vx: 0, vy: 0, at: performance.now() }); const h = pointAt(); ptr.kind = h ? h.kind : 'look'; ptr.o = h?.o; ptr.worn = h?.o?.state === 'worn'; if (h?.o?.kind === 'wear' && bench.on) maker.select(h.o.it); ptr.x0 = e.clientX; ptr.y0 = e.clientY; if (h?.kind === 'maker') { if (bench.on) maker.tap(h.part); else openMaker(); } ptr.dist = h?.d || 0.9; });
+el.addEventListener('pointermove', (e) => { if (mode !== 'screen' || (ptr.down && e.pointerId !== ptr.id)) return; const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y, now = performance.now(), dt = Math.max(1, now - (ptr.at || now)) / 1000; ptr.at = now; ptr.vx += (dx / dt - ptr.vx) * 0.5; ptr.vy += (dy / dt - ptr.vy) * 0.5; ptr.x = e.clientX; ptr.y = e.clientY; ptr.hover = e.pointerType === 'mouse'; if (ptr.down && ptr.kind === 'look' && !bench.on) { yaw += dx * 0.004; pitch = clamp(pitch + dy * 0.004, -1.2, 0.8); } });
+const up = (e) => { if (e.pointerId !== ptr.id) return; if (ptr.down && mode === 'screen') letGo(e); if (performance.now() - ptr.at > 90) ptr.vx = ptr.vy = 0; ptr.down = false; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+const openMaker = () => { if (data.born) bench.open(); else hint.flash('Hatch The Egg First'); };
+function letGo(e) { // a swipe flips through the Maker's things; something to wear goes on with a tap, or when he lets go over Xeno, and comes off the same way
+  const dx = e.clientX - ptr.x0, moved = Math.hypot(dx, e.clientY - ptr.y0) > 10, o = ptr.kind === 'item' && ptr.o?.kind === 'wear' ? ptr.o : null; if (bench.on && (ptr.kind === 'look' || ptr.kind === 'maker') && moved) bench.swipe(dx); if (!o || !rig.group.visible) return; if (ptr.worn && !moved) { if (o.hand) { o.hand.holding = null; o.hand = null; } own.wear(o.slot, o.it.id); o.state = 'worn'; wear.off(o); return; } if (o.state === 'worn') return;
+  const r = toRay(); if (!moved || rig.balls.some(B => r.distanceToPoint(B.p) < B.r + 0.05) || r.distanceToPoint(rig.head) < rig.size * 0.6) wear.send(o);
+}
 function screenHand(dt) {
-  if (ptr.down && ptr.kind === 'look') aim = null; if (aim) { const k = Math.min(1, dt * 6); yaw += (aim[0] - yaw) * k; pitch += (aim[1] - pitch) * k; if (Math.abs(aim[0] - yaw) < 0.01) aim = null; }
-  camera.position.copy(EYE); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); const h = hands.list[0], hit = !h.holding && (ptr.down ? ptr.kind !== 'look' : ptr.hover) ? pointAt() : null; let squeeze = 0;
-  if (ptr.down && ptr.kind === 'item') { squeeze = 1; if (h.holding) { const r = toRay(), food = h.holding.kind === 'fruit' || h.holding.kind === 'wear', far = food && rig.group.visible ? clamp((h.holding.slot === 'hat' ? rig.head : rig.mouth).distanceTo(r.origin), 0.5, 1.4) : 0.8; ptr.dist += (far - ptr.dist) * Math.min(1, dt * 3); tmp.copy(r.direction).multiplyScalar(ptr.dist).add(r.origin); } else tmp.copy(ptr.o.pos); if (!h.on) { h.tip.copy(tmp); } h.reach(tmp, h.tip.distanceTo(tmp) < 0.1 || h.holding ? 1 : 0, dt); return; }
+  camera.position.copy(EYE); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); bench.view(camera, dt, FOV()); const h = hands.list[0], hit = !h.holding && (ptr.down ? ptr.kind !== 'look' : ptr.hover) ? pointAt() : null; let squeeze = 0;
+  if (ptr.down && ptr.kind === 'item') { squeeze = 1; if (h.holding) { const r = toRay(), food = h.holding.kind === 'fruit' || h.holding.kind === 'wear', far = food && rig.group.visible ? clamp((h.holding.slot === 'hat' ? rig.head : rig.mouth).distanceTo(r.origin), 0.5, bench.on ? 6 : 1.4) : 0.8; ptr.dist += (far - ptr.dist) * Math.min(1, dt * 3); tmp.copy(r.direction).multiplyScalar(ptr.dist).add(r.origin); } else tmp.copy(ptr.o.pos); if (!h.on) { h.tip.copy(tmp); } h.reach(tmp, h.tip.distanceTo(tmp) < 0.1 || h.holding ? 1 : 0, dt); return; }
   if (hit) { if (!h.on) h.tip.copy(hit.p); tmp.copy(hit.p); if (!ptr.down) tmp.addScaledVector(toRay().direction, -0.1); h.reach(tmp, 0, dt); } else if (h.holding) h.reach(h.tip, 0, dt); else { h.on = h.mesh.visible = false; }
 }
 function fling(h, out) { if (mode === 'vr') { hands.fling(h, out); if (out.length() > 0.9) out.multiplyScalar(1.15); return; } const k = Math.hypot(ptr.vx, ptr.vy) / innerHeight; out.set(0, 0, 0); if (k > 0.5) { const p = clamp(k * 1.5, 1.6, 4.6); tmp2.set(clamp(ptr.vx / innerHeight * 0.5, -0.8, 0.8), 0, -1).normalize().applyAxisAngle(V(0, 1, 0), yaw); out.copy(tmp2).multiplyScalar(p).setY(1.1 + p * 0.22); } }
@@ -121,10 +126,10 @@ function start(m) {
   if (!data.born) { egg ||= createEggNow(); rig.group.visible = false; hint.want('egg'); }
   else { rig.group.visible = true; mind.arrive('wake'); } hud();
 }
-function stop() { mode = 'menu'; hands.hide(); panel.show(false); mind.set('off'); if (data.born) { data.seen = Date.now(); save(); showcase(); } Snd.pause(true); $('start').style.display = 'flex'; $('hud').style.display = 'none'; dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0); card(); }
+function stop() { mode = 'menu'; bench.close(true); maker.face(0, EYE); camera.fov = FOV(); camera.updateProjectionMatrix(); hands.hide(); panel.show(false); mind.set('off'); if (data.born) { data.seen = Date.now(); save(); showcase(); } Snd.pause(true); $('start').style.display = 'flex'; $('hud').style.display = 'none'; dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0); card(); }
 function showcase() { rig.group.visible = !!data.born; if (egg && data.born) { egg.remove(); egg = null; } dais.height = dais.goal; things.tidy(); mind.snapSize(); mind.home(rig.pos); rig.yaw = 0.35; rig.vel.set(0, 0, 0); rig.pose({ sit: data.stage < 4 ? 1 : 0, fins: 0.5, lids: 0.9 }); rig.snap(); }
 async function enterVR() { try { const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] }); s.addEventListener('end', stop); s.addEventListener('visibilitychange', () => Snd.pause(s.visibilityState === 'hidden')); await renderer.xr.setSession(s); start('vr'); } catch (e) { $('xrnote').textContent = 'Could not start VR: ' + e.message; } }
-$('btnVR').onclick = enterVR; $('btnScreen').onclick = () => start('screen'); $('btnMenu').onclick = stop; let aim = null; $('btnMaker').onclick = () => { const to = Math.atan2(-(maker.spot.x - EYE.x), -(maker.spot.z - EYE.z)); aim = Math.abs(yaw - to) < 0.4 ? [0, -0.28] : [to, -0.42]; };
+$('btnVR').onclick = enterVR; $('btnScreen').onclick = () => start('screen'); $('btnMenu').onclick = stop; $('btnMaker').onclick = openMaker;
 const LEVELS = { voice: 1, sfx: 0.9, ship: 0.6 }; let muted = !!Save.json('sound', {})?.muted; const mute = () => { $('btnMute').textContent = muted ? 'Sound Off' : 'Sound On'; Snd.setLevels(muted ? { voice: 0, sfx: 0, ship: 0 } : LEVELS); }; $('btnMute').onclick = () => { muted = !muted; Save.set('sound', { muted }); mute(); hud(); }; mute();
 addEventListener('visibilitychange', () => { paused = document.hidden && mode === 'screen'; if (mode !== 'menu') Snd.pause(document.hidden); if (document.hidden && data.born && mode !== 'menu') { data.seen = Date.now(); save(); } });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && mode === 'screen') stop(); });
@@ -138,7 +143,7 @@ let time = 0, hudT = 0, last = 0;
 function step(dt) {
   time += dt;
   if (mode === 'vr') { sticks(dt); hands.update(dt, 'vr'); camera.getWorldPosition(player.head); if (settled > 0) { settled -= dt; player.eye = clamp(player.head.y, 0.8, 1.9); setHeights(); if (settled <= 0) { dais.height = dais.goal; } } }
-  else if (mode === 'screen') { screenHand(dt); hands.update(dt, 'screen'); player.head.copy(EYE); }
+  else if (mode === 'screen') { screenHand(dt); hands.update(dt, 'screen'); player.head.copy(camera.position); }
   else { const t = time * 0.12; camera.position.set(Math.sin(t) * 0.35, 1.25, 0.75); camera.lookAt(0, (data.stage > 2 ? 0.95 : 0.85) - (camera.aspect < 1 ? 0.55 : 0), -1); player.head.set(0.5, 1.3, 0.6); }
   // the dais slides to the right height, and sinks into the floor once Xeno has outgrown it
   const away = data.stage < 3 || rig.pos.y < 0.03 || Math.hypot(rig.pos.x, rig.pos.z - dais.z) > dais.r + 0.2; if (away) dais.height += clamp(dais.goal - dais.height, -dt * 0.25, dt * 0.25); if (data.stage >= 3 && dais.height > 0.02 && mode !== 'menu' && rig.pos.y > 0.05 && !rig.air && mind.state === 'home') mind.set('return'); ship.dais.setHeight(Math.max(0, dais.height));
@@ -147,15 +152,16 @@ function step(dt) {
   if (mode !== 'menu') { if (rig.group.visible && data.born) { mind.update(dt, time, hands.list); } things.update(dt, hands.list, mode); maker.update(dt, hands.list, mode); quests.update(dt); } else { rig.want.look = player.head; things.update(dt, [], mode); maker.update(dt, [], 'screen'); }
   if (rig.group.visible) rig.update(dt, time); wear.update(dt); if (things.orb.state === 'mouth') { const o = things.orb, disc = o.toy === 'disc'; o.fit = disc ? 1 : Math.min(1, rig.gripR / o.r); rig.want.hold = disc ? Math.min(0.012, rig.gripR) : o.r * o.fit; o.pos.copy(rig.grip); rig.headBone.getWorldQuaternion(o.mesh.quaternion); if (disc) o.pos.add(tmp.set(0, 0, Math.max(o.r * 0.7, rig.gripR)).applyQuaternion(o.mesh.quaternion)); } else rig.want.hold = 0;
   Snd.update(dt); if (rig.group.visible) rig.want.jaw = Snd.mouth; blob(); if (mode === 'vr') panel.update(dt, hands.list); motes.update(dt, renderer.getDrawingBufferSize(sz).y * 0.6);
-  face.p.copy(rig.group.visible ? rig.head : egg?.mid || EYE); face.r = rig.group.visible ? rig.size * 0.42 : 0.2; hint.update(dt, player.head, face, !rig.group.visible || rig.pos.distanceTo(mind.home(tmp)) < 0.3, data.stage >= 3); ship.growth(data.born ? ring(data) : egg?.warm || 0); ship.react({ rig, joy: mind.joy, state: mind.state, glow: U.uGlow.value, hands: hands.list, head: player.head }); ship.update(dt, time); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); ship.shade(rig.group); for (const o of things.items) if (o.kind !== 'wear' && o.kind !== 'coin') ship.shade(o.mesh); else o.mesh.castShadow = o.state === 'worn' && o.slot === 'hat'; } if (mode !== 'menu') sculptAhead();
+  face.p.copy(rig.group.visible ? rig.head : egg?.mid || EYE); face.r = rig.group.visible ? rig.size * 0.42 : 0.2; hint.update(dt, player.head, face, !rig.group.visible || rig.pos.distanceTo(mind.home(tmp)) < 0.3, data.stage >= 3); if (bench.k > 0.2) hint.mesh.visible = false; ship.growth(data.born ? ring(data) : egg?.warm || 0); ship.react({ rig, joy: mind.joy, state: mind.state, glow: U.uGlow.value, hands: hands.list, head: player.head }); ship.update(dt, time); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); ship.shade(rig.group); for (const o of things.items) if (o.kind !== 'wear' && o.kind !== 'coin') ship.shade(o.mesh); else o.mesh.castShadow = o.state === 'worn' && o.slot === 'hat'; } if (mode !== 'menu') sculptAhead();
 }
 const sz = new THREE.Vector2();
 function loop(now) { const dt = Math.min(Math.max(0, now - last) / 1000, 0.05); last = now; if (!paused) step(dt); renderer.render(scene, camera); }
-function resize() { camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 82 : 62; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); } addEventListener('resize', resize); resize();
+function FOV() { return camera.aspect < 1 ? 82 : 62; }
+function resize() { camera.aspect = innerWidth / innerHeight; camera.fov = FOV(); camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); } addEventListener('resize', resize); resize();
 
 setHeights(); dais.height = dais.goal; ship.stage(data.stage); card();
 requestAnimationFrame(() => setTimeout(() => { // let the page show first: sculpting the creature takes a moment
   const B = bodyFor(data.stage); rig.wear(B.A, B.g); Snd.follow(rig.headBone); Snd.setGrowth((data.stage - 1) / 3); if (!data.born) egg = createEggNow(); showcase(); renderer.setAnimationLoop(loop); $('btnScreen').disabled = false; window.__xeno.ready = true;
 }, 30));
 function createEggNow() { return createEgg({ scene, U, motes, snd: Snd, onHatch: () => { data.born = Date.now(); data.day = mind.day(); data.days = 1; data.seen = Date.now(); save(); hint.done('egg'); hatching = 0.25; } }); }
-window.__xeno = { own, wear, maker, quests, THREE, renderer, scene, camera, dolly, rig, mind, things, hands, data, dais, ship, hint, panel, step, start, stop, player, ready: false, get mode() { return mode; }, set mode(m) { mode = m; }, get egg() { return egg; }, get state() { return mind.state; } };
+window.__xeno = { own, wear, maker, bench, quests, THREE, renderer, scene, camera, dolly, rig, mind, things, hands, data, dais, ship, hint, panel, step, start, stop, player, ready: false, get mode() { return mode; }, set mode(m) { mode = m; }, get egg() { return egg; }, get state() { return mind.state; } };
