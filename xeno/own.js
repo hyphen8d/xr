@@ -31,11 +31,12 @@ export const SHELVES = [ // how the Maker's things are sorted: who it is for, th
 export const WHO = [{ id: 'xeno', name: 'For Xeno', icon: 'xeno' }, { id: 'you', name: 'For You', icon: 'bunk' }];
 export const forYou = (it) => GOODS.includes(it), onShelf = (id) => [...CATALOG, ...GOODS].filter(it => it.slot === id);
 export const WAKE = 3; // crystals that start the Maker
-export const JOBS = [  // one at a time; own.job is the one he is on. text: the short line beside the count; how: what to do, when it starts (words.js)
+export const FREE = 'Your First Hat Is Free'; // on the Maker's card and sign until he has made it
+export const JOBS = [  // one at a time; own.job is the one he is on. how: what to do, for someone who has never played;  count: what is counted, as in '1 Of 4 Glows'
   { id: 'maker', name: 'Start The Maker', need: WAKE },
-  { id: 'air', name: 'Clear The Air', need: 5, text: 'Catches While Floating', how: 'Let Xeno Float And Catch 5 Times', toy: 'disc' },
-  { id: 'loom', name: 'Pet Xeno', need: 4, text: 'Pet Xeno Until It Shines', how: 'Pet Xeno Until It Shines All Over, 4 Times', toy: 'ribbon' },
-  { id: 'corners', name: 'Light The Dark Corners', need: 2, text: 'Crystals Grown', how: 'Grow 2 Crystals On Its Tail', toy: 'wand' },
+  { id: 'air', name: 'Catch In The Air', need: 5, how: 'Feed Xeno Blue Fruit, Then Throw High', count: 'Air Catches', toy: 'disc' },
+  { id: 'loom', name: 'Pet Xeno', need: 4, how: 'Keep Petting Until Xeno Glows All Over', count: 'Glows', toy: 'ribbon' },
+  { id: 'corners', name: 'Grow Crystals', need: 2, how: 'Feed And Play Until Its Tail Grows A Crystal', count: 'Crystals', toy: 'wand' },
 ];
 export const TOYS = { disc: 'Glide Disc', ribbon: 'Tug Ribbon', wand: 'Light Wand' };
 const blank = () => ({ spent: 0, bank: 0, items: [], worn: { hat: null, neck: null, skin: null }, free: 0, job: 0, jobN: 0, toys: [], wish: null, wishes: 0 });

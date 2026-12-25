@@ -2,7 +2,7 @@
 //   hint.want('feed')   ask to show a hint;  hint.done('feed')   he did it;  hint.flash('Text', 'more', { rank: RANK.wish })   a message for a few seconds
 //   One message per moment: only one is ever on the card and nothing lines up behind it. A more important one takes the card over, a less important one that comes
 //   while it is up is dropped (flash returns false). Small things, like progress or a good catch, get no message at all: give them a sound and sparks.
-//   Also { secs } how long, and { end: (read) => {} } once it is gone: read = false when it was dropped or taken over before he could read it (words.js brings those back)
+//   Also { secs } how long (two lines stay longer than one), and { end: (read) => {} } once it is gone: read = false when it was dropped or taken over before he could read it (words.js brings those back)
 //   hint.knows('feed')   has he done it?   hint.onDone = (name) => {}   he just did it for the first time (words.js)
 //   hint.onShow = (kind) => {}   a tip about 'fruit', 'orb' or 'maker' just came up, so its station can come forward
 //   For fruit and the orb, an arrow on the card, drifting sparkles and the thing itself (things.beckon) show where to reach.
@@ -29,7 +29,7 @@ export function createHint({ scene, save, snd, motes, things }) {
     get busy() { return !!(card || pend); }, get quiet() { return card || pend ? 0 : quiet; }, /* seconds since the last message */ owe(n, on) { const key = 'owe-' + n; if (!!seen[key] === on) return; if (on) seen[key] = true; else delete seen[key]; save.set('hints', seen); }, owes: (n) => !!seen['owe-' + n], knows: (n) => !!seen[n], onDone: null, get showing() { return now; }, get target() { return now && k > 0.5 && !card && POINT[now] ? things.items.find(o => o.kind === POINT[now] && o.state === 'rest' && o.scale > 0.7) || null : null; }, mesh: m, onShow: null, setMode(x) { mode = x; },
     want(n) { if (seen[n] || now === n || (next && api.busy && n !== 'crystal' && n !== 'moss')) return; next = n; /* the tip waiting behind a message keeps its turn */ if ((n === 'crystal' || n === 'moss') && POINT[now]) { now = null; wait = 0.4; } }, done(n) { if (!seen[n]) { seen[n] = true; save.set('hints', seen); api.onDone?.(n); } if (now === n) { now = null; } if (next === n) next = null; },
     forget(all) { if (all) for (const n in seen) delete seen[n]; now = next = card = pend = null; }, // dev.js: drop the tip on show; all: he has never seen any
-    flash(text, sub, { rank = RANK.say, secs = 3.4, end } = {}) {
+    flash(text, sub, { rank = RANK.say, secs = sub ? 4.6 : 3.4, end } = {}) {
       const c = { text, sub, rank, secs, end }; if (pend ? rank <= pend.rank : card && (rank < card.rank || (rank === card.rank && age < MOMENT))) { end?.(false); return false; }
       const old = pend; pend = c; if (!old) hold = GATHER; old?.end?.(false); return true;
     },

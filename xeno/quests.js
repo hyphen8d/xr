@@ -51,6 +51,6 @@ export function createQuests({ own, data, things, hint, snd, motes, rig, today, 
   return {
     tell, nudge, update(dt) { clock += dt; },
     wish() { const w = now(); if (!w) return null; return w.look.map(k => k === 'toy' ? things.orb.pos : things.items.find(o => o.food === k || o.toy === k)?.pos).filter(Boolean); },
-    line() { const w = now(), j = own.job(); if (w) return `Wish: ${w.text}${w.need > 1 ? ` ${s.wish.n}/${w.need}` : ''}`; return j?.text ? `Mission: ${j.text} ${s.jobN}/${j.need}` : ''; },
+    line() { const w = now(), j = own.job(); if (w) return `Wish: ${w.text}${w.need > 1 ? ` ${s.wish.n}/${w.need}` : ''}`; return j?.how ? `Mission: ${s.jobN} Of ${j.need} ${j.count}` : ''; },
   };
 }
