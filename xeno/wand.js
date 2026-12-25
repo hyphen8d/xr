@@ -22,7 +22,7 @@ export function createWand({ scene, things, rig, snd, motes, buzz, hint, player,
   const uni = { uGlow: U.uGlow, uTime: { value: 0 }, uOn: { value: 0 } }, light = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: uni,
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `varying vec2 vU; uniform vec3 uGlow; uniform float uTime, uOn; void main(){ vec3 col; vec3 w = mix(uGlow, vec3(1.0), 0.55);
-      if (vU.y < 1.5) { float d = length(vU), q = atan(vU.y, vU.x); float core = smoothstep(0.34, 0.2, d), halo = pow(max(0.0, 1.0 - d), 2.2), ring = smoothstep(0.07, 0.0, abs(d - 0.62 - 0.05 * sin(uTime * 5.0))) * (0.55 + 0.45 * sin(q * 6.0 + uTime * 3.0)); col = w * core * 1.5 + uGlow * (halo * 0.9 + ring * 0.8); }
+      if (vU.y < 1.5) { float d = length(vU), q = atan(vU.y, vU.x); float core = smoothstep(0.34, 0.2, d), halo = pow(max(0.0, 1.0 - d), 2.2), ring = smoothstep(0.07, 0.0, abs(d - 0.62 - 0.05 * sin(uTime * 5.0))) * (0.55 + 0.45 * sin(q * 6.0 + uTime * 3.0)); col = w * core * 2.2 + uGlow * (halo * 1.7 + ring * 1.5); }
       else { float x = 1.0 - abs(vU.x), k = vU.y - 2.0; col = w * x * x * (0.22 * (1.0 - k) + 0.05); }
       gl_FragColor = vec4(col * uOn, 1.0); }` })); light.frustumCulled = false; light.renderOrder = 4; light.visible = false; scene.add(light);
 
@@ -40,7 +40,7 @@ export function createWand({ scene, things, rig, snd, motes, buzz, hint, player,
     return hit === 'roof' ? 'wall' : hit;
   }
   function draw(k) {
-    const s = (0.13 + 0.012 * Math.sin(clock * 6)) * k * clamp(0.75 + dot.pos.distanceTo(player.head) * 0.14, 0.75, 1.5); b.copy(Math.abs(dot.normal.y) > 0.9 ? Z : Y).cross(dot.normal).normalize(); c.crossVectors(dot.normal, b); a.copy(dot.pos).addScaledVector(dot.normal, dot.on === 'body' ? 0.03 : 0.035);
+    const s = (0.17 + 0.014 * Math.sin(clock * 6)) * k * clamp(0.75 + dot.pos.distanceTo(player.head) * 0.14, 0.75, 1.5); b.copy(Math.abs(dot.normal.y) > 0.9 ? Z : Y).cross(dot.normal).normalize(); c.crossVectors(dot.normal, b); a.copy(dot.pos).addScaledVector(dot.normal, dot.on === 'body' ? 0.03 : 0.035);
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], i) => P.setXYZ(i, a.x + (b.x * u + c.x * v) * s, a.y + (b.y * u + c.y * v) * s, a.z + (b.z * u + c.z * v) * s));
     b.copy(a).sub(tip).cross(c.copy(player.head).sub(tip)).normalize(); const w0 = 0.003, w1 = 0.012 * k; P.setXYZ(4, tip.x - b.x * w0, tip.y - b.y * w0, tip.z - b.z * w0); P.setXYZ(5, tip.x + b.x * w0, tip.y + b.y * w0, tip.z + b.z * w0); P.setXYZ(6, a.x + b.x * w1, a.y + b.y * w1, a.z + b.z * w1); P.setXYZ(7, a.x - b.x * w1, a.y - b.y * w1, a.z - b.z * w1); P.needsUpdate = true;
   }
