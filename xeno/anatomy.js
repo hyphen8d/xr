@@ -74,7 +74,7 @@ export function anatomy(a) {
   // round places a hand can stroke: [name, bone, centre, radius]
   const touch = [['top', 'head', H.clone().add(V(0, R * 0.3, -R * 0.05)), R * 0.72], ['nose', 'head', muz, R * 0.42], ['chin', 'jaw', jt.clone().lerp(J, 0.4), R * 0.4], ['cheek', 'head', H.clone().add(V(R * 0.55, -R * 0.2, 0)), R * 0.55], ['cheek', 'head', H.clone().add(V(-R * 0.55, -R * 0.2, 0)), R * 0.55],
     ['neck', 'neck1', P.neck1.clone().lerp(P.neck2, 0.4), L(0.23, 0.2)], ['back', 'chest', P.chest.clone(), 0.31], ['back', 'spine', P.spine.clone(), 0.28], ['rump', 'hips', P.hips.clone(), 0.28], ['tail', 'tail2', P.tail2.clone(), 0.16], ['tail', 'tail4', P.tail4.clone(), 0.13], ['fin', 'finL', P.finL.clone().add(V(R * 0.4, R * 0.1, -R * 0.2)), R * 0.4], ['fin', 'finR', P.finR.clone().add(V(-R * 0.4, R * 0.1, -R * 0.2)), R * 0.4]].map(([zone, bone, c, r]) => ({ zone, bone, c, r }));
-  return { a, P, R, H, muz, jt, tip, body, lips, eyes, touch, mouth: muz.clone().add(V(0, -R * 0.3, R * 0.12)), gem: H.clone().add(V(0, R * L(0.74, 0.7), R * L(0.56, 0.66))) };
+  return { a, P, R, H, muz, jt, tip, body, lips, eyes, touch, mouth: muz.clone().add(V(0, -R * 0.3, R * 0.12)), bud: tip.clone().add(V(0, 0.07, -L(0.19, 0.27))), gem: H.clone().add(V(0, R * L(0.74, 0.7), R * L(0.56, 0.66))) };
 }
 
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
