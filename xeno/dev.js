@@ -7,7 +7,7 @@
 // On a screen: the Dev button, or the ` key. In the headset: touch the Dev tag in front of him on the right, or press B or Y.
 // Both show the same pages: add a button to PAGES below and it is in both.
 import * as THREE from 'three';
-import { DAYS, FETCHES, careFor, counted, dayNumber } from './care.js';
+import { DAYS, FETCHES, careFor, counted, dayNumber, least } from './care.js';
 import { FOOD } from './things.js';
 import { STAGES, fresh } from './mind.js';
 import { CATALOG, JOBS, TOYS as NAMES, createOwn } from './own.js';
@@ -32,17 +32,17 @@ export function createDev({ scene, hands, things, wear, own, data, rig, U, hint,
   }
   function load(pet, things0) { // another creature altogether
     for (const o of things.items.filter(o => o.kind === 'crystal')) things.remove(o);
-    refill(data, { ...fresh(), ...pet }); data.together = Math.max(data.together || 0, DAYS[data.stage - 1]);
+    refill(data, { ...fresh(), ...pet }); data.together = Math.max(data.together || 0, least(data));
     const blank = createOwn({ save: Save, crystals: () => 0, use: 'blank' }).s; refill(own.s, { ...blank, ...things0, worn: { ...blank.worn, ...things0?.worn } });
     things.setCount(data.crystals || 0); mind.clear(); show(); restage();
   }
   function size(n) { // 0 is the egg. Crystals and things stay
-    const keep = { crystals: things.count, fav: data.fav }; if (!n) refill(data, { ...fresh(), ...keep }); else Object.assign(data, { born: data.born || Date.now(), stage: n, together: DAYS[n - 1], counted: '', day: data.day || 'before' }); save(); restage();
+    const keep = { crystals: things.count, fav: data.fav }; if (!n) refill(data, { ...fresh(), ...keep }); else Object.assign(data, { born: data.born || Date.now(), stage: n, together: DAYS[n - 1], from: null, counted: '', day: data.day || 'before' }); save(); restage();
   }
   function visit(gone) { // he comes back after this many days
     Object.assign(data, { seen: Date.now() - gone * 864e5, day: 'before', counted: '', foundOn: '', roseOn: '', digOn: '' }); if (own.s.wish?.done) own.s.wish.done = 'before'; own.keep(); save(); restage();
   }
-  const days = (n) => { data.together = Math.max(DAYS[data.stage - 1], data.together + n); save(); };
+  const days = (n) => { data.together = Math.max(least(data), data.together + n); save(); };
   const finish = () => { data.dayPet = Math.max(1, data.dayPet); data.dayFetch = Math.max(FETCHES, data.dayFetch); careFor(data); save(); };
   const light = (food) => { data.light = food ? { food, left: 1 } : null; save(); };
   const crystals = (n) => { if (n) things.setCount(things.count + n); else { own.s.spent = things.count; own.s.bank = 0; } show(); };

@@ -15,7 +15,7 @@ import { skinUniforms } from './skin.js';
 import { createRig } from './rig.js';
 import { createMind, fresh, sizeOf, STAGES } from './mind.js';
 import { PETS } from './touch.js';
-import { DAYS, FETCHES, TOP, dayNumber, ring } from './care.js';
+import { DAYS, FETCHES, TOP, dayNumber, least, ring } from './care.js';
 import { createThings } from './things.js';
 import { createHands } from './hands.js';
 import { createEgg } from './egg.js';
@@ -60,7 +60,7 @@ if (Q.has('egg')) Object.assign(data, fresh());
 if (Q.has('stage')) { const s = clamp(+Q.get('stage') || 1, 1, 4); Object.assign(data, { ...fresh(), born: 1, stage: s, together: DAYS[s - 1], meals: s > 1 ? ['gold', 'blue', 'pink', 'blue'].slice(0, s) : [], day: 'test' }); }
 if (Q.has('away')) { data.born ||= 1; data.seen = Date.now() - (+Q.get('away') || 1) * 864e5; data.day = 'before'; }
 if (Q.has('days')) Object.assign(data, { born: data.born || 1, together: clamp(+Q.get('days') || 0, 0, 99), counted: '', day: 'before' });
-data.together = Math.max(data.together || 0, DAYS[data.stage - 1]); // test links read a save that was never converted
+data.together = Math.max(data.together || 0, least(data)); // test links read a save that was never converted
 if (!Q.has('stage') && !DEV) data.stage = Math.min(data.stage, TOP); // one that had already grown past it keeps its days, so it grows back when TOP goes up
 if (Q.has('maker')) Object.assign(data, { born: data.born || 1, crystals: 60 });
 const own = createOwn({ save: Save, crystals: () => things.count, use: Q.has('maker') ? 'demo' : Q.has('stage') || Q.has('egg') ? 'blank' : 'saved' });
