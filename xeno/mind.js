@@ -6,7 +6,7 @@
 //   mind.update(dt, time, hands)   mind.state   mind.arrive('hatch' | 'wake')   mind.home()
 import * as THREE from 'three';
 import { FOOD } from './things.js';
-import { DAYS, PER_CRYSTAL, SPEED, careFor, power, progress, ready, restless, trusts, useLight } from './care.js';
+import { DAYS, PER_CRYSTAL, SPEED, TOP, careFor, power, progress, ready, restless, trusts, useLight } from './care.js';
 import { createBud } from './bud.js';
 import { createDig } from './dig.js';
 import { ROSE, createRose } from './rose.js';
@@ -30,7 +30,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   const slow = (dt) => rig.vel.multiplyScalar(Math.exp(-dt * 10));
   const care = () => { // he petted it or played with it: does today count now?
     const done = careFor(data, quick); save(); if (!done) return; snd.play('unlock', { at: rig.head }); motes.puff(rig.head, { n: 40, color: col, speed: 0.7, size: 0.024, spread: 0.12 });
-    hint.flash(restless(data) ? 'Something Is Changing. Come Back Tomorrow!' : 'A Good Day Together!'); if (trusts(data, 'doze')) hint.want('doze'); else if (trusts(data, 'come')) hint.want('come');
+    hint.flash(restless(data) ? 'Something Is Changing. Come Back Tomorrow!' : 'A Good Day Together!', restless(data) ? '' : data.stage < TOP ? 'Every One Helps Xeno Grow' : ''); if (trusts(data, 'doze')) hint.want('doze'); else if (trusts(data, 'come')) hint.want('come');
   };
   const boost = () => power(data) === 'fast' ? SPEED : 1, floaty = () => power(data) === 'float';
   const day = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
