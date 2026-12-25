@@ -36,6 +36,7 @@
       ['Every Visit Is A Day', 'xeno/?egg=1&fast=1'],
       ['About To Become A Cub', 'xeno/?stage=1&days=3'],
       ['Back After 5 Days', 'xeno/?away=5'],
+      ['Maker And 60 Crystals', 'xeno/?maker=1'],
     ]],
     ['Chess With Old Tock', [
       ['Engine Speed Test', 'https://hyphen8d.github.io/chess/?engine=1'],

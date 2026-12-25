@@ -1,0 +1,93 @@
+// Xeno: the Maker, the ship's little machine that turns crystals into things. It is asleep until he drops in the first three crystals.
+// Turn the ring to choose, drop crystals from the jar into the bowl, and when it has enough it makes the thing. Everything he owns
+// hangs on its pegs.
+//   const maker = createMaker({ scene, things, hands, U, own, wear, snd, motes, hint, buzz, mat, wake, line, onSpend })
+//   maker.setEye(y)      maker.update(dt, hands, mode, head)
+//   maker.point(ray)     on a screen: which part is under the pointer { kind: 'maker', part, p, d };  maker.tap(part)
+//   maker.peg(id)        where a thing hangs
+import * as THREE from 'three';
+import { at, craft, lathe } from './craft.js';
+import { CATALOG, WAKE } from './own.js';
+import { MINI, modelOf } from './wear.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
+export const SPOT = { x: 0.54, z: 0.2 }; // beside him, within easy reach sitting down
+const TURN = Math.atan2(-SPOT.x, -SPOT.z), STEP = Math.PI / 5; // it faces him; one click of the ring
+
+export function makerPegs(top) { // six hooks on two arms, left and right of the bowl
+  const m = new THREE.Matrix4().makeRotationY(TURN).setPosition(SPOT.x, 0, SPOT.z), out = {};
+  CATALOG.forEach((it, i) => { const x = (i % 2 ? 1 : -1) * 0.225, y = 0.37 - (i / 2 | 0) * 0.125; out[it.id] = { local: V(x, y, -0.05), p: () => V(x, top() + y, -0.05).applyMatrix4(m) }; }); return out;
+}
+
+export function createMaker({ scene, things, U, own, wear, snd, motes, hint, buzz, mat, wake, pegs, line }) {
+  const g = new THREE.Group(), head = new THREE.Group(); g.position.set(SPOT.x, 0, SPOT.z); g.rotation.y = TURN; scene.add(g); g.add(head);
+  const DARK = 0x2a2550, HORN = 0x8d6f86, GOLD = 0xffb066, TEAL = 0x59e8d0;
+  const foot = new THREE.Mesh(craft([[lathe([[0, 0], [0.15, 0], [0.14, 0.03], [0.06, 0.12], [0.05, 0.6], [0.075, 0.9], [0.09, 1]], 18), DARK], [at(new THREE.TorusGeometry(0.146, 0.006, 4, 26).rotateX(Math.PI / 2), [0, 0.025, 0]), GOLD, 0.9]]), mat); g.add(foot);
+  const parts = [[lathe([[0.09, -0.12], [0.13, -0.06], [0.138, 0], [0.125, 0.012], [0.108, 0], [0.07, -0.05], [0, -0.06]], 26), DARK], [at(new THREE.TorusGeometry(0.112, 0.005, 4, 30).rotateX(Math.PI / 2), [0, 0.008, 0]), TEAL, 1], [at(new THREE.SphereGeometry(0.03, 14, 8), [0, -0.055, 0], [0, 0, 0], [1.6, 0.6, 1.6]), TEAL, 1]];
+  for (const x of [-1, 1]) { // the arms sweep up behind the bowl like horns
+    const c = new THREE.CatmullRomCurve3([V(x * 0.1, -0.08, -0.05), V(x * 0.2, -0.04, -0.09), V(x * 0.245, 0.1, -0.1), V(x * 0.235, 0.32, -0.09), V(x * 0.17, 0.46, -0.07)]); parts.push([new THREE.TubeGeometry(c, 18, 0.013, 6), HORN]);
+  }
+  for (const it of CATALOG) { const p = pegs[it.id].local, h = new THREE.TorusGeometry(0.02, 0.0045, 4, 8, Math.PI * 1.2); parts.push([at(h, [p.x, p.y + 0.045, -0.075], [0, Math.PI / 2, 0]), GOLD, 0.7]); }
+  const top = new THREE.Mesh(craft(parts), mat); head.add(top);
+  const knobs = [[new THREE.TorusGeometry(0.155, 0.014, 6, 36).rotateX(Math.PI / 2).scale(1, 1.5, 1), 0x5b4aa8]]; for (let i = 0; i < 20; i++) { const q = i / 20 * Math.PI * 2; knobs.push([at(new THREE.SphereGeometry(i % 2 ? 0.008 : 0.012, 6, 4), [Math.sin(q) * 0.168, 0, Math.cos(q) * 0.168]), i % 2 ? HORN : GOLD, i % 2 ? 0 : 0.8]); }
+  const ring = new THREE.Mesh(craft(knobs), mat); ring.position.y = -0.018; head.add(ring);
+  // the picture of light over the bowl
+  const T = { value: 0 }, ghostM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: T, uGlow: U.uGlow, uFull: { value: 0 }, uShow: { value: 1 } },
+    vertexShader: 'attribute vec3 color; varying vec3 vC, vN, vV; varying float vY; void main(){ vC = color; vec4 m = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -m.xyz; vY = (modelMatrix * vec4(position, 1.0)).y; gl_Position = projectionMatrix * m; }',
+    fragmentShader: `varying vec3 vC, vN, vV; varying float vY; uniform float uT, uFull, uShow; void main(){ float rim = 1.0 - abs(dot(normalize(vN), normalize(vV))), ln = 0.75 + 0.25 * sin(vY * 420.0 - uT * 5.0); vec3 c = mix(vec3(0.25, 0.9, 1.0), vec3(1.0, 0.8, 0.4), uFull); gl_FragColor = vec4(mix(c, vC * 1.6 + c * 0.25, 0.45) * (0.5 + rim), (0.3 + 0.6 * rim) * ln * uShow * (1.0 + 0.4 * uFull));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` });
+  const ghost = new THREE.Mesh(modelOf(CATALOG[0]), ghostM); ghost.position.y = 0.17; ghost.renderOrder = 4; head.add(ghost);
+  const cv = document.createElement('canvas'); cv.width = 768; cv.height = 320; const cx = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.15), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })); sign.position.set(0, 0.45, -0.05); sign.renderOrder = 5; head.add(sign);
+
+  let y = 0.8, sel = 0, turn = 0, clicks = 0, spin = 0, drawn = '', flash = 0, mode = 'vr'; const coins = [], bowl = V(), a = V(), b = V(), pick = () => CATALOG[sel], hold = [null, null];
+  const setEye = (e) => { y = Math.max(0.42, e - 0.6); head.position.y = y; foot.scale.y = y - 0.11; g.updateMatrixWorld(true); bowl.set(0, y + 0.02, 0).applyMatrix4(g.matrixWorld); };
+  const mine = () => own.has(pick().id), enough = () => !mine() && own.s.bank >= own.price(pick());
+  function draw() {
+    const it = pick(), p = own.price(it), up = own.awake(), n = up ? own.s.bank : own.s.jobN, tap = mode === 'screen', L1 = up ? it.name : 'The Maker Is Asleep', L2 = up ? (mine() ? 'Yours' : enough() ? (p ? 'Touch It To Make It' : 'Free! Touch It To Make It') : '') : '', need = up ? p : WAKE, L3 = up ? line() : tap ? 'Tap The Bowl To Drop In Crystals' : 'Drop In Crystals From The Jar', key = [L1, L2, n, need, L3].join('|');
+    if (key === drawn) return; drawn = key; cx.clearRect(0, 0, 768, 320); cx.fillStyle = 'rgba(14,12,44,.82)'; cx.beginPath(); cx.roundRect(6, 6, 756, 308, 48); cx.fill(); cx.textAlign = 'center'; const text = (s, py, size, color) => { do { cx.font = `${size}px "Lilita One", system-ui, sans-serif`; size -= 2; } while (cx.measureText(s).width > 700); cx.fillStyle = color; cx.fillText(s, 384, py); };
+    text(L1, 88, 70, '#eafffa'); if (L2) text(L2, 170, 54, L2 === 'Yours' ? '#7dffe0' : '#ffcf87');
+    else { const w = 52, x0 = 384 - (need - 1) * w / 2; for (let i = 0; i < need; i++) { const x = x0 + i * w; cx.beginPath(); cx.moveTo(x, 116); cx.lineTo(x + 17, 138); cx.lineTo(x + 12, 176); cx.lineTo(x - 12, 176); cx.lineTo(x - 17, 138); cx.closePath(); cx.fillStyle = i < n ? '#7fe8ff' : 'rgba(127,232,255,.18)'; cx.fill(); cx.strokeStyle = '#7fe8ff'; cx.lineWidth = 3; cx.stroke(); } }
+    if (L3) text(L3, 262, 40, '#cfc8ff'); tex.needsUpdate = true;
+  }
+  function choose(d) { sel = (sel + d + CATALOG.length) % CATALOG.length; ghost.geometry = modelOf(pick()); flash = 1; snd.play('scan', { vol: 0.35, at: bowl }); }
+  function make() {
+    const it = pick(); if (!own.make(it)) return false; const from = V(0, y + 0.17, 0).applyMatrix4(g.matrixWorld); wear.add(it, from); snd.play('gift', { at: from }); motes.puff(from, { n: 50, color: 0xffd37a, speed: 0.6, size: 0.022, spread: 0.06 }); hint.flash(`You Made ${it.slot === 'skin' ? 'The ' : ''}${it.name}!`, it.slot === 'skin' ? 'Touch Xeno With It' : it.slot === 'hat' ? 'Put It On Its Head' : 'Put It Around Its Neck'); return true;
+  }
+  function touchGhost() { if (!own.awake() || mine()) return; if (!make()) { snd.play('button', { at: bowl, vol: 0.5 }); hint.flash('It Needs More Crystals', mode === 'screen' ? 'Tap The Bowl To Drop Them In' : 'Drop Them Into The Bowl'); } }
+  // ---- crystals: out of the jar, into the bowl
+  function coin(h) { if (!own.take()) { snd.play('button', { at: things.jarAt(a), vol: 0.5 }); hint.flash('No Crystals Left', 'Play Fetch To Make More'); return null; } const o = things.coin(h); coins.push(o); things.setCount(things.count); return o; }
+  function drop(o) { // into the bowl
+    things.remove(o); coins.splice(coins.indexOf(o), 1); own.pay(); things.setCount(things.count); snd.play('crystalGet', { at: bowl }); motes.puff(bowl, { n: 16, color: 0x7fe8ff, speed: 0.4, size: 0.018, up: 0.4 }); flash = 1;
+    if (!own.awake()) { if (own.step('maker')) { hint.done('maker'); snd.play('grow', { at: bowl }); motes.puff(bowl, { n: 80, color: 0xffd37a, speed: 1, size: 0.025, up: 0.5 }); hint.flash('The Maker Is Awake!', 'Your First Hat Is Free'); } } else if (enough()) make();
+  }
+  function update(dt, hands, m) {
+    mode = m; T.value += dt; const up = own.awake(); wake.value += ((up ? 1 : own.s.jobN * 0.12 + 0.06) - wake.value) * Math.min(1, dt * 2);
+    for (const h of hands) {
+      if (!h.on || h.holding || m !== 'vr') { hold[h.i] = null; continue; }
+      things.jarAt(a); if (h.pressed && h.tip.distanceTo(a) < 0.15) { const o = coin(h); if (o) { h.holding = o; buzz(h, 0.6, 40); snd.play('grab', { at: a }); } continue; }
+      a.copy(h.tip); g.worldToLocal(a); a.y -= y; const r = Math.hypot(a.x, a.z), q = Math.atan2(a.x, a.z); // the ring turns under his finger
+      if (up && Math.abs(a.y) < 0.055 && r > 0.115 && r < 0.225) { if (hold[h.i] != null) { let d = q - hold[h.i]; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; if (Math.abs(d) < 0.6) { turn += d; clicks += d; } } hold[h.i] = q; } else hold[h.i] = null;
+      while (Math.abs(clicks) > STEP) { const s = Math.sign(clicks); clicks -= s * STEP; choose(s); buzz(h, 0.5, 25); }
+      const inGhost = up && Math.hypot(a.x, a.y - 0.17, a.z) < 0.065; if (inGhost && !h.inGhost) { buzz(h, 0.4, 30); touchGhost(); } h.inGhost = inGhost;
+    }
+    for (const o of [...coins]) {
+      if (o.state === 'held' && o.hand?.holding !== o) { o.state = 'home'; o.t = 0; } const d = Math.hypot(o.pos.x - bowl.x, o.pos.z - bowl.z), over = o.pos.y - bowl.y;
+      if (o.fly) { o.fly += dt * 1.5; const k = Math.min(1, o.fly - 1); o.pos.lerpVectors(o.from, bowl, k); o.pos.y += Math.sin(k * Math.PI) * 0.16; if (k >= 1) drop(o); }
+      else if (d < 0.12 && over > -0.08 && over < (o.state === 'held' ? 0.05 : 0.3)) { if (o.hand) { buzz(o.hand, 0.7, 60); o.hand.holding = null; o.hand = null; } drop(o); }
+      else if (o.state === 'free' && o.t > 1.2) { o.state = 'home'; o.t = 0; } else if (o.state === 'back') { things.remove(o); coins.splice(coins.indexOf(o), 1); own.putBack(); things.setCount(things.count); }
+    }
+    ring.rotation.y += (turn - ring.rotation.y) * Math.min(1, dt * 18); flash = Math.max(0, flash - dt * 2.5); spin += dt * (0.5 + flash * 5); ghost.rotation.set(0.12, spin, 0);
+    const has = mine(); ghostM.uniforms.uFull.value += ((enough() ? 1 : 0) - ghostM.uniforms.uFull.value) * Math.min(1, dt * 6); ghostM.uniforms.uShow.value = wake.value * (has ? 0.45 : 1); ghost.visible = up && !wear.list.some(o => o.state === 'hover' && o.it === pick()); const s = pick().slot; ghost.scale.setScalar(MINI[s] * (1.15 + (enough() ? 0.1 * Math.sin(T.value * 4) : 0))); ghost.position.y = 0.17 - (s === 'hat' ? 0.03 : 0); draw();
+  }
+  // ---- on a screen
+  const S = new THREE.Sphere(), spots = () => [['bowl', bowl, 0.1], ['jar', things.jarAt(V()), 0.12], ...(own.awake() ? [['left', V(-0.15, y - 0.02, 0.07).applyMatrix4(g.matrixWorld), 0.07], ['right', V(0.15, y - 0.02, 0.07).applyMatrix4(g.matrixWorld), 0.07], ['ghost', V(0, y + 0.17, 0).applyMatrix4(g.matrixWorld), 0.08]] : []), ...wear.list.filter(o => o.state === 'worn').map(o => [o, pegs[o.it.id].p(), 0.06])];
+  function point(ray) { let best = null, bd = 9; for (const [part, p, r] of spots()) { S.set(p, r); if (!ray.intersectSphere(S, b)) continue; const k = b.distanceTo(ray.origin); if (k < bd && k < 1.9) { bd = k; best = { kind: 'maker', part, p: p.clone(), d: k }; } } return best; }
+  function tap(part) {
+    if (part === 'left' || part === 'right') { const d = part === 'left' ? -1 : 1; turn += d * STEP; choose(d); } else if (part === 'ghost') touchGhost(); else if (part.it) wear.off(part);
+    else if (own.awake() && (mine() || enough())) touchGhost(); else { const o = coin(null); if (o) { o.fly = 1; o.from = o.pos.clone(); o.state = 'fly'; } }
+  }
+  const api = { setEye, update, point, tap, spot: SPOT, get y() { return y; }, get bowl() { return bowl; }, get pick() { return pick(); }, choose, group: g }; return api;
+}

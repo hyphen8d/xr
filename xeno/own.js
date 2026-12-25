@@ -1,0 +1,37 @@
+// Xeno: what Colson owns and what everything costs. Only rules and numbers here; maker.js, wear.js and quests.js act on them.
+//
+// Crystals: pet.crystals is every crystal ever collected and never goes down. What he drops into the Maker is counted in own.spent,
+//   so what he has left is the difference. The Maker keeps what he dropped in (own.bank) until it makes something with it.
+// Fruit, hats, collars and plain skins are bought. Toys come from Ship Jobs. Nothing is random, sold out or taken away.
+export const CATALOG = [
+  { id: 'goggles', name: 'Pilot Goggles', slot: 'hat', price: 3 },
+  { id: 'cap', name: "Captain's Cap", slot: 'hat', price: 5 },
+  { id: 'collar', name: 'Glow Collar', slot: 'neck', price: 3 },
+  { id: 'scarf', name: 'Star Scarf', slot: 'neck', price: 5 },
+  { id: 'reef', name: 'Reef Skin', slot: 'skin', price: 5 },
+  { id: 'ember', name: 'Ember Skin', slot: 'skin', price: 7 },
+];
+export const WAKE = 3; // crystals that start the Maker
+export const JOBS = [  // one at a time; own.job is the one he is on
+  { id: 'maker', name: 'Start The Maker', need: WAKE },
+  { id: 'air', name: 'Clear The Air', need: 5, text: 'Floating Catches', toy: 'disc' },
+];
+const blank = () => ({ spent: 0, bank: 0, items: [], worn: { hat: null, neck: null, skin: null }, free: 0, job: 0, jobN: 0, toys: [], wish: null, wishes: 0 });
+
+export function createOwn({ save, crystals, use = 'saved' }) { // use: 'saved', 'blank' (a test creature) or 'demo' (?maker=1)
+  const old = use === 'saved' ? save.json('own', null) || {} : {}, s = { ...blank(), ...old, worn: { ...blank().worn, ...old.worn } };
+  if (use === 'demo') Object.assign(s, { job: 1, free: 1, toys: ['disc'] });
+  let out = 0; // crystals in his hand or on their way to the Maker
+  const keep = () => save.set('own', s);
+  return {
+    s, keep, awake: () => s.job > 0, job: () => JOBS[s.job] || null, has: (id) => s.items.includes(id), hasToy: (id) => s.toys.includes(id),
+    left: () => Math.max(0, crystals() - s.spent - out),
+    price: (it) => (it.slot === 'hat' && s.free > 0 ? 0 : it.price),
+    take() { if (crystals() - s.spent - out <= 0) return false; out++; return true; }, putBack() { out = Math.max(0, out - 1); },
+    pay() { out = Math.max(0, out - 1); s.spent++; s.bank++; keep(); },
+    make(it) { const p = this.price(it); if (this.has(it.id) || s.bank < p) return false; if (!p) s.free--; s.bank -= p; s.items.push(it.id); keep(); return true; },
+    wear(slot, id) { s.worn[slot] = id; keep(); },
+    // one step of the job he is on; returns the job when that finished it
+    step(id) { const j = JOBS[s.job]; if (!j || j.id !== id) return null; s.jobN++; if (s.jobN < j.need) { keep(); return null; } s.job++; s.jobN = 0; if (j.toy && !s.toys.includes(j.toy)) s.toys.push(j.toy); if (j.id === 'maker') { s.free = 1; s.bank = Math.max(0, s.bank - WAKE); } keep(); return j; },
+  };
+}
