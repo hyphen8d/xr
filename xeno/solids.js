@@ -5,11 +5,12 @@
 //   solids.body(rig, dt, eye, nest)    slides Xeno off what it is brushing against;  nest: count the nest too
 //   solids.list()                [{ x, z, r, h }] posts standing in the room, h metres high
 import * as THREE from 'three';
+import { BUNK } from './bunkplaces.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const NEST = V(-2.8, 0, -3.6), GATE = V(2.8, 0, 2.75).normalize(); // GATE: from the nest toward the pad
 const RIM = 1.36, HIGH = 0.56, BOWL = 0.12, OUT = V().copy(NEST).addScaledVector(GATE, 2.15); // OUT: where a tossed toy comes down
-const FIXED = [{ x: -4.93, z: -6.5, r: 0.5, h: 2.5 }, { x: 1.13, z: 3.9, r: 0.85, h: 0.4 }]; // the lantern tree, the cushions in the corner
+const FIXED = [{ x: -4.93, z: -6.5, r: 0.5, h: 2.5 }, { x: 1.13, z: 3.9, r: 0.85, h: 0.4 }, ...[-0.62, 0, 0.62].map(d => ({ x: BUNK.x + Math.cos(BUNK.turn) * d, z: BUNK.z - Math.sin(BUNK.turn) * d, r: 0.48, h: 0.56 }))]; // the lantern tree, the cushions in the corner, the bunk
 
 export function createSolids({ things, snd, motes }) {
   const n = V(), posts = [], list = () => { posts.length = 0; for (const s of things.stands) posts.push({ x: s.x, z: s.z, r: s.r, h: s.h || 0.8 }); posts.push(...FIXED); return posts; };
@@ -26,7 +27,8 @@ export function createSolids({ things, snd, motes }) {
     const disc = o.toy === 'disc', far = Math.hypot(OUT.x - o.pos.x, OUT.z - o.pos.z), up = disc ? 1.15 : 1.75; let g = 1.7, T = 2; for (let i = 0; i < 4; i++) { if (disc) g = THREE.MathUtils.lerp(1.6, 0.45, Math.min(1, far / T / 1.6)); T = (up + Math.sqrt(up * up + 2 * g * o.pos.y)) / g; } // how long it will be in the air
     v.set((OUT.x - o.pos.x) / T, up, (OUT.z - o.pos.z) / T); o.curve = 0; o.touched = true; snd.play('bounce', { at: o.pos, power: 0.7 }); motes.puff(o.pos, { n: 12, color: o.color, speed: 0.4, size: 0.018, up: 0.3 });
   }
-  function body(rig, dt, eye, nest) {
+  function body(rig, dt, eye, nest) { // rig.perch: it is up on the bunk
+    if (rig.perch) return;
     let px = 0, pz = 0; const all = list(); if (nest) all.push({ x: NEST.x, z: NEST.z, r: RIM, h: HIGH });
     for (const s of all) { if (Math.hypot(s.x - eye.x, s.z - eye.z) < 0.95) continue; let best = 0, bx = 0, bz = 0; // what he has pulled close stays where Xeno sits
       for (const B of rig.balls) { if (B.p.y - B.r > s.h) continue; const x = B.p.x - s.x, z = B.p.z - s.z, d = Math.hypot(x, z) || 0.01, deep = s.r + B.r * 0.8 - d; if (deep > best) { best = deep; bx = x / d; bz = z / d; } }

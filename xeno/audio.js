@@ -217,6 +217,9 @@ function createAudio() {
     thump(o) { const g = spot(o, 1); note(g, 'sine', 105, 38, 0.34, 0.95); puff(g, 'lowpass', 700, 130, 0.16, 0.7); note(g, 'triangle', 392, 370, 0.22, 0.09, 0.02); note(g, 'triangle', 587, 560, 0.16, 0.05, 0.05); },
     unlock(o) { const g = spot(o, 2.2); [440, 554.4, 659.3, 880].forEach((f, i) => bell(g, f, i === 3 ? 1.4 : 0.5, 0.17, i * 0.1)); note(g, 'triangle', 220, 220, 1.2, 0.15, 0.3, 0.05); },
     gift(o) { const g = spot(o, 2); puff(g, 'bandpass', 600, 2400, 0.3, 0.3, 0, 1, 0.1); note(g, 'sine', 180, 520, 0.12, 0.35, 0.36); BELLS.forEach((f, i) => bell(g, f, 0.7, 0.11, 0.45 + i * 0.055)); },
+    // his bunk (bunkfx.js): one tube of the wind chime, and one tooth of the music box. pitch 1 = A5; wait: so many seconds from now
+    chime(o) { const g = spot(o, 3 + o.wait), v = 0.05 + 0.09 * o.power; note(g, 'sine', 880, 880, 2.4, v, o.wait); note(g, 'sine', 880 * 2.76, 880 * 2.75, 0.9, v * 0.4, o.wait); note(g, 'sine', 880 * 5.4, 880 * 5.4, 0.25, v * 0.15, o.wait); },
+    tooth(o) { const g = spot(o, 1.7 + o.wait), v = 0.16 * o.power; note(g, 'sine', 880, 880, 1.4, v, o.wait, 0.003); note(g, 'triangle', 1760, 1760, 0.5, v * 0.22, o.wait, 0.002); note(g, 'sine', 880 * 4.1, 880 * 4.1, 0.09, v * 0.25, o.wait, 0.001); },
     button(o) { const g = spot(o, 0.4); note(g, 'triangle', 440, 440, 0.05, 0.25); note(g, 'sine', 659.3, 659.3, 0.12, 0.25, 0.04); },
     door(o) { const g = spot(o, 1.6); puff(g, 'bandpass', 2200, 700, 0.5, 0.35, 0, 0.8, 0.05); note(g, 'triangle', 90, 140, 0.6, 0.18, 0.05, 0.15); note(g, 'sine', 130, 65, 0.18, 0.35, 0.75); },
     ring(o) { const g = spot(o, 1.4), f = 392 * 2 ** (Math.round((o.power || 0) * 7) / 7); bell(g, f, 0.7, 0.16); bell(g, f * 1.5, 0.9, 0.1, 0.09); }, // a piece of the floor ring lights up, higher as it fills
@@ -295,7 +298,7 @@ function createAudio() {
   }
 
   const wake = () => { if (ctx.state !== 'running') ctx.resume?.()?.catch?.(() => {}); };
-  const opts = (o) => ({ at: o?.at, vol: clamp(o?.vol ?? 1, 0, 2), pitch: clamp(o?.pitch ?? 1, 0.25, 4), power: clamp(o?.power ?? 1) });
+  const opts = (o) => ({ at: o?.at, vol: clamp(o?.vol ?? 1, 0, 2), pitch: clamp(o?.pitch ?? 1, 0.25, 4), power: clamp(o?.power ?? 1), wait: clamp(o?.wait ?? 0) });
   return {
     moods: Object.keys(MOODS), sounds: Object.keys(SOUNDS),
     // given = an audio context to use instead of a new one (for tests)
