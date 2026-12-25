@@ -69,14 +69,14 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
   function update(dt, hands, mode) {
     clock += dt; orb.time.value = clock; calling(dt, hands, mode);
     for (const h of hands) {
-      let near = null, nd = 9; if (h.on && !h.holding) for (const o of items) { if (o.state === 'held' || o.state === 'fly' || o.scale < 0.7) continue; const d = Math.min(h.tip.distanceTo(o.pos), h.palm.distanceTo(o.pos)) - o.r; if (d < nd) { nd = d; near = o; } }
+      let near = null, nd = 9; if (h.on && !h.holding) for (const o of items) { if (o.state === 'held' || o.state === 'fly' || o.state === 'send' || o.scale < 0.7) continue; const d = Math.min(h.tip.distanceTo(o.pos), h.palm.distanceTo(o.pos)) - o.r; if (d < nd) { nd = d; near = o; } }
       if (near?.kind === 'crystal' && nd < 0.05 && near.state !== 'pop') { near.state = 'home'; near.t = 0; near.vel.set(0, 0.6, 0); snd.play('crystalGet', { at: near.pos }); buzz(h, 0.6, 50); motes.puff(near.pos, { n: 10, color: near.color }); near = null; }
       const can = near && near.kind !== 'crystal' && nd < (mode === 'vr' ? 0.085 : 0.12); if (can && h.near !== near) buzz(h, 0.15, 12); h.near = can ? near : null;
       if (can && h.pressed) { const was = near.state; if (near.kind === 'orb' && near !== active) { if (active.state !== 'held') { active.state = 'home'; active.t = 0; } active = near; } near.state = 'held'; near.hand = h; h.holding = near; near.t = 0; buzz(h, 0.6, 40); snd.play(near.kind === 'fruit' && was === 'rest' ? 'foodPop' : 'grab', { at: near.pos }); if (was === 'mouth') api.onTake?.(near); }
       else if (h.holding && (h.released || !h.on)) { const o = h.holding; drop(o); o.state = 'free'; o.t = 0; o.touched = false; api.fling(h, o.vel); const sp = o.vel.length(); o.spin.set(Math.random(), Math.random(), Math.random()).multiplyScalar(sp * 1.5); if (sp > 1) { if (o.vel.length() > 6) o.vel.setLength(6); snd.play('throw', { at: o.pos, power: Math.min(1, sp / 5) }); } api.onThrow?.(o, sp); }
     }
     for (const o of [...items]) {
-      if (o.state === 'worn' || o.state === 'fly' || o.state === 'back') { if (o.state === 'fly') o.mesh.scale.setScalar(0.036); continue; } if (o.toy === 'disc') glide(o, dt);
+      if (o.state === 'worn' || o.state === 'send' || o.state === 'fly' || o.state === 'back') { if (o.state === 'fly') o.mesh.scale.setScalar(0.036); continue; } if (o.toy === 'disc') glide(o, dt);
       o.t += dt; if (o.scale < 1) { o.scale = Math.min(1, o.scale + (o.t > 5 ? dt * 0.8 : 0)); if (o.scale > 0 && !o.grew) { o.grew = true; motes.puff(o.pos, { n: 6, color: o.color, speed: 0.15 }); } } else o.grew = false;
       if (o.state === 'held') { const h = o.hand; o.pos.lerp(a.copy(h.tip).addScaledVector(h.dir, mode === 'vr' ? o.r * 0.35 : 0), Math.min(1, dt * 30)); o.mesh.rotation.y += dt * 0.4; }
       else if (o.state === 'rest') { seat(o, a); o.pos.lerp(a, Math.min(1, dt * 12)); if (o.kind === 'orb') { o.mesh.rotation.y += dt * 0.5; o.mesh.rotation.z = 0.3; } else if (o.slot >= 0) o.mesh.rotation.set(Math.sin(clock * 0.9 + o.slot * 2) * 0.1, o.slot, 0); }
