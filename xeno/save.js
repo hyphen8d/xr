@@ -13,7 +13,8 @@ export const KEYS = {
   pet: 'xeno:pet',     // { born: ms, stage: 1-4, together: days that counted (care.js), counted: 'YYYY-MM-DD' the last one, light: { food, left: 0-1 } | null, bud: 0-2 fetches of light in the crystal on its tail, budOf: its food, foundOn: 'YYYY-MM-DD', roseOn: same, for the heart crystal (heart.js), digOn + digs: that day's finds (dig.js), crystals, meals: ['gold' | 'blue' | 'pink', ...] last 10, fav: zone, favFound, fetches, day: 'YYYY-MM-DD', days, dayPet, dayFetch, seen: ms }. points, belly and bellyAt are left over from schema 1
   hints: 'xeno:hints', // { name: true } hints he has already followed, so they don't come back, and names he was told (words.js): 'word-crystal'
   sound: 'xeno:sound', // { muted } settings
-  own: 'xeno:own',     // { spent, bank, items: [ids in own.js CATALOG], worn: { hat, neck, skin }, free, job, jobN, toys: ['disc'], wish: { id, n, done: 'YYYY-MM-DD' } | null, wishes }. Crystals left = pet.crystals - spent
+  own: 'xeno:own',     // { spent, bank, items: [ids in own.js CATALOG], worn: { hat, neck, skin }, free, job, jobN, toys: ['disc'], wish: { id, n, done: 'YYYY-MM-DD' } | null, wishes }. Crystals left = pet.crystals - spent. items also holds the things for his bunk (GOODS)
+  bunk: 'xeno:bunk',   // { in: { bed, lamp, shelf, hook, frame, dial: id of the thing out in that place }, lit: is the lamp on, pic: the picture of Xeno in the frame, a small JPEG as a data URL | null } (bunk.js)
 };
 const REAL = { ...KEYS }; // his own save, also in dev mode
 export const TEST_FLAGS = ['stage', 'egg', 'fast', 'away', 'days', 'maker'];
@@ -54,7 +55,7 @@ migrate();
 //   Real.pet()       his creature, only to look at       Real.copy()   play on a copy of it in dev mode
 //   Real.reset()     start it over: pet, hints and things go into 'xeno:kept' first (the last 5 resets stay there)
 //   Real.kept()      the creature that Real.restore() would put back; one hatched since then is kept in its place
-const KEPT_KEY = 'xeno:kept', PARTS = ['pet', 'hints', 'own'];
+const KEPT_KEY = 'xeno:kept', PARTS = ['pet', 'hints', 'own', 'bunk'];
 const kept = () => { try { return JSON.parse(ls.getItem(KEPT_KEY)) || []; } catch (e) { return []; } };
 const pack = () => { const data = {}; for (const p of PARTS) { const v = ls.getItem(REAL[p]); if (v != null) data[p] = v; } return { at: new Date().toISOString(), schema: ls.getItem('xeno:schema'), data }; };
 const petOf = (s) => { try { const p = JSON.parse(s || 'null'); return p?.born ? p : null; } catch (e) { return null; } };
