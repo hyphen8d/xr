@@ -31,8 +31,8 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   const faceTo = (p, dt, rate = 4) => { const y = Math.atan2(p.x - rig.pos.x, p.z - rig.pos.z), d = THREE.MathUtils.euclideanModulo(y - rig.yaw + Math.PI, 2 * Math.PI) - Math.PI; if (dt) { turnV += (clamp(d * 5.5, -rate, rate) - turnV) * (1 - Math.exp(-dt * 13)); turned = true; rig.yaw += turnV * dt; } return Math.abs(d); };
   const slow = (dt) => rig.vel.multiplyScalar(Math.exp(-dt * 10));
   const care = () => { // he petted it or played with it: does today count now?
-    const done = careFor(data, quick); save(); if (!done) return; snd.play('unlock', { at: rig.head }); motes.puff(rig.head, { n: 40, color: col, speed: 0.7, size: 0.024, spread: 0.12 });
-    hint.flash(restless(data) ? 'Something Is Changing. Come Back Tomorrow!' : 'A Good Day Together!', restless(data) ? '' : data.stage < TOP ? 'Every One Helps Xeno Grow' : '', { rank: RANK.day }); if (trusts(data, 'come')) hint.want('come');
+    const was = sizeOf(data), done = careFor(data, quick); save(); if (!done) return; snd.play('unlock', { at: rig.head }); motes.puff(rig.head, { n: 40, color: col, speed: 0.7, size: 0.024, spread: 0.12 });
+    hint.flash(`Day ${data.together} Together`, restless(data) ? 'Something Is Changing. Come Back Tomorrow!' : data.stage < TOP && sizeOf(data) > was ? 'Xeno Grew A Little' : '', { rank: RANK.day }); if (trusts(data, 'come')) hint.want('come');
   };
   const boost = () => power(data) === 'fast' ? SPEED : 1, floaty = () => power(data) === 'float';
   const day = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
