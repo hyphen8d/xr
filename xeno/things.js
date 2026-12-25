@@ -7,6 +7,7 @@
 //   things.shed(from, color)   a crystal pops out;  things.onCrystal = () => {} when it is collected
 //   things.orb            the toy in play: the orb, or the glide disc once he has thrown that (things.addDisc())
 //   things.coin(hand)     a crystal out of the jar, on its way to the Maker (maker.js);  things.spent = () => how many he has used
+//   things.tidy()         fruit and orb go straight back to their places
 //   things.onThrow(item, speed)  things.onTake(item) taken from the creature's mouth
 import * as THREE from 'three';
 export const FOOD = { gold: 0xffb52e, blue: 0x3f8cff, pink: 0xff4fa8 }, RIPE = ['gold', 'blue']; // pink has no power yet: a closed bud
@@ -39,7 +40,7 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
   function join(gs) { const o = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) { const l = gs.map(g => g.attributes[k].array), t = new Float32Array(l.reduce((s, x) => s + x.length, 0)); let q = 0; for (const x of l) { t.set(x, q); q += x.length; } o.setAttribute(k, new THREE.BufferAttribute(t, 3)); } return o; }
   const fruitG = new THREE.SphereGeometry(1, 24, 18); { const p = fruitG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = Math.atan2(z, x), k = 1 + 0.09 * Math.cos(q * 5) * (1 - y * y), n = y > 0.8 ? 1 - (y - 0.8) * 0.9 : 1; p.setXYZ(i, x * k, y * n * 1.06, z * k); } fruitG.computeVertexNormals(); }
   const glowy = (color, k) => { const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.45), roughness: 0.28, emissive: color, emissiveIntensity: k }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat core = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); totalEmissiveRadiance *= 0.35 + 1.1 * core * core;'); }; return m; };
-  const add = (o) => { o.vel = V(); o.spin = V(); o.t = 0; o.pos = o.mesh.position; o.scale = 1; scene.add(o.mesh); items.push(o); return o; };
+  const add = (o) => { o.vel = V(); o.spin = V(); o.t = 0; o.pos = o.mesh.position; o.scale = o.fit = o.squash = 1; scene.add(o.mesh); items.push(o); return o; };
   RIPE.forEach((food, i) => { const mesh = new THREE.Mesh(fruitG, glowy(FOOD[food], 0.55)); add({ kind: 'fruit', food, color: FOOD[food], r: 0.046, mesh, state: 'rest', slot: i }); });
   { const bud = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.05, 7).rotateX(Math.PI), green); bud.position.copy(slots[2]).y += 0.025; stems.add(bud); }
   const orbM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }); orbM.onBeforeCompile = (s) => { s.uniforms.uT = orb.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = normalize(position);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vO; uniform float uT;').replace('#include <color_fragment>', '#include <color_fragment>\nfloat bnd = smoothstep(0.03, 0.0, abs(abs(vO.y) - 0.42) - 0.05); float mer = smoothstep(0.03, 0.0, abs(vO.x) - 0.05) + smoothstep(0.03, 0.0, abs(vO.z) - 0.05); float ln = clamp(bnd + mer * step(abs(vO.y), 0.42), 0.0, 1.0); diffuseColor.rgb = mix(vec3(0.75, 0.2, 0.03), vec3(0.12, 0.08, 0.3), ln);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.45, 0.35, 1.0) * ln * (0.8 + 0.3 * sin(uT * 3.0)) + vec3(0.25, 0.07, 0.0);'); };
@@ -53,6 +54,7 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
   function setEye(y) { eye = y; const p = Math.max(0.35, y - 0.74), k = p / 0.52; pot.scale.y = k; band.position.y = 0.52 * k; stems.position.y = p; const s = Math.max(0.4, y - 0.58); post.scale.y = s / 0.67; cup.position.y = s; const f = Math.max(0.3, y - 0.86); foot.scale.y = f / 0.55; glass.position.y = f; pile.position.y = f; tag.position.set(0, f + 0.29, 0); tag.lookAt(0, y, 0); }
   function collect(o) { o.state = 'gone'; scene.remove(o.mesh); o.mesh.material.dispose(); items.splice(items.indexOf(o), 1); setCount(count + 1, o.color); api.onCrystal?.(o); }
   function eat(o) { o.state = 'rest'; o.scale = 0; o.t = 0; o.hand && (o.hand.holding = null); o.hand = null; o.vel.set(0, 0, 0); seat(o, o.pos); }
+  function tidy() { for (const o of items) { if ((o.kind !== 'fruit' && o.kind !== 'orb') || o.state === 'rest') continue; if (o.hand) o.hand.holding = null; o.hand = null; o.state = 'rest'; o.vel.set(0, 0, 0); seat(o, o.pos); } }
   const drop = (o) => { const h = o.hand; o.hand = null; h.holding = null; };
 
   function glide(o, dt) { // the disc: flies flat and far, and bends the way he swung it
@@ -83,8 +85,9 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
       } else if (o.state === 'pop') { const t = Math.min(1, o.t / 1.4), k = 1 - (1 - t) ** 3; o.pos.lerpVectors(o.from, o.to, k); o.pos.y += Math.sin(k * Math.PI) * 0.35; o.mesh.rotation.y += dt * 9 * (1 - t); if (t >= 1) { o.state = 'hover'; o.t = 0; o.at = o.to.clone(); } }
       else if (o.state === 'hover') { o.pos.lerp(a.copy(o.at).setY(o.at.y + Math.sin(clock * 2) * 0.015), Math.min(1, dt * 6)); o.mesh.rotation.y += dt * 1.2; if (o.t > (o.kind === 'crystal' ? 14 : 9)) { o.state = 'home'; o.t = 0; o.vel.set(0, 0, 0); } }
       else if (o.state === 'home') { seat(o, a); const d = o.pos.distanceTo(a); o.vel.addScaledVector(b.copy(a).sub(o.pos).normalize(), dt * (6 + o.t * 8)); o.vel.multiplyScalar(Math.exp(-dt * 4)); o.pos.addScaledVector(o.vel, dt); if (d < 0.09 || o.t > 6) { if (o.kind === 'crystal') { collect(o); continue; } if (o.kind === 'coin') { o.state = 'back'; continue; } o.state = 'rest'; o.vel.set(0, 0, 0); } }
-      flat(o); if (!o.size) o.mesh.scale.setScalar(Math.max(0.0001, o.kind === 'coin' ? 0.036 : o.kind === 'crystal' ? 0.036 * Math.min(1, o.t * 4 + (o.state === 'pop' ? 0 : 1)) : o.r * o.scale));
+      o.squash += ((o.state === 'mouth' ? o.fit : 1) - o.squash) * Math.min(1, dt * 14); // a small Xeno's mouth is smaller than the orb, so it shrinks to fit
+      flat(o); if (!o.size) o.mesh.scale.setScalar(Math.max(0.0001, o.kind === 'coin' ? 0.036 : o.kind === 'crystal' ? 0.036 * Math.min(1, o.t * 4 + (o.state === 'pop' ? 0 : 1)) : o.r * o.scale * o.squash));
     }
   }
-  const api = { items, add, addDisc, coin, remove, jarAt, set spent(f) { spent = f; setCount(count); }, get orb() { return active; }, plant, P, setEye, setCount, shed, eat, update, seat, fling: () => {}, onCrystal: null, onThrow: null, onTake: null, get count() { return count; } }; setEye(eye); setCount(0); return api;
+  const api = { items, add, addDisc, coin, remove, jarAt, set spent(f) { spent = f; setCount(count); }, get orb() { return active; }, plant, P, setEye, setCount, shed, eat, tidy, update, seat, fling: () => {}, onCrystal: null, onThrow: null, onTake: null, get count() { return count; } }; setEye(eye); setCount(0); return api;
 }
