@@ -14,18 +14,19 @@
 //   ship.dais.{x,z,r} · ship.nest.{x,z,r,y,gate} · ship.door.{x,y,z} · ship.lights · ship.env (reflections)
 //
 // Metres, floor at y = 0, the player stands at (0,0,0) facing -z. The camera needs far >= 110.
-// shipkit.js builder, textures and materials (and how the light works), shiptree.js what grows, shiplife.js what moves about.
+// shipkit.js builder, textures and materials (and how the light works), shiptree.js what grows, shipmoss.js the moss, shiplife.js what moves about.
 import * as THREE from 'three';
 import { Build, CX, CZ, R, H, D2R, TAU, CH, ACTORS, WIN, SUN, SUNHOLE, SWAY, LEVEL, OUT, V, col, WHITE, lerpC, mix, clamp, smooth, rnd, rr, reseed, prof, wall, ARC, strut,
   roomMaterial, glowMaterial, wallTexture, hornTextures, weaveTextures, leafShade, floorTexture, skyTexture, planetTexture } from './shipkit.js';
-import { growTree, growVines, growMoss, growPlants, C, NESTX, NESTZ } from './shiptree.js';
+import { growTree, growVines, growPlants, C, NESTX, NESTZ } from './shiptree.js';
+import { growCarpet, carpetGeometry, growSprigs, mossMaterial } from './shipmoss.js';
 import { LEAF, leafTexture, moonTexture, QUILT, quiltTextures } from './shippaint.js';
 import { HATCH, PLACES } from './stations.js';
 import { TOP } from './care.js';
 import { createDrifters, createBlooms, createPetals, createGiant } from './shiplife.js';
 
 const { sin, cos, abs, min, max, pow, sqrt, PI } = Math;
-const STANDS = Object.values(PLACES).flatMap(p => [p.rest, p.here]); // no moss under these
+const STANDS = Object.values(PLACES).flatMap(p => [p.rest, p.here]); // the moss lies flat under these
 const DAIS = { x: 0, z: -0.85, r: 0.5 };
 const OPEN = Math.atan2(DAIS.z - NESTZ, DAIS.x - NESTX), GAP = 0.4;                       // the nest's way in faces the pad
 const NEST = { x: NESTX, z: NESTZ, r: 0.85, y: 0.07, gate: { x: NESTX + cos(OPEN) * 1.6, z: NESTZ + sin(OPEN) * 1.6 } };
@@ -113,7 +114,8 @@ export function createShip({ scene, renderer }) {
 
   /* what stands in the room */
   const tree = growTree({ bark: H1, leaf: P, glow: G }, L); growVines({ leaf: P }); growPlants({ bark: H1, leaf: P, glow: G }, L);
-  const near = (x, z, p, r) => Math.hypot(x - p.x, z - p.z) < r; growMoss(P, (x, z) => near(x, z, DAIS, 0.8) || near(x, z, NEST, 1.42) || Math.hypot(x - HATCH[0], z - HATCH[1]) < 0.235 || STANDS.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 0.2));
+  // the moss: it leaves room for the ring round the pad, the nest, the hatch and whatever stands on it
+  const GAPS = [[DAIS.x, DAIS.z, 0.765], [NEST.x, NEST.z, 1.33], [...HATCH, 0.205]], ROOM = [...GAPS, ...STANDS.map(([x, z]) => [x, z, 0.17])], open = (x, z) => min(...ROOM.map(([a, b, r]) => Math.hypot(x - a, z - b) - r)), M = new Build(); growCarpet(M, open); growSprigs({ leaf: P, glow: G }, L, open);
 
   // the nest: coils of rope with a gap to walk through, fleece inside, two pillows
   const coil = (r, y, t, c, gap) => K.tube((v) => { const e = 0.5 - 0.5 * cos(clamp(v) * PI), a = OPEN + gap + mix(v, e, 0.8) * (TAU - 2 * gap); return V(NEST.x + cos(a) * r, y + 0.012 * sin(a * 5 + r * 9), NEST.z + sin(a) * r); }, (v) => t * sqrt(max(0.004, 1 - pow(abs(clamp(v) * 2 - 1), 7))), 9, 46, { ref: V(0, 1, 0), c: (u, v) => c.clone().multiplyScalar(0.92 + 0.1 * sin(v * 40)), uvs: [2, 34] });
@@ -150,10 +152,10 @@ export function createShip({ scene, renderer }) {
     for (let i = 0; i < B.pos.length; i += 3) {
       const x = B.pos[i], y = B.pos[i + 1], z = B.pos[i + 2]; let r = 0, g = 0, b = 0;
       for (const l of baked) { const dx = l.p.x - x, dy = l.p.y - y, dz = l.p.z - z, d2 = dx * dx + dy * dy + dz * dz, d = sqrt(d2) || 1, k = max(0, ((dx * B.nor[i] + dy * B.nor[i + 1] + dz * B.nor[i + 2]) / d + wrap) / (1 + wrap)) * l.i / (d2 + 0.16); r += l.c.r * k; g += l.c.g * k; b += l.c.b * k; }
-      B.emit[i] += r * gain; B.emit[i + 1] += g * gain; B.emit[i + 2] += b * gain; if (B === F || B === P) continue; const ao = mix(0.5, 1, smooth(-0.05, 0.5, y)); B.col[i] *= ao; B.col[i + 1] *= ao; B.col[i + 2] *= ao;
+      B.emit[i] += r * gain; B.emit[i + 1] += g * gain; B.emit[i + 2] += b * gain; if (B === F || B === P || B === M) continue; const ao = mix(0.5, 1, smooth(-0.05, 0.5, y)); B.col[i] *= ao; B.col[i + 1] *= ao; B.col[i + 2] *= ao;
     }
   }
-  bake(W, 0.25, 1.5); bake(H1, 0.25, 1.4); bake(K, 0.35, 1.4); bake(Q, 0.35, 1.4); bake(F, 0.1, 1.5); bake(P, 0.7, 1.2);
+  bake(W, 0.25, 1.5); bake(H1, 0.25, 1.4); bake(K, 0.35, 1.4); bake(Q, 0.35, 1.4); bake(F, 0.1, 1.5); bake(P, 0.7, 1.2); bake(M, 0.4, 1.3);
 
   /* meshes: one for each kind of surface */
   const add = (geo, mat, name, order = 0, parent = group) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.renderOrder = order; parent.add(m); return m; };
@@ -161,13 +163,13 @@ export function createShip({ scene, renderer }) {
   const mWall = roomMaterial(U, { map: wallTexture(aniso), roughness: 0.85 }), mHorn = roomMaterial(U, { map: tx.horn.map, normalMap: tx.horn.normal, normalScale: v2(0.35), roughness: 0.34 }, { key: 'n' });
   const mCloth = roomMaterial(U, { map: tx.weave.map, normalMap: tx.weave.normal, normalScale: v2(0.8), roughness: 0.9 }, { key: 'n' });
   const quilt = quiltTextures(aniso), mQuilt = roomMaterial(U, { map: quilt.map, normalMap: quilt.normal, normalScale: v2(0.9), roughness: 0.95 }, { key: 'n' });
-  const mLeaf = roomMaterial(U, { map: leafTexture(aniso), alphaTest: 0.45, alphaToCoverage: true, roughness: 0.62, side: THREE.DoubleSide }, { sun: 1.5, wrap: 1.3 }), mFloor = roomMaterial(U, { map: floorTexture(aniso, [[DAIS.x, DAIS.z, 0.5, 1.0, 0.7], [NEST.x, NEST.z, 1.2, 1.9, 0.8], [tree.root.x, tree.root.z, 0.4, 1.7, 0.7]]), roughness: 0.6 }, { sun: 1.0 });
+  const mLeaf = roomMaterial(U, { map: leafTexture(aniso), alphaTest: 0.45, alphaToCoverage: true, roughness: 0.62, side: THREE.DoubleSide }, { sun: 1.5, wrap: 1.3 }), mFloor = roomMaterial(U, { map: floorTexture(aniso, [[DAIS.x, DAIS.z, 0.5, 1.0, 0.7], [NEST.x, NEST.z, 1.2, 1.9, 0.8], [tree.root.x, tree.root.z, 0.4, 1.7, 0.7]]), roughness: 0.6 }, { sun: 1.0 }), mMoss = mossMaterial(U, aniso, GAPS);
   const mGlow = glowMaterial(U);
-  const mesh = { wall: add(W.geometry(), mWall, 'ship-wall', 3), horn: add(H1.geometry(), mHorn, 'ship-horn', 1), nest: add(K.geometry(), mCloth, 'ship-cloth', 0), quilt: add(Q.geometry(), mQuilt, 'ship-quilt', 0), floor: add(F.geometry(), mFloor, 'ship-floor', 4), leaf: add(P.geometry(), mLeaf, 'ship-leaves', 2), glow: add(G.geometry(), mGlow, 'ship-glow', 1) };
+  const mesh = { wall: add(W.geometry(), mWall, 'ship-wall', 3), horn: add(H1.geometry(), mHorn, 'ship-horn', 1), nest: add(K.geometry(), mCloth, 'ship-cloth', 0), quilt: add(Q.geometry(), mQuilt, 'ship-quilt', 0), floor: add(F.geometry(), mFloor, 'ship-floor', 4), leaf: add(P.geometry(), mLeaf, 'ship-leaves', 2), glow: add(G.geometry(), mGlow, 'ship-glow', 1), moss: add(carpetGeometry(M), mMoss, 'ship-moss', 3) };
   const pad = new THREE.Group(); pad.position.set(DAIS.x, 0.012, DAIS.z); group.add(pad);
   add(D.geometry(), mHorn, 'dais', 0, pad); add(DK.geometry(), mQuilt, 'dais-cushion', 0, pad); add(DG.geometry(), mGlow, 'dais-glow', 0, pad);
   const mobile = add(T.geometry(), mHorn, 'mobile', 0); mobile.position.copy(tree.hook).add(V(-0.35, -0.95, -0.5));
-  for (const o of [mesh.floor, mesh.nest, mesh.quilt, ...pad.children]) o.receiveShadow = true; for (const o of [mesh.nest, pad.children[0], pad.children[1]]) o.castShadow = true;
+  for (const o of [mesh.floor, mesh.moss, mesh.nest, mesh.quilt, ...pad.children]) o.receiveShadow = true; for (const o of [mesh.nest, pad.children[0], pad.children[1]]) o.castShadow = true;
 
   // sunbeams: soft sheets from the window down along the light
   {
@@ -254,7 +256,7 @@ export function createShip({ scene, renderer }) {
   // reflections: photograph the finished room once
   const tmp = new THREE.Scene(); tmp.add(group); group.updateMatrixWorld(true);
   const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(tmp, 0.02, 0.05, 120, { size: 128, position: V(0, 1.6, -2.2) }).texture; pm.dispose();
-  for (const [m, k] of [[mWall, 0.25], [mHorn, 1.0], [mCloth, 0.35], [mQuilt, 0.35], [mFloor, 0.7], [mLeaf, 0.3]]) { m.envMap = env; m.envMapIntensity = k; m.needsUpdate = true; }
+  for (const [m, k] of [[mWall, 0.25], [mHorn, 1.0], [mCloth, 0.35], [mQuilt, 0.35], [mFloor, 0.7], [mLeaf, 0.3], [mMoss, 0.3]]) { m.envMap = env; m.envMapIntensity = k; m.needsUpdate = true; }
   scene.add(group);
 
   /* controls */

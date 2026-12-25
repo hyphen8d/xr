@@ -60,7 +60,7 @@ export function createPetals(U, parent) { // all in the shader: each leaf falls,
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(q, 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(s, 2)); g.setIndex(idx);
   add(g, new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide,
     vertexShader: `attribute vec2 aQ, aS; uniform float uTime; varying vec3 vC; ${SUNHOLE}
-      void main() { float t = uTime * .03 + aS.x * 7.3, c = floor(t), f = fract(t), fall = min(1., f / .3), h = 1. - fall; float r = fract(sin(c * 12.9 + aS.y * 78.) * 43758.); vec3 o = position; o.x += (r - .5) * 1.6; o.y = mix(.012, 3.9, h);
+      void main() { float t = uTime * .03 + aS.x * 7.3, c = floor(t), f = fract(t), fall = min(1., f / .3), h = 1. - fall; float r = fract(sin(c * 12.9 + aS.y * 78.) * 43758.); vec3 o = position; o.x += (r - .5) * 1.6; o.y = mix(.03, 3.9, h);
         float a = uTime * (1.2 + aS.y) + aS.x * 9., flat_ = step(.999, fall); o.x += sin(a) * .28 * h + r * .5; o.z += cos(a * .8) * .22 * h; float tilt = (1. - flat_) * sin(a * 1.4) * 1.1, sz = .055 * smoothstep(1., .9, f) * smoothstep(0., .02, f);
         float y = r * 6.3 + a * .4 * (1. - flat_); vec2 d = vec2(aQ.x * cos(tilt), aQ.y); vec3 w = o + vec3(d.x * cos(y) - d.y * sin(y), aQ.x * sin(tilt), d.x * sin(y) + d.y * cos(y)) * sz;
         vC = mix(vec3(.62, .14, .16), vec3(.85, .4, .1), aS.y) * (.35 + 1.2 * sunHole(w)); gl_Position = projectionMatrix * modelViewMatrix * vec4(w, 1.); }`,

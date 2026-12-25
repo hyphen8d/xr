@@ -1,7 +1,7 @@
-// Xeno's room: everything that grows. The great lantern tree over the nest, vines on the window, moss tufts, plants at the walls.
+// Xeno's room: everything that grows. The great lantern tree over the nest, vines on the window, plants at the walls.
 // Each function adds to shared builders: B.bark (wood), B.leaf (leaves, swaying), B.glow (what shines), and L (halos and baked light).
 import * as THREE from 'three';
-import { CX, CZ, R, H, D2R, TAU, CH, WIN, V, col, lerpC, mix, clamp, smooth, rnd, rr, wall, mossAt } from './shipkit.js';
+import { CX, CZ, R, H, D2R, TAU, CH, WIN, V, col, lerpC, mix, clamp, smooth, rnd, rr, wall } from './shipkit.js';
 import { LEAF } from './shippaint.js';
 
 const { sin, cos, abs, max, min, pow, sqrt, PI } = Math;
@@ -62,16 +62,6 @@ export function growVines(B) { // leaves trailing down over the top of the windo
     for (let i = 0; i < n; i++) { const v = (i + 0.6) / n, a = i * 2.4 + ph; leaf(B.leaf, at(v), V(cos(a) * 0.8, -0.55, sin(a) * 0.8).normalize(), rr(0.11, 0.17) * (1.15 - v * 0.4), rr(0.032, 0.045), lerpC(C.moss, C.sprout, rnd()), v * len * 0.7, ph, 0.02); }
   }
 }
-export function growMoss(B, keep) { // tufts that bend under Xeno's feet
-  let cx = 0, cz = 0, m = 0, ok = false;
-  for (let i = 0; i < 9000; i++) { // four blades to a tuft
-    if (i % 4 === 0) { cx = rr(-2.6, 2.6); cz = rr(-3.4, 1.2); m = mossAt(cx, cz); ok = m > 0.02 && rnd() < 0.35 + 0.65 * smooth(1.1, 0.1, m) && !keep(cx, cz); } if (!ok) continue;
-    const x = cx + rr(-0.016, 0.016), z = cz + rr(-0.016, 0.016), h = rr(0.03, 0.075) * (m < 0.3 ? 1.35 : 1), a = rnd() * TAU, c = lerpC(col(0x5f6b33), C.sprout, rnd() * 0.45), ph = rnd() * TAU, base = B.pos.length / 3, w = 0.009, l = rr(0.015, 0.045), b = a + rr(-1, 1);
-    for (const [dx, y, dz, t] of [[cos(a) * w, 0, sin(a) * w, 0.45], [-cos(a) * w, 0, -sin(a) * w, 0.45], [cos(b) * l, h, sin(b) * l, 1.25]]) { B.pos.push(x + dx, y, z + dz); B.nor.push(0, 1, 0); B.uv.push(...LEAF.plain); B.col.push(c.r * t, c.g * t, c.b * t); B.emit.push(0, 0, 0); B.sway.push(y ? 0.24 : 0, ph); B.chan.push(0, 0); }
-    B.idx.push(base, base + 1, base + 2);
-  }
-}
-
 function bells(B, L, x, z, s, n, tint) { // arching stems with glowing bells
   for (let i = 0; i < n; i++) {
     const a = i / n * TAU + rr(-0.4, 0.4), h = s * rr(0.7, 1.25), out = s * rr(0.22, 0.42), ph = rnd() * TAU, path = (v) => V(x + cos(a) * out * v * v, h * (v * 1.35 - 0.38 * v * v * v), z + sin(a) * out * v * v), tip = path(1), br = s * rr(0.075, 0.12);
