@@ -20,11 +20,15 @@ export const TEST_FLAGS = ['stage', 'egg', 'fast', 'away', 'days', 'maker'];
 const Q = new URLSearchParams(location.search);
 export const testing = TEST_FLAGS.some(f => Q.has(f));
 export const DEV = Q.has('dev'); if (DEV) for (const k in KEYS) KEYS[k] = KEYS[k].replace('xeno:', 'xeno-dev:');
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 const SCHEMA_KEY = DEV ? 'xeno-dev:schema' : 'xeno:schema', BACKUP_KEY = DEV ? 'xeno-dev:backup' : 'xeno:backup', MIGRATE = {
   1: () => {}, // the first layout: nothing to convert
   2: () => { // growth by days together instead of points: the creature keeps its stage and its days count on from there
     const p = JSON.parse(ls.getItem(KEYS.pet) || 'null'); if (p && p.together == null) ls.setItem(KEYS.pet, JSON.stringify({ ...p, together: [0, 3, 9, 20][p.stage - 1] || 0, counted: '', light: null, foundOn: '' }));
+  },
+  3: () => { // growing takes longer now (it was a Cub after 3 days and a Prowler after 9): the creature keeps its days and how far it had grown, and goes on from there
+    const p = JSON.parse(ls.getItem(KEYS.pet) || 'null'), old = [0, 3, 9, 20]; if (!p || p.from) return;
+    const a = old[p.stage - 1] || 0, b = old[p.stage] ?? a + 20, day = Math.max(p.together || 0, a); ls.setItem(KEYS.pet, JSON.stringify({ ...p, together: day, from: { stage: p.stage, day, p: Math.min(1, (day - a) / (b - a)) } }));
   },
 };
 const ls = (() => { try { return window.localStorage; } catch (e) { return null; } })();
