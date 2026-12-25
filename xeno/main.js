@@ -17,7 +17,7 @@ import { createRig } from './rig.js';
 import { createMind, fresh, sizeOf, STAGES } from './mind.js';
 import { PETS } from './touch.js';
 import { DAYS, FETCHES, TOP, dayNumber, least, ring } from './care.js';
-import { createThings } from './things.js';
+import { FOOD, createThings } from './things.js';
 import { createHands } from './hands.js';
 import { createEgg } from './egg.js';
 import { createMotes } from './motes.js';
@@ -71,7 +71,7 @@ data.together = Math.max(data.together || 0, least(data)); // test links read a 
 if (!Q.has('stage') && !DEV) data.stage = Math.min(data.stage, TOP); // one that had already grown past it keeps its days, so it grows back when TOP goes up
 if (Q.has('maker')) Object.assign(data, { born: data.born || 1, crystals: 60 });
 const own = createOwn({ save: Save, crystals: () => things.count, use: Q.has('maker') ? 'demo' : Q.has('stage') || Q.has('egg') ? 'blank' : 'saved' });
-const save = () => { data.crystals = things.count + things.owed; Save.set('pet', data); };
+const save = () => { data.crystals = things.count + things.owed; Save.set('pet', { ...data, jar: things.pile.with([...things.items.filter(o => o.kind === 'crystal').map(o => o.color), ...(things.coming ? [FOOD[data.budOf]] : [])]) }); }; // those still on their way count too
 const U = skinUniforms(), rig = createRig({ scene, U }), ship = createShip({ scene, renderer }), motes = createMotes(scene);
 { // soft reflections of a violet room with a bright window, for wet skin, glass and crystals
   const p = new THREE.PMREMGenerator(renderer), s = new THREE.Scene(), box = (c, k, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); };
@@ -88,7 +88,7 @@ function sculptAhead() { if (!job && data.stage < TOP && !bodies[data.stage + 1]
 // ---------------------------------------------------------------- the room and everything in it
 const dais = { z: ship.dais.z, r: ship.dais.r, height: 0.6, goal: 0.6 }, hands = createHands({ renderer, scene, dolly, camera }); hands.glow = U.uGlow.value;
 const ground = (x, z) => Math.hypot(x - ship.dais.x, z - dais.z) < dais.r ? dais.height : 0;
-const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }); things.solids = createSolids({ things, snd: Snd, motes }); things.setCount(data.crystals); things.spent = () => things.count - own.left(); things.fling = (h, o) => fling(h, o); things.onCrystal = () => { save(); hint.done('crystal'); quests.nudge(); hud(); const g = $('gems').parentNode; g.classList.remove('got'); void g.offsetWidth; g.classList.add('got'); };
+const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }); things.solids = createSolids({ things, snd: Snd, motes }); things.pile.bind(data, () => own.s.spent); things.setCount(data.crystals); things.spent = () => things.count - own.left(); things.fling = (h, o) => fling(h, o); things.onCrystal = () => { save(); hint.done('crystal'); quests.nudge(); hud(); const g = $('gems').parentNode; g.classList.remove('got'); void g.offsetWidth; g.classList.add('got'); };
 const hint = createHint({ scene, save: Save, snd: Snd, motes, things }), player = { eye: EYE.y, head: V().copy(EYE), hands: hands.list };
 const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, quick: Q.has('fast'), tell: (what, e) => { if (what === 'cuddle' && own.job()?.id === 'loom') warm.done(); quests.tell(what, e); }, wish: () => quests.wish(), onStage: (s) => { Snd.setGrowth((s - 1) / 3); setHeights(); hud(); } });
 // what he owns: the Maker, its pegs, the glide disc, wishes and jobs
