@@ -10,7 +10,7 @@
 //   things.shed(from, color)   a crystal pops out, and present.js brings it to him;  things.onCrystal = () => {} when it is collected
 //   things.orb            the toy in play: the orb, or the glide disc once he has thrown that (things.addDisc())
 //   kind 'toy' is a toy with rules of its own (ribbon.js, wand.js): it hovers where he lets go of it;  things.cupY  how high the toy stand is
-//   things.coin(hand)     a crystal out of the jar, on its way to the Maker (maker.js);  things.spent = () => how many he has used
+//   things.pile           what lies in the jar (jar.js);  things.coin(hand)     a crystal out of the jar, on its way to the Maker (maker.js);  things.spent = () => how many he has used
 //   things.owed   crystals still on their way to the jar;  things.gem   their shape and material
 //   things.tidy()         fruit and orb go straight back to their places
 //   a fruit in state 'send' is in Xeno's jaws: meal.js places it. o.tug: still on its stem (pluck.js)
@@ -18,6 +18,7 @@
 //   a toy that hovers unused for AWAY seconds floats home by itself
 //   things.onThrow(item, speed)  things.onTake(item) taken from the creature's mouth
 import * as THREE from 'three';
+import { createPile } from './jar.js';
 import { fruit, gemGeometry, gemMaterial, jarFootGeometry, jarGlass, orbMaterial, orbStandGeometry, plantGeometry, potGeometry, standCup, standMaterial } from './props.js'; // what they look like
 import { createPluck } from './pluck.js';
 export const FOOD = { gold: 0xffb52e, blue: 0x3f8cff, pink: 0xff4fa8 }, RIPE = ['gold', 'blue']; // pink has no power yet: a closed bud
@@ -36,9 +37,9 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
   const jar = new THREE.Group(); jar.position.copy(P.jar); scene.add(jar); const foot = new THREE.Mesh(jarFootGeometry(), stuff); jar.add(foot);
   const gl = jarGlass(), glass = new THREE.Mesh(gl.geometry, gl.material); jar.add(glass);
   const gemG = gemGeometry(), gemMat = gemMaterial();
-  const pile = new THREE.InstancedMesh(gemG, gemMat, 24); pile.count = 0; jar.add(pile); { const d = new THREE.Object3D(); for (let i = 0; i < 24; i++) { const q = i * 2.4, r = 0.062 * Math.sqrt((i % 6 + 0.4) / 6); d.position.set(Math.cos(q) * r, 0.02 + (i / 6 | 0) * 0.042, Math.sin(q) * r); d.rotation.set(Math.sin(i * 7) * 1.1, i, Math.cos(i * 5) * 1.1); d.scale.setScalar(0.026); d.updateMatrix(); pile.setMatrixAt(i, d.matrix); pile.setColorAt(i, new THREE.Color(0x7fe8ff)); } }
+  const heap = new THREE.Group(); jar.add(heap); const pile = createPile({ parent: heap, geometry: gemG, material: gemMat }); // the crystals in it (jar.js)
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.06), new THREE.MeshBasicMaterial({ map: tex, transparent: true })); jar.add(tag);
-  function setCount(n, color) { if (color !== undefined && n > spent()) pile.setColorAt((n - spent() - 1) % 24, new THREE.Color(color)); if (pile.instanceColor) pile.instanceColor.needsUpdate = true; count = n; n = Math.max(0, n - spent()); pile.count = Math.min(24, n); const g = cv.getContext('2d'); g.clearRect(0, 0, 256, 96); g.font = '64px "Lilita One", sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(14,12,44,.82)'; { const w = g.measureText(String(n)).width + 56; g.beginPath(); g.roundRect(128 - w / 2, 6, w, 84, 42); g.fill(); } g.fillStyle = '#bff6ff'; g.fillText(String(n), 128, 70); tex.needsUpdate = true; }
+  function setCount(n, color) { count = n; n = Math.max(0, n - spent()); if (color !== undefined && n) pile.add(color); pile.show(count, n); const g = cv.getContext('2d'); g.clearRect(0, 0, 256, 96); g.font = '64px "Lilita One", sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(14,12,44,.82)'; { const w = g.measureText(String(n)).width + 56; g.beginPath(); g.roundRect(128 - w / 2, 6, w, 84, 42); g.fill(); } g.fillStyle = '#bff6ff'; g.fillText(String(n), 128, 70); tex.needsUpdate = true; }
 
   // ---- fruit, orb, crystals
   const add = (o) => { o.vel = V(); o.spin = V(); o.t = 0; o.pos = o.mesh.position; o.scale = o.fit = o.squash = 1; scene.add(o.mesh); items.push(o); return o; };
@@ -46,7 +47,7 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
   const orbT = { value: 0 };
   const orb = add({ kind: 'orb', color: 0xff7a2e, r: 0.062, time: orbT, mesh: new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), orbMaterial(orbT)), state: 'rest', toy: 'orb' }); let active = orb;
   const addDisc = (mesh, from) => { const o = add({ kind: 'orb', color: 0x7dffe0, r: 0.085, mesh, state: 'rest', toy: 'disc', curve: 0, bend: 0, was: V() }); mesh.scale.setScalar(o.r); if (from) { o.pos.copy(from); o.state = 'hover'; o.at = from.clone(); } else seat(o, o.pos); return o; };
-  const COIN = 0.036; function coin(h) { const o = add({ kind: 'coin', color: 0x7fe8ff, r: 0.03, mesh: new THREE.Mesh(gemG, gemMat), state: 'held', hand: h }); o.mesh.material = gemMat.clone(); o.mesh.material.onBeforeCompile = gemMat.onBeforeCompile; o.mesh.material.color.set(o.color); o.mesh.scale.setScalar(COIN); /* the Maker adds these after update(), so they are drawn once before it sizes them */ jarAt(o.pos); return o; }
+  const COIN = 0.036; function coin(h) { const { color, heart } = pile.next(count - spent()), o = add({ kind: 'coin', color, r: 0.03, mesh: new THREE.Mesh(heart ? pile.heart : gemG, gemMat), state: 'held', hand: h }); o.mesh.material = gemMat.clone(); o.mesh.material.onBeforeCompile = gemMat.onBeforeCompile; o.mesh.material.color.set(o.color); o.mesh.scale.setScalar(COIN); /* the Maker adds these after update(), so they are drawn once before it sizes them */ jarAt(o.pos); return o; }
   const jarAt = (out) => out.copy(P.jar).setY(Math.max(0.05, foot.scale.y * 0.55 + 0.12 + P.jar.y)), remove = (o) => { if (o === active) active = orb; o.state = 'gone'; scene.remove(o.mesh); o.mesh.material.dispose(); items.splice(items.indexOf(o), 1); };
   function shed(from, color, size = 0, shape = gemG) { // size: how big it already is, when it comes off the tail;  shape: the heart (heart.js)
     const mesh = new THREE.Mesh(shape, gemMat.clone()); mesh.material.onBeforeCompile = gemMat.onBeforeCompile; mesh.material.color.set(color); const c = add({ kind: 'crystal', color, r: 0.03, mesh, state: 'pop' }); c.size0 = size; mesh.scale.setScalar(Math.max(0.0001, size)); c.pos.copy(from); c.from = from.clone(); snd.play('crystal', { at: from }); motes.puff(from, { n: 14, color, speed: 0.4, size: 0.02 }); return c; }
@@ -55,7 +56,7 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
   function seat(o, out) { // where it rests, also while what it rests on is on the move
     upright(o, out); const on = o.kind === 'fruit' ? plant : o.kind === 'orb' || o.kind === 'toy' ? stand : null; if (!on) return out; const p = o.kind === 'fruit' ? P.plant : P.stand; out.sub(p); if (on === plant) { out.y -= stems.position.y; out.applyQuaternion(stems.quaternion); out.y += stems.position.y; }
     out.applyQuaternion(on.quaternion).add(on.position); const f = on === stand ? api.float : 0; if (f) { const n = items.indexOf(o), q = clock * 3.2 + n * 2.1; out.x += Math.cos(q) * 0.035 * f; out.z += Math.sin(q) * 0.035 * f; out.y += (0.035 + 0.025 * Math.sin(clock * 5 + n * 1.7)) * f; } return out; }
-  function setEye(y) { eye = y; stems.position.y = Math.max(0.35, y - 0.74); cup.position.y = Math.max(0.4, y - 0.58); feet(); const f = Math.max(0.42, y - 0.6) - 0.4; foot.scale.y = f / 0.55; glass.position.y = f; pile.position.y = f; label(); }
+  function setEye(y) { eye = y; stems.position.y = Math.max(0.35, y - 0.74); cup.position.y = Math.max(0.4, y - 0.58); feet(); const f = Math.max(0.42, y - 0.6) - 0.4; foot.scale.y = f / 0.55; glass.position.y = f; heap.position.y = f; label(); }
   function collect(o) { o.state = 'gone'; scene.remove(o.mesh); o.mesh.material.dispose(); items.splice(items.indexOf(o), 1); setCount(count + 1, o.color); api.onCrystal?.(o); }
   const up = { plant: 0, stand: 0 }; const feet = () => { for (const [m, k, h] of [[pot, 'plant', 0.52], [post, 'stand', 0.67]]) { m.position.y = up[k]; m.scale.y = ((m === pot ? stems : cup).position.y - up[k]) / h; } };
   function place(what, x, z, lift = 0, y = 0, tilt = null) { if (what in up && up[what] !== lift) { up[what] = lift; feet(); } P[what].x = x; P[what].z = z; const g = ({ plant, stand, jar })[what]; g.position.set(x, y, z); if (tilt) g.quaternion.copy(tilt); if (what === 'jar') { P.jar.y = y; jar.visible = y > -1.4; label(); } }
@@ -113,5 +114,5 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
       if (o.kind === 'fruit') { pluck.shape(o, dt); o.mesh.visible = o.scale > 0.01; }
     } pluck.update(dt);
   }
-  const api = { gem: { geometry: gemG, material: gemMat }, coming: 0, plea: false, get owed() { return api.coming + items.filter(o => o.kind === 'crystal').length; }, items, add, get cupY() { return cup.position.y; }, addDisc, label, coin, remove, jarAt, set spent(f) { spent = f; setCount(count); }, get orb() { return active; }, collect, get waiting() { return items.find(o => o.kind === 'crystal' && o.state === 'hover') || null; }, plant, stand, P, place, bend: (q) => stems.quaternion.copy(q), float: 0, stands: [], solids: null, setEye, setCount, shed, eat, tidy, recall, pointStand, nearStand, get out() { return items.some(isOut); }, update, seat, fling: () => {}, onCrystal: null, onThrow: null, onTake: null, get count() { return count; } }; setEye(eye); setCount(0); return api;
+  const api = { gem: { geometry: gemG, material: gemMat }, pile, coming: 0, plea: false, get owed() { return api.coming + items.filter(o => o.kind === 'crystal').length; }, items, add, get cupY() { return cup.position.y; }, addDisc, label, coin, remove, jarAt, set spent(f) { spent = f; setCount(count); }, get orb() { return active; }, collect, get waiting() { return items.find(o => o.kind === 'crystal' && o.state === 'hover') || null; }, plant, stand, P, place, bend: (q) => stems.quaternion.copy(q), float: 0, stands: [], solids: null, setEye, setCount, shed, eat, tidy, recall, pointStand, nearStand, get out() { return items.some(isOut); }, update, seat, fling: () => {}, onCrystal: null, onThrow: null, onTake: null, get count() { return count; } }; setEye(eye); setCount(0); return api;
 }
