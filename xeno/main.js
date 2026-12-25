@@ -3,7 +3,7 @@
 //
 // Who does what: anatomy.js the creature's shape at any age (sculpt.js melts it into one mesh), skin.js its glow and eyes, aura.js the light it spills around it, rig.js how it
 // moves, mind.js what it wants, touch.js how it answers a hand, manners.js its little habits, dig.js and moss.js what it digs up, heart.js the heart crystal for petting, warm.js the light he pets into its marks, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, signs.js the floor ring, lamps and door, solids.js what toys and Xeno bump into in it, audio.js every sound,
-// own.js what he owns and what it costs, maker.js the machine that makes it, bench.js its close-up on a screen, stations.js where the plant, toys and Maker stand, moves.js how they get there, hatch.js the lid the Maker comes out of, wear.js hats, collars and skins, jaws.js holding a toy and letting it go, meal.js how it eats, pluck.js picking the fruit, plea.js asking for light after a fetch without any, quests.js wishes and Missions, ribbon.js and wand.js the two toys with a game of their own, craft.js small made things,
+// own.js what he owns and what it costs, maker.js the machine that makes it, bench.js its close-up on a screen, stations.js where the plant, toys and Maker stand, moves.js how they get there, hatch.js the lid the Maker comes out of, wear.js hats, collars and skins, jaws.js holding a toy and letting it go, meal.js how it eats, pluck.js picking the fruit, plea.js asking for light after a fetch without any, quests.js wishes and Missions, ribbon.js and wand.js the two toys with a game of their own, stature.js how tall he is in the headset, craft.js small made things,
 // bunk.js his own bunk and what is in it (bunkplaces.js where, bunkframe.js the bunk itself, bunkitems.js the models, bunkfx.js what they do to the room), bunkview.js close to it, bunkvisit.js what Xeno makes of it, shade.js Xeno's shadow,
 // hint.js the floating tips, words.js what the names in the game mean, said once, menu.js the menu and Help on a screen, panel.js the same in the headset, status.js the small card at the top left of a screen, help.js the Help cards, ui.js the shared look, motes.js sparkles, save.js saved progress.
 //
@@ -46,6 +46,7 @@ import { createQuests } from './quests.js';
 import { createRibbon } from './ribbon.js';
 import { createWand } from './wand.js';
 import { createShade } from './shade.js';
+import { createStature } from './stature.js';
 import { createBunkFx } from './bunkfx.js';
 import { createBunk } from './bunk.js';
 import { createBunkView } from './bunkview.js';
@@ -90,8 +91,8 @@ function sculptAhead() { if (!job && data.stage < TOP && !bodies[data.stage + 1]
 const dais = { z: ship.dais.z, r: ship.dais.r, height: 0.6, goal: 0.6 }, hands = createHands({ renderer, scene, dolly, camera }); hands.glow = U.uGlow.value;
 const ground = (x, z) => Math.hypot(x - ship.dais.x, z - dais.z) < dais.r ? dais.height : 0;
 const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }); things.solids = createSolids({ things, snd: Snd, motes }); things.pile.bind(data, () => own.s.spent); things.setCount(data.crystals); things.spent = () => things.count - own.left(); things.fling = (h, o) => fling(h, o); things.onCrystal = () => { save(); hint.done('crystal'); quests.nudge(); hud(); };
-const hint = createHint({ scene, save: Save, snd: Snd, motes, things }), player = { eye: EYE.y, head: V().copy(EYE), hands: hands.list };
-const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, quick: Q.has('fast'), tell: (what, e) => { if (what === 'cuddle' && own.job()?.id === 'loom') warm.done(); quests.tell(what, e); }, wish: () => quests.wish(), onStage: (s) => { Snd.setGrowth((s - 1) / 3); setHeights(); hud(); } });
+const hint = createHint({ scene, save: Save, snd: Snd, motes, things }), player = { vr: false, eye: EYE.y, head: V().copy(EYE), hands: hands.list };
+const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, quick: Q.has('fast'), tell: (what, e) => { if (what === 'cuddle' && own.job()?.id === 'loom') warm.done(); quests.tell(what, e); }, wish: () => quests.wish(), onStage: (s) => { Snd.setGrowth((s - 1) / 3); setHeights(); mind.fits(); hud(); } });
 // what he owns: the Maker, its pegs, the glide disc, wishes and jobs
 const jaws = createJaws({ rig, things, motes, snd: Snd, viewer: () => (mode === 'screen' ? EYE : player.head), screen: () => mode === 'screen' });
 createPresent({ things, rig, motes, snd: Snd, buzz: hands.buzz, viewer: () => (mode === 'screen' ? EYE : player.head), screen: () => mode === 'screen', still: () => closeup() || mode === 'menu', hint, front: (o) => mind.home(o), goal(out) { // the counter in the corner of a screen, or the jar
@@ -120,8 +121,9 @@ const warm = createWarm({ U, rig, snd: Snd, motes, on: () => own.job()?.id === '
 const aura = createAura({ scene, U, rig, things, ground, pad: () => dais });
 let egg = null, hatching = 0; const face = { p: V(), r: 0.2 }; const blob = shadows();
 
+const stature = createStature({ player, apply: () => setHeights() });
 function setHeights() { // everything sits at a good height for whoever is playing, sitting or standing
-  things.setEye(player.eye); maker.setEye(player.eye); stations.setEye(player.eye); panel.setEye(player.eye); dais.goal = data.stage >= 3 ? 0 : clamp(player.eye - (data.born ? 0.42 + 1.12 * sizeOf(data) : 0.72), 0.12, 0.75);
+  { const bowl = player.eye + (player.vr ? 0.08 : 0); things.setEye(player.eye, bowl); maker.setEye(bowl); } /* in the headset the Maker stands a little higher, so he needn't stoop to the jar */ stations.setEye(player.eye); panel.setEye(player.eye); dais.goal = data.stage >= 3 ? 0 : clamp(player.eye - (data.born ? 0.42 + 1.12 * sizeOf(data) : 0.72), 0.12, 0.92);
 }
 function shadows() { // soft dark patches under the creature, its paws and loose things
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.85)'); r.addColorStop(0.5, 'rgba(0,0,0,.4)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
@@ -167,13 +169,12 @@ const latch = [0, 0];
 function sticks(dt) { for (const h of hands.list) { const g = h.src?.gamepad; if (!g || h.bare || g.axes.length < 4) continue; const x = g.axes[2], y = g.axes[3]; if (view.sat) { if (h.src.handedness === 'left' && Math.hypot(x, y) > 0.7) view.rise(); if (h.src.handedness === 'left') continue; } if (h.src.handedness === 'left') { if (Math.hypot(x, y) > 0.2) { camera.getWorldDirection(tmp).setY(0).normalize(); tmp2.set(-tmp.z, 0, tmp.x); dolly.position.addScaledVector(tmp, -y * dt * 1.1).addScaledVector(tmp2, x * dt * 1.1); camera.getWorldPosition(tmp); const X = tmp.x, Z = tmp.z + 2.5, d = Math.hypot(X, Z); if (d > 6) { dolly.position.x -= X - X / d * 6; dolly.position.z -= Z - Z / d * 6; } } } else if (!latch[h.i] && Math.abs(x) > 0.7) { latch[h.i] = 1; camera.getWorldPosition(tmp); const a = -Math.sign(x) * Math.PI / 6; dolly.position.sub(tmp).applyAxisAngle(V(0, 1, 0), a).add(tmp); dolly.rotation.y += a; } else if (Math.abs(x) < 0.3) latch[h.i] = 0; } }
 
 // ---------------------------------------------------------------- starting and stopping
-let settled = 0;
 function start(m) {
-  mode = m; Snd.init(camera); Snd.pause(false); Snd.setLevels(muted ? { voice: 0, sfx: 0, ship: 0 } : LEVELS); $('start').style.display = 'none'; $('hud').style.display = m === 'screen' ? 'flex' : 'none'; $('go').style.display = m === 'screen' && data.born ? 'flex' : 'none'; stations.go(null, true); [yaw, pitch] = look(); tabs(); hint.setMode(m); panel.show(m === 'vr'); settled = m === 'vr' ? 0.8 : 0; if (m === 'screen') { player.eye = EYE.y; setHeights(); dais.height = dais.goal; }
+  mode = m; player.vr = m === 'vr'; Snd.init(camera); Snd.pause(false); Snd.setLevels(muted ? { voice: 0, sfx: 0, ship: 0 } : LEVELS); $('start').style.display = 'none'; $('hud').style.display = m === 'screen' ? 'flex' : 'none'; $('go').style.display = m === 'screen' && data.born ? 'flex' : 'none'; stations.go(null, true); [yaw, pitch] = look(); tabs(); hint.setMode(m); panel.show(m === 'vr'); if (m === 'vr') { stature.start(); mind.fits(); } if (m === 'screen') { player.eye = EYE.y; setHeights(); dais.height = dais.goal; }
   if (!data.born) { egg ||= createEggNow(); rig.group.visible = false; hint.want('egg'); }
   else { rig.group.visible = true; mind.arrive('wake'); } hud(); status.wake();
 }
-function stop() { mode = 'menu'; menu.close(); bench.close(true); view.close(true); maker.face(0, EYE); camera.fov = FOV(); camera.updateProjectionMatrix(); hands.hide(); panel.show(false); mind.set('off'); if (data.born) { data.seen = Date.now(); save(); showcase(); } Snd.pause(true); $('start').style.display = 'flex'; $('hud').style.display = $('go').style.display = 'none'; dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0); card(); }
+function stop() { mode = 'menu'; player.vr = false; menu.close(); bench.close(true); view.close(true); maker.face(0, EYE); camera.fov = FOV(); camera.updateProjectionMatrix(); hands.hide(); panel.show(false); mind.set('off'); if (data.born) { data.seen = Date.now(); save(); showcase(); } Snd.pause(true); $('start').style.display = 'flex'; $('hud').style.display = $('go').style.display = 'none'; dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0); card(); }
 function showcase() { rig.group.visible = !!data.born; if (egg && data.born) { egg.remove(); egg = null; } dais.height = dais.goal; things.tidy(); mind.snapSize(); mind.home(rig.pos); rig.yaw = 0.35; rig.vel.set(0, 0, 0); rig.pose({ sit: data.stage < 4 ? 1 : 0, fins: 0.5, lids: 0.9 }); rig.snap(); }
 async function enterVR() { try { const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] }); s.addEventListener('end', stop); s.addEventListener('visibilitychange', () => Snd.pause(s.visibilityState === 'hidden')); await renderer.xr.setSession(s); start('vr'); } catch (e) { $('xrnote').textContent = 'Could not start VR: ' + e.message; } }
 $('btnVR').onclick = enterVR; $('btnScreen').onclick = () => start('screen'); $('btnMenu').onclick = () => menu.open('home'); $('btnHelp').onclick = $('btnHow').onclick = () => menu.open('help'); $('btnMaker').onclick = openMaker; for (const [id, n] of [['btnFeed', 'feed'], ['btnPlay', 'play']]) $(id).onclick = () => pick(stations.on === n && mine === n ? null : n);
@@ -200,7 +201,7 @@ if (Q.has('dev')) import('./dev.js').then(m => { dev = window.__xeno.dev = m.cre
 let time = 0, hudT = 0, last = 0, asking = false;
 function step(dt) {
   time += dt;
-  if (mode === 'vr') { sticks(dt); hands.update(dt, 'vr'); camera.getWorldPosition(player.head); if (settled > 0) { settled -= dt; player.eye = clamp(player.head.y, 0.8, 1.9); setHeights(); if (settled <= 0) { dais.height = dais.goal; } } }
+  if (mode === 'vr') { sticks(dt); hands.update(dt, 'vr'); camera.getWorldPosition(player.head); { const was = stature.ready; if (!view.sat) stature.update(dt, camera.position.y, mind.touched || hands.list.some(h => h.on && (h.holding || h.near))); if (!was && stature.ready) dais.height = dais.goal; } }
   else if (mode === 'screen') { screenHand(dt); hands.update(dt, 'screen'); player.head.copy(camera.position); }
   else { const t = time * 0.12; camera.position.set(Math.sin(t) * 0.35, 1.25, 0.75); camera.lookAt(0, (data.stage > 2 ? 0.95 : 0.85) - (camera.aspect < 1 ? 0.55 : 0), -1); player.head.set(0.5, 1.3, 0.6); }
   // the dais slides to the right height, and sinks into the floor once Xeno has outgrown it

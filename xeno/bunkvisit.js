@@ -30,7 +30,7 @@ export function createBunkVisit({ rig, bunk, view, fx, own, things, snd, motes, 
       if (phase === 'go') {
         const p = bunk.mids[slot]; look.lerp(p, Math.min(1, dt * 5)); want.look = look; if (stop) return false; if (kit.go(spot, 1.1 + rig.size * 1.2, dt, 0.12)) { t = 0; phase = 'turn'; } else if (t > 12) return false; return true;
       }
-      if (phase === 'turn') { kit.slow(dt); const l = BED.includes(on) && !kit.big(); if (kit.faceTo(l ? local(0.05, 0, 0) : bunk.mids[slot], dt, 5) < 0.2 || t > 2) { t = 0; if (l) { phase = 'hop'; rig.perch = { y: BUNK.top }; up = true; kit.leap(local(view.sat ? -0.4 : 0.02, BUNK.top, 0.02), 0.25); } else phase = 'there'; } return true; }
+      if (phase === 'turn') { kit.slow(dt); const l = BED.includes(on) && !kit.big(); if (kit.faceTo(l ? local(0.05, 0, 0) : bunk.mids[slot], dt, 5) < 0.2 || t > 2) { t = 0; if (l) { phase = 'hop'; rig.perch = { y: BUNK.top }; up = true; kit.leap(local(view.tall ? -0.22 : view.sat ? -0.4 : 0.02, BUNK.top, view.tall ? 0.14 : 0.02), 0.25); } else phase = 'there'; } return true; }
       if (phase === 'hop') { if (!kit.jumping()) { phase = 'there'; t = 0; } return true; }
       if (phase === 'down') { if (kit.jumping()) return true; return false; }
       kit.slow(dt); const k = t / STAY[slot && on.startsWith('empty') ? 'empty' : on]; if (k >= 1 || stop) { pose({}); want.reach = null; want.paw = null; if (up) { phase = 'down'; rig.perch = null; up = false; kit.leap(local(0.15, 0, 0.95 + rig.size * 0.3), 0.15, 0.1); return true; } return false; }
@@ -38,7 +38,7 @@ export function createBunkVisit({ rig, bunk, view, fx, own, things, snd, motes, 
     },
   };
   function place() { // where it stands for that
-    const x = clamp(slot === 'bed' ? (view.sat ? -0.35 : 0) : SPOTS[slot].p[0], -0.8, 0.75), z = rig.size > 0.7 ? 0.52 + long() * (slot === 'bed' ? 0.98 : 0.86) : slot === 'bed' ? 0.95 + rig.size * 0.4 : 0.62 + rig.size * 0.55; local(on === 'lens' ? x + 0.15 : x, 0, on === 'lens' ? z + 0.35 : z, spot);
+    const x = clamp(slot === 'bed' ? (view.tall ? -0.36 : view.sat ? -0.35 : 0) : SPOTS[slot].p[0], -0.8, 0.75), z = rig.size > 0.7 ? 0.52 + long() * (slot === 'bed' ? 0.98 : 0.86) : slot === 'bed' ? 0.95 + rig.size * 0.4 : 0.62 + rig.size * 0.55; local(on === 'lens' ? x + 0.15 : x, 0, on === 'lens' ? z + 0.35 : z, spot);
   }
   const gaze = (p, dt, r = 6) => { look.lerp(p, Math.min(1, dt * r)); want.look = look; };
   function there(dt, k, kit) {
@@ -60,7 +60,7 @@ export function createBunkVisit({ rig, bunk, view, fx, own, things, snd, motes, 
       default: gaze(t < 2.4 ? p : player.head, dt, 7); if (big) want.reach = t < 2.2 ? chin.copy(p).setZ(p.z) : null; else want.neck = -0.2; if (t > 0.4 && !done) { done = 1; snd.play('sniff', { at: rig.mouth }); } want.headRoll = t > 2.4 ? 0.35 : 0; if (done === 1 && t > 2.6) { done = 2; snd.say('curious'); } // an empty place: a sniff, and a look at him
     }
   }
-  function chinUp(dt) { want.reach = local(view.sat ? -0.3 : 0.05, BUNK.top + 0.13, 0.4, chin); want.lids = 0.4; want.neck = 0.2; }
+  function chinUp(dt) { want.reach = local(view.tall ? -0.26 : view.sat ? -0.3 : 0.05, BUNK.top + 0.13, 0.4, chin); want.lids = 0.4; want.neck = 0.2; }
   bunk.onPut = (g) => api.ask(g.id); bunk.onUse = (g, put) => { if (put) api.ask(g.id); }; view.onSit = () => api.ask('sit');
   return api;
 }

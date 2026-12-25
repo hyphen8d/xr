@@ -8,7 +8,7 @@
 //   maker.pay()          sends in every crystal it still needs;  maker.busy while they fly;  maker.flip(1 or -1) the next thing
 //   maker.open(shelf)    another shelf (SHELVES in own.js);  maker.shelf  the open one, maker.list  what is on it. Only its things hang on the rail
 //   maker.select(item)   straight to one of them, on whichever shelf it is
-//   maker.over[i]        hand i is pointing at the shelf buttons over the bowl (headset)
+//   maker.over[i]        hand i is pointing at the shelf buttons over the bowl, or at the jar (headset)
 //   maker.setBunk(b)     where things for himself go: { deliver(item, from), put(id), isIn(id) };  maker.onMade = (item) => {}
 //   maker.face(k, p)     turns it from him (0) to face p (1)
 //   maker.peg(id)        where a thing hangs
@@ -97,11 +97,15 @@ export function createMaker({ scene, things, U, own, wear, snd, motes, hint, buz
     things.remove(o); coins.splice(coins.indexOf(o), 1); own.pay(); things.setCount(things.count); snd.play('crystalGet', { at: bowl }); motes.puff(bowl, { n: 16, color: o.color, speed: 0.4, size: 0.018, up: 0.4 }); flash = 1;
     if (!own.awake()) { if (own.step('maker')) { hint.done('maker'); snd.play('grow', { at: bowl }); motes.puff(bowl, { n: 80, color: 0xffd37a, speed: 1, size: 0.025, up: 0.5 }); hint.flash('The Maker Is Awake!', FREE, { rank: RANK.mission }); } } else if (enough() && !due && !flying()) make();
   }
+  function atJar(h) { // is he pointing at the jar from close by? It is low down, so he can pinch a crystal out of it without stooping
+    b.copy(things.jarAt(a)).sub(h.palm); const l = b.length(), along = b.dot(h.dir); return l < 0.75 && along > 0.1 && Math.sqrt(Math.max(0, l * l - along * along)) < 0.12;
+  }
   function update(dt, hands, m) {
     mode = m; T.value += dt; const up = own.awake(); wake.value += ((up ? 1 : own.s.jobN * 0.12 + 0.06) - wake.value) * Math.min(1, dt * 2);
     for (const h of hands) {
       if (!h.on || h.holding || m !== 'vr' || facing.near < 0.9) { hold[h.i] = hov[h.i] = null; over[h.i] = false; continue; } reachShelves(h);
-      things.jarAt(a); if (h.pressed && Math.hypot(h.tip.x - a.x, h.tip.z - a.z) < 0.2 && Math.abs(h.tip.y - a.y) < 0.17) /* anywhere on the glass */ { const o = coin(h); if (o) { h.holding = o; buzz(h, 0.6, 40); snd.play('grab', { at: a }); } continue; }
+      const aimed = !over[h.i] && !h.near && atJar(h); if (aimed) { over[h.i] = true; if (!h.aimed) buzz(h, 0.2, 15); } h.aimed = aimed;
+      things.jarAt(a); if (h.pressed && (aimed || (Math.hypot(h.tip.x - a.x, h.tip.z - a.z) < 0.2 && Math.abs(h.tip.y - a.y) < 0.17))) /* anywhere on the glass, or from above by pointing at it */ { const o = coin(h); if (o) { h.holding = o; buzz(h, 0.6, 40); snd.play('grab', { at: a }); } continue; }
       a.copy(h.tip); g.worldToLocal(a); a.y -= y; const r = Math.hypot(a.x, a.z), q = Math.atan2(a.x, a.z); // the ring turns under his finger
       if (up && Math.abs(a.y) < 0.055 && r > 0.115 && r < 0.225) { if (hold[h.i] != null) { let d = q - hold[h.i]; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; if (Math.abs(d) < 0.6) { turn += d; clicks += d; } } hold[h.i] = q; } else hold[h.i] = null;
       while (Math.abs(clicks) > STEP) { const s = Math.sign(clicks); clicks -= s * STEP; choose(s); buzz(h, 0.5, 25); }
