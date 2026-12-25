@@ -31,7 +31,7 @@ const PARTS = [
   ['stomp/', 'stomp/?sb=1'],
   ['hub', 'stomp/?boss=1', 'stomp/?lvl=5', 'robot/?touch=1&short=1'],
   ['stomp/?touch=1', 'stomp/?news=1', 'robot/?bolts=500', 'xeno/ maker'],
-  ['stomp/?paper=1', 'pond/', 'pond/?fast=1'],
+  ['stomp/?paper=1', 'pond/', 'pond/?fast=1', 'xeno/ dev'],
   ['pond/?unlock=1&season=night&rain=1', 'pond/?phone=1', 'robot/'],
   ['robot/?dev=1&short=1', 'saved progress', 'xeno/'],
 ];
@@ -285,6 +285,25 @@ function check(name, t) {
       check(name, t); await t.page.close();
     }
 
+    if (mine('xeno/ dev')) {
+      // Xeno's dev mode: changes anything on its own save; the real save only by its own reset, which can be undone
+      const name = 'xeno/ dev'; console.log(name); const real = { 'xeno:schema': '2', 'xeno:pet': JSON.stringify({ born: 1, stage: 3, together: 12, counted: '', light: null, foundOn: '', crystals: 9, meals: ['blue'], fav: 'chin', favFound: true, fetches: 9, day: '2026-12-20', days: 2, dayPet: 0, dayFetch: 0, seen: 1 }), 'xeno:own': JSON.stringify({ spent: 5, job: 1, items: ['cap'], worn: { hat: 'cap' }, toys: ['disc'] }) };
+      const t = await open(browser, base, 'xeno/?dev=1', { seed: real });
+      try {
+        await t.page.waitForFunction(() => window.__xeno && window.__xeno.ready && window.__xeno.dev, null, { timeout: 60000 }); await t.page.evaluate(() => __xeno.renderer.setAnimationLoop(null)); await t.page.click('#btnScreen'); await t.page.click('#devBtn');
+        const r = await t.page.evaluate((real) => {
+          const X = window.__xeno, D = X.dev, out = {}, run = (s, until) => { for (let i = 0; i < s * 30; i++) { X.step(1 / 30); if (until?.()) return true; } return !until; }, same = () => Object.entries(real).every(([k, v]) => localStorage.getItem(k) === v);
+          out.egg = !!X.egg && !X.data.born; for (const [n, s] of [['Titan', 4], ['Hatchling', 1]]) { D.open('Size'); D.tap(n); run(1); out[n] = X.data.stage === s && X.rig.group.visible && !X.egg; }
+          D.open('Days'); for (let i = 0; i < 3; i++) { D.tap('Finish Today'); D.tap('Next Day'); } out.days = X.data.together === 3; out.grew = run(40, () => X.data.stage === 2); run(8);
+          D.open('Crystals'); D.tap('Spend All'); D.tap('Add 10'); out.crystals = X.own.left() === 10; D.open('Things'); D.tap('Everything'); run(1); out.all = X.wear.list.length === X.own.s.items.length && X.own.hasToy('disc') && X.own.awake(); D.tap('Nothing'); run(1); out.none = !X.wear.list.length && !X.things.items.some(o => o.toy === 'disc');
+          D.open('Real Save'); D.tap('Copy It Into Dev Mode'); run(1); out.copied = X.data.stage === 3 && X.data.together === 12 && X.wear.list.some(o => o.it.id === 'cap' && o.state === 'worn'); D.open('Size'); D.tap('Start Over'); run(1); out.over = !!X.egg && !X.things.count && !X.own.s.items.length; out.untouched = same();
+          D.open('Real Save'); D.tap('Reset Real Xeno'); D.tap('Cancel'); out.asks = same(); D.tap('Reset Real Xeno'); D.tap('Reset It'); out.reset = !localStorage.getItem('xeno:pet') && !localStorage.getItem('xeno:own'); D.tap('Put Kept Copy Back'); D.tap('Put It Back'); out.back = same();
+          return out;
+        }, real);
+        const bad = Object.keys(r).filter(k => !r[k]); bad.length ? fail(`${name}: ${bad.join(', ')}`) : ok(`${Object.keys(r).join(', ')}`);
+      } catch (e) { fail(`${name}: ${e.message.split('\n')[0]}`); }
+      check(name, t); await t.page.close();
+    }
     if (mine('xeno/')) {
       // Xeno: the egg hatches when warmed, it eats, grows and all of it is saved; test flags save nothing
       for (const q of ['', '?stage=4']) {

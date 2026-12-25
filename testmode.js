@@ -28,6 +28,7 @@
       ['Garage With 2000 Bolts', 'robot/?bolts=2000'],
     ]],
     ['Xeno', [
+      ['Xeno Dev Mode', 'xeno/?dev=1'],
       ['Start From The Egg', 'xeno/?egg=1'],
       ['Hatchling', 'xeno/?stage=1'],
       ['Cub', 'xeno/?stage=2'],
