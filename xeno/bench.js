@@ -6,6 +6,7 @@
 //   bench.act()                   what the big button does now;  bench.say(text)  a message on the card
 //   bench.swipe(dx)               a sideways swipe on empty space
 import * as THREE from 'three';
+import { PLACES } from './stations.js';
 import { CATALOG, WAKE } from './own.js';
 
 const CSS = `
@@ -50,8 +51,8 @@ export function createBench({ maker, own, wear, rig, mind, line }) {
   function fit(camera) {
     const W = innerWidth, H = innerHeight, tall = W / H < 1, th = Math.tan(camera.fov * Math.PI / 360), tw = th * W / H, r = box.getBoundingClientRect(), beside = H <= 480; // on a phone held sideways the card is at the side
     const x0 = -0.92 * tw, x1 = (beside ? (r.left - 10) / W * 2 - 1 : 0.92) * tw, y1 = (1 - 66 / H * 2) * th, y0 = (beside ? -0.94 : 1 - (r.top - 14) / H * 2) * th;
-    const big = rig.size > 0.6, yaw = tall ? 0.6 : -0.35, pitch = tall ? -0.42 : -0.2; /* so the orb's stand is never behind the thing it is making */ F.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); R.set(Math.cos(yaw), 0, -Math.sin(yaw)); UP.crossVectors(R, F);
-    const M = maker.spot, s = rig.size; pts[0].set(M.x - 0.17, maker.y, M.z); pts[1].set(M.x + 0.17, maker.y, M.z); pts[2].set(M.x, maker.y - 0.1, M.z + 0.17); pts[3].set(M.x, maker.y + 0.32, M.z);
+    const big = rig.size > 0.6, yaw = tall ? (big ? 0.3 : 0) : -0.6, pitch = tall ? -0.62 : -0.2; /* so the toy stand, resting further back, is never behind the thing it is making */ F.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); R.set(Math.cos(yaw), 0, -Math.sin(yaw)); UP.crossVectors(R, F);
+    const M = { x: PLACES.make.here[0], z: PLACES.make.here[1] }, s = rig.size; /* where it glides to */ pts[0].set(M.x - 0.25, maker.y + 0.4, M.z); pts[1].set(M.x + 0.25, maker.y + 0.4, M.z); pts[2].set(M.x, maker.y - 0.1, M.z + 0.17); pts[3].set(M.x, maker.y + 0.45, M.z);
     const h = big ? 0.2 + s * 0.12 : s * 0.5; pts[4].copy(head).addScaledVector(R, h); pts[5].copy(head).addScaledVector(R, -h); pts[6].copy(head).y += h * (big ? 1.7 : 1.15); pts[7].copy(head).y -= h * (big ? 1 : 1.7); pts[8].copy(head).addScaledVector(F, -h); pts[9].copy(pts[3]); pts[10].copy(pts[0]);
     const P = pts.map(p => [p.dot(R), p.dot(UP), p.dot(F)]), need = (z) => { let xl = -99, xh = 99, yl = -99, yh = 99; for (const [x, y, d] of P) { const e = d - z; xl = Math.max(xl, x - x1 * e); xh = Math.min(xh, x - x0 * e); yl = Math.max(yl, y - y1 * e); yh = Math.min(yh, y - y0 * e); } return xl <= xh && yl <= yh ? [(xl + xh) / 2, (yl + yh) / 2] : null; };
     let far = Math.min(...P.map(p => p[2])) - 6, near = Math.min(...P.map(p => p[2])) - 0.35; if (!need(far)) far -= 6; if (need(near)) far = near; else for (let i = 0; i < 18; i++) { const z = (far + near) / 2; if (need(z)) far = z; else near = z; }
