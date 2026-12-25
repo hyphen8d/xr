@@ -2,7 +2,7 @@
 // gravity, and it grows from a cat-sized hatchling into a beast that towers over you.
 //
 // Who does what: anatomy.js the creature's shape at any age (sculpt.js melts it into one mesh), skin.js its glow and eyes, rig.js how it
-// moves, mind.js what it wants, touch.js how it answers a hand, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, audio.js every sound,
+// moves, mind.js what it wants, touch.js how it answers a hand, manners.js its little habits, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, audio.js every sound,
 // own.js what he owns and what it costs, maker.js the machine that makes it, wear.js hats, collars and skins, quests.js wishes and Ship Jobs, craft.js small made things,
 // hint.js the floating tips, panel.js the little panel in the headset, motes.js sparkles, save.js saved progress.
 //
