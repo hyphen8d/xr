@@ -3,7 +3,7 @@
 //
 // Who does what: anatomy.js the creature's shape at any age (sculpt.js melts it into one mesh), skin.js its glow and eyes, rig.js how it
 // moves, mind.js what it wants, touch.js how it answers a hand, manners.js its little habits, egg.js the egg, things.js fruit, orb and crystals, hands.js your gloves, ship.js the room, audio.js every sound,
-// hint.js the floating tips, motes.js sparkles, save.js saved progress.
+// hint.js the floating tips, panel.js the little panel in the headset, motes.js sparkles, save.js saved progress.
 //
 // Test flags (nothing is saved): ?egg=1 start from the egg, ?stage=1..4 a creature of that size, ?fast=1 every pet and two fetches is a day,
 // ?away=3 as if you were gone that many days, ?days=N as if N days together had counted (add ?stage to pick its size).
@@ -12,12 +12,13 @@ import { anatomy, grow } from './anatomy.js';
 import { skinUniforms } from './skin.js';
 import { createRig } from './rig.js';
 import { createMind, fresh, sizeOf, STAGES } from './mind.js';
-import { DAYS, dayNumber, ring } from './care.js';
+import { DAYS, FETCHES, counted, dayNumber, ring } from './care.js';
 import { createThings } from './things.js';
 import { createHands } from './hands.js';
 import { createEgg } from './egg.js';
 import { createMotes } from './motes.js';
 import { createHint } from './hint.js';
+import { createPanel } from './panel.js';
 import { createShip } from './ship.js';
 import { XenoAudio as Snd } from './audio.js';
 import { Save } from './save.js';
@@ -59,10 +60,11 @@ const things = createThings({ scene, motes, snd: Snd, buzz: hands.buzz, ground }
 const hint = createHint({ scene, save: Save, snd: Snd, motes, things }), player = { eye: EYE.y, head: V().copy(EYE), hands: hands.list };
 const mind = createMind({ rig, things, motes, snd: Snd, U, data, save, player, ground, dais, hint, buzz: hands.buzz, bodyFor, quick: Q.has('fast'), onStage: (s) => { ship.stage(s); Snd.setGrowth((s - 1) / 3); setHeights(); hud(); } });
 rig.onStep = (k, speed) => { if (rig.size > 0.4 || speed > 2) Snd.play('step', { at: rig.pos, power: clamp(rig.size * 0.5 + speed * 0.05, 0.05, 1) }); };
+const panel = createPanel({ scene, snd: Snd, buzz: hands.buzz, onSound: () => $('btnMute').click() });
 let egg = null, hatching = 0; const face = { p: V(), r: 0.2 }; const blob = shadows();
 
 function setHeights() { // everything sits at a good height for whoever is playing, sitting or standing
-  things.setEye(player.eye); dais.goal = data.stage >= 3 ? 0 : clamp(player.eye - (data.born ? 0.42 + 1.12 * sizeOf(data) : 0.72), 0.12, 0.75);
+  things.setEye(player.eye); panel.setEye(player.eye); dais.goal = data.stage >= 3 ? 0 : clamp(player.eye - (data.born ? 0.42 + 1.12 * sizeOf(data) : 0.72), 0.12, 0.75);
 }
 function shadows() { // soft dark patches under the creature, its paws and loose things
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.85)'); r.addColorStop(0.5, 'rgba(0,0,0,.4)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
@@ -97,20 +99,21 @@ function sticks(dt) { for (const h of hands.list) { const g = h.src?.gamepad; if
 // ---------------------------------------------------------------- starting and stopping
 let settled = 0;
 function start(m) {
-  mode = m; Snd.init(camera); Snd.pause(false); Snd.setLevels(muted ? { voice: 0, sfx: 0, ship: 0 } : LEVELS); $('start').style.display = 'none'; $('hud').style.display = m === 'screen' ? 'flex' : 'none'; hint.setMode(m); settled = m === 'vr' ? 0.8 : 0; if (m === 'screen') { player.eye = EYE.y; setHeights(); dais.height = dais.goal; }
+  mode = m; Snd.init(camera); Snd.pause(false); Snd.setLevels(muted ? { voice: 0, sfx: 0, ship: 0 } : LEVELS); $('start').style.display = 'none'; $('hud').style.display = m === 'screen' ? 'flex' : 'none'; hint.setMode(m); panel.show(m === 'vr'); settled = m === 'vr' ? 0.8 : 0; if (m === 'screen') { player.eye = EYE.y; setHeights(); dais.height = dais.goal; }
   if (!data.born) { egg ||= createEggNow(); rig.group.visible = false; hint.want('egg'); }
   else { rig.group.visible = true; mind.arrive('wake'); } hud();
 }
-function stop() { mode = 'menu'; hands.hide(); mind.set('off'); if (data.born) { data.seen = Date.now(); save(); showcase(); } Snd.pause(true); $('start').style.display = 'flex'; $('hud').style.display = 'none'; dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0); card(); }
+function stop() { mode = 'menu'; hands.hide(); panel.show(false); mind.set('off'); if (data.born) { data.seen = Date.now(); save(); showcase(); } Snd.pause(true); $('start').style.display = 'flex'; $('hud').style.display = 'none'; dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0); card(); }
 function showcase() { rig.group.visible = !!data.born; if (egg && data.born) { egg.remove(); egg = null; } dais.height = dais.goal; things.tidy(); mind.snapSize(); mind.home(rig.pos); rig.yaw = 0.35; rig.vel.set(0, 0, 0); rig.pose({ sit: data.stage < 4 ? 1 : 0, fins: 0.5, lids: 0.9 }); rig.snap(); }
 async function enterVR() { try { const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] }); s.addEventListener('end', stop); s.addEventListener('visibilitychange', () => Snd.pause(s.visibilityState === 'hidden')); await renderer.xr.setSession(s); start('vr'); } catch (e) { $('xrnote').textContent = 'Could not start VR: ' + e.message; } }
 $('btnVR').onclick = enterVR; $('btnScreen').onclick = () => start('screen'); $('btnMenu').onclick = stop;
-const LEVELS = { voice: 1, sfx: 0.9, ship: 0.6 }; let muted = !!Save.json('sound', {})?.muted; const mute = () => { $('btnMute').textContent = muted ? 'Sound Off' : 'Sound On'; Snd.setLevels(muted ? { voice: 0, sfx: 0, ship: 0 } : LEVELS); }; $('btnMute').onclick = () => { muted = !muted; Save.set('sound', { muted }); mute(); }; mute();
+const LEVELS = { voice: 1, sfx: 0.9, ship: 0.6 }; let muted = !!Save.json('sound', {})?.muted; const mute = () => { $('btnMute').textContent = muted ? 'Sound Off' : 'Sound On'; Snd.setLevels(muted ? { voice: 0, sfx: 0, ship: 0 } : LEVELS); }; $('btnMute').onclick = () => { muted = !muted; Save.set('sound', { muted }); mute(); hud(); }; mute();
 addEventListener('visibilitychange', () => { paused = document.hidden && mode === 'screen'; if (mode !== 'menu') Snd.pause(document.hidden); if (document.hidden && data.born && mode !== 'menu') { data.seen = Date.now(); save(); } });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && mode === 'screen') stop(); });
-if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').disabled = false; $('xrnote').textContent = 'Bare hands work best. Put the controllers down!'; } }).catch(() => {});
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('btnVR').hidden = $('btnVR').disabled = false; $('xrnote').textContent = 'Bare hands work best. Put the controllers down!'; } }).catch(() => {});
 function card() { const s = STAGES[data.stage - 1]; $('sub').textContent = !data.born ? 'Something in this egg chose you. Wake it up.' : `Your ${s.name} is waiting for you.`; $('btnScreen').textContent = matchMedia('(pointer: coarse)').matches ? 'Play With Touch' : 'Play On Screen'; $('facts').innerHTML = data.born ? `<span><b>${s.name}</b>Size ${data.stage} Of 4</span><span><b>${data.crystals}</b>Crystals</span><span><b>Day ${dayNumber(data)}</b>Together</span>` : ''; }
-function hud() { $('name').textContent = data.born ? STAGES[data.stage - 1].name : 'Egg'; $('gems').textContent = things.count; $('bar').style.setProperty('--p', data.born ? ring(data) : egg?.warm || 0); }
+function hud() { $('name').textContent = data.born ? STAGES[data.stage - 1].name : 'Egg'; $('gems').textContent = things.count; $('bar').style.setProperty('--p', data.born ? ring(data) : egg?.warm || 0);
+  panel.set(data.born ? { name: STAGES[data.stage - 1].name, day: `Day ${dayNumber(data)} Together`, p: +ring(data).toFixed(2), pet: counted(data) || data.dayPet > 0, play: counted(data) || data.dayFetch >= FETCHES, muted } : { name: 'Egg', day: 'Warm It To Hatch It', p: +(egg?.warm || 0).toFixed(1), muted }); }
 
 // ---------------------------------------------------------------- loop
 let time = 0, hudT = 0, last = 0;
@@ -118,14 +121,14 @@ function step(dt) {
   time += dt;
   if (mode === 'vr') { sticks(dt); hands.update(dt, 'vr'); camera.getWorldPosition(player.head); if (settled > 0) { settled -= dt; player.eye = clamp(player.head.y, 0.8, 1.9); setHeights(); if (settled <= 0) { dais.height = dais.goal; } } }
   else if (mode === 'screen') { screenHand(dt); hands.update(dt, 'screen'); player.head.copy(EYE); }
-  else { const t = time * 0.12; camera.position.set(Math.sin(t) * 0.35, 1.25, 0.75); camera.lookAt(0, data.stage > 2 ? 0.95 : 0.85, -1); player.head.set(0.5, 1.3, 0.6); }
+  else { const t = time * 0.12; camera.position.set(Math.sin(t) * 0.35, 1.25, 0.75); camera.lookAt(0, (data.stage > 2 ? 0.95 : 0.85) - (camera.aspect < 1 ? 0.55 : 0), -1); player.head.set(0.5, 1.3, 0.6); }
   // the dais slides to the right height, and sinks into the floor once Xeno has outgrown it
   const away = data.stage < 3 || rig.pos.y < 0.03 || Math.hypot(rig.pos.x, rig.pos.z - dais.z) > dais.r + 0.2; if (away) dais.height += clamp(dais.goal - dais.height, -dt * 0.25, dt * 0.25); if (data.stage >= 3 && dais.height > 0.02 && mode !== 'menu' && rig.pos.y > 0.05 && !rig.air && mind.state === 'home') mind.set('return'); ship.dais.setHeight(Math.max(0, dais.height));
   if (egg) { egg.at(0, dais.height, dais.z); egg.update(dt, time, mode === 'menu' ? [] : hands.list, hands.buzz); if (egg.done) { egg.remove(); egg = null; } }
   if (hatching > 0 && (hatching -= dt) <= 0) { rig.group.visible = true; setHeights(); mind.arrive('hatch'); }
   if (mode !== 'menu') { if (rig.group.visible && data.born) { mind.update(dt, time, hands.list); } things.update(dt, hands.list, mode); } else { rig.want.look = player.head; things.update(dt, [], mode); }
   if (rig.group.visible) rig.update(dt, time); if (things.orb.state === 'mouth') { const o = things.orb; o.fit = Math.min(1, rig.gripR / o.r); rig.want.hold = o.r * o.fit; o.pos.copy(rig.grip); rig.headBone.getWorldQuaternion(o.mesh.quaternion); } else rig.want.hold = 0;
-  Snd.update(dt); if (rig.group.visible) rig.want.jaw = Snd.mouth; blob(); motes.update(dt, renderer.getDrawingBufferSize(sz).y * 0.6);
+  Snd.update(dt); if (rig.group.visible) rig.want.jaw = Snd.mouth; blob(); if (mode === 'vr') panel.update(dt, hands.list); motes.update(dt, renderer.getDrawingBufferSize(sz).y * 0.6);
   face.p.copy(rig.group.visible ? rig.head : egg?.mid || EYE); face.r = rig.group.visible ? rig.size * 0.42 : 0.2; hint.update(dt, player.head, face, !rig.group.visible || rig.pos.distanceTo(mind.home(tmp)) < 0.3, data.stage >= 3); ship.growth(data.born ? ring(data) : egg?.warm || 0); ship.react({ rig, joy: mind.joy, state: mind.state, glow: U.uGlow.value, hands: hands.list, head: player.head }); ship.update(dt, time); if ((hudT -= dt) < 0) { hudT = 0.4; hud(); ship.shade(rig.group); for (const o of things.items) ship.shade(o.mesh); } if (mode !== 'menu') sculptAhead();
 }
 const sz = new THREE.Vector2();
@@ -137,4 +140,4 @@ requestAnimationFrame(() => setTimeout(() => { // let the page show first: sculp
   const B = bodyFor(data.stage); rig.wear(B.A, B.g); Snd.follow(rig.headBone); Snd.setGrowth((data.stage - 1) / 3); if (!data.born) egg = createEggNow(); showcase(); renderer.setAnimationLoop(loop); $('btnScreen').disabled = false; window.__xeno.ready = true;
 }, 30));
 function createEggNow() { return createEgg({ scene, U, motes, snd: Snd, onHatch: () => { data.born = Date.now(); data.day = mind.day(); data.days = 1; data.seen = Date.now(); save(); hint.done('egg'); hatching = 0.25; } }); }
-window.__xeno = { THREE, renderer, scene, camera, dolly, rig, mind, things, hands, data, dais, ship, hint, step, start, stop, player, ready: false, get mode() { return mode; }, set mode(m) { mode = m; }, get egg() { return egg; }, get state() { return mind.state; } };
+window.__xeno = { THREE, renderer, scene, camera, dolly, rig, mind, things, hands, data, dais, ship, hint, panel, step, start, stop, player, ready: false, get mode() { return mode; }, set mode(m) { mode = m; }, get egg() { return egg; }, get state() { return mind.state; } };
