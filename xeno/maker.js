@@ -2,7 +2,7 @@
 // Turn the ring to choose, then touch the picture of light: the crystals fly in from the jar and it makes the thing. Dropping them in
 // by hand works too. What he owns hangs on the rail behind the bowl, and the one he chose floats over the bowl. On a screen, bench.js runs it.
 //   const maker = createMaker({ scene, things, hands, U, own, wear, snd, motes, hint, buzz, mat, wake, line, onSpend })
-//   maker.moveTo(x, z, near)   where it stands (stations.js);  near: 0 resting .. 1 beside him
+//   maker.moveTo(x, z, near, y, tilt)   where it stands (stations.js; y, tilt: in the air while it moves);  near: 0 resting .. 1 beside him
 //   maker.setEye(y)      maker.update(dt, hands, mode, head)
 //   maker.point(ray)     on a screen: which part is under the pointer { kind: 'maker', part, p, d };  maker.tap(part)
 //   maker.pay()          sends in every crystal it still needs;  maker.busy while they fly;  maker.flip(1 or -1) the next thing
@@ -16,13 +16,13 @@ import { LIFT } from './stations.js';
 import { MINI, modelOf } from './wear.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
-export const SPOT = { x: 0.52, z: -0.2 }; // where it stands now (moveTo)
+export const SPOT = { x: 0.52, y: 0, z: -0.2 }; // where it stands now (moveTo)
 const TURN = () => Math.atan2(-SPOT.x, -SPOT.z), STEP = Math.PI / 5, RAIL = 0.42; // it faces him; one click of the ring; how high the rail is over the bowl
 
-export const facing = { turn: TURN(), k: 0, big: 0, near: 0 }; // k: 1 while it faces the close-up; big: how much larger the thing over the bowl is then
+export const facing = { turn: TURN(), k: 0, big: 0, near: 0, tilt: new THREE.Quaternion() }; // k: 1 while it faces the close-up; big: how much larger the thing over the bowl is then; tilt: how it leans while it moves
 export function makerPegs(top) { // six hooks along a rail that curves round behind the bowl
-  const m = new THREE.Matrix4(), out = {};
-  CATALOG.forEach((it, i) => { const q = (i - (CATALOG.length - 1) / 2) * 0.52, x = Math.sin(q) * 0.27, y = RAIL - 0.085, z = 0.01 - Math.cos(q) * 0.27; out[it.id] = { local: V(x, y, z), q, p: () => V(x, top() + y, z).applyMatrix4(m.makeRotationY(facing.turn).setPosition(SPOT.x, 0, SPOT.z)) }; }); return out;
+  const m = new THREE.Matrix4(), r = new THREE.Quaternion(), up = V(0, 1, 0), out = {};
+  CATALOG.forEach((it, i) => { const q = (i - (CATALOG.length - 1) / 2) * 0.52, x = Math.sin(q) * 0.27, y = RAIL - 0.085, z = 0.01 - Math.cos(q) * 0.27; out[it.id] = { local: V(x, y, z), q, p: () => V(x, top() + y, z).applyMatrix4(m.makeRotationFromQuaternion(r.setFromAxisAngle(up, facing.turn).premultiply(facing.tilt)).setPosition(SPOT.x, SPOT.y, SPOT.z)) }; }); return out;
 }
 
 export function createMaker({ scene, things, U, own, wear, snd, motes, hint, buzz, mat, wake, pegs, line }) {
@@ -48,8 +48,8 @@ export function createMaker({ scene, things, U, own, wear, snd, motes, hint, buz
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.15), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })); sign.position.set(0, RAIL + 0.13, -0.16); sign.renderOrder = 5; head.add(sign);
 
   let y = 0.8, sel = 0, turn = 0, clicks = 0, spin = 0, drawn = '', flash = 0, mode = 'vr', due = 0, dueT = 0; const coins = [], bowl = V(), a = V(), b = V(), pick = () => CATALOG[sel], hold = [null, null];
-  const still = () => { foot.position.y = facing.near * LIFT; foot.scale.y = y - 0.11 - foot.position.y; g.position.set(SPOT.x, 0, SPOT.z); g.rotation.y = facing.turn; g.updateMatrixWorld(true); bowl.set(0, y + 0.02, 0).applyMatrix4(g.matrixWorld); }, setEye = (e) => { y = Math.max(0.42, e - 0.6); head.position.y = y; still(); };
-  function moveTo(x, z, near) { SPOT.x = x; SPOT.z = z; facing.near = near; if (!facing.k) facing.turn = TURN(); sign.visible = near > 0.7 && facing.k < 0.5; still(); }
+  const still = () => { foot.position.y = facing.near * LIFT; foot.scale.y = y - 0.11 - foot.position.y; g.position.set(SPOT.x, SPOT.y, SPOT.z); g.rotation.y = facing.turn; g.quaternion.premultiply(facing.tilt); g.updateMatrixWorld(true); bowl.set(0, y + 0.02, 0).applyMatrix4(g.matrixWorld); }, setEye = (e) => { y = Math.max(0.42, e - 0.6); head.position.y = y; still(); };
+  function moveTo(x, z, near, up = 0, tilt = null) { SPOT.x = x; SPOT.y = up; SPOT.z = z; if (tilt) facing.tilt.copy(tilt); else facing.tilt.identity(); facing.near = near; if (!facing.k) facing.turn = TURN(); sign.visible = near > 0.7 && facing.k < 0.5; still(); }
   const mine = () => own.has(pick().id), enough = () => !mine() && own.s.bank >= own.price(pick());
   const flying = () => coins.filter(o => o.fly).length, needs = () => (own.awake() ? own.price(pick()) - own.s.bank : WAKE - own.s.jobN) - flying() - due, canPay = () => !mine() && own.left() - due >= needs();
   function pay() { if (due || flying()) return true; if (own.awake() && mine()) return false; if (own.awake() && enough()) return make(); if (!canPay()) return false; due = needs(); dueT = 0; return true; }
@@ -100,5 +100,5 @@ export function createMaker({ scene, things, U, own, wear, snd, motes, hint, buz
   function tap(part) {
     if (part === 'left' || part === 'right') flip(part === 'left' ? -1 : 1); else if (part.it) wear.off(part); else pay();
   }
-  const show = V(), api = { setEye, moveTo, update, point, tap, pay, flip, select, face, get busy() { return due > 0 || flying() > 0; }, shows: (id) => own.awake() && pick().id === id, showAt: () => show.set(SPOT.x, y + (pick().slot === 'hat' ? 0.15 : 0.18) + facing.big * 0.05, SPOT.z), spot: SPOT, get y() { return y; }, get bowl() { return bowl; }, get pick() { return pick(); }, choose, group: g }; return api;
+  const show = V(), api = { setEye, moveTo, update, point, tap, pay, flip, select, face, get busy() { return due > 0 || flying() > 0; }, shows: (id) => own.awake() && pick().id === id, showAt: () => show.set(0, y + (pick().slot === 'hat' ? 0.15 : 0.18) + facing.big * 0.05, 0).applyQuaternion(facing.tilt).add(SPOT), spot: SPOT, get y() { return y; }, get bowl() { return bowl; }, get pick() { return pick(); }, choose, group: g }; return api;
 }
