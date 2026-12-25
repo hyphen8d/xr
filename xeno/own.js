@@ -13,13 +13,13 @@ export const CATALOG = [
   { id: 'ember', name: 'Ember Skin', slot: 'skin', price: 12 },
 ];
 export const GOODS = [ // one place in the bunk each (bunkplaces.js); does: what it says in the shop
-  { id: 'quilt', name: 'Star Quilt', slot: 'bed', price: 0, does: 'Soft Enough For Two' },
-  { id: 'moss', name: 'Moss Blanket', slot: 'bed', price: 8, does: 'Tiny Flowers Open On It' },
-  { id: 'tidelamp', name: 'Tide Lamp', slot: 'lamp', price: 10, does: 'Blue Waves Drift Over The Walls' },
-  { id: 'musicbox', name: 'Music Box', slot: 'shelf', price: 12, does: 'Plays Three Little Tunes' },
-  { id: 'chime', name: 'Wind Chime', slot: 'hook', price: 6, does: 'Rings When You Touch It' },
-  { id: 'jar', name: 'Firefly Jar', slot: 'hook', price: 8, does: 'Open It And Lights Drift Out' },
-  { id: 'lens', name: 'Picture Lens', slot: 'frame', price: 8, does: 'Takes A Picture Of Xeno' },
+  { id: 'quilt', name: 'Star Quilt', slot: 'bed', price: 0, does: 'Soft Enough For Two.' },
+  { id: 'moss', name: 'Moss Blanket', slot: 'bed', price: 8, does: 'Tiny Flowers Open On It.' },
+  { id: 'tidelamp', name: 'Tide Lamp', slot: 'lamp', price: 10, does: 'Blue Waves Drift Over The Walls.' },
+  { id: 'musicbox', name: 'Music Box', slot: 'shelf', price: 12, does: 'Plays Three Little Tunes.' },
+  { id: 'chime', name: 'Wind Chime', slot: 'hook', price: 6, does: 'Rings When You Touch It.' },
+  { id: 'jar', name: 'Firefly Jar', slot: 'hook', price: 8, does: 'Open It And Lights Drift Out.' },
+  { id: 'lens', name: 'Picture Lens', slot: 'frame', price: 8, does: 'Takes A Picture Of Xeno.' },
 ];
 export const SHELVES = [ // how the Maker's things are sorted: who it is for, then where it goes (the slot). icon: icons.js
   { id: 'hat', who: 'xeno', name: 'Hats', icon: 'wear' }, { id: 'neck', who: 'xeno', name: 'Neck', icon: 'neck' }, { id: 'skin', who: 'xeno', name: 'Skins', icon: 'skin' },
@@ -28,12 +28,12 @@ export const SHELVES = [ // how the Maker's things are sorted: who it is for, th
 export const WHO = [{ id: 'xeno', name: 'For Xeno', icon: 'xeno' }, { id: 'you', name: 'For You', icon: 'bunk' }];
 export const forYou = (it) => GOODS.includes(it), onShelf = (id) => [...CATALOG, ...GOODS].filter(it => it.slot === id);
 export const WAKE = 3; // crystals that start the Maker
-export const FREE = 'Your First Hat Is Free'; // on the Maker's card and sign until he has made it
+export const FREE = 'Your First Hat Is Free.'; // on the Maker's card and sign until he has made it
 export const JOBS = [  // one at a time; own.job is the one he is on. how: what to do, for someone who has never played;  count: what is counted, as in '1 Of 4 Glows'
   { id: 'maker', name: 'Start The Maker', need: WAKE },
-  { id: 'air', name: 'Catch In The Air', need: 5, how: 'Feed Xeno Blue Fruit, Then Throw High', count: 'Air Catches', toy: 'disc' },
-  { id: 'loom', name: 'Pet Xeno', need: 4, how: 'Keep Petting Until Xeno Glows All Over', count: 'Glows', toy: 'ribbon' },
-  { id: 'corners', name: 'Grow Crystals', need: 2, how: 'Feed And Play Until Its Tail Grows A Crystal', count: 'Crystals', toy: 'wand' },
+  { id: 'air', name: 'Catch In The Air', need: 5, how: 'Feed Xeno Blue Fruit, Then Throw High.', count: 'Air Catches', toy: 'disc' },
+  { id: 'loom', name: 'Pet Xeno', need: 4, how: 'Keep Petting Until Xeno Glows All Over.', count: 'Glows', toy: 'ribbon' },
+  { id: 'corners', name: 'Grow Crystals', need: 2, how: 'Feed And Play Until Its Tail Grows A Crystal.', count: 'Crystals', toy: 'wand' },
 ];
 export const TOYS = { disc: 'Glide Disc', ribbon: 'Tug Ribbon', wand: 'Light Wand' };
 const blank = () => ({ spent: 0, bank: 0, items: [], worn: { hat: null, neck: null, skin: null }, free: 0, job: 0, jobN: 0, toys: [], wish: null, wishes: 0 });

@@ -46,6 +46,7 @@ import { createQuests } from './quests.js';
 import { createRibbon } from './ribbon.js';
 import { createWand } from './wand.js';
 import { createShade } from './shade.js';
+import { createSurface } from './surface.js';
 import { createStature } from './stature.js';
 import { createBunkFx } from './bunkfx.js';
 import { createBunk } from './bunk.js';
@@ -110,7 +111,8 @@ let turned = false; signs.onFly = (from, to) => { turned = mode === 'screen' && 
 stations.onThump = () => mind.jolt(); stations.onGo = (n) => { if (mode === 'screen' && n !== 'make') aim = look(n); tabs(); }; hint.onShow = (k) => { const n = { fruit: 'feed', orb: 'play', maker: 'make' }[k]; if (!stations.on && !things.waiting && mind.state !== 'dig' && time - chose > 20 && !(n === 'make' && mode === 'screen')) stations.go(n); }; // a tip never undoes what he just chose, or turns him away from a present
 const quests = createQuests({ own, data, things, hint, snd: Snd, motes, rig, today: () => mind.day(), cheer: (k) => mind.cheer(k), color: () => mind.tint(), onToy: (id) => { addToy(id, V(0.15, player.eye - 0.4, -0.45)); hint.want(id); }, word: (n) => words.tell(n) });
 const words = createWords({ hint, own, calm: () => mode !== 'menu' && !menu.page && !closeup() && bench.k < 0.2 && view.k < 0.2 && !view.sat && !maker.busy, lit: () => !!data.light });
-const ribbon = createRibbon({ things, rig, snd: Snd, motes, buzz: hands.buzz, hint, player, U }), wand = createWand({ scene, things, rig, snd: Snd, motes, buzz: hands.buzz, hint, player, U, mat, ground, aim: () => (mode === 'screen' ? toRay() : null) }); 
+const solid = ['horn', 'cloth', 'quilt'].map(n => ship.group.getObjectByName('ship-' + n)), surface = createSurface(() => [...solid, bunk.still]); // what the Light Wand's light lands on
+const ribbon = createRibbon({ things, rig, snd: Snd, motes, buzz: hands.buzz, hint, player, U }), wand = createWand({ scene, things, rig, snd: Snd, motes, buzz: hands.buzz, hint, player, U, mat, ground, surface, aim: () => (mode === 'screen' ? toRay() : null) }); 
 // his own bunk: what stands in it, the view close to it, and what Xeno makes of it
 const closeup = () => bench.on || view.on, fx = createBunkFx({ scene, ship, motes, snd: Snd }), bunk = createBunk({ scene, U, own, save: Save, blank: Q.has('maker') || Q.has('stage') || Q.has('egg'), motes, snd: Snd, buzz: hands.buzz, fx, renderer, rig }), view = createBunkView({ scene, camera, dolly, bunk, own, snd: Snd, buzz: hands.buzz });
 const visit = createBunkVisit({ rig, bunk, view, fx, own, things, snd: Snd, motes, player, calm: () => mode !== 'menu' && !menu.page && !bench.on && !maker.busy && !stations.on && mind.state === 'home' && !ptr.down && time - chose > 20 && !hint.busy });

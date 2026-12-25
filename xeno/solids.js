@@ -20,8 +20,13 @@ export function createSolids({ things, snd, motes }) {
     if (o.pos.y > s.h - 0.1 && v.y < 0) { knock(o, -v.y); v.y = Math.max(0.5, -v.y * 0.6); v.addScaledVector(n, 0.5); return; }
     o.pos.addScaledVector(n, R - d); if (k < 0) { knock(o, -k); v.addScaledVector(n, -1.6 * k); }
   }
+  const C = Math.cos(BUNK.turn), S = Math.sin(BUNK.turn), BACK = 0.47; // the bunk's high back is a thin wall, BACK behind its middle
+  function board(o) {
+    const x = o.pos.x - BUNK.x, z = o.pos.z - BUNK.z, lx = C * x - S * z, d = S * x + C * z + BACK; if (Math.abs(lx) > 1.03 || Math.abs(d) > o.r + 0.05 || o.pos.y > 1.7) return;
+    const k = o.vel.x * S + o.vel.z * C, side = Math.abs(k) > 0.05 ? -Math.sign(k) : Math.sign(d) || 1; if (k * side < 0) knock(o, Math.abs(k)); n.set(S, 0, C); o.pos.addScaledVector(n, side * (o.r + 0.05) - d); if (k * side < 0) o.vel.addScaledVector(n, -1.6 * k); // back to the side it came from
+  }
   function toy(o) {
-    for (const s of list()) off(o, s); const v = o.vel, x = o.pos.x - NEST.x, z = o.pos.z - NEST.z, d = Math.hypot(x, z) || 0.01; if (d > RIM + o.r || o.pos.y > HIGH + o.r) return;
+    board(o); for (const s of list()) off(o, s); const v = o.vel, x = o.pos.x - NEST.x, z = o.pos.z - NEST.z, d = Math.hypot(x, z) || 0.01; if (d > RIM + o.r || o.pos.y > HIGH + o.r) return;
     if (d > RIM - 0.1 && v.x * x + v.z * z < 0 && o.pos.y < HIGH) { n.set(x / d, 0, z / d); const k = v.dot(n); knock(o, -k); v.addScaledVector(n, -1.6 * k); o.pos.addScaledVector(n, RIM + o.r - d); return; } // against the outside of the rope
     if (v.y > 0 || o.pos.y > (d > 0.5 ? HIGH - 0.06 : BOWL) + o.r) return; // the pillows and the rope are higher than the middle
     const disc = o.toy === 'disc', far = Math.hypot(OUT.x - o.pos.x, OUT.z - o.pos.z), up = disc ? 1.15 : 1.75; let g = 1.7, T = 2; for (let i = 0; i < 4; i++) { if (disc) g = THREE.MathUtils.lerp(1.6, 0.45, Math.min(1, far / T / 1.6)); T = (up + Math.sqrt(up * up + 2 * g * o.pos.y)) / g; } // how long it will be in the air
