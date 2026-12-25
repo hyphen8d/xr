@@ -12,6 +12,7 @@ import { createDig } from './dig.js';
 import { createHeart } from './heart.js';
 import { createMeal } from './meal.js';
 import { createPlea } from './plea.js';
+import { NEST as BED, PAWS } from './nest.js';
 import { PETS, createTouch } from './touch.js';
 import { RANK } from './hint.js';
 import { createManners } from './manners.js';
@@ -19,8 +20,8 @@ import { createManners } from './manners.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), clamp = THREE.MathUtils.clamp, R = (a, b) => a + Math.random() * (b - a);
 export const STAGES = [ // counted days to reach it (care.js), body age, size at the start and at the end of the stage (metres per body unit)
   { name: 'Hatchling', at: DAYS[0], age: 0, size: [0.3, 0.37] }, { name: 'Cub', at: DAYS[1], age: 0.33, size: [0.46, 0.58] }, { name: 'Prowler', at: DAYS[2], age: 0.68, size: [0.78, 0.9] }, { name: 'Titan', at: DAYS[3], age: 1, size: [1.4, 1.75] }];
-const NEST_Y = 0.08; // the floor of its bowl
-export const NEST = V(-2.8, 0, -3.6);
+const NEST_Y = BED.y + 0.01; // the floor of its bowl
+export const NEST = V(BED.x, 0, BED.z);
 const spots = (stage, vr) => ['top', 'cheek', 'fin', stage < (vr ? 3 : 4) ? 'back' : 'chin']; // where its favorite spot can be (in the headset a big one's back is out of reach): big enough to find, also with a finger on a screen. Another one every day (heart.js)
 export const sizeOf = (d) => { const s = STAGES[d.stage - 1].size; return s[0] + (s[1] - s[0]) * progress(d); };
 
@@ -54,12 +55,14 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
     const s = off >= 0 ? 1 : -1; to.set(ox + z / l * s * r * 1.3, 0, oz - x / l * s * r * 1.3); return true;
   }
   // the nest has a raised rim: small ones hop over its low side, facing the dais, and everyone walks round it
-  const RIM = 1.62, wide = () => big() ? Math.min(2.4, RIM + rig.size * 0.58) : RIM + rig.size * 0.35, gate = V(0 - NEST.x, 0, dais.z - NEST.z).normalize(), nestD = (p) => Math.hypot(p.x - NEST.x, p.z - NEST.z), inNest = () => !big() && nestD(rig.pos) < 1.1, lip = V();
+  const RIM = PAWS.stand, wide = () => big() ? Math.min(2.4, RIM + rig.size * 0.58) : RIM + rig.size * 0.35, gate = V(Math.cos(BED.angle), 0, Math.sin(BED.angle)), nestD = (p) => Math.hypot(p.x - NEST.x, p.z - NEST.z), inNest = () => !big() && nestD(rig.pos) < PAWS.edge, lip = V();
   function pastRim(to, speed, dt) { // true while it is busy getting in or out
-    const into = nestD(to) < 1.1, inside = inNest(); if (big() || into === inside || onDais()) return false;
-    lip.copy(NEST).addScaledVector(gate, inside ? 0.35 : RIM + 0.2); const d = Math.hypot(lip.x - rig.pos.x, lip.z - rig.pos.z); if (d > 0.3 && !(inside && gate.dot(lip.copy(rig.pos).sub(NEST)) > 0.1)) { if (!inside) return false; }
-    lip.copy(NEST).addScaledVector(gate, inside ? RIM + 0.15 : 0.2); lip.y = inside ? 0 : NEST_Y; if (faceTo(lip, dt, 7) < 0.4) leap(lip, 0.62); slow(dt); return true;
+    const into = nestD(to) < PAWS.edge, inside = inNest(); if (big() || into === inside || onDais()) return false;
+    lip.copy(NEST).addScaledVector(gate, inside ? 0.25 : RIM + 0.2); const d = Math.hypot(lip.x - rig.pos.x, lip.z - rig.pos.z); if (d > 0.3 && !(inside && gate.dot(lip.copy(rig.pos).sub(NEST)) > 0.1)) { if (!inside) return false; }
+    lip.copy(NEST).addScaledVector(gate, inside ? RIM + 0.15 : 0.2); lip.y = inside ? 0 : NEST_Y; if (faceTo(lip, dt, 7) < 0.4) leap(lip, BED.high + 0.08); slow(dt); return true;
   }
+  const bed = { y: NEST_Y }; // a big one only sleeps in it: rig.perch keeps it there, and once it is up it jumps out over the low side
+  const rise = () => { if (rig.perch !== bed || jump || state === 'sleep' || state === 'waking') return; rig.perch = null; leap(lip.copy(NEST).addScaledVector(gate, wide() + 0.1), BED.high + 0.1, 0.1); };
   let mover = null, asideT = 0;
   function passing(m, dt) { // a station on its way (stations.js): it watches, and hops aside when one comes close
     mover = m; asideT -= dt; if (!m || asideT > 0 || state !== 'home' || jump || touch || act?.to || rig.air) return; const x = rig.pos.x - m.x, z = rig.pos.z - m.z, d = Math.hypot(x, z) || 1, through = d < m.r + rig.size * 0.45; if (act?.hold && !through) return; if (d > m.r + (big() ? 0.3 : 0.55) + rig.size * 0.6) return;
@@ -68,7 +71,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   }
   const jolt = () => { if (state === 'home' && !jump && !rig.air) { rig.bump(-1.1); want.fins = 1; } }; // the Maker came down with a thump
   function go(to, speed, dt, stop = 0.06) { // returns true once there
-    if (jump) return false; const nd = nestD(to), deep = !big() && nd < 1.1; if (deep !== inNest()) { if (pastRim(to, speed, dt)) return false; if (deep) { to = lip.copy(NEST).addScaledVector(gate, RIM + 0.2); stop = Math.min(stop, 0.2); } } else if (!deep && nd < wide()) to = lip.copy(to).sub(NEST).setY(0).setLength(wide() + 0.03).add(NEST).setY(to.y);
+    if (jump) return false; const nd = nestD(to), deep = !big() && nd < PAWS.edge; if (deep !== inNest()) { if (pastRim(to, speed, dt)) return false; if (deep) { to = lip.copy(NEST).addScaledVector(gate, RIM + 0.2); stop = Math.min(stop, 0.2); } } else if (!deep && nd < wide()) to = lip.copy(to).sub(NEST).setY(0).setLength(wide() + 0.03).add(NEST).setY(to.y);
     a.copy(to).sub(rig.pos).setY(0); const d = a.length();
     if (Math.abs(to.y - rig.pos.y) > 0.05 || (onDais() && Math.hypot(to.x, to.z - dais.z) > dais.r)) { // up or down a level
       if (onDais()) { a.normalize(); if (a.z > -0.2) a.set(Math.sign(a.x || 1), 0, -0.4).normalize(); for (const q of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]) { const s = Math.sin(q), k = Math.cos(q); b.set(a.x * k - a.z * s, 0, a.z * k + a.x * s).multiplyScalar(dais.r + 0.35 + rig.size * 0.7).add(rig.pos).setY(0); b.z = Math.min(b.z, -1.1); if (free(b, 0.95)) break; } if (faceTo(b, dt, 7) < 0.6) leap(b, 0.2); slow(dt); return false; }
@@ -82,7 +85,7 @@ export function createMind({ rig, things, motes, snd, U, data, save, player, gro
   function move(dt) {
     if (jump?.float) drift(dt); else if (jump?.wait > 0) { rig.press = true; if (!jump.run) slow(dt); else { rig.pos.x += rig.vel.x * dt; rig.pos.z += rig.vel.z * dt; } if ((jump.wait -= dt) <= 0) launch(); return; } else if (jump) { jump.t += dt; rig.vy -= jump.g * dt; rig.pos.addScaledVector(rig.vel, dt); rig.pos.y += rig.vy * dt; if (jump.t >= jump.T || (rig.vy < 0 && rig.pos.y <= jump.to.y)) { rig.pos.y = jump.to.y; thud(-rig.vy); rig.air = false; rig.vy = 0; jump = null; snd.play('land', { at: rig.pos, power: clamp(rig.size, 0.15, 1) }); rig.vel.multiplyScalar(0.3); } return; }
     else { rig.pos.x += rig.vel.x * dt; rig.pos.z += rig.vel.z * dt; } const x = rig.pos.x, z = rig.pos.z + 2.5, d = Math.hypot(x, z), lim = 6.4 - rig.size; if (d > lim) { rig.pos.x = x / d * lim; rig.pos.z = z / d * lim - 2.5; } if (jump) return;
-    if (!big() && !onDais()) { const n = nestD(rig.pos), k = n < 1.1 ? Math.min(n, 0.8) : Math.max(n, 1.5); if (k !== n && n > 0.01) { rig.pos.x = NEST.x + (rig.pos.x - NEST.x) * k / n; rig.pos.z = NEST.z + (rig.pos.z - NEST.z) * k / n; } } // the rim is solid
+    if (!big() && !onDais()) { const n = nestD(rig.pos), k = n < PAWS.edge ? Math.min(n, PAWS.inside) : Math.max(n, PAWS.outside); if (k !== n && n > 0.01) { rig.pos.x = NEST.x + (rig.pos.x - NEST.x) * k / n; rig.pos.z = NEST.z + (rig.pos.z - NEST.z) * k / n; } } // the rim is solid
     if (big() && !rig.perch) { const n = nestD(rig.pos), k = wide(); if (n < k && n > 0.01) { const m = Math.min(1, dt * 14) * (k - n) / n; rig.pos.x += (rig.pos.x - NEST.x) * m; rig.pos.z += (rig.pos.z - NEST.z) * m; } } // and a big one keeps its paws off it
     if (!onDais() || big()) rig.pos.y += ((rig.perch ? rig.perch.y : inNest() ? NEST_Y : 0) - rig.pos.y) * Math.min(1, dt * 8); else rig.pos.y = dais.height;
     if (!onDais() && rig.vel.lengthSq() > 0.01) things.solids.body(rig, dt, player.head, !big() && !inNest());
@@ -201,7 +204,7 @@ shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at:
 
   // ---- toys with a game of their own: what they may ask of Xeno
   const kit = { go, leap, home, float, faceTo, slow, thud, attend, big, boost, floaty, look, reach, jumping: () => !!jump, still: () => rig.vel.lengthSq() < 0.02, stage: () => data.stage, happy(k) { joy = Math.min(1, joy + k); },
-    level: (p) => (!big() && nestD(p) < 1.1 ? NEST_Y : big() ? 0 : ground(p.x, p.z)), kite(k) { kite = k; }, // kite: hang this high in the air, on a string
+    level: (p) => (!big() && nestD(p) < PAWS.edge ? NEST_Y : big() ? 0 : ground(p.x, p.z)), kite(k) { kite = k; }, // kite: hang this high in the air, on a string
     played(name, e) { if (!data.light) asks = true; data.fetches++; data.dayFetch++; if (data.light) hint.done(data.light.food); burn(); care(); joy = Math.min(1, joy + 0.3); tell(name, e); } }; // a good round counts like a fetch
   function gameOver() { game?.drop(); game = null; kite = 0; }
   function hang(dt) { // up on the ribbon like a kite, and down again
@@ -222,9 +225,10 @@ shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at:
     if (asks && state === 'home') { asks = false; if (!data.light && !food) { rig.pose({}); act = null; plea.start(); lead = 1.6; set('ready'); hint.want('feed'); } } else if (state !== 'ready') lead = 0; // a game without light: it shows what is missing, like after a fetch
     if ((calm || (state === 'ready' && !(lead && plea.on)) || (state === 'return' && games.some(g => g.soon && g.ready()))) && state !== 'grow' && !jump && !food && (game = games.find(g => g.ready()) || null)) { set('game'); rig.pose({}); act = null; game.begin(); }
     if (showNext && !jump && (calm || state === 'ready')) { show = showNext; showNext = null; shown = 0; act = null; rig.pose({}); set('cheer'); }
+    rise();
     switch (state) {
-      case 'sleep': { slow(dt); want.smile = 0; want.lids = 0; want.lie = 1; want.curl = 0.9; want.breath = 0.55; want.fins = -0.5; want.wag = 0; want.neck = 0.35; want.look = null; if (t > 1.8 || touch) { set('waking'); rig.pose({ lie: 1, lids: 0.35, fins: 0.2 }); snd.say('yawn'); } break; }
-      case 'waking': { want.look = t > 1 ? look.copy(player.head) : null; want.mouth = t < 1.2 ? Math.sin(t / 1.2 * Math.PI) * 0.8 : 0; if (t > 1.3) { want.lids = 1.1; want.fins = 1; want.lie = 0; want.pupil = 1; } if (t > 1.9) { snd.say('excited'); joy = 0.6; set('return'); act = { hi: true }; } break; }
+      case 'sleep': { slow(dt); want.smile = 0; want.lids = 0; want.lie = 1; want.snug = 1; want.breath = 0.55; want.fins = -0.5; want.wag = 0; want.neck = 0.7; want.look = null; if (t > 1.8 || touch) { set('waking'); rig.pose({ lie: 1, lids: 0.35, fins: 0.2 }); snd.say('yawn'); } break; }
+      case 'waking': { want.look = t > 1 ? look.copy(player.head) : null; want.snug = t < 0.9 ? 1 : 0; want.tail = 0.7; want.mouth = t < 1.2 ? Math.sin(t / 1.2 * Math.PI) * 0.8 : 0; if (t > 1.3) { want.lids = 1.1; want.fins = 1; want.lie = 0; want.pupil = 1; } if (t > 1.9) { snd.say('excited'); joy = 0.6; set('return'); act = { hi: true }; } break; }
       case 'nap': { slow(dt); rig.pose({ lie: 1, curl: 0.7, lids: 0, fins: -0.4, wag: 0, breath: 0.55 }); want.look = null; callT -= dt; if (callT < 0) { callT = 5; snd.say('snore'); } if (sinceTouch < 0.5 || food || toy || (out && outT > 0.7)) { still = 0; set('home'); act = null; joy = 0.3; rig.pose({ lids: 1 }); snd.say('happy'); } break; }
       case 'hatch': { want.look = look.lerp(player.head, dt * (t > 1.6 ? 4 : 0.5)); want.lids = t < 1 ? 0.2 : 1.05; want.sit = 1; want.pupil = 1; want.fins = t < 1.4 ? -0.6 : 0.8; if (t > 1.7 && !act) { act = { x: 1 }; snd.say('surprised'); want.headRoll = 0.35; } if (t > 3.4 && act.x === 1) { act.x = 2; snd.say('greet'); want.headRoll = -0.25; want.wag = 1; want.wagSpeed = 12; joy = 0.5; } if (t > 5) { act = null; set('home'); hint.want('pet'); } break; }
       case 'home': { home(dest); if (Math.hypot(dest.x - rig.pos.x, dest.z - rig.pos.z) > (act?.near ? 1.1 : big() ? 0.45 : player.vr && !mover ? 0.17 : 0.3) && !act?.to) { set('return'); break; } idle(dt); break; }
@@ -261,10 +265,10 @@ shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at:
         if (!jump && floaty() && t > 0.25 && orb.pos.z < player.head.z - 0.5 && orb.pos.y > rig.mouth.y - 0.1 - (big() ? rig.size * 0.4 : 0)) { float(1.6); break; }
         if (jump) break; b.copy(orb.pos).addScaledVector(v, T).setY(0); a.copy(b).sub(rig.pos).setY(0); const ahead = rig.anatomy.mouth.z * rig.size, flat = Math.hypot(orb.pos.x - rig.pos.x, orb.pos.z - rig.pos.z); // run so that the mouth, not the feet, gets there
         const my = rig.pos.y + rig.anatomy.mouth.y * rig.size; if (!onDais() && t > 0.5 && v.y < 0.6 && orb.pos.y > my + 0.12 && orb.pos.y < my + 1.1 + rig.size * 0.5 && flat < ahead + 0.9 && flat > ahead * 0.4 && faceTo(orb.pos, 0) < 0.6 && nestD(c.copy(orb.pos).addScaledVector(v, 0.4)) > wide() + ahead && free(c, 0.8)) { c.sub(rig.pos).setY(0); const L = Math.max(0.1, c.length() - ahead); c.setLength(L).add(rig.pos).setY(0); leap(c, clamp((orb.pos.y - my) / (0.5 + rig.size * 0.7), 0.15, 1.6), 0.07); break; }
-        const bowl = nestD(c.copy(orb.pos).addScaledVector(v, big() ? 0 : T)) < (inNest() ? 1.5 : 1.25), low = clamp((my - orb.pos.y) / rig.size * 1.4, 0, 1) * (d < 0.4 + rig.size * 0.7 ? 1 : 0); want.pitch = 0.4 * low; want.drop = 0.2 * low; // bows down to a ball on the floor
+        const bowl = nestD(c.copy(orb.pos).addScaledVector(v, big() ? 0 : T)) < (inNest() ? BED.rim + 0.14 : BED.rim - 0.11), low = clamp((my - orb.pos.y) / rig.size * 1.4, 0, 1) * (d < 0.4 + rig.size * 0.7 ? 1 : 0); want.pitch = 0.4 * low; want.drop = 0.2 * low; // bows down to a ball on the floor
         if (bowl && big() && v.lengthSq() < 0.3 && nestD(rig.pos) < wide() + 0.5) { slow(dt); faceTo(orb.pos, dt, 3); want.reach = null; want.pitch = 0.25; want.headRoll = Math.sin(t * 2.2) * 0.35; if ((lost += dt) > 2.2) { lost = 0; snd.say('call'); orb.state = 'home'; orb.t = 0; set('return'); } break; } // too big for the nest: it looks at the orb this way and that, and the orb floats back
         lost = d < 0.3 + rig.size && rig.vel.lengthSq() < 0.02 && v.lengthSq() < 0.05 ? lost + dt : 0; if (lost > 0.7) { lost = 0; rig.bump(-1.2); v.set(Math.sin(rig.yaw) * 0.45, 1.35, Math.cos(rig.yaw) * 0.45); snd.play('bounce', { at: orb.pos, power: 0.5 }); break; } // standing on it: bat it up and try again
-        const L = a.length(); if (L > ahead) a.setLength(L - ahead * 0.92); else a.setLength(0.02); b.copy(rig.pos).add(a).setY(0); const th = Math.hypot(b.x, b.z + 2.5); if (th > 6) { b.x *= 6 / th; b.z = (b.z + 2.5) * 6 / th - 2.5; } if (!big() && bowl) { if (inNest()) { a.copy(b).sub(NEST).setY(0).clampLength(0, 0.72); b.copy(NEST).add(a); } else b.copy(NEST).addScaledVector(gate, RIM + 0.3); } /* the nest tosses it out again (solids.js), so it waits in front */ b.y = !big() && nestD(b) < 1.1 ? NEST_Y : 0; if (go(b, (2.3 + rig.size * 1.9) * boost(), dt, 0.05)) faceTo(orb.pos, dt, 6); break;
+        const L = a.length(); if (L > ahead) a.setLength(L - ahead * 0.92); else a.setLength(0.02); b.copy(rig.pos).add(a).setY(0); const th = Math.hypot(b.x, b.z + 2.5); if (th > 6) { b.x *= 6 / th; b.z = (b.z + 2.5) * 6 / th - 2.5; } if (!big() && bowl) { if (inNest()) { a.copy(b).sub(NEST).setY(0).clampLength(0, PAWS.inside - 0.08); b.copy(NEST).add(a); } else b.copy(NEST).addScaledVector(gate, RIM + 0.3); } /* the nest tosses it out again (solids.js), so it waits in front */ b.y = !big() && nestD(b) < 1.1 ? NEST_Y : 0; if (go(b, (2.3 + rig.size * 1.9) * boost(), dt, 0.05)) faceTo(orb.pos, dt, 6); break;
       }
       case 'carry': { // bring it back and offer it
         want.mouth = 0.45; want.fins = 0.9; want.wag = 1; want.wagSpeed = 13; want.neck = -0.3; want.tail = 0.9; want.reach = null; want.look = look.lerp(player.head, Math.min(1, dt * 5)); if (orb.state !== 'mouth') { set('home'); act = null; break; } if (go(home(dest), (1.8 + rig.size * 1.6) * boost(), dt, big() ? 0.15 : 0.08) && faceTo(player.head, dt, 5) < 0.3) { set('offer'); snd.say('proud'); if (!data.light) { plea.start(); hint.want('feed'); } data.fetches++; data.dayFetch++; if (data.light) hint.done(data.light.food); burn(); care(); hint.done('orb'); joy = Math.min(1, joy + 0.3); } break; }
@@ -288,6 +292,6 @@ shake: { d: [1.2, 1.2], on() { rig.pose({ lids: 0.15 }); snd.play('shake', { at:
   function habit(name) { if (name === 'dig') { dig(); return; } set('home'); act = { name, ...ACTS[name] }; actT = act.len = act.d[1]; act.on(act); } // for tests: __xeno.mind.show('scratch')
   const clear = () => { gameOver(); lifted = petted = lead = 0; asks = false; meal.stop(); flow = act = jump = show = showNext = null; loose = growT = things.coming = 0; U.uWave.value.set(9, 0); heart.drop(); fits(); digging.visit(); regrow(); lit = data.light?.left || 0; tint(); }; // dev.js swapped the creature: forget what the last one was doing
   return { update, home, clear, fits, get touched() { return touch > 0; }, passing, jolt, set games(l) { games = l; }, get game() { return game; }, get warmth() { return petted / CUDDLE; }, get stroked() { return stroke > 0.1; }, show: habit, manners: Object.keys(manners.acts), meal, tint: () => col.getHex(), cheer(kind) { showNext = kind; }, stay(on) { posing = on; if (on && (state === 'nap' || state === 'zoom' || (state === 'home' && (act?.to || act?.hold || act?.name === 'rest')))) { if (act?.hold) manners.five.owed = true; rig.pose({ lids: 1 }); act = null; set('return'); } }, get state() { return state; }, get five() { return state === 'home' && act?.hold ? manners.five : null; }, get joy() { return joy; }, set, day, snapSize() { land(); sizeNow = sizeOf(data); rig.size = sizeNow; },
-    arrive(how) { land(); meal.stop(); meal.visit(); if (how === 'hatch') { rig.pos.set(0, dais.height, dais.z); rig.yaw = 0; rig.pose({ lids: 0, sit: 1 }); rig.snap(); act = null; look.set(0, dais.height, 0.5); set('hatch'); } else { rig.pos.copy(NEST).setY(NEST_Y); if (data.stage >= 3) rig.pos.set(-0.7, 0, -4.8); rig.yaw = 0.7; rig.pose({ lie: 1, curl: 0.9, lids: 0 }); rig.snap(); act = null; set('sleep'); } } };
+    arrive(how) { land(); meal.stop(); meal.visit(); if (how === 'hatch') { rig.pos.set(0, dais.height, dais.z); rig.yaw = 0; rig.pose({ lids: 0, sit: 1 }); rig.snap(); act = null; look.set(0, dais.height, 0.5); set('hatch'); } else { rig.pos.set(NEST.x - 0.07 * rig.size, NEST_Y, NEST.z + 0.13 * rig.size); /* curled up, it lies a little to one side of its paws, clear of the pillows */ if (data.stage > 3) rig.pos.set(-0.7, 0, -4.8); else if (big()) rig.perch = bed; rig.yaw = 0.7; rig.pose({ lie: 1, snug: 1, lids: 0 }); rig.snap(); act = null; set('sleep'); } } };
 }
 export const fresh = () => ({ born: 0, jar: '', stage: 1, together: 0, from: null, counted: '', light: null, bud: 0, foundOn: '', roseOn: '', digOn: '', digs: 0, crystals: 0, meals: [], budOf: '', fav: spots(1)[Math.random() * 4 | 0], favFound: false, fetches: 0, day: '', days: 0, dayPet: 0, dayFetch: 0, seen: Date.now() });
