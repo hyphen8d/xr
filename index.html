@@ -333,7 +333,7 @@
       <div class="play">RUN ▶</div>
     </div>
   </a>
-  <a class="game xeno" href="xeno/">
+  <a class="game xeno" href="https://hyphen8d.github.io/xeno/">
     <div class="art" style="background: #1a1248;">
       <div class="prog" id="xenoProg" hidden></div>
       <svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -469,7 +469,7 @@
     }
   } catch (e) {}
 
-  // Xeno: how big his creature is (xeno/save.js owns this key; the hub only reads it)
+  // Xeno: how big his creature is (save.js in hyphen8d/xeno owns this key; the hub only reads it, and both sites share it)
   try {
     const x = JSON.parse(localStorage.getItem('xeno:pet') || 'null');
     if (x && x.born) { const p = document.getElementById('xenoProg'); p.textContent = `👾 ${['Hatchling', 'Cub', 'Prowler'][Math.min(x.stage, 3) - 1] || 'Hatchling'}`; p.hidden = false; document.querySelector('.xeno .play').textContent = 'VISIT ▶'; }

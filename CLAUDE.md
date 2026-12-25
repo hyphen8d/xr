@@ -1,6 +1,6 @@
 # Working on hyphen8d/xr
 
-WebXR games for Colson (a kid) to play on a Meta Quest 3S, served by GitHub Pages at https://hyphen8d.github.io/xr/. The hub is `index.html`. The games are Kaiju Stomp in `stomp/` Blossom Pond (calm breathing) in `pond/`, Runaway Robot in `robot/`, and Xeno (an alien pet) in `xeno/`. Each has its own `save.js` with the same save rules. The README explains features, test links and layout. Read it first.
+WebXR games for Colson (a kid) to play on a Meta Quest 3S, served by GitHub Pages at https://hyphen8d.github.io/xr/. The hub is `index.html`. The games are Kaiju Stomp in `stomp/`, Blossom Pond (calm breathing) in `pond/` and Runaway Robot in `robot/`. Each has its own `save.js` with the same save rules. The README explains features, test links and layout. Read it first.
 
 ## Ground rules
 - **No build step.** Plain static HTML and ES modules. three.js r187 is vendored in `stomp/lib/` and resolved through the import map in `stomp/index.html`.
@@ -9,13 +9,13 @@ WebXR games for Colson (a kid) to play on a Meta Quest 3S, served by GitHub Page
 - **Saved progress** goes only through `stomp/save.js`. Add new keys to `KEYS`. Never change what an existing key holds: bump `SCHEMA` and add a `MIGRATE` step. Test flags (`?lvl`, `?sb`, `?boss`) must never write saves. Losing Colson's progress is the worst bug we can ship.
 - **Version label** lives only in `version.js` (`XR_VERSION`). Bump it only when Matthew names a release.
 - **Chess With Old Tock** has its own repository, [hyphen8d/chess](https://github.com/hyphen8d/chess). Here, only its hub tile, its Test Mode links and the forwarding page in `chess/` are left. Both sites share saved progress, so never write a `chess:` key.
+- **Xeno** (the alien pet) has its own repository too, [hyphen8d/xeno](https://github.com/hyphen8d/xeno). Here, only its hub tile, its Test Mode links and the forwarding page in `xeno/` are left. Both sites share saved progress, so never write a `xeno:` key.
 
 ## Game rules from Matthew (don't undo these)
 - Citizens are never hurt or killed. Any hit makes them hop, scatter or run away. No gore, and no odd hair-colour "wig" effects.
 - No camera shake in VR (comfort). Use rumble (`stomp/haptics.js`) and visuals instead.
 - No real foot-stomping mechanics. Use arm and body movement.
 - Button labels are in Title Case. No rooftop billboards.
-- In Xeno, text that explains something ends with a period (or ! or ?), even when it is one short sentence. Titles, buttons, labels and counts never do. `node tools/sentences.cjs` checks it (part of the smoke test).
 - City size N must stay odd (`cityplan.js` uses the middle cell).
 
 ## Checking your change
