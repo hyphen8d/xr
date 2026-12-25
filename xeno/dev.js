@@ -10,12 +10,12 @@ import * as THREE from 'three';
 import { DAYS, FETCHES, careFor, counted, dayNumber } from './care.js';
 import { FOOD } from './things.js';
 import { STAGES, fresh } from './mind.js';
-import { CATALOG, JOBS, createOwn } from './own.js';
+import { CATALOG, JOBS, TOYS as NAMES, createOwn } from './own.js';
 import { Real, Save } from './save.js'; // Save is dev mode's own here
 import { SKINS } from './skin.js';
 
-export function createDev({ scene, hands, things, wear, own, data, rig, U, hint, mind, snd, disc, restage, player, save, mode }) {
-  const TOYS = JOBS.filter(j => j.toy).map(j => ({ id: j.toy, name: { disc: 'Glide Disc' }[j.toy] || j.toy }));
+export function createDev({ scene, hands, things, wear, own, data, rig, U, hint, mind, snd, addToy, restage, player, save, mode }) {
+  const TOYS = JOBS.filter(j => j.toy).map(j => ({ id: j.toy, name: NAMES[j.toy] || j.toy }));
   const name = (p) => `${STAGES[p.stage - 1]?.name || 'Xeno'}, Day ${dayNumber(p)}`;
   let page = 0, ask = null, open = false, note = '';
 
@@ -27,7 +27,7 @@ export function createDev({ scene, hands, things, wear, own, data, rig, U, hint,
     for (const o of wear.list) if (o.slot !== 'skin' && (o.state === 'worn') !== (own.s.worn[o.slot] === o.it.id)) { o.state = o.state === 'worn' ? 'home' : 'worn'; o.t = o.on = 0; }
     const skin = SKINS[own.s.worn.skin || 'own']; skin.colors.forEach((c, i) => U.uSkinB.value[i].set(c)); U.uPatB.value = skin.pattern; U.uSweep.value = -9; rig.tintLids(own.s.worn.skin ? new THREE.Color(skin.colors[1]) : null);
     for (const o of things.items.filter(o => o.toy && o.toy !== 'orb' && !own.hasToy(o.toy))) { if (o.hand) o.hand.holding = null; things.remove(o); }
-    if (own.hasToy('disc') && !things.items.some(o => o.toy === 'disc')) disc();
+    for (const t of TOYS) if (own.hasToy(t.id) && !things.items.some(o => o.toy === t.id)) addToy(t.id);
     things.setCount(things.count); own.keep(); save();
   }
   function load(pet, things0) { // another creature altogether

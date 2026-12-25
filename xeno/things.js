@@ -8,6 +8,7 @@
 //   things.items          { kind: 'fruit' | 'orb' | 'crystal', color, pos, vel, r, state: 'rest' | 'held' | 'free' | 'hover' | 'mouth' | 'home' | 'gone', hand }
 //   things.shed(from, color)   a crystal pops out, and present.js brings it to him;  things.onCrystal = () => {} when it is collected
 //   things.orb            the toy in play: the orb, or the glide disc once he has thrown that (things.addDisc())
+//   kind 'toy' is a toy with rules of its own (ribbon.js, wand.js): it hovers where he lets go of it;  things.cupY  how high the toy stand is
 //   things.coin(hand)     a crystal out of the jar, on its way to the Maker (maker.js);  things.spent = () => how many he has used
 //   things.owed   crystals still on their way to the jar;  things.gem   their shape and material
 //   things.tidy()         fruit and orb go straight back to their places
@@ -51,10 +52,10 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
   const up = { plant: 0, stand: 0 }; const feet = () => { for (const [m, k, h] of [[pot, 'plant', 0.52], [post, 'stand', 0.67]]) { m.position.y = up[k]; m.scale.y = ((m === pot ? stems : cup).position.y - up[k]) / h; } };
   function place(what, x, z, lift = 0) { if (what in up && up[what] !== lift) { up[what] = lift; feet(); } P[what].x = x; P[what].z = z; ({ plant, stand, jar })[what].position.set(x, 0, z); if (what === 'jar') tag.lookAt(0, eye, 0); }
   function eat(o) { o.state = 'rest'; o.scale = 0; o.t = 0; o.hand && (o.hand.holding = null); o.hand = null; o.vel.set(0, 0, 0); seat(o, o.pos); }
-  function tidy() { for (const o of items) { if ((o.kind !== 'fruit' && o.kind !== 'orb') || o.state === 'rest') continue; if (o.hand) o.hand.holding = null; o.hand = null; o.state = 'rest'; o.vel.set(0, 0, 0); seat(o, o.pos); } }
+  function tidy() { for (const o of items) { if ((o.kind !== 'fruit' && o.kind !== 'orb' && o.kind !== 'toy') || o.state === 'rest') continue; if (o.hand) o.hand.holding = null; o.hand = null; o.state = 'rest'; o.vel.set(0, 0, 0); seat(o, o.pos); } }
   // ---- the stand calls its toys back: a tap on a screen, a fingertip in the headset
   const CUP = new THREE.Color(0x8f7bff), CALL = new THREE.Color(0xffb02e), ball = new THREE.Sphere(); let called = 0, wasIn = [];
-  const isOut = (o) => o.kind === 'orb' && (o.state === 'free' || o.state === 'hover' || o.state === 'mouth');
+  const isOut = (o) => (o.kind === 'orb' || o.kind === 'toy') && (o.state === 'free' || o.state === 'hover' || o.state === 'mouth');
   function recall() { const list = items.filter(isOut); called = 1; snd.play('button', { at: cup.getWorldPosition(a) }); for (const o of list) { motes.puff(o.pos, { n: 14, color: o.color, speed: 0.4, size: 0.018 }); o.state = 'home'; o.t = o.still = 0; o.vel.set(0, 1, 0); } return list.length; }
   function pointStand(ray) { let d = 9; for (const [y, r] of [[-0.03, 0.105], [-0.16, 0.075], [-0.28, 0.065], [-0.4, 0.065]]) { ball.set(a.copy(P.stand).setY(cup.position.y + y), r); if (ray.intersectSphere(ball, b)) d = Math.min(d, b.distanceTo(ray.origin)); } return d < 2 ? { kind: 'stand', p: a.copy(P.stand).setY(cup.position.y - 0.02).clone(), d } : null; }
   function calling(dt, hands, mode) {
@@ -76,7 +77,7 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
       if (near?.kind === 'crystal' && nd < 0.06) { api.take(near, h); near = null; }
       const can = near && near.kind !== 'crystal' && nd < (mode === 'vr' ? 0.085 : 0.12); if (can && h.near !== near) buzz(h, 0.15, 12); h.near = can ? near : null;
       if (can && h.pressed) { const was = near.state; if (near.kind === 'orb' && near !== active) { if (active.state !== 'held') { active.state = 'home'; active.t = 0; } active = near; } near.state = 'held'; near.hand = h; h.holding = near; near.t = 0; buzz(h, 0.6, 40); snd.play(near.kind === 'fruit' && was === 'rest' ? 'foodPop' : 'grab', { at: near.pos }); if (was === 'mouth') api.onTake?.(near); }
-      else if (h.holding && (h.released || !h.on)) { const o = h.holding; drop(o); o.state = 'free'; o.t = 0; o.touched = false; api.fling(h, o.vel); const sp = o.vel.length(); o.spin.set(Math.random(), Math.random(), Math.random()).multiplyScalar(sp * 1.5); if (sp > 1) { if (o.vel.length() > 6) o.vel.setLength(6); snd.play('throw', { at: o.pos, power: Math.min(1, sp / 5) }); } api.onThrow?.(o, sp); }
+      else if (h.holding && (h.released || !h.on)) { const o = h.holding; drop(o); if (o.kind === 'toy') { o.state = 'hover'; o.t = 0; o.at = o.pos.clone(); snd.play('drop', { at: o.pos }); continue; } o.state = 'free'; o.t = 0; o.touched = false; api.fling(h, o.vel); const sp = o.vel.length(); o.spin.set(Math.random(), Math.random(), Math.random()).multiplyScalar(sp * 1.5); if (sp > 1) { if (o.vel.length() > 6) o.vel.setLength(6); snd.play('throw', { at: o.pos, power: Math.min(1, sp / 5) }); } api.onThrow?.(o, sp); }
     }
     for (const o of [...items]) {
       if (o.state === 'worn' || o.state === 'send' || o.state === 'fly' || o.state === 'back') { if (o.state === 'fly') o.mesh.scale.setScalar(0.036); continue; } if (o.toy === 'disc') glide(o, dt);
@@ -95,5 +96,5 @@ export function createThings({ scene, motes, snd, buzz, ground }) {
       flat(o); if (!o.size) o.mesh.scale.setScalar(Math.max(0.0001, o.kind === 'coin' ? 0.036 : o.r * o.scale * o.squash * (api.beckon === o.kind && o.state === 'rest' ? 1.08 + 0.12 * Math.sin(clock * 5) : 1)));
     }
   }
-  const api = { gem: { geometry: gemG, material: gemMat }, coming: 0, get owed() { return api.coming + items.filter(o => o.kind === 'crystal').length; }, items, add, addDisc, coin, remove, jarAt, set spent(f) { spent = f; setCount(count); }, get orb() { return active; }, collect, get waiting() { return items.find(o => o.kind === 'crystal' && o.state === 'hover') || null; }, plant, P, place, stands: [], setEye, setCount, shed, eat, tidy, recall, pointStand, update, seat, fling: () => {}, onCrystal: null, onThrow: null, onTake: null, get count() { return count; } }; setEye(eye); setCount(0); return api;
+  const api = { gem: { geometry: gemG, material: gemMat }, coming: 0, get owed() { return api.coming + items.filter(o => o.kind === 'crystal').length; }, items, add, get cupY() { return cup.position.y; }, addDisc, coin, remove, jarAt, set spent(f) { spent = f; setCount(count); }, get orb() { return active; }, collect, get waiting() { return items.find(o => o.kind === 'crystal' && o.state === 'hover') || null; }, plant, P, place, stands: [], setEye, setCount, shed, eat, tidy, recall, pointStand, update, seat, fling: () => {}, onCrystal: null, onThrow: null, onTake: null, get count() { return count; } }; setEye(eye); setCount(0); return api;
 }
